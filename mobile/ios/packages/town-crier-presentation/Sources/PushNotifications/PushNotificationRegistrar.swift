@@ -28,12 +28,8 @@ public actor PushNotificationRegistrar {
   /// Registers the token as lowercased hex immediately if authenticated,
   /// otherwise queues it for `flushPendingRegistration()`.
   public func didReceiveDeviceToken(_ tokenData: Data) async {
-    let hexToken = tokenData.hexEncodedString()
-    if await authService.currentSession() != nil, await register(hexToken) {
-      queuedToken = nil
-    } else {
-      queuedToken = hexToken
-    }
+    queuedToken = tokenData.hexEncodedString()
+    await flushPendingRegistration()
   }
 
   /// Flushes a queued device token to the backend, if one was captured before
@@ -42,7 +38,8 @@ public actor PushNotificationRegistrar {
   public func flushPendingRegistration() async {
     guard let token = queuedToken else { return }
     guard await authService.currentSession() != nil else { return }
-    if await register(token) {
+    // Actor reentrancy: a newer token can be queued while this send is suspended.
+    if await register(token), queuedToken == token {
       queuedToken = nil
     }
   }

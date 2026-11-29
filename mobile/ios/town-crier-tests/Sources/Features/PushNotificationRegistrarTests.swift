@@ -170,8 +170,8 @@ struct PushNotificationRegistrarTests {
     to sut: PushNotificationRegistrar,
     spy: SpyNotificationService
   ) {
-    spy.whileRegisteringDeviceToken = { [unowned spy] token in
-      guard token == firstToken else { return }
+    spy.whileRegisteringDeviceToken = { [weak spy] token in
+      guard let spy, token == firstToken else { return }
       spy.whileRegisteringDeviceToken = nil
       spy.registerDeviceTokenResult = .failure(BackendDown())
       await sut.didReceiveDeviceToken(Data([0x0B]))
