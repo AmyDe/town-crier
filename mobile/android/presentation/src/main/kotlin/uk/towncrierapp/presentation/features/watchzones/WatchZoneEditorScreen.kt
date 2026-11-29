@@ -24,6 +24,7 @@ import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 
 /**
  * Create or edit a watch zone: name → postcode lookup (create only) → radius
@@ -188,6 +189,10 @@ private fun ShapeSection(
             }
         }
 
+        if (state.showsLargeZoneWarning) {
+            LargeZoneWarning()
+        }
+
         if (!state.allowsCustomBoundary) {
             CustomShapeUpsellSection(onUpgradeClick = onCustomShapeUpsellClick)
         }
@@ -253,7 +258,6 @@ private fun WatchZoneEditorScreenGeocodedPreview() {
                     radiusMetres = 2_500f,
                     maxRadiusMetres = 5_000f,
                     canUnlockLargerRadius = true,
-                    showsLargeRadiusWarning = true,
                     isSaveEnabled = true,
                 ),
             onNameChange = {},

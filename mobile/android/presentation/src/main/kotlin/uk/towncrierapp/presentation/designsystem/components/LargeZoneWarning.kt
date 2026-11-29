@@ -25,19 +25,11 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 
 /**
- * Threshold (metres) at or above which [LargeRadiusWarning] should be shown.
- * Set just above the free tier's 2 km cap so a free user pinned at their
- * maximum never trips it — only paid tiers, which can exceed 2 km, see it.
- */
-public const val LARGE_RADIUS_WARNING_THRESHOLD_METRES: Float = 2_100f
-
-/**
- * Callout that a watch zone with a large radius may generate a high volume
- * of notifications — amber-at-15%-opacity so it reads as a heads-up, not an
- * error (the radius itself is still allowed).
+ * Amber heads-up that a large watch zone is slower to browse. Notifications
+ * are unaffected, so it reads as a warning, not an error.
  */
 @Composable
-public fun LargeRadiusWarning(modifier: Modifier = Modifier) {
+public fun LargeZoneWarning(modifier: Modifier = Modifier) {
     Row(
         modifier =
             modifier
@@ -54,12 +46,17 @@ public fun LargeRadiusWarning(modifier: Modifier = Modifier) {
         )
         Column(verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
             Text(
-                text = stringResource(R.string.large_radius_warning_title),
+                text = stringResource(R.string.large_zone_warning_title),
                 style = TownCrierTheme.bodyEmphasis,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = stringResource(R.string.large_radius_warning_body),
+                text = stringResource(R.string.large_zone_warning_speed),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.large_zone_warning_advice),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -70,8 +67,8 @@ public fun LargeRadiusWarning(modifier: Modifier = Modifier) {
 @Preview(name = "light")
 @Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun LargeRadiusWarningPreview() {
+private fun LargeZoneWarningPreview() {
     TownCrierTheme {
-        LargeRadiusWarning(modifier = Modifier.padding(TownCrierSpacing.md))
+        LargeZoneWarning(modifier = Modifier.padding(TownCrierSpacing.md))
     }
 }
