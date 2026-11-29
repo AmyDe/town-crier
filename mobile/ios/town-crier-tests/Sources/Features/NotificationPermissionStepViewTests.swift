@@ -9,7 +9,7 @@ import TownCrierDomain
 struct NotificationPermissionStepViewTests {
 
   // The step renders one of two tier-aware variants. These smoke tests verify
-  // both construct and evaluate their body (tc-w3cb.4).
+  // both construct and evaluate their body.
 
   private func makeViewModel(tier: SubscriptionTier) -> OnboardingViewModel {
     OnboardingViewModel(

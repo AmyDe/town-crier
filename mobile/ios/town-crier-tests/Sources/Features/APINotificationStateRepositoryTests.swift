@@ -90,8 +90,8 @@ struct APINotificationStateRepositoryTests {
   func fetchState_fractionalSecondsLastReadAt_parsesCorrectly() async throws {
     // The Go backend emits fractional seconds when the sub-second part is
     // non-zero. A plain .withInternetDateTime parse returns nil and used to
-    // silently substitute Date(timeIntervalSince1970: 0) — the 1970 bug
-    // (tc-ubfm), which corrupts read/unread computation.
+    // silently substitute Date(timeIntervalSince1970: 0) — the 1970 bug,
+    // which corrupts read/unread computation.
     let json = """
       {
         "lastReadAt": "2026-04-10T14:30:00.5551234Z",

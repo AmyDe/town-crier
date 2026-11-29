@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// Foreground badge sync + push-tap per-application mark-read (tc-0sfx.3).
+/// Foreground badge sync + push-tap per-application mark-read.
 ///
 /// Tapping a push about an application means the user has seen it, so the
 /// deep-linked application is marked read (ADR 0035). A push with no
@@ -197,8 +197,7 @@ struct AppCoordinatorBadgeAndPushTapTests {
   @Test func handlePushTap_successfulMarkRead_reconcilesBadgeFromServer() async {
     // A successful push-tap mark-read must not just fire the network call —
     // it should reconcile the OS badge from the server immediately, rather
-    // than leaving it to race the next scenePhase-triggered syncBadge()
-    // (tc-4x8e0).
+    // than leaving it to race the next scenePhase-triggered syncBadge().
     let stateRepo = SpyNotificationStateRepository()
     stateRepo.fetchStateResult = .success(
       NotificationState(

@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// Tests for the home-tab push-permission nudge ViewModel (issue #624).
+/// Tests for the home-tab push-permission nudge ViewModel.
 ///
 /// The banner is shown only when the user is on a paid tier and notifications
 /// are not authorized. Its primary action branches on the system authorization
