@@ -95,13 +95,18 @@ public class FakePlanningApplicationRepository : PlanningApplicationRepository {
     public var fetchClustersFailWith: DomainError? = null
     public val fetchClustersCalls: MutableList<FetchClustersCall> = mutableListOf()
 
+    /** Runs after a call is recorded and before [fetchClustersResult] is read, so a test can hold a call in flight. */
+    public var beforeFetchClusters: suspend (FetchClustersCall) -> Unit = {}
+
     override suspend fun fetchClusters(
         zoneId: WatchZoneId,
         viewport: MapViewport,
         zoom: Int,
         status: ApplicationStatus?,
     ): List<MapCluster> {
-        fetchClustersCalls += FetchClustersCall(zoneId, viewport, zoom, status)
+        val call = FetchClustersCall(zoneId, viewport, zoom, status)
+        fetchClustersCalls += call
+        beforeFetchClusters(call)
         fetchClustersFailWith?.let { throw it }
         return fetchClustersResult
     }

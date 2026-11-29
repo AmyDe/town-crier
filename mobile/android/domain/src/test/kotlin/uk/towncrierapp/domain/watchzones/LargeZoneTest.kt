@@ -46,4 +46,17 @@ class LargeZoneTest {
     fun `a polygon larger than a 2 km circle is large`() {
         assertTrue(LargeZone.isLarge(aBoundary(latitudeSpan = 0.04, longitudeSpan = 0.07)))
     }
+
+    @Test
+    fun `a circle zone is large by its radius`() {
+        assertTrue(aWatchZone(radiusMetres = 2_001.0).isLarge)
+        assertFalse(aWatchZone(radiusMetres = 2_000.0).isLarge)
+    }
+
+    @Test
+    fun `a custom shape zone is large by its area, not by its enclosing radius`() {
+        val smallShape = aBoundary(latitudeSpan = 0.03, longitudeSpan = 0.05)
+
+        assertFalse(aWatchZone(radiusMetres = 5_000.0, boundary = smallShape).isLarge)
+    }
 }
