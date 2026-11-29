@@ -115,9 +115,7 @@ func TestScanUserRow_CreatedAt(t *testing.T) {
 		"Free", nil, nil, nil,
 		// lifetime_tier, lifetime_original_transaction_id, lifetime_purchased_at, subscription_product_id,
 		// subscription_in_trial, subscription_auto_renew,
-		"Free", nil, nil, nil, false,
-		// subscription_auto_renew,
-		nil,
+		"Free", nil, nil, nil, false, nil,
 		// last_active_at, last_active_at_epoch, created_at, watch_zone_count, version
 		lastActive, lastActive.UnixMilli(), created, nil, 0,
 	}}

@@ -4,6 +4,7 @@ package subscriptionreminders
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -149,8 +150,8 @@ func TestPostgresStore_Record_UnclaimedIsError(t *testing.T) {
 
 	err := store.Record(ctx, Claim{UserID: "u1", Kind: KindTrialEnding, PeriodEnd: periodEnd}, "", OutcomeNoChannel, periodEnd)
 
-	if err == nil {
-		t.Fatal("Record on an unclaimed key: want error, got nil")
+	if !errors.Is(err, ErrNotClaimed) {
+		t.Fatalf("Record on an unclaimed key: err = %v, want ErrNotClaimed", err)
 	}
 }
 

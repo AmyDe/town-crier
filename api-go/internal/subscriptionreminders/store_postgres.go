@@ -45,19 +45,6 @@ type Claim struct {
 	PeriodEnd time.Time
 }
 
-// Store is the claim-send-record contract the reminders handler consumes.
-// Claim reports whether the caller won the claim (false when it already
-// exists). Record stamps the channel, outcome and send time on a claimed row
-// and errors when the claim does not exist. Release deletes the claim so a
-// later run retries after a failed send.
-type Store interface {
-	Claim(ctx context.Context, c Claim) (bool, error)
-	Record(ctx context.Context, c Claim, channel string, outcome Outcome, sentAt time.Time) error
-	Release(ctx context.Context, c Claim) error
-}
-
-var _ Store = (*PostgresStore)(nil)
-
 type querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
