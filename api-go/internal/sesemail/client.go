@@ -76,7 +76,8 @@ func newClient(api sesAPI, configSet string) *Client {
 	return &Client{api: api, configSet: configSet}
 }
 
-// Send delivers msg synchronously. Any failure wraps ErrSendFailed.
+// Send delivers msg synchronously. Any failure wraps ErrSendFailed; throttling
+// that outlasts the SDK retries also wraps email.ErrRateLimited.
 func (c *Client) Send(ctx context.Context, msg email.Message) error {
 	in := &sesv2.SendEmailInput{
 		FromEmailAddress: aws.String(msg.Sender),
@@ -90,6 +91,10 @@ func (c *Client) Send(ctx context.Context, msg email.Message) error {
 		in.ConfigurationSetName = aws.String(c.configSet)
 	}
 	if _, err := c.api.SendEmail(ctx, in); err != nil {
+		var throttled *types.TooManyRequestsException
+		if errors.As(err, &throttled) {
+			return fmt.Errorf("%w: %w: %w", ErrSendFailed, email.ErrRateLimited, err)
+		}
 		return fmt.Errorf("%w: %w", ErrSendFailed, err)
 	}
 	return nil
