@@ -2,6 +2,7 @@ package subscriptions
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
