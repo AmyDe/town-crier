@@ -11,6 +11,7 @@ import (
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/retry"
 	"github.com/aws/aws-sdk-go-v2/credentials/stscreds"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2/types"
@@ -64,12 +65,17 @@ func NewClient(opts Options) (*Client, error) {
 	stsClient := sts.New(sts.Options{Region: opts.Region, HTTPClient: httpClient})
 	provider := stscreds.NewWebIdentityRoleProvider(stsClient, opts.RoleARN, &tokenRetriever{cred: cred})
 
-	api := sesv2.New(sesv2.Options{
-		Region:      opts.Region,
-		Credentials: aws.NewCredentialsCache(provider),
-		HTTPClient:  httpClient,
-	})
+	api := sesv2.New(sendOptions(opts.Region, aws.NewCredentialsCache(provider), httpClient))
 	return newClient(api, opts.ConfigurationSet), nil
+}
+
+func sendOptions(region string, creds aws.CredentialsProvider, httpClient *http.Client) sesv2.Options {
+	return sesv2.Options{
+		Region:      region,
+		Credentials: creds,
+		HTTPClient:  httpClient,
+		Retryer:     retry.NewStandard(),
+	}
 }
 
 func newClient(api sesAPI, configSet string) *Client {
