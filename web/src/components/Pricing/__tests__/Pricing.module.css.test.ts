@@ -32,6 +32,8 @@ describe('Pricing.module.css (filed-notice tiers + rationed amber upsell)', () =
     const list = css.match(/\.featureList\s*\{[^}]*\}/s)?.[0] ?? '';
     expect(card).toContain('grid-template-rows: subgrid');
     expect(list).toContain('grid-template-rows: subgrid');
+    expect(card).toContain('grid-row: span var(--card-rows)');
+    expect(list).toContain('grid-row: span var(--feature-rows)');
   });
 
   it('is the only filled-amber container: the primary CTA button', () => {

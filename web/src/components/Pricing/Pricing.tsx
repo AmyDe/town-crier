@@ -1,12 +1,18 @@
+import type { CSSProperties } from 'react';
 import { appStoreUrl } from '../../config/links';
 import { FEATURES, TIERS } from './plans';
 import styles from './Pricing.module.css';
+
+const gridRows = {
+  '--feature-rows': FEATURES.length,
+  '--card-rows': FEATURES.length + 2,
+} as CSSProperties;
 
 export function Pricing() {
   return (
     <section id="pricing" className={styles.container}>
       <h2 className={styles.heading}>Pricing</h2>
-      <div className={styles.grid}>
+      <div className={styles.grid} style={gridRows}>
         {TIERS.map((tier) => (
           <article
             key={tier.name}

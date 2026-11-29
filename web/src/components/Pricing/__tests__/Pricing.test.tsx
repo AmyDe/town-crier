@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { appStoreUrl } from '../../../config/links';
 import { Pricing } from '../Pricing';
-import { TIERS } from '../plans';
+import { FEATURES, TIERS } from '../plans';
 
 describe('Pricing', () => {
   it('renders a section with id="pricing"', () => {
@@ -10,6 +10,14 @@ describe('Pricing', () => {
 
     const section = container.querySelector('section#pricing');
     expect(section).toBeInTheDocument();
+  });
+
+  it('sizes the subgrid rows from the feature list', () => {
+    const { container } = render(<Pricing />);
+
+    const grid = container.querySelector('section#pricing article')?.parentElement;
+    expect(grid?.style.getPropertyValue('--feature-rows')).toBe(String(FEATURES.length));
+    expect(grid?.style.getPropertyValue('--card-rows')).toBe(String(FEATURES.length + 2));
   });
 
   it('renders three pricing cards', () => {

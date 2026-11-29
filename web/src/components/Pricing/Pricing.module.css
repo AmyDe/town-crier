@@ -27,10 +27,10 @@
   }
 }
 
-/* Each card spans seven shared rows (header, five features, button) so dividers, feature rows and buttons line up across cards. */
+/* Each card spans shared rows (header, one per feature, button) so dividers, feature rows and buttons line up across cards. Pricing.tsx sets --card-rows and --feature-rows from FEATURES.length, because a subgrid has no implicit tracks. */
 .card {
   display: grid;
-  grid-row: span 7;
+  grid-row: span var(--card-rows);
   grid-template-rows: subgrid;
   row-gap: 0;
   background: var(--tc-surface);
@@ -99,7 +99,7 @@
 
 .featureList {
   display: grid;
-  grid-row: span 5;
+  grid-row: span var(--feature-rows);
   grid-template-rows: subgrid;
   list-style: none;
   padding: 0;
