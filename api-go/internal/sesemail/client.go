@@ -23,7 +23,8 @@ import (
 
 const requestTimeout = 30 * time.Second
 
-// ErrSendFailed wraps every error returned by Client.Send.
+// ErrSendFailed wraps every Client.Send error where SES did not accept the
+// message.
 var ErrSendFailed = errors.New("sesemail: send failed")
 
 // Options configures NewClient.
@@ -69,12 +70,18 @@ func NewClient(opts Options) (*Client, error) {
 	return newClient(api, opts.ConfigurationSet), nil
 }
 
+// sendOptions retries only throttling: SendEmail is not idempotent, so repeating
+// an attempt SES may have accepted can deliver the email twice.
 func sendOptions(region string, creds aws.CredentialsProvider, httpClient *http.Client) sesv2.Options {
 	return sesv2.Options{
 		Region:      region,
 		Credentials: creds,
 		HTTPClient:  httpClient,
-		Retryer:     retry.NewStandard(),
+		Retryer: retry.NewStandard(func(o *retry.StandardOptions) {
+			o.Retryables = []retry.IsErrorRetryable{
+				retry.RetryableErrorCode{Codes: retry.DefaultThrottleErrorCodes},
+			}
+		}),
 	}
 }
 
@@ -82,8 +89,12 @@ func newClient(api sesAPI, configSet string) *Client {
 	return &Client{api: api, configSet: configSet}
 }
 
-// Send delivers msg synchronously. Any failure wraps ErrSendFailed; throttling
-// that outlasts the SDK retries also wraps email.ErrRateLimited.
+// Send delivers msg synchronously. A definite failure wraps ErrSendFailed, and
+// throttling that outlasts the SDK retries also wraps email.ErrRateLimited. When
+// SES may have accepted the message (a 5xx, an unreadable response, or a timeout
+// or dropped connection after the request was written), the error wraps
+// email.ErrAcceptedStatusUnknown instead and the caller must not resend.
+// msg.RepeatabilityKey is ignored: SES SendEmail has no idempotency token.
 func (c *Client) Send(ctx context.Context, msg email.Message) error {
 	in := &sesv2.SendEmailInput{
 		FromEmailAddress: aws.String(msg.Sender),
@@ -96,7 +107,15 @@ func (c *Client) Send(ctx context.Context, msg email.Message) error {
 	if c.configSet != "" {
 		in.ConfigurationSetName = aws.String(c.configSet)
 	}
-	if _, err := c.api.SendEmail(ctx, in); err != nil {
+	tracker := &outcomeTracker{}
+	_, err := c.api.SendEmail(ctx, in, func(o *sesv2.Options) {
+		tracker.next = o.HTTPClient
+		o.HTTPClient = tracker
+	})
+	if err != nil {
+		if tracker.unconfirmed.Load() {
+			return fmt.Errorf("sesemail: %w: %w", email.ErrAcceptedStatusUnknown, err)
+		}
 		var throttled *types.TooManyRequestsException
 		if errors.As(err, &throttled) {
 			return fmt.Errorf("%w: %w: %w", ErrSendFailed, email.ErrRateLimited, err)
