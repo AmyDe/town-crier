@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { ApiClient } from '../client';
+import type { ApiClient, RequestOptions } from '../client';
 import { applicationsApi } from '../applications';
 import type { PlanningApplicationSummary } from '../../domain/types';
 import { asApplicationUid, asAuthorityId } from '../../domain/types';
@@ -7,6 +7,7 @@ import { asApplicationUid, asAuthorityId } from '../../domain/types';
 interface RecordedGet {
   readonly path: string;
   readonly params: Record<string, string> | undefined;
+  readonly options: RequestOptions | undefined;
 }
 
 /**
@@ -21,16 +22,21 @@ class SpyApiClient implements ApiClient {
   getWithHeadersBody: unknown = [];
   getWithHeadersCursor: string | null = null;
 
-  async get<T>(path: string, params?: Record<string, string>): Promise<T> {
-    this.getCalls.push({ path, params });
+  async get<T>(
+    path: string,
+    params?: Record<string, string>,
+    options?: RequestOptions,
+  ): Promise<T> {
+    this.getCalls.push({ path, params, options });
     return this.getResult as T;
   }
 
   async getWithHeaders<T>(
     path: string,
     params?: Record<string, string>,
+    options?: RequestOptions,
   ): Promise<{ body: T; headers: Headers }> {
-    this.getWithHeadersCalls.push({ path, params });
+    this.getWithHeadersCalls.push({ path, params, options });
     const headers = new Headers();
     if (this.getWithHeadersCursor !== null) {
       headers.set('X-Next-Cursor', this.getWithHeadersCursor);
@@ -152,5 +158,35 @@ describe('applicationsApi.getByZone (param-less, unchanged)', () => {
       path: '/v1/me/watch-zones/z1/applications',
       params: undefined,
     });
+  });
+});
+
+describe('applicationsApi abort signal', () => {
+  it('getByZonePaged forwards the signal to getWithHeaders', async () => {
+    const client = new SpyApiClient();
+    const controller = new AbortController();
+
+    await applicationsApi(client).getByZonePaged('z1', {
+      sort: 'newest',
+      status: null,
+      unread: false,
+      cursor: null,
+      signal: controller.signal,
+    });
+
+    expect(client.getWithHeadersCalls[0]!.options?.signal).toBe(controller.signal);
+  });
+
+  it('getClusters forwards the signal to get', async () => {
+    const client = new SpyApiClient();
+    const controller = new AbortController();
+
+    await applicationsApi(client).getClusters('z1', {
+      bbox: '0,0,1,1',
+      zoom: 10,
+      signal: controller.signal,
+    });
+
+    expect(client.getCalls[0]!.options?.signal).toBe(controller.signal);
   });
 });

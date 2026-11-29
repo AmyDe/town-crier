@@ -16,6 +16,7 @@ export class SpyApplicationsBrowsePort implements ApplicationsBrowsePort {
 
   holdFetches = false;
   private heldFetches: ((result: ApplicationsPageResult) => void)[] = [];
+  /** Held fetches whose signal aborts reject with an AbortError, as `fetch` does. */
 
   get heldFetchCount(): number {
     return this.heldFetches.length;
@@ -34,8 +35,11 @@ export class SpyApplicationsBrowsePort implements ApplicationsBrowsePort {
   async fetchByZone(query: ApplicationsBrowseQuery): Promise<ApplicationsPageResult> {
     this.fetchByZoneCalls.push(query);
     if (this.holdFetches) {
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
         this.heldFetches.push(resolve);
+        query.signal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        });
       });
     }
     if (this.fetchByZoneResponder) {
