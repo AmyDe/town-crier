@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/AmyDe/town-crier/api-go/internal/acsemail"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
@@ -201,8 +200,8 @@ func (h *Handler) RunWeekly(ctx context.Context) error {
 			lastEmailStart = h.clock()
 			emailsAttempted++
 			err := h.sendDigestEmail(ctx, emailKindWeekly, weeklyCycleKey(now), profile.UserID, *profile.Email, notifs, showFreeTierNotice)
-			if errors.Is(err, acsemail.ErrRateLimited) {
-				h.logger.WarnContext(ctx, "weekly digest: ACS rate limited, stopping run", "user", profile.UserID)
+			if errors.Is(err, email.ErrRateLimited) {
+				h.logger.WarnContext(ctx, "weekly digest: email provider rate limited, stopping run", "user", profile.UserID)
 				break
 			}
 			if err == nil {
@@ -421,7 +420,7 @@ func (h *Handler) sendDigestEmail(ctx context.Context, kind, cycleKey, userID, r
 		RepeatabilityKey: userID + "|" + cycleKey,
 	}
 	if err := h.email.Send(ctx, kind, msg); err != nil {
-		if errors.Is(err, acsemail.ErrAcceptedStatusUnknown) {
+		if errors.Is(err, email.ErrAcceptedStatusUnknown) {
 			h.logger.WarnContext(ctx, "digest email: accepted but status unknown, treating as sent", "user", userID, "error", err)
 			return nil
 		}

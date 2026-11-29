@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AmyDe/town-crier/api-go/internal/acsemail"
 	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -668,7 +667,7 @@ func TestDrain_NoEmailUnlessThisCallDisabled(t *testing.T) {
 
 func TestDrain_EmailFailureDoesNotUndoTheSwitchOff(t *testing.T) {
 	t.Parallel()
-	for _, sendErr := range []error{errors.New("acs rejected"), acsemail.ErrAcceptedStatusUnknown} {
+	for _, sendErr := range []error{errors.New("acs rejected"), email.ErrAcceptedStatusUnknown} {
 		fx := newDrainFixture()
 		fx.email.err = sendErr
 		fx.store.addEndpoint("e1", FormatJSON)

@@ -43,10 +43,6 @@ const (
 // poll budget.
 var ErrSendFailed = errors.New("acsemail: send failed")
 
-// ErrRateLimited reports that ACS rejected the send request with HTTP 429; the
-// email was not accepted. Errors wrapping it also wrap ErrSendFailed.
-var ErrRateLimited = errors.New("acsemail: rate limited")
-
 // throttledError is a 429 on an operation-status poll, carrying how long to
 // wait before polling again.
 type throttledError struct {
@@ -57,12 +53,6 @@ type throttledError struct {
 func (e *throttledError) Error() string {
 	return "acsemail: poll returned status 429: " + e.body
 }
-
-// ErrAcceptedStatusUnknown reports that ACS accepted the send request (or
-// reported the original request still in progress) but the final operation
-// status could not be read. The email is probably delivered, so callers must
-// not resend it.
-var ErrAcceptedStatusUnknown = errors.New("acsemail: accepted, status unknown")
 
 // sendRequest is the ACS Email REST send payload shape.
 type sendRequest struct {
@@ -140,7 +130,8 @@ func newClientWithCreds(creds credentials, httpClient *http.Client, logger *slog
 // returned Operation-Location until the operation reaches a terminal state.
 // A rejected request or a failed terminal state returns an error wrapping
 // ErrSendFailed. When ACS accepted the request but the poll errors or runs out
-// of budget, the error wraps ErrAcceptedStatusUnknown.
+// of budget, the error wraps email.ErrAcceptedStatusUnknown. A 429 on the send
+// wraps both ErrSendFailed and email.ErrRateLimited.
 func (c *Client) Send(ctx context.Context, msg email.Message) error {
 	body, err := json.Marshal(sendRequest{
 		SenderAddress: msg.Sender,
@@ -167,7 +158,7 @@ func (c *Client) Send(ctx context.Context, msg email.Message) error {
 		if errors.Is(err, ErrSendFailed) {
 			return err
 		}
-		return fmt.Errorf("%w: %w", ErrAcceptedStatusUnknown, err)
+		return fmt.Errorf("%w: %w", email.ErrAcceptedStatusUnknown, err)
 	}
 	return nil
 }
@@ -197,10 +188,10 @@ func (c *Client) postSend(ctx context.Context, body []byte, extra http.Header) (
 		return "", fmt.Errorf("acsemail: read send response: %w", err)
 	}
 	if resp.StatusCode == http.StatusConflict {
-		return "", fmt.Errorf("acsemail: %w: send returned status 409: %s", ErrAcceptedStatusUnknown, strings.TrimSpace(string(respBody)))
+		return "", fmt.Errorf("acsemail: %w: send returned status 409: %s", email.ErrAcceptedStatusUnknown, strings.TrimSpace(string(respBody)))
 	}
 	if resp.StatusCode == http.StatusTooManyRequests {
-		return "", fmt.Errorf("acsemail: %w: %w: send returned status 429: %s", ErrSendFailed, ErrRateLimited, strings.TrimSpace(string(respBody)))
+		return "", fmt.Errorf("acsemail: %w: %w: send returned status 429: %s", ErrSendFailed, email.ErrRateLimited, strings.TrimSpace(string(respBody)))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", fmt.Errorf("acsemail: %w: send returned status %d: %s", ErrSendFailed, resp.StatusCode, string(respBody))

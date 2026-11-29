@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AmyDe/town-crier/api-go/internal/acsemail"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
@@ -994,7 +993,7 @@ func TestRunHourly_AcceptedStatusUnknownMarksSent(t *testing.T) {
 	fz := &fakeZones{byUser: map[string][]watchzones.WatchZone{
 		"user-1": {mkZone(t, "zone-1", "Home", true)},
 	}}
-	email := &spyEmail{sendErr: fmt.Errorf("send: %w", acsemail.ErrAcceptedStatusUnknown)}
+	email := &spyEmail{sendErr: fmt.Errorf("send: %w", email.ErrAcceptedStatusUnknown)}
 	h := newHandler(fp, fn, fz, &fakeState{}, &fakeDevices{}, email, &spyPush{})
 
 	if err := h.RunHourly(context.Background()); err != nil {
@@ -1245,7 +1244,7 @@ func TestRunWeekly_StopsOnRateLimited(t *testing.T) {
 	fx := newWeeklyFixture(t, 6, 0, false)
 	email := &funcEmail{fn: func(n int) error {
 		if n == 3 {
-			return fmt.Errorf("send: %w: %w", acsemail.ErrSendFailed, acsemail.ErrRateLimited)
+			return fmt.Errorf("send: %w", email.ErrRateLimited)
 		}
 		return nil
 	}}

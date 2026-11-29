@@ -272,7 +272,7 @@ func TestClient_AcceptedThenPollTimeoutIsStatusUnknown(t *testing.T) {
 	srvURL = srv.URL
 
 	err := newTestClient(t, srv).Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrAcceptedStatusUnknown) {
+	if !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		t.Fatalf("err = %v, want ErrAcceptedStatusUnknown", err)
 	}
 	if errors.Is(err, ErrSendFailed) {
@@ -298,7 +298,7 @@ func TestClient_AcceptedThenPollErrorIsStatusUnknown(t *testing.T) {
 	srvURL = srv.URL
 
 	err := newTestClient(t, srv).Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrAcceptedStatusUnknown) {
+	if !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		t.Fatalf("err = %v, want ErrAcceptedStatusUnknown", err)
 	}
 }
@@ -313,7 +313,7 @@ func TestClient_ConflictOnSendIsStatusUnknown(t *testing.T) {
 	defer srv.Close()
 
 	err := newTestClient(t, srv).Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrAcceptedStatusUnknown) {
+	if !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		t.Fatalf("err = %v, want ErrAcceptedStatusUnknown", err)
 	}
 }
@@ -386,7 +386,7 @@ func TestSend_PollThrottledUntilBudgetExhausted(t *testing.T) {
 	client := newTestClient(t, srv)
 
 	err := client.Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrAcceptedStatusUnknown) {
+	if !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		t.Fatalf("err = %v, want ErrAcceptedStatusUnknown", err)
 	}
 	if *gets != client.maxPolls {
@@ -401,7 +401,7 @@ func TestSend_PollNon429ErrorStillFailsFast(t *testing.T) {
 	})
 
 	err := newTestClient(t, srv).Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrAcceptedStatusUnknown) {
+	if !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		t.Fatalf("err = %v, want ErrAcceptedStatusUnknown", err)
 	}
 	if *gets != 1 {
@@ -425,7 +425,7 @@ func TestSend_Post429IsRateLimited(t *testing.T) {
 	defer srv.Close()
 
 	err := newTestClient(t, srv).Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrRateLimited) {
+	if !errors.Is(err, email.ErrRateLimited) {
 		t.Errorf("err = %v, want ErrRateLimited", err)
 	}
 	if !errors.Is(err, ErrSendFailed) {

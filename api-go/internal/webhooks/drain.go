@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/AmyDe/town-crier/api-go/internal/acsemail"
 	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 )
@@ -287,7 +286,7 @@ func (d *Drainer) emailOwner(ctx context.Context, e Endpoint, reason DisabledRea
 		return
 	}
 	err = d.email.Send(sendCtx, emailKindDisabled, disabledEmail(*profile.Email, e.ID, reason, at))
-	if err != nil && !errors.Is(err, acsemail.ErrAcceptedStatusUnknown) {
+	if err != nil && !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		d.logError(ctx, "webhook drain: switched-off email failed", e.ID, err)
 	}
 }
