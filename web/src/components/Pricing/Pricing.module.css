@@ -27,7 +27,12 @@
   }
 }
 
+/* Each card spans shared rows (header, one per feature, button) so dividers, feature rows and buttons line up across cards. Pricing.tsx sets --card-rows and --feature-rows from FEATURES.length, because a subgrid has no implicit tracks. */
 .card {
+  display: grid;
+  grid-row: span var(--card-rows);
+  grid-template-rows: subgrid;
+  row-gap: 0;
   background: var(--tc-surface);
   border: 1px solid var(--tc-border);
   border-top: 2px solid var(--tc-text-primary);
@@ -37,39 +42,30 @@
   position: relative;
 }
 
-/* The only filled-amber container is the CTA button; the card keeps surface tokens with a heavier amber border. */
+/* The only filled-amber container is the primary CTA button; the card keeps surface tokens with a heavier amber border. */
 .recommended {
   border: 1.5px solid var(--tc-amber);
 }
 
-.eyebrow {
-  display: block;
+.badge {
+  position: absolute;
+  top: 0;
+  left: var(--tc-space-lg);
+  transform: translateY(-50%);
+  background: var(--tc-surface);
+  border: 1.5px solid var(--tc-amber);
+  border-radius: var(--tc-radius-full);
+  padding: 2px var(--tc-space-sm);
   color: var(--tc-amber);
   text-transform: uppercase;
   letter-spacing: 0.12em;
   font-size: var(--tc-text-caption);
   font-weight: var(--tc-weight-semibold);
-  margin-bottom: var(--tc-space-sm);
+  line-height: 1.4;
 }
 
-.cta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  margin-top: var(--tc-space-md);
-  background: var(--tc-amber);
-  color: var(--tc-text-on-accent);
-  font-weight: var(--tc-weight-semibold);
-  border-radius: var(--tc-radius-md);
-  text-decoration: none;
-  transition: background var(--tc-duration-fast) ease;
-}
-
-.cta:hover {
-  background: var(--tc-amber-hover);
-  color: var(--tc-text-on-accent);
-  text-decoration: none;
+.header {
+  padding-bottom: var(--tc-space-md);
 }
 
 .tierName {
@@ -80,7 +76,7 @@
 }
 
 .price {
-  margin-bottom: var(--tc-space-md);
+  margin: 0;
 }
 
 .priceAmount {
@@ -95,24 +91,16 @@
   color: var(--tc-text-secondary);
 }
 
-.altPrice {
-  margin-bottom: var(--tc-space-xs);
-}
-
-.altPriceAmount {
-  font-size: var(--tc-text-headline);
-  font-weight: var(--tc-weight-semibold);
-  color: var(--tc-text-primary);
-  margin-right: var(--tc-space-xs);
-}
-
-.trialText {
+.tagline {
   font-size: var(--tc-text-caption);
   color: var(--tc-text-secondary);
-  margin-bottom: var(--tc-space-md);
+  margin-top: var(--tc-space-sm);
 }
 
 .featureList {
+  display: grid;
+  grid-row: span var(--feature-rows);
+  grid-template-rows: subgrid;
   list-style: none;
   padding: 0;
   margin: 0;
@@ -124,6 +112,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--tc-space-sm);
   padding: var(--tc-space-xs) 0;
 }
 
@@ -136,4 +125,49 @@
   font-size: var(--tc-text-caption);
   font-weight: var(--tc-weight-medium);
   color: var(--tc-text-primary);
+  text-align: right;
+}
+
+.footer {
+  align-self: end;
+}
+
+.cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: var(--tc-space-md);
+  padding: 0 var(--tc-space-md);
+  font-weight: var(--tc-weight-semibold);
+  border-radius: var(--tc-radius-md);
+  text-decoration: none;
+  transition:
+    background var(--tc-duration-fast) ease,
+    border-color var(--tc-duration-fast) ease;
+}
+
+.cta:hover {
+  text-decoration: none;
+}
+
+.ctaPrimary {
+  background: var(--tc-amber);
+  color: var(--tc-text-on-accent);
+}
+
+.ctaPrimary:hover {
+  background: var(--tc-amber-hover);
+  color: var(--tc-text-on-accent);
+}
+
+.ctaSecondary {
+  background: var(--tc-surface);
+  color: var(--tc-text-primary);
+  border: 1px solid var(--tc-border);
+}
+
+.ctaSecondary:hover {
+  color: var(--tc-text-primary);
+  border-color: var(--tc-text-secondary);
 }

@@ -1,35 +1,34 @@
+import type { CSSProperties } from 'react';
 import { appStoreUrl } from '../../config/links';
 import { FEATURES, TIERS } from './plans';
 import styles from './Pricing.module.css';
+
+const gridRows = {
+  '--feature-rows': FEATURES.length,
+  '--card-rows': FEATURES.length + 2,
+} as CSSProperties;
 
 export function Pricing() {
   return (
     <section id="pricing" className={styles.container}>
       <h2 className={styles.heading}>Pricing</h2>
-      <div className={styles.grid}>
+      <div className={styles.grid} style={gridRows}>
         {TIERS.map((tier) => (
           <article
             key={tier.name}
             className={`${styles.card} ${tier.recommended ? styles.recommended : ''}`}
           >
             {tier.recommended && (
-              <span className={styles.eyebrow}>Recommended</span>
+              <span className={styles.badge}>Recommended</span>
             )}
-            <h3 className={styles.tierName}>{tier.name}</h3>
-            <p className={styles.price}>
-              <span className={styles.priceAmount}>{tier.price}</span>
-              {tier.period && <span className={styles.pricePeriod}>{tier.period}</span>}
-            </p>
-            {tier.trialText && (
-              <p className={styles.trialText}>{tier.trialText}</p>
-            )}
-            {tier.altPrices?.map((alt) => (
-              <p key={alt.amount} className={styles.altPrice}>
-                <span className={styles.altPriceAmount}>{alt.amount}</span>
-                <span className={styles.pricePeriod}>{alt.period}</span>
+            <div className={styles.header}>
+              <h3 className={styles.tierName}>{tier.name}</h3>
+              <p className={styles.price}>
+                <span className={styles.priceAmount}>{tier.price}</span>
+                {tier.period && <span className={styles.pricePeriod}>{tier.period}</span>}
               </p>
-            ))}
-            {tier.note && <p className={styles.trialText}>{tier.note}</p>}
+              <p className={styles.tagline}>{tier.tagline}</p>
+            </div>
             <ul className={styles.featureList}>
               {FEATURES.map((feature) => {
                 const value =
@@ -46,16 +45,18 @@ export function Pricing() {
                 );
               })}
             </ul>
-            {tier.recommended && (
+            <div className={styles.footer}>
               <a
-                className={styles.cta}
+                className={`${styles.cta} ${
+                  tier.cta.variant === 'primary' ? styles.ctaPrimary : styles.ctaSecondary
+                }`}
                 href={appStoreUrl('web-pricing')}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Start your trial
+                {tier.cta.label}
               </a>
-            )}
+            </div>
           </article>
         ))}
       </div>

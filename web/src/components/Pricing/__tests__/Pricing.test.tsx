@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+import { appStoreUrl } from '../../../config/links';
 import { Pricing } from '../Pricing';
+import { FEATURES, TIERS } from '../plans';
 
 describe('Pricing', () => {
   it('renders a section with id="pricing"', () => {
@@ -8,6 +10,14 @@ describe('Pricing', () => {
 
     const section = container.querySelector('section#pricing');
     expect(section).toBeInTheDocument();
+  });
+
+  it('sizes the subgrid rows from the feature list', () => {
+    const { container } = render(<Pricing />);
+
+    const grid = container.querySelector('section#pricing article')?.parentElement;
+    expect(grid?.style.getPropertyValue('--feature-rows')).toBe(String(FEATURES.length));
+    expect(grid?.style.getPropertyValue('--card-rows')).toBe(String(FEATURES.length + 2));
   });
 
   it('renders three pricing cards', () => {
@@ -39,27 +49,39 @@ describe('Pricing', () => {
     expect(screen.queryByText('£5.99')).not.toBeInTheDocument();
   });
 
-  it('shows the yearly and lifetime prices on the Pro card', () => {
+  it('sums up the yearly and lifetime prices in one line on the Pro card', () => {
     render(<Pricing />);
 
     const cards = screen.getAllByRole('article');
     const proCard = cards.find((card) => within(card).queryByText('Pro'));
     expect(proCard).toBeDefined();
 
-    expect(within(proCard!).getByText('£29.99')).toBeInTheDocument();
-    expect(within(proCard!).getByText('/yr')).toBeInTheDocument();
-    expect(within(proCard!).getByText('£69.99')).toBeInTheDocument();
-    expect(within(proCard!).getByText('once, for life')).toBeInTheDocument();
     expect(
-      within(proCard!).getByText('Yearly and lifetime plans are in the iOS app.'),
+      within(proCard!).getByText('Or £29.99 a year, or £69.99 once. Both in the iOS app.'),
     ).toBeInTheDocument();
   });
 
-  it('shows yearly and lifetime prices only on the Pro card', () => {
+  it('keeps the Pro summary line in step with every alternative Pro price', () => {
+    const pro = TIERS.find((tier) => tier.name === 'Pro');
+    expect(pro?.altPrices?.length).toBeGreaterThan(0);
+
+    for (const alt of pro!.altPrices!) {
+      expect(pro!.tagline).toContain(alt.amount);
+    }
+  });
+
+  it('mentions the iOS app only on the Pro card', () => {
     render(<Pricing />);
 
-    expect(screen.getAllByText('/yr')).toHaveLength(1);
     expect(screen.getAllByText(/in the iOS app/i)).toHaveLength(1);
+  });
+
+  it('shows "Free for good." on the Free card', () => {
+    render(<Pricing />);
+
+    const cards = screen.getAllByRole('article');
+    const freeCard = cards.find((card) => within(card).queryByText('Free'));
+    expect(within(freeCard!).getByText('Free for good.')).toBeInTheDocument();
   });
 
   it('shows "per month" text for paid tiers', () => {
@@ -168,29 +190,30 @@ describe('Pricing', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders a filled amber CTA only on the recommended (paid) tier card', () => {
+  it('gives every card exactly one App Store button', () => {
     render(<Pricing />);
 
     const cards = screen.getAllByRole('article');
-    const ctas = screen.getAllByRole('link', { name: /start.*trial/i });
-    expect(ctas).toHaveLength(1);
+    const expected: Record<string, string> = {
+      Free: 'Get the app',
+      Personal: 'Start your trial',
+      Pro: 'Get Pro',
+    };
 
-    const personalCard = cards.find((card) => within(card).queryByText('Personal'));
-    expect(personalCard).toBeDefined();
-    expect(within(personalCard!).getByRole('link', { name: /start.*trial/i })).toBeInTheDocument();
+    for (const [tier, label] of Object.entries(expected)) {
+      const card = cards.find((c) => within(c).queryByText(tier));
+      const links = within(card!).getAllByRole('link');
+      expect(links).toHaveLength(1);
+      expect(links[0]).toHaveAccessibleName(label);
+      expect(links[0]).toHaveAttribute('href', appStoreUrl('web-pricing'));
+    }
   });
 
-  it('does not render a CTA on the Free or Pro tier cards', () => {
+  it('marks only the recommended card button as primary', () => {
     render(<Pricing />);
 
-    const cards = screen.getAllByRole('article');
-    const freeCard = cards.find((card) => within(card).queryByText('Free'));
-    const proCard = cards.find((card) => within(card).queryByText('Pro'));
-    expect(freeCard).toBeDefined();
-    expect(proCard).toBeDefined();
-
-    expect(within(freeCard!).queryByRole('link')).not.toBeInTheDocument();
-    expect(within(proCard!).queryByRole('link')).not.toBeInTheDocument();
+    const primary = TIERS.filter((tier) => tier.cta.variant === 'primary');
+    expect(primary.map((tier) => tier.name)).toEqual(['Personal']);
   });
 
   it('offers webhooks on Pro only', () => {

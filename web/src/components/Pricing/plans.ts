@@ -18,19 +18,36 @@ export interface AltPrice {
   period: string;
 }
 
+export interface TierCta {
+  label: string;
+  variant: 'primary' | 'secondary';
+}
+
 export interface Tier {
   name: string;
   price: string;
   period?: string;
   recommended?: boolean;
-  trialText?: string;
+  tagline: string;
   altPrices?: AltPrice[];
-  note?: string;
+  cta: TierCta;
 }
 
 export const TIERS: Tier[] = [
-  { name: 'Free', price: '£0' },
-  { name: 'Personal', price: '£1.99', period: '/mo', recommended: true, trialText: '7-day free trial' },
+  {
+    name: 'Free',
+    price: '£0',
+    tagline: 'Free for good.',
+    cta: { label: 'Get the app', variant: 'secondary' },
+  },
+  {
+    name: 'Personal',
+    price: '£1.99',
+    period: '/mo',
+    recommended: true,
+    tagline: '7-day free trial',
+    cta: { label: 'Start your trial', variant: 'primary' },
+  },
   {
     name: 'Pro',
     price: '£4.99',
@@ -39,6 +56,7 @@ export const TIERS: Tier[] = [
       { amount: '£29.99', period: '/yr' },
       { amount: '£69.99', period: 'once, for life' },
     ],
-    note: 'Yearly and lifetime plans are in the iOS app.',
+    tagline: 'Or £29.99 a year, or £69.99 once. Both in the iOS app.',
+    cta: { label: 'Get Pro', variant: 'secondary' },
   },
 ];
