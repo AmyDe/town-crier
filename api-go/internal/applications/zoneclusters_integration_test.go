@@ -705,11 +705,13 @@ func seedDeepZoomSpread(t *testing.T, store *PostgresStore, n int) {
 	t.Helper()
 	ctx := context.Background()
 	grid19, _ := GridDegreesForZoom(19)
-	// Start inside a zoom-19 cell, clear of its boundary, so every point shares it.
-	startLng := math.Floor(pgCentreLon/grid19)*grid19 + 1e-5 - pgCentreLon
-	startLat := math.Floor(pgCentreLat/grid19)*grid19 + 1e-5 - pgCentreLat
+	// ST_SnapToGrid rounds to the nearest node, so a cell is centred on a multiple
+	// of the grid size. Centre the diagonal spread on a node to keep it in one cell.
+	const spread = 6e-5
+	startLng := math.Round(pgCentreLon/grid19)*grid19 - spread/2 - pgCentreLon
+	startLat := math.Round(pgCentreLat/grid19)*grid19 - spread/2 - pgCentreLat
 	for i := range n {
-		step := 6e-5 * float64(i) / float64(n-1)
+		step := spread * float64(i) / float64(n-1)
 		a := clusterApp("D"+strconv.Itoa(i), 100, startLng+step, startLat+step)
 		if err := store.Upsert(ctx, a); err != nil {
 			t.Fatalf("Upsert %s: %v", a.Name, err)
