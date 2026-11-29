@@ -35,7 +35,7 @@ Cloudflare trusts its own Origin CA on the origin hop, so the zone stays on **Fu
 
 `infra/environment.go` no longer creates a managed certificate for the API host. It looks the uploaded certificate up by name and binds it. The private key was generated locally, sent to nobody, and is not in this repository. The certificate signing request alone went to Cloudflare.
 
-The `share` hosts keep their Azure managed certificates. They are DNS-only, so renewal works there.
+The `share` hosts keep their Azure managed certificates. They are DNS-only, so renewal works there. (Corrected in the addendum below: this is wrong.)
 
 ## Consequences
 
@@ -45,3 +45,7 @@ The `share` hosts keep their Azure managed certificates. They are DNS-only, so r
 - Pulumi deletes `cert-api-dev` and `cert-api-prod` on the next apply of each stack. They are unbound.
 - Turning the proxy off for these hosts would now break the origin lock and the certificate story at once. Treat the proxy as a fixed part of the design.
 - Expiry is still unmonitored. A certificate-expiry alert is tracked separately, because the failure mode here was silence, not error.
+
+## Addendum (2026-11-29)
+
+The `share` and `share-dev` hosts are proxied by Cloudflare, not DNS-only, so their managed certificates (created 2026-07-01) would have failed to renew around 2027-01-01 exactly as the API ones did. They now bind a second Origin CA certificate, `cert-share-origin-ca`, covering both share hosts, uploaded to the shared environment and looked up by name in `infra/environment.go`. Pulumi deletes `cert-share-dev` and `cert-share-prod` once they are unbound.
