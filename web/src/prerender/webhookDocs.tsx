@@ -5,13 +5,22 @@ import {
   WebhookDocsPage,
 } from '../features/WebhookDocs/WebhookDocsPage';
 
-/** The webhook docs markup and document title, as a signed-out visitor sees it. */
-export function renderWebhookDocs(): { html: string; title: string } {
+const DESCRIPTION =
+  'How Town Crier webhooks send your planning alerts as signed JSON, Slack or Discord messages, with payload, header and signature details.';
+const PAGE_URL = 'https://towncrierapp.uk/developers/webhooks';
+
+/** The webhook docs markup and page metadata, as a signed-out visitor sees it. */
+export function renderWebhookDocs(): {
+  html: string;
+  title: string;
+  description: string;
+  url: string;
+} {
   const html = renderToString(
     <MemoryRouter initialEntries={['/developers/webhooks']}>
       <WebhookDocsPage />
     </MemoryRouter>,
   );
 
-  return { html, title: WEBHOOK_DOCS_TITLE };
+  return { html, title: WEBHOOK_DOCS_TITLE, description: DESCRIPTION, url: PAGE_URL };
 }
