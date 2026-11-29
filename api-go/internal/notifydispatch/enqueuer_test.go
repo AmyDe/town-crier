@@ -239,8 +239,8 @@ func TestEnqueuer_EnqueueForApplication_MatchesCrossBorderNeighbourAuthorityZone
 
 func TestEnqueuer_EnqueueForApplication_NonBorderZoneMatchesUnchanged(t *testing.T) {
 	t.Parallel()
-	// Regression: a zone that does NOT cross a boundary (same authority as the app)
-	// still matches exactly as before the authority prune was removed — one record.
+	// A zone that does NOT cross a boundary (same authority as the app) still
+	// matches — one record.
 	zone := testZoneAt(t, "zone-1", "auth0|alice", time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)) // authority 99
 	zones := &fakeZones{zones: []watchzones.WatchZone{zone}}
 	enq, notifs, _, _ := newEnqueuerHarnessWithZones(t, profiles.TierPro, zones)

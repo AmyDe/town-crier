@@ -64,7 +64,7 @@ func backfillReadAt(t *testing.T, pool *pgxpool.Pool) {
 // value (name + "/FUL", = a.UID) so the two columns never coincide. This mirrors
 // real PlanIt data (name "24/0001", uid "24/0001/FUL") and is load-bearing: it
 // makes mark-read fixtures fail loudly if the mutation ever matches
-// application_uid again instead of application_name (#733).
+// application_uid instead of application_name.
 func seedUnreadNotif(t *testing.T, pool *pgxpool.Pool, id, userID, name string, authorityID int, createdAt time.Time) {
 	t.Helper()
 	nStore := notifications.NewPostgresStore(pool)
@@ -252,13 +252,11 @@ func TestIntegration_NotificationState_MarkAllRead(t *testing.T) {
 	}
 }
 
-// TestIntegration_NotificationState_MarkApplicationsRead_MatchesNameNotUID is the
-// #733 regression guard. The mutation must scope by application_name (= a.Name, the
-// PlanIt case reference every client and the push payload carry), NOT application_uid.
-// The seeded row's name and uid differ ("24-01234" vs "24-01234/FUL"): marking by the
-// uid must clear nothing, marking by the name must clear the row. Under the old
-// application_uid match this was inverted — a silent prod no-op, because the clients
-// never send the uid.
+// TestIntegration_NotificationState_MarkApplicationsRead_MatchesNameNotUID guards that
+// the mutation scopes by application_name (= a.Name, the PlanIt case reference every
+// client and the push payload carry), NOT application_uid. The seeded row's name and
+// uid differ ("24-01234" vs "24-01234/FUL"): marking by the uid must clear nothing,
+// marking by the name must clear the row.
 func TestIntegration_NotificationState_MarkApplicationsRead_MatchesNameNotUID(t *testing.T) {
 	s, pool := newPGStateStore(t)
 	ctx := context.Background()

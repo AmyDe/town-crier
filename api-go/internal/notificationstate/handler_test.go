@@ -129,7 +129,7 @@ func TestHandler_Get_ExistingState(t *testing.T) {
 
 // TestHandler_Get_FirstTouchNoSeed proves GET is side-effect-free for a user
 // with no state row: version 0, lastReadAt computed at now (not persisted), and
-// no write to the store (ADR 0035 removed the first-touch watermark seed).
+// no write to the store.
 func TestHandler_Get_FirstTouchNoSeed(t *testing.T) {
 	t.Parallel()
 

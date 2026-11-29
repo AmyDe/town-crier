@@ -393,7 +393,6 @@ func isTerminalFailure(status string) bool {
 	}
 }
 
-// compile-time assertions that both senders satisfy the consumer contract.
 var (
 	_ EmailSender = (*Client)(nil)
 	_ EmailSender = (*NoOpSender)(nil)
