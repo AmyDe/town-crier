@@ -4,10 +4,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.onboarding.FakeOnboardingRepository
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
+import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
 import uk.towncrierapp.domain.watchzones.aCoordinate
 import uk.towncrierapp.presentation.MainDispatcherExtension
+import uk.towncrierapp.presentation.features.watchzones.WatchZoneShapeEvent
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -51,14 +53,28 @@ class OnboardingViewModelRadiusTest {
     }
 
     @Test
-    fun `updateRadius shows the large radius warning at or above the threshold`() {
+    fun `a circle shows the large zone warning only above a 2 km circle`() {
         val viewModel = aViewModelOnRadiusStep(SubscriptionTier.PRO)
 
-        viewModel.updateRadius(2_100f)
-        assertTrue(viewModel.uiState.value.showsLargeRadiusWarning)
+        viewModel.updateRadius(2_001f)
+        assertTrue(viewModel.uiState.value.showsLargeZoneWarning)
 
-        viewModel.updateRadius(2_099f)
-        assertFalse(viewModel.uiState.value.showsLargeRadiusWarning)
+        viewModel.updateRadius(2_000f)
+        assertFalse(viewModel.uiState.value.showsLargeZoneWarning)
+    }
+
+    @Test
+    fun `a drawn custom shape shows the large zone warning when its area exceeds a 2 km circle`() {
+        val viewModel = aViewModelOnRadiusStep(SubscriptionTier.PRO)
+        viewModel.selectCustomShape()
+        listOf(
+            Coordinate(51.50, -0.20),
+            Coordinate(51.50, -0.13),
+            Coordinate(51.54, -0.13),
+            Coordinate(51.54, -0.20),
+        ).forEach { viewModel.onShapeEvent(WatchZoneShapeEvent.VertexAdded(it)) }
+
+        assertTrue(viewModel.uiState.value.showsLargeZoneWarning)
     }
 
     @Test
