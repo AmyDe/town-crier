@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/acsemail"
+	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 )
 
@@ -41,7 +42,7 @@ type profileReader interface {
 }
 
 type kindEmailSender interface {
-	Send(ctx context.Context, kind string, msg acsemail.Message) error
+	Send(ctx context.Context, kind string, msg email.Message) error
 }
 
 // DrainResult counts one drain run: the endpoints that had pending alerts, the
@@ -65,7 +66,7 @@ type Drainer struct {
 }
 
 // NewDrainer returns a drainer. In production store is a *PostgresStore, sender
-// a *Client and email an *acsemail.InstrumentedSender.
+// a *Client and email an *email.InstrumentedSender.
 func NewDrainer(store drainStore, sender messageSender, profiles profileReader, email kindEmailSender, logger *slog.Logger, now func() time.Time) *Drainer {
 	return &Drainer{store: store, sender: sender, profiles: profiles, email: email, logger: logger, now: now}
 }

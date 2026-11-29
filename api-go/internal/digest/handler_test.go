@@ -14,6 +14,7 @@ import (
 
 	"github.com/AmyDe/town-crier/api-go/internal/acsemail"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
+	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/watchzones"
@@ -124,13 +125,13 @@ func (f *fakeDevices) Delete(_ context.Context, _ string, token string) error {
 }
 
 type spyEmail struct {
-	sent    []acsemail.Message
+	sent    []email.Message
 	kinds   []string // email.kind passed on each Send call, in order
 	sendErr error    // returned (after recording the attempt) when set
 	failFor map[string]error
 }
 
-func (s *spyEmail) Send(_ context.Context, kind string, msg acsemail.Message) error {
+func (s *spyEmail) Send(_ context.Context, kind string, msg email.Message) error {
 	s.sent = append(s.sent, msg)
 	s.kinds = append(s.kinds, kind)
 	if err := s.failFor[msg.Recipient]; err != nil {
@@ -640,7 +641,7 @@ func TestRunHourly_NoOpSenderDropsEmailButStillMarksSent(t *testing.T) {
 	fz := &fakeZones{byUser: map[string][]watchzones.WatchZone{
 		"user-1": {mkZone(t, "zone-1", "Home", true)},
 	}}
-	h := newHandler(fp, fn, fz, &fakeState{}, &fakeDevices{}, acsemail.NewInstrumentedSender(acsemail.NewNoOpSender()), &spyPush{})
+	h := newHandler(fp, fn, fz, &fakeState{}, &fakeDevices{}, email.NewInstrumentedSender(email.NewNoOpSender()), &spyPush{})
 
 	if err := h.RunHourly(context.Background()); err != nil {
 		t.Fatalf("RunHourly: %v", err)
@@ -1132,11 +1133,11 @@ func TestRunWeekly_LedgerFromEarlierCycleDoesNotSkip(t *testing.T) {
 }
 
 type funcEmail struct {
-	sent []acsemail.Message
+	sent []email.Message
 	fn   func(n int) error
 }
 
-func (f *funcEmail) Send(_ context.Context, _ string, msg acsemail.Message) error {
+func (f *funcEmail) Send(_ context.Context, _ string, msg email.Message) error {
 	f.sent = append(f.sent, msg)
 	if f.fn == nil {
 		return nil
@@ -1344,7 +1345,7 @@ func mkUser(t *testing.T, id string, tier profiles.SubscriptionTier, emailOn, pu
 	return p
 }
 
-func recipients(msgs []acsemail.Message) []string {
+func recipients(msgs []email.Message) []string {
 	out := make([]string, 0, len(msgs))
 	for _, m := range msgs {
 		out = append(out, m.Recipient)

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 )
 
@@ -62,23 +63,6 @@ func (e *throttledError) Error() string {
 // status could not be read. The email is probably delivered, so callers must
 // not resend it.
 var ErrAcceptedStatusUnknown = errors.New("acsemail: accepted, status unknown")
-
-// Message is the email a caller asks the client to deliver. The HTML body and
-// subject are pre-built by the caller.
-type Message struct {
-	// Sender is the verified ACS sender address (e.g. hello@towncrierapp.uk).
-	Sender string
-	// Recipient is the single destination address.
-	Recipient string
-	// Subject is the email subject line.
-	Subject string
-	// HTMLBody is the rendered HTML email body.
-	HTMLBody string
-	// RepeatabilityKey identifies the logical send. When set, the client derives
-	// a deterministic Repeatability-Request-Id from it so ACS de-duplicates a
-	// repeat of the same send. Empty disables repeatability headers.
-	RepeatabilityKey string
-}
 
 // sendRequest is the ACS Email REST send payload shape.
 type sendRequest struct {
@@ -157,7 +141,7 @@ func newClientWithCreds(creds credentials, httpClient *http.Client, logger *slog
 // A rejected request or a failed terminal state returns an error wrapping
 // ErrSendFailed. When ACS accepted the request but the poll errors or runs out
 // of budget, the error wraps ErrAcceptedStatusUnknown.
-func (c *Client) Send(ctx context.Context, msg Message) error {
+func (c *Client) Send(ctx context.Context, msg email.Message) error {
 	body, err := json.Marshal(sendRequest{
 		SenderAddress: msg.Sender,
 		Content:       sendContent{Subject: msg.Subject, HTML: msg.HTMLBody},
@@ -393,7 +377,4 @@ func isTerminalFailure(status string) bool {
 	}
 }
 
-var (
-	_ EmailSender = (*Client)(nil)
-	_ EmailSender = (*NoOpSender)(nil)
-)
+var _ email.EmailSender = (*Client)(nil)

@@ -26,6 +26,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/digest"
 	"github.com/AmyDe/town-crier/api-go/internal/dormant"
+	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/erasure"
 	"github.com/AmyDe/town-crier/api-go/internal/fcm"
 	"github.com/AmyDe/town-crier/api-go/internal/metrics"
@@ -379,20 +380,20 @@ func buildAppStoreReconcile(cfg platform.Config, st *stores, logger *slog.Logger
 
 // buildInstrumentedEmailSender gives each email one "Email send" span, distinct
 // from the underlying "ACS email send" HTTP client spans.
-func buildInstrumentedEmailSender(cfg platform.Config, logger *slog.Logger) *acsemail.InstrumentedSender {
-	return acsemail.NewInstrumentedSender(buildEmailSender(cfg, logger))
+func buildInstrumentedEmailSender(cfg platform.Config, logger *slog.Logger) *email.InstrumentedSender {
+	return email.NewInstrumentedSender(buildEmailSender(cfg, logger))
 }
 
-func buildEmailSender(cfg platform.Config, logger *slog.Logger) acsemail.EmailSender {
+func buildEmailSender(cfg platform.Config, logger *slog.Logger) email.EmailSender {
 	conn := cfg.ACSConnectionString.Expose()
 	if conn == "" {
 		logger.Info("acs connection string unset; emails disabled (NoOp sender)")
-		return acsemail.NewNoOpSender()
+		return email.NewNoOpSender()
 	}
 	client, err := acsemail.NewClient(conn, logger, time.Now)
 	if err != nil {
 		logger.Error("build acs email client; falling back to NoOp sender", "error", err)
-		return acsemail.NewNoOpSender()
+		return email.NewNoOpSender()
 	}
 	return client
 }
