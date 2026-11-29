@@ -12,18 +12,14 @@ import (
 const tracerName = "github.com/AmyDe/town-crier/api-go/internal/acsemail"
 
 // InstrumentedSender wraps an EmailSender in exactly one "Email send" span per
-// call, tagged email.kind, so a per-email dependency is visible in App
-// Insights distinct from the transport-level "ACS email send" HTTP client
-// spans a single logical send can emit (one POST plus, when the operation
-// doesn't complete synchronously, one or more status polls — inflating the
-// raw per-email span count). It never renames or alters those wrapped spans;
-// it only adds a span around the call.
+// call, tagged email.kind, so each email is one dependency however many
+// transport-level "ACS email send" spans (a POST plus status polls) it emits.
+// It never alters the wrapped spans.
 type InstrumentedSender struct {
 	next EmailSender
 }
 
-// NewInstrumentedSender wraps next. *Client and NoOpSender both satisfy
-// EmailSender.
+// NewInstrumentedSender wraps next.
 func NewInstrumentedSender(next EmailSender) *InstrumentedSender {
 	return &InstrumentedSender{next: next}
 }

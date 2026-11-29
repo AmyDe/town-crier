@@ -139,9 +139,7 @@ func TestIntegration_Notifications_GetLatestUnreadByApplications(t *testing.T) {
 }
 
 // TestIntegration_Notifications_GetLatestUnreadByApplications_ExcludesRead proves a
-// notification with read_at set (read) is excluded — the read_at IS NULL predicate
-// (ADR 0035). This matches what an equivalent watermark past the notification's
-// created_at would have excluded.
+// notification with read_at set (read) is excluded — the read_at IS NULL predicate.
 func TestIntegration_Notifications_GetLatestUnreadByApplications_ExcludesRead(t *testing.T) {
 	pool := pgtest.New(t)
 	pgtest.Truncate(t, pool, "notifications", "notification_state")

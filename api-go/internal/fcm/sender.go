@@ -7,9 +7,7 @@ import (
 
 // PushSender is the contract the platform-aware dispatcher consumes to deliver a
 // pre-built FCM message body to a set of Android device tokens, learning which
-// tokens FCM has permanently rejected so they can be pruned. It mirrors
-// apns.PushSender exactly (same signature) so the dispatcher can treat both
-// platforms uniformly.
+// tokens FCM has permanently rejected so they can be pruned.
 //
 // The payload is the FCM v1 "message" object WITHOUT the per-recipient token —
 // the Client injects each token itself, since v1 has no multicast and posts one

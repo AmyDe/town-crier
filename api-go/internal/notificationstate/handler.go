@@ -13,9 +13,7 @@ import (
 )
 
 // maxMarkReadApplications caps the number of applications a single mark-read
-// request may clear, bounding the UPDATE. Clients send exactly one today; the
-// array is forward-compat for a future "mark several read" without a contract
-// change. Over the cap is a 400.
+// request may clear, bounding the UPDATE. Over the cap is a 400.
 const maxMarkReadApplications = 500
 
 // stateStore is the consumer-side slice of the store the handlers use.

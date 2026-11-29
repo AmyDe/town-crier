@@ -61,8 +61,7 @@ const pageTemplate = `<!DOCTYPE html>
 const freeTierNoticeText = "You're on the free weekly digest."
 
 // freeTierNoticeTemplate renders the free-tier notice as its own row directly
-// above the CTA button, inside the same centered table: small, muted,
-// secondary-coloured text, centre-aligned like the button below it.
+// above the CTA button.
 const freeTierNoticeTemplate = `<tr><td align="center" data-testid="digest-free-tier-notice" style="padding-bottom:12px;font-size:12px;color:%s;">%s</td></tr>`
 
 // sectionHeaderTemplate renders a zone or "Saved Applications" section label.
@@ -71,10 +70,8 @@ const sectionHeaderTemplate = `<tr><td style="padding:16px 0 8px 0;font-size:14p
 </td></tr>
 `
 
-// cardTemplate is one "filed notice" card: a mono doc-header strip, then the
-// headline/type/description lines, each still wrapped in the detail-page
-// link. The per-card background sits one shade deeper than the outer card
-// (paper, not surface), giving each entry definition against the card body.
+// cardTemplate is one notification card: a doc-header strip, then the
+// headline/type/description lines, each wrapped in the detail-page link.
 const cardTemplate = `<tr><td style="padding:0 0 8px 0;">
   <table width="100%%" cellpadding="0" cellspacing="0" role="presentation" style="background:%s;border-radius:6px;">
     %s
@@ -86,9 +83,7 @@ const cardTemplate = `<tr><td style="padding:0 0 8px 0;">
   </table>
 </td></tr>`
 
-// docHeaderTemplate is the mono reference/date strip above each card's
-// headline, mirroring the docHeader row on ApplicationCard.tsx (reference
-// left, date right, both mono, a hairline rule beneath).
+// docHeaderTemplate is the mono reference/date strip above each card's headline.
 const docHeaderTemplate = `<tr><td style="padding:0 0 6px 0;border-bottom:1px solid %s;">
   <table width="100%%" cellpadding="0" cellspacing="0" role="presentation"><tr>
     <td align="left" data-testid="digest-notification-reference" style="font-family:%s;font-size:11px;color:%s;">%s</td>

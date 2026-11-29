@@ -8,8 +8,7 @@ import "time"
 // State is one user's notification read-state row. Version is the opaque change
 // token that increments on every read-state mutation (mark-read that cleared at
 // least one row, and mark-all-read). LastReadAt is retained for GET DTO shape
-// stability only; it no longer drives the unread computation (that is
-// read_at IS NULL on the notifications table — ADR 0035).
+// stability only; unread is read_at IS NULL on the notifications table.
 type State struct {
 	UserID     string
 	LastReadAt time.Time

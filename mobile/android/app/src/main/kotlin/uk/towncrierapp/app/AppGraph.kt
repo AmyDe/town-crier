@@ -229,9 +229,8 @@ public class AppGraph(
             clock = options.clock,
         )
 
-    // #777 hasn't landed a real device-token registration yet — `null` here
-    // means Settings' sign-out/deletion device-token removal is a true no-op
-    // in production today; wiring a real implementation needs no other change.
+    // No real device-token registration exists yet, so `null` makes sign-out and
+    // deletion token removal a no-op.
     public val deviceTokenRepository: DeviceTokenRepository? = null
 
     // Cold-start / running-instance App Link holder (GH#782): MainActivity

@@ -19,41 +19,36 @@ import (
 )
 
 // deviceReader lists a user's device tokens for a push and prunes the ones a
-// platform sender reports permanently invalid. *devicetokens.PostgresStore
-// satisfies it.
+// platform sender reports permanently invalid.
 type deviceReader interface {
 	ListByUser(ctx context.Context, userID string) ([]devicetokens.DeviceRegistration, error)
 	Delete(ctx context.Context, userID, token string) error
 }
 
 // collapsingSender is the APNs-side contract: pushSender plus a collapse ID.
-// apns.PushSender satisfies it.
 type collapsingSender interface {
 	pushSender
 	SendCollapsed(ctx context.Context, tokens []string, payload json.RawMessage, collapseID string) ([]string, error)
 }
 
 // stateReader supplies the unread-badge input: the total unread tally
-// (read_at IS NULL, ADR 0035). *notificationstate.PostgresStore satisfies it.
+// (read_at IS NULL, ADR 0035).
 type stateReader interface {
 	UnreadCount(ctx context.Context, userID string) (int, error)
 }
 
-// pushSender is the consumer-side push contract; apns.PushSender (the real
-// Client or the NoOpSender) satisfies it structurally.
+// pushSender is the consumer-side push contract.
 type pushSender interface {
 	Send(ctx context.Context, tokens []string, payload json.RawMessage) ([]string, error)
 }
 
 // pushMarker records a bucket's push lifecycle on the notification rows.
-// *notifications.PostgresStore satisfies it.
 type pushMarker interface {
 	MarkPushAttempted(ctx context.Context, ids []string, at time.Time) error
 	MarkPushStatus(ctx context.Context, ids []string, status notifications.PushStatus) error
 }
 
-// pendingPushStore serves the recovery queries. *notifications.PostgresStore
-// satisfies it.
+// pendingPushStore serves the recovery queries.
 type pendingPushStore interface {
 	ExpirePendingPushes(ctx context.Context, cutoff time.Time) (int, error)
 	PendingPushes(ctx context.Context, cutoff time.Time, limit int) ([]notifications.PendingPush, error)
@@ -67,8 +62,7 @@ const (
 )
 
 // zoneNameReader resolves a user's watch zones so the coalescer can name a
-// zone's summary push at flush time. watchzones.Store satisfies it — the same
-// GetByUserID pattern the digest handler already uses.
+// zone's summary push at flush time.
 type zoneNameReader interface {
 	GetByUserID(ctx context.Context, userID string) ([]watchzones.WatchZone, error)
 }

@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierData
 
-/// Per-zone notification flag wire-format tests for `APIWatchZoneRepository` (tc-kh1s).
+/// Per-zone notification flag wire-format tests for `APIWatchZoneRepository`.
 @Suite("APIWatchZoneRepository — notification flags")
 struct APIWatchZoneRepositoryNotificationFlagsTests {
 
