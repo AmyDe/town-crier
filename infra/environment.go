@@ -747,6 +747,7 @@ func pollSettings(env string) map[string]string {
 	if env == "dev" {
 		vars["POLLING_AREA_ID"] = devPollingAreaID
 		vars["POLLING_ORACLE_ENABLED"] = "true"
+		vars["NOTIFY_PUSH_RECOVERY_ENABLED"] = "true"
 	}
 	return vars
 }
