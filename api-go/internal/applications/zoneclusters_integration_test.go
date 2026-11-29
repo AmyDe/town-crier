@@ -700,3 +700,91 @@ func TestPostgresStore_FindClustersInZone_MatchesLegacyQuery(t *testing.T) {
 		})
 	}
 }
+
+func seedDeepZoomSpread(t *testing.T, store *PostgresStore, n int) {
+	t.Helper()
+	ctx := context.Background()
+	grid19, _ := GridDegreesForZoom(19)
+	// Start inside a zoom-19 cell, clear of its boundary, so every point shares it.
+	startLng := math.Floor(pgCentreLon/grid19)*grid19 + 1e-5 - pgCentreLon
+	startLat := math.Floor(pgCentreLat/grid19)*grid19 + 1e-5 - pgCentreLat
+	for i := range n {
+		step := 6e-5 * float64(i) / float64(n-1)
+		a := clusterApp("D"+strconv.Itoa(i), 100, startLng+step, startLat+step)
+		if err := store.Upsert(ctx, a); err != nil {
+			t.Fatalf("Upsert %s: %v", a.Name, err)
+		}
+	}
+}
+
+func TestFindClustersInZone_DeepZoomListsMembers(t *testing.T) {
+	ctx := context.Background()
+	grid19, _ := GridDegreesForZoom(19)
+	grid15, _ := GridDegreesForZoom(15)
+
+	t.Run("zoom 19 lists all 17 members", func(t *testing.T) {
+		store := newAppPGStore(t)
+		seedDeepZoomSpread(t, store, 17)
+		q := clusterQuery(grid19, "")
+		q.CoalesceThresholdDegrees = CoalesceDegreesForZoom(19)
+		clusters, err := store.FindClustersInZone(ctx, q)
+		if err != nil {
+			t.Fatalf("FindClustersInZone: %v", err)
+		}
+		if len(clusters) != 1 || clusters[0].Count != 17 {
+			t.Fatalf("got %+v, want one cluster of 17", clusters)
+		}
+		if got := len(clusters[0].Members); got != 17 {
+			t.Errorf("applicationIds: got %d, want 17", got)
+		}
+	})
+
+	t.Run("zoom 15 lists none", func(t *testing.T) {
+		store := newAppPGStore(t)
+		seedDeepZoomSpread(t, store, 17)
+		q := clusterQuery(grid15, "")
+		q.CoalesceThresholdDegrees = CoalesceDegreesForZoom(15)
+		clusters, err := store.FindClustersInZone(ctx, q)
+		if err != nil {
+			t.Fatalf("FindClustersInZone: %v", err)
+		}
+		for _, c := range clusters {
+			if len(c.Members) != 0 {
+				t.Errorf("zoom 15 cluster carries %d ids, want none", len(c.Members))
+			}
+		}
+	})
+
+	t.Run("zoom 19 caps the list at 50", func(t *testing.T) {
+		store := newAppPGStore(t)
+		seedDeepZoomSpread(t, store, 60)
+		q := clusterQuery(grid19, "")
+		q.CoalesceThresholdDegrees = CoalesceDegreesForZoom(19)
+		clusters, err := store.FindClustersInZone(ctx, q)
+		if err != nil {
+			t.Fatalf("FindClustersInZone: %v", err)
+		}
+		if len(clusters) != 1 || clusters[0].Count != 60 {
+			t.Fatalf("got %+v, want one cluster of 60", clusters)
+		}
+		if got := len(clusters[0].Members); got != 50 {
+			t.Errorf("applicationIds: got %d, want 50", got)
+		}
+	})
+}
+
+func TestFindClustersInBoundary_DeepZoomListsMembers(t *testing.T) {
+	ctx := context.Background()
+	store := newAppPGStore(t)
+	seedDeepZoomSpread(t, store, 17)
+	grid19, _ := GridDegreesForZoom(19)
+	q := boundaryClusterQuery(squareBoundary(0.2), grid19, "")
+	q.CoalesceThresholdDegrees = CoalesceDegreesForZoom(19)
+	clusters, err := store.FindClustersInBoundary(ctx, q)
+	if err != nil {
+		t.Fatalf("FindClustersInBoundary: %v", err)
+	}
+	if len(clusters) != 1 || len(clusters[0].Members) != 17 {
+		t.Fatalf("got %+v, want one cluster with 17 applicationIds", clusters)
+	}
+}
