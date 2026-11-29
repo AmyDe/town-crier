@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build --ssr src/prerender/landing.tsx --outDir dist-ssr && node scripts/prerender-landing.mjs",
+    "build": "tsc -b && vite build && vite build --ssr src/prerender/landing.tsx --outDir dist-ssr && vite build --ssr src/prerender/webhookDocs.tsx --outDir dist-ssr --emptyOutDir false && node scripts/prerender-landing.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },
