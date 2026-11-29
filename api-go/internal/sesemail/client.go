@@ -94,7 +94,8 @@ func newClient(api sesAPI, configSet string) *Client {
 // SES may have accepted the message (a 5xx, an unreadable response, or a timeout
 // or dropped connection after the request was written), the error wraps
 // email.ErrAcceptedStatusUnknown instead and the caller must not resend.
-// msg.RepeatabilityKey is ignored: SES SendEmail has no idempotency token.
+// The error never carries SES error text. msg.RepeatabilityKey is ignored: SES
+// SendEmail has no idempotency token.
 func (c *Client) Send(ctx context.Context, msg email.Message) error {
 	in := &sesv2.SendEmailInput{
 		FromEmailAddress: aws.String(msg.Sender),
@@ -114,13 +115,13 @@ func (c *Client) Send(ctx context.Context, msg email.Message) error {
 	})
 	if err != nil {
 		if tracker.unconfirmed.Load() {
-			return fmt.Errorf("sesemail: %w: %w", email.ErrAcceptedStatusUnknown, err)
+			return fmt.Errorf("sesemail: %w: %w", email.ErrAcceptedStatusUnknown, sanitise(err))
 		}
 		var throttled *types.TooManyRequestsException
 		if errors.As(err, &throttled) {
-			return fmt.Errorf("%w: %w: %w", ErrSendFailed, email.ErrRateLimited, err)
+			return fmt.Errorf("%w: %w: %w", ErrSendFailed, email.ErrRateLimited, sanitise(err))
 		}
-		return fmt.Errorf("%w: %w", ErrSendFailed, err)
+		return fmt.Errorf("%w: %w", ErrSendFailed, sanitise(err))
 	}
 	return nil
 }
