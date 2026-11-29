@@ -41,7 +41,7 @@ tc generate-offer-codes --count <N> --tier <Personal|Pro> --duration-days <D> --
 tc list-offer-codes     [--label <term>]
 tc grant-subscription   --email <email> --tier <Free|Personal|Pro>
 tc list-users           [--search <term>] [--page-size <n>]
-tc delete-user          --email <email> | --user-id <id>
+tc delete-user          --email <email> | --user-id <id> --yes
 tc polling-status
 tc polling-switch       --to <dev|prod|off> [--reason <text>] [--allow-missing true]
 tc read-path-switch     --env <dev|prod> [--thin-sync <on|off>] [--thin-list <on|off>] [--thin-map <on|off>] [--reason <text>]
@@ -57,7 +57,9 @@ from `GET /v1/admin/offer-codes`, optionally filtered by a case-insensitive
 `--label` substring; there is no pagination beyond the API's own limit.
 
 `delete-user` actions a GDPR erasure request for someone who cannot sign in to
-delete their own account. It asks you to type the email again, then calls
+delete their own account. It refuses to run without `--yes`: without it, it
+prints the target host and the user it would erase, sends no request and exits
+1. With `--yes` it asks you to type the email (or user id) again, then calls
 `POST /v1/admin/users/erase`, which runs the same cascade as `DELETE /v1/me`:
 notifications, watch zones, saved applications, devices, notification state,
 offer-code redemptions (anonymised), the profile and, last, the Auth0 user.
@@ -68,6 +70,11 @@ If a step fails, it prints what it erased and the user id that did not finish.
 `tc delete-user --user-id <id>` finishes that one: it runs the cascade even when
 the profile is already gone, so it still removes the Auth0 user. Repeating it is
 safe.
+
+`grant-subscription`, `generate-offer-codes` and `delete-user` print
+`Target: <host>` to stderr before they send a request, so you can see which API
+they will change. The target is the `url` in `~/.config/tc/config.json` unless
+`--url` is passed.
 
 Erasing the account does not cancel an App Store subscription; only the
 subscriber can do that.

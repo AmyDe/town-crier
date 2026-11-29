@@ -22,8 +22,8 @@ var helpAliases = map[string]struct{}{
 //
 // With no arguments, or when the first argument is a help alias, the command is
 // "help". Otherwise the first argument is the command and the remainder are read
-// as --key value pairs from index 1 onwards in steps of two; a trailing flag
-// with no value is ignored.
+// as --key value pairs; a trailing flag with no value is ignored. Boolean flags
+// (--yes) take no value and are recorded as "true".
 func ParseArgs(args []string) *ParsedArgs {
 	if len(args) == 0 {
 		return newParsedArgs("help")
@@ -33,15 +33,23 @@ func ParseArgs(args []string) *ParsedArgs {
 	}
 
 	parsed := newParsedArgs(args[0])
-	for i := 1; i < len(args)-1; i += 2 {
+	for i := 1; i < len(args); {
 		key := args[i]
-		value := args[i+1]
-		if strings.HasPrefix(key, "--") {
-			parsed.options[strings.ToLower(key[2:])] = value
+		name := strings.ToLower(strings.TrimPrefix(key, "--"))
+		if _, ok := boolFlags[name]; ok && strings.HasPrefix(key, "--") {
+			parsed.options[name] = "true"
+			i++
+			continue
 		}
+		if i+1 < len(args) && strings.HasPrefix(key, "--") {
+			parsed.options[name] = args[i+1]
+		}
+		i += 2
 	}
 	return parsed
 }
+
+var boolFlags = map[string]struct{}{"yes": {}}
 
 func newParsedArgs(command string) *ParsedArgs {
 	return &ParsedArgs{Command: command, options: map[string]string{}}
