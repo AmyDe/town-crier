@@ -14,9 +14,8 @@ struct WebhookViewModelSecretVisibilityTests {
     let sut = WebhookViewModel(
       repository: repository,
       clipboard: SpyClipboardWriter(),
-      tier: .pro,
-      onViewPlans: {}
-    )
+      tier: .pro
+    ) {}
     await sut.load()
     return sut
   }
@@ -83,7 +82,8 @@ struct WebhookViewModelSecretVisibilityTests {
     repository.fetchResult = .success(nil)
     repository.saveResult = .success(WebhookSaveResult(webhook: saved, secret: "whsec_new"))
     let sut = WebhookViewModel(
-      repository: repository, clipboard: SpyClipboardWriter(), tier: .pro, onViewPlans: {})
+      repository: repository, clipboard: SpyClipboardWriter(), tier: .pro
+    ) {}
     await sut.load()
     sut.urlText = saved.url
     sut.format = .slack

@@ -19,6 +19,7 @@ public final class WebhookViewModel: ObservableObject, ErrorHandlingViewModel {
   @Published public var format: WebhookFormat? = .json
   // The server returns a secret only once, so it lives here and nowhere else.
   @Published public private(set) var revealedSecret: String?
+  @Published public private(set) var isSecretExpanded = false
   @Published public private(set) var testResult: WebhookTestResult?
   @Published public private(set) var inlineError: String?
   @Published public private(set) var isBusy = false
@@ -78,7 +79,7 @@ public final class WebhookViewModel: ObservableObject, ErrorHandlingViewModel {
     await perform(failureCopy: WebhookCopy.errorSave) {
       let result = try await repository.save(url: trimmedURL, format: format)
       show(result.webhook)
-      revealedSecret = result.secret
+      storeSecret(result.secret)
     }
   }
 
@@ -90,7 +91,7 @@ public final class WebhookViewModel: ObservableObject, ErrorHandlingViewModel {
 
   public func rotateSecret() async {
     await perform(failureCopy: WebhookCopy.errorRotate) {
-      revealedSecret = try await repository.rotateSecret()
+      storeSecret(try await repository.rotateSecret())
     }
   }
 
@@ -111,14 +112,34 @@ public final class WebhookViewModel: ObservableObject, ErrorHandlingViewModel {
     clipboard.copy(revealedSecret)
   }
 
+  /// Slack and Discord never read the signing header, so their secret waits behind a button.
+  public var showsSecret: Bool {
+    guard revealedSecret != nil else { return false }
+    return isSecretExpanded || !hidesSecretByDefault
+  }
+
+  public func revealSecret() {
+    guard revealedSecret != nil else { return }
+    isSecretExpanded = true
+  }
+
   public func viewPlans() {
     onViewPlans()
   }
 
   /// Forgets everything that must not outlive the screen.
   public func reset() {
-    revealedSecret = nil
+    storeSecret(nil)
     testResult = nil
+  }
+
+  private var hidesSecretByDefault: Bool {
+    format == .slack || format == .discord
+  }
+
+  private func storeSecret(_ secret: String?) {
+    isSecretExpanded = false
+    revealedSecret = secret
   }
 
   private func perform(failureCopy: String, _ operation: () async throws -> Void) async {

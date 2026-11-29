@@ -207,19 +207,35 @@ public struct WebhookView: View {
   @ViewBuilder
   private var secretSection: some View {
     if let secret = viewModel.revealedSecret {
-      Section {
-        ExactText(value: secret)
-        textButton(WebhookCopy.copySecret) {
-          viewModel.copySecret()
+      if viewModel.showsSecret {
+        revealedSecretSection(secret)
+      } else {
+        Section {
+          textButton(WebhookCopy.viewSecret) {
+            viewModel.revealSecret()
+          }
+        } footer: {
+          Text(WebhookCopy.secretNote)
+            .font(TCTypography.caption)
+            .foregroundStyle(Color.tcTextSecondary)
         }
-      } header: {
-        Text(WebhookCopy.secretLabel)
-          .font(TCTypography.captionEmphasis)
-      } footer: {
-        Text(WebhookCopy.secretOnce)
-          .font(TCTypography.caption)
-          .foregroundStyle(Color.tcTextSecondary)
       }
+    }
+  }
+
+  private func revealedSecretSection(_ secret: String) -> some View {
+    Section {
+      ExactText(value: secret)
+      textButton(WebhookCopy.copySecret) {
+        viewModel.copySecret()
+      }
+    } header: {
+      Text(WebhookCopy.secretLabel)
+        .font(TCTypography.captionEmphasis)
+    } footer: {
+      Text(WebhookCopy.secretOnce)
+        .font(TCTypography.caption)
+        .foregroundStyle(Color.tcTextSecondary)
     }
   }
 
