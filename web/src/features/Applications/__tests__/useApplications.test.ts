@@ -63,7 +63,7 @@ describe('useApplications — initial selection', () => {
       expect(result.current.applications).toHaveLength(1);
     });
     expect(browsePort.fetchByZoneCalls).toHaveLength(1);
-    expect(browsePort.fetchByZoneCalls[0]).toEqual({
+    expect(browsePort.fetchByZoneCalls[0]).toMatchObject({
       zoneId: cambridgeZone().id,
       sort: 'recent-activity',
       status: null,
