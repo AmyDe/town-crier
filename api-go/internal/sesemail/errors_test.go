@@ -40,7 +40,7 @@ func assertNoText(t *testing.T, err error, banned string) {
 	if strings.Contains(err.Error(), banned) {
 		t.Errorf("%T leaks %q: %v", err, banned, err)
 	}
-	switch wrapped := err.(type) {
+	switch wrapped := err.(type) { //nolint:errorlint // the walk visits every node itself
 	case interface{ Unwrap() error }:
 		assertNoText(t, wrapped.Unwrap(), banned)
 	case interface{ Unwrap() []error }:
