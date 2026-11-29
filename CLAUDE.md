@@ -88,6 +88,15 @@ The **Auto-merge** workflow (`.github/workflows/auto-merge.yml`) is deliberately
   - The client secret expires 2027-01-03. Rotate with `az ad app credential reset --id aacec7b3-8e64-4005-9042-b6233cf984c5`, then delete and re-add both of the environment's API credentials (they cannot be edited).
   - CD can manage only the monitor's two role assignments (conditional RBAC admin on the workspace and the subscription, granted by hand). Any other new role assignment in the shared stack 403s in cd-dev until CI is granted access first.
 
+## Pit of Success
+
+Make the correct path the easy path. A process that relies on someone remembering a step is flaky for humans and AI alike: it holds until the one session that forgets, and that failure is usually silent. Tooling should guide us down the right path, and make the wrong one hard or loud.
+
+- **Prefer enforcement to instructions.** Before you add a "remember to", a manual prefix, a checklist step or a new MUST here or in memory, ask whether a tool can do or check it instead: a hook, a wrapper, a script default, a test, a lint rule, a CI check, or a type that makes the wrong state unrepresentable. Docs and memory are the fallback, not the first choice.
+- **Existing examples:** `require-bead.sh` and `require-worktree.sh` block the wrong path; `scripts/wf/worktree-setup.sh` bundles the bd workarounds; `check-legal-drift.sh` and `infra/workerbudget_test.go` fail CI instead of relying on review; on the dev machine, the `~/.local/bin/gh` wrapper picks the AmyDe account for this repo automatically.
+- **Guards fail loudly and say how to fix it.** A blocked action names the rule and the correct command, so the next step is obvious to whoever hit it.
+- **When you find a remembered rule that bit someone,** fix the tooling in the same change if it is small; otherwise file a bead for the guard. Do not just add another line of instructions.
+
 ## Scope Discipline
 
 - Asked only to plan, scope, or rewrite a prompt/spec? Do NOT implement. Produce it and stop for an explicit go-ahead.
