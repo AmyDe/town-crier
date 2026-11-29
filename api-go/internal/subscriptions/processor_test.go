@@ -640,3 +640,121 @@ func TestNotificationProcessor_Process_FailsWithoutMarkingAfterThreeVersionConfl
 		t.Errorf("marked = %v, want none (Apple must retry)", d.idempotency.marked)
 	}
 }
+
+func renewalStatusJSON(uuid string) string {
+	return `{"notificationType":"DID_CHANGE_RENEWAL_STATUS","subtype":"AUTO_RENEW_DISABLED","notificationUUID":"` + uuid +
+		`","data":{"signedTransactionInfo":"INNER","signedRenewalInfo":"RENEWAL"}}`
+}
+
+func notificationWithRenewalJSON(notifType, uuid string) string {
+	return `{"notificationType":"` + notifType + `","notificationUUID":"` + uuid +
+		`","data":{"signedTransactionInfo":"INNER","signedRenewalInfo":"RENEWAL"}}`
+}
+
+func TestNotificationProcessor_Process_RenewalStatusChangeStoresAutoRenew(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		renewal   string
+		start     *bool
+		want      bool
+		wantSaved bool
+	}{
+		{"disabled", `{"autoRenewStatus":0}`, boolPtr(true), false, true},
+		{"re-enabled", `{"autoRenewStatus":1}`, boolPtr(false), true, true},
+		{"unknown becomes known", `{"autoRenewStatus":0}`, nil, false, true},
+		{"unchanged is not saved", `{"autoRenewStatus":0}`, boolPtr(false), false, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d := newTestProcessor(testAllowedEnvs)
+			d.byTxn.profile = freshProfile(t)
+			d.byTxn.profile.SubscriptionAutoRenew = tc.start
+			d.verifier.results["hdr.OUTER.sig"] = renewalStatusJSON("uuid-rs")
+			d.verifier.results["INNER"] = txnJSON(ProductProAnnual, testBundleID, "orig-1", futureExpiryMs())
+			d.verifier.results["RENEWAL"] = tc.renewal
+
+			wasNew, err := d.processor.Process(context.Background(), "hdr.OUTER.sig")
+
+			if err != nil {
+				t.Fatalf("Process: %v", err)
+			}
+			if wasNew != tc.wantSaved {
+				t.Errorf("wasNew = %v, want %v", wasNew, tc.wantSaved)
+			}
+			got := d.byTxn.profile.SubscriptionAutoRenew
+			if got == nil || *got != tc.want {
+				t.Errorf("SubscriptionAutoRenew = %v, want %v", got, tc.want)
+			}
+			if (d.byTxn.saved != nil) != tc.wantSaved {
+				t.Errorf("saved = %v, want %v", d.byTxn.saved != nil, tc.wantSaved)
+			}
+		})
+	}
+}
+
+func TestNotificationProcessor_Process_ActivatingEventsStoreAutoRenew(t *testing.T) {
+	t.Parallel()
+	for _, notifType := range []string{"SUBSCRIBED", "OFFER_REDEEMED", "DID_RENEW"} {
+		t.Run(notifType, func(t *testing.T) {
+			t.Parallel()
+			d := newTestProcessor(testAllowedEnvs)
+			d.byTxn.profile = freshProfile(t)
+			d.verifier.results["hdr.OUTER.sig"] = notificationWithRenewalJSON(notifType, "uuid-act")
+			d.verifier.results["INNER"] = txnJSON(ProductProAnnual, testBundleID, "orig-1", futureExpiryMs())
+			d.verifier.results["RENEWAL"] = `{"autoRenewStatus":1}`
+
+			if _, err := d.processor.Process(context.Background(), "hdr.OUTER.sig"); err != nil {
+				t.Fatalf("Process: %v", err)
+			}
+
+			got := d.byTxn.profile.SubscriptionAutoRenew
+			if got == nil || !*got {
+				t.Errorf("SubscriptionAutoRenew = %v, want true", got)
+			}
+		})
+	}
+}
+
+func TestNotificationProcessor_Process_BadRenewalInfoLeavesAutoRenewUnchanged(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		results map[string]string
+		errs    map[string]error
+	}{
+		{"unverifiable", nil, map[string]error{"RENEWAL": &JWSVerificationError{Message: "bad signature"}}},
+		{"undecodable", map[string]string{"RENEWAL": `{"autoRenewStatus":9}`}, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d := newTestProcessor(testAllowedEnvs)
+			d.byTxn.profile = freshProfile(t)
+			d.byTxn.profile.SubscriptionAutoRenew = boolPtr(true)
+			d.verifier.results["hdr.OUTER.sig"] = notificationWithRenewalJSON("DID_RENEW", "uuid-bad")
+			d.verifier.results["INNER"] = txnJSON(ProductProAnnual, testBundleID, "orig-1", futureExpiryMs())
+			for k, v := range tc.results {
+				d.verifier.results[k] = v
+			}
+			for k, v := range tc.errs {
+				d.verifier.errs[k] = v
+			}
+
+			wasNew, err := d.processor.Process(context.Background(), "hdr.OUTER.sig")
+
+			if err != nil {
+				t.Fatalf("Process: %v", err)
+			}
+			if !wasNew {
+				t.Error("wasNew = false, want true (renewal still applied)")
+			}
+			if got := d.byTxn.profile.SubscriptionAutoRenew; got == nil || !*got {
+				t.Errorf("SubscriptionAutoRenew = %v, want unchanged true", got)
+			}
+		})
+	}
+}
+
+func boolPtr(b bool) *bool { return &b }
