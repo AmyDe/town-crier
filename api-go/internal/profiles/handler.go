@@ -239,11 +239,11 @@ func (h *handler) tryBackfillAuth0Tier(ctx context.Context, p *UserProfile, jwtT
 	if strings.TrimSpace(jwtTier) == "" {
 		return
 	}
-	cosmosTier := p.Tier.String()
-	if strings.EqualFold(cosmosTier, jwtTier) {
+	storedTier := p.Tier.String()
+	if strings.EqualFold(storedTier, jwtTier) {
 		return
 	}
-	if err := h.auth0.UpdateSubscriptionTier(ctx, p.UserID, cosmosTier); err != nil {
+	if err := h.auth0.UpdateSubscriptionTier(ctx, p.UserID, storedTier); err != nil {
 		h.logger.WarnContext(ctx, "auth0 tier backfill failed; will retry on next POST /v1/me",
 			"userId", p.UserID, "error", err)
 	}
