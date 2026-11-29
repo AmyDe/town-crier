@@ -1,7 +1,7 @@
 # Third-party actions pinned to commit SHA for supply-chain safety
 # (tj-actions CVE-2025-30066 rationale — issue #835 slice 4).
 #
-# Two independent, unrelated jobs sharing one file (issue #835 slice 7):
+# Three independent, unrelated jobs sharing one file (issue #835 slice 7):
 #
 #   drift-check   — daily Pulumi drift detection per stack (shared, dev, prod).
 #                   `pulumi preview --refresh --expect-no-changes` fails loudly
@@ -12,6 +12,9 @@
 #                   ranges still match the snapshot committed in
 #                   infra/environment.go's cloudflareIPv4Ranges var. No Azure/
 #                   Pulumi/secrets involved — a public unauthenticated GET.
+#   cert-expiry-check — weekly check that every certificate on the shared
+#                   Container Apps environment has a known expiry at least 30
+#                   days away. Read-only `az` query over the same OIDC login.
 #
 # Both jobs also run on workflow_dispatch (in addition to their own cron) so
 # either can be exercised manually. github.event.schedule (the exact cron
@@ -23,7 +26,8 @@
 # (dev-container-app-cleanup.yml: 0 3 * * 1 Monday) — chosen for tidiness (repo is public, Actions minutes are free), not
 # because a collision would break anything.
 #
-# Requires secrets (drift-check job only; cf-ip-check needs none):
+# Requires secrets (drift-check and cert-expiry-check jobs; cf-ip-check needs none;
+# cert-expiry-check uses only the three AZURE_* ones):
 #   AZURE_CLIENT_ID              — OIDC federated credential for Azure login
 #   AZURE_TENANT_ID              — Azure AD tenant
 #   AZURE_SUBSCRIPTION_ID        — Azure subscription
@@ -34,7 +38,7 @@
 #   AUTH0_M2M_CLIENT_SECRET      — Auth0 machine-to-machine client secret (dev/prod only)
 #   CLAUDE_ROUTINE_TELEMETRY_TOKEN — Bearer token for the alert-fired routine (shared only)
 #
-# Requires GitHub Environments (drift-check job only):
+# Requires GitHub Environments (drift-check and cert-expiry-check jobs):
 #   development             — with OIDC federated credential (environment:development);
 #                              used for both the shared and dev stacks, matching
 #                              cd-dev.yml's infra-shared/infra-dev jobs.
@@ -53,6 +57,8 @@ on:
     # the Monday both fire) and a different hour from the existing Monday
     # 03:00 UTC container-app cleanup.
     - cron: '30 4 * * 1'
+    # 45 4 * * 1 = 04:45 UTC every Monday, 15 minutes after the Cloudflare check.
+    - cron: '45 4 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -175,3 +181,33 @@ jobs:
           fi
 
           echo "OK: infra/environment.go's cloudflareIPv4Ranges matches Cloudflare's published IPv4 ranges."
+
+  # ── Weekly Container Apps certificate expiry check ───
+  cert-expiry-check:
+    name: "Drift: Container Apps certificate expiry"
+    if: github.event.schedule == '45 4 * * 1' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: development
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/azure-login
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Fail if any certificate expires within 30 days or has no expiry
+        run: |
+          set -euo pipefail
+          az containerapp env certificate list \
+            --resource-group rg-town-crier-shared \
+            --name cae-town-crier-shared \
+            --output json \
+            | .github/scripts/check-cert-expiry.sh 30
