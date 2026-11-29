@@ -37,6 +37,10 @@ enum WebhookCopy {
   static let save = "Save"
 
   static let secretLabel = "Signing secret"
+  static let viewSecret = "View signing secret"
+  static let secretNote =
+    "Some integrations use this to check an alert really came from us. "
+    + "Slack and Discord don't need it."
   static let copySecret = "Copy"
   static let secretOnce =
     "Copy this now. We only show it once. If you lose it, rotate the secret to get a new one."
