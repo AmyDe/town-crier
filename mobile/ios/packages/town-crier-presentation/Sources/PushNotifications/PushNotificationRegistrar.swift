@@ -29,20 +29,22 @@ public actor PushNotificationRegistrar {
   /// otherwise queues it for `flushPendingRegistration()`.
   public func didReceiveDeviceToken(_ tokenData: Data) async {
     let hexToken = tokenData.hexEncodedString()
-    if await authService.currentSession() != nil {
-      await register(hexToken)
+    if await authService.currentSession() != nil, await register(hexToken) {
+      queuedToken = nil
     } else {
       queuedToken = hexToken
     }
   }
 
   /// Flushes a queued device token to the backend, if one was captured before
-  /// the user authenticated. Should be called after a successful login.
+  /// the user authenticated, or whose registration failed. Call after login and
+  /// on foreground. The token stays queued until the backend accepts it.
   public func flushPendingRegistration() async {
     guard let token = queuedToken else { return }
     guard await authService.currentSession() != nil else { return }
-    await register(token)
-    queuedToken = nil
+    if await register(token) {
+      queuedToken = nil
+    }
   }
 
   /// Called by the AppDelegate when APNs registration fails. Logged but not
@@ -53,13 +55,15 @@ public actor PushNotificationRegistrar {
     )
   }
 
-  private func register(_ hexToken: String) async {
+  private func register(_ hexToken: String) async -> Bool {
     do {
       try await notificationService.registerDeviceToken(hexToken)
+      return true
     } catch {
       Self.logger.error(
         "Failed to register APNs device token with backend: \(error.localizedDescription)"
       )
+      return false
     }
   }
 }

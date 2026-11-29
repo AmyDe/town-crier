@@ -126,6 +126,34 @@ struct SubscriptionViewModelTests {
     #expect(sut.error == .purchaseFailed("payment declined"))
   }
 
+  @Test func purchase_pending_setsPendingMessageWithoutErrorOrFailureCallback() async {
+    let (sut, spy, _) = makeSUT()
+    spy.purchaseResult = .failure(DomainError.purchasePending)
+    var failedCount = 0
+    sut.onPurchaseFailed = { failedCount += 1 }
+
+    await sut.purchase(productId: "uk.towncrierapp.personal.monthly")
+
+    #expect(
+      sut.purchasePendingMessage
+        == "Your purchase is waiting for approval. We'll unlock it once it's approved.")
+    #expect(sut.error == nil)
+    #expect(failedCount == 0)
+    #expect(sut.currentEntitlement == nil)
+    #expect(!sut.isPurchasing)
+  }
+
+  @Test func purchase_afterPending_clearsPendingMessageOnNextAttempt() async {
+    let (sut, spy, _) = makeSUT()
+    spy.purchaseResult = .failure(DomainError.purchasePending)
+    await sut.purchase(productId: "uk.towncrierapp.personal.monthly")
+    spy.purchaseResult = .success(.personalActive)
+
+    await sut.purchase(productId: "uk.towncrierapp.personal.monthly")
+
+    #expect(sut.purchasePendingMessage == nil)
+  }
+
   @Test func purchase_setsNilError_onCancellation() async {
     let (sut, spy, _) = makeSUT()
     spy.purchaseResult = .failure(DomainError.purchaseCancelled)

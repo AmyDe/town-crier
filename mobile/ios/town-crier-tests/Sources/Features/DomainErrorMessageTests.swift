@@ -27,6 +27,10 @@ struct DomainErrorMessageTests {
     #expect(error.userMessage == "Unable to sign in. Please try again.")
   }
 
+  @Test func isRetryable_falseForPurchasePending() {
+    #expect(!DomainError.purchasePending.isRetryable)
+  }
+
   @Test func isRetryable_trueForNetwork() {
     #expect(DomainError.networkUnavailable.isRetryable)
   }
