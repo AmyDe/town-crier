@@ -40,6 +40,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/polling"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/savedapplications"
+	"github.com/AmyDe/town-crier/api-go/internal/sesemail"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptions"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionsweep"
@@ -379,12 +380,50 @@ func buildAppStoreReconcile(cfg platform.Config, st *stores, logger *slog.Logger
 }
 
 // buildInstrumentedEmailSender gives each email one "Email send" span, distinct
-// from the underlying "ACS email send" HTTP client spans.
+// from the underlying provider HTTP client spans.
 func buildInstrumentedEmailSender(cfg platform.Config, logger *slog.Logger) *email.InstrumentedSender {
 	return email.NewInstrumentedSender(buildEmailSender(cfg, logger))
 }
 
+type emailBuilders struct {
+	acs func(cfg platform.Config, logger *slog.Logger) email.EmailSender
+	ses func(opts sesemail.Options) (email.EmailSender, error)
+}
+
 func buildEmailSender(cfg platform.Config, logger *slog.Logger) email.EmailSender {
+	return buildEmailSenderWith(cfg, logger, emailBuilders{
+		acs: buildACSSender,
+		ses: func(opts sesemail.Options) (email.EmailSender, error) { return sesemail.NewClient(opts) },
+	})
+}
+
+func buildEmailSenderWith(cfg platform.Config, logger *slog.Logger, b emailBuilders) email.EmailSender {
+	switch cfg.EmailProvider {
+	case "", "acs":
+		return b.acs(cfg, logger)
+	case "ses":
+		if cfg.SESSenderRoleARN == "" {
+			logger.Error("ses selected but SES_SENDER_ROLE_ARN unset; emails disabled (NoOp sender)")
+			return email.NewNoOpSender()
+		}
+		sender, err := b.ses(sesemail.Options{
+			Region:                  cfg.SESRegion,
+			RoleARN:                 cfg.SESSenderRoleARN,
+			ConfigurationSet:        cfg.SESConfigurationSet,
+			ManagedIdentityClientID: cfg.AzureClientID,
+		})
+		if err != nil {
+			logger.Error("build ses email client; falling back to NoOp sender", "error", err)
+			return email.NewNoOpSender()
+		}
+		return sender
+	default:
+		logger.Error("unknown EMAIL_PROVIDER; using acs", "provider", cfg.EmailProvider)
+		return b.acs(cfg, logger)
+	}
+}
+
+func buildACSSender(cfg platform.Config, logger *slog.Logger) email.EmailSender {
 	conn := cfg.ACSConnectionString.Expose()
 	if conn == "" {
 		logger.Info("acs connection string unset; emails disabled (NoOp sender)")
