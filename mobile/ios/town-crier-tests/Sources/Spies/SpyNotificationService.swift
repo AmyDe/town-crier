@@ -13,9 +13,13 @@ final class SpyNotificationService: NotificationService, @unchecked Sendable {
   private(set) var registerDeviceTokenCalls: [String] = []
   var registerDeviceTokenResult: Result<Void, Error> = .success(())
 
+  var whileRegisteringDeviceToken: ((String) async -> Void)?
+
   func registerDeviceToken(_ token: String) async throws {
     registerDeviceTokenCalls.append(token)
-    try registerDeviceTokenResult.get()
+    let result = registerDeviceTokenResult
+    await whileRegisteringDeviceToken?(token)
+    try result.get()
   }
 
   private(set) var removeDeviceTokenCallCount = 0
