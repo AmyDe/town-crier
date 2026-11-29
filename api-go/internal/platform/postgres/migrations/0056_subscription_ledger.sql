@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS subscription_grants (
     last_event_at    timestamptz NOT NULL,
     created_at       timestamptz NOT NULL,
     updated_at       timestamptz NOT NULL,
-    UNIQUE (source, external_id)
+    UNIQUE (source, external_id),
+    CONSTRAINT subscription_grants_recurring_period_end_check
+        CHECK (period_end IS NOT NULL OR billing_interval NOT IN ('month', 'year'))
 );
 
 CREATE INDEX IF NOT EXISTS subscription_grants_user_id_idx

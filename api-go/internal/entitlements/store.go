@@ -68,13 +68,3 @@ type DBTX interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
-
-// Store persists grants and events.
-type Store interface {
-	Upsert(ctx context.Context, db DBTX, g Grant) (Grant, error)
-	ListByUser(ctx context.Context, db DBTX, userID string) ([]Grant, error)
-	FindBySourceExternalID(ctx context.Context, db DBTX, source Source, externalID string) (Grant, error)
-	AppendEvent(ctx context.Context, db DBTX, e Event) error
-	EventExists(ctx context.Context, db DBTX, source EventSource, externalEventID string) (bool, error)
-	StripeDueForReconcile(ctx context.Context, db DBTX, now time.Time, window time.Duration) ([]Grant, error)
-}

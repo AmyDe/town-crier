@@ -9,11 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// PostgresStore is the pgx-backed Store. It holds no connection; every call
-// runs on the DBTX it is given.
+// PostgresStore is the pgx-backed store of grants and events. It holds no
+// connection; every call runs on the DBTX it is given.
 type PostgresStore struct{}
-
-var _ Store = (*PostgresStore)(nil)
 
 // NewPostgresStore returns a PostgresStore.
 func NewPostgresStore() *PostgresStore { return &PostgresStore{} }
@@ -55,14 +53,15 @@ func nullable(s string) *string {
 }
 
 // Upsert inserts the grant or updates the existing row for its (source,
-// external_id), keeping created_at and never clearing had_trial. It returns
-// the stored row.
+// external_id), keeping created_at and never clearing had_trial. It sets
+// created_at on insert and updated_at on every call from the database clock,
+// ignoring g.CreatedAt and g.UpdatedAt, and returns the stored row.
 func (*PostgresStore) Upsert(ctx context.Context, db DBTX, g Grant) (Grant, error) {
 	row := db.QueryRow(ctx, `
 INSERT INTO subscription_grants (user_id, source, external_id, tier, product_id, billing_interval, status,
 	period_end, grace_until, auto_renew, in_trial, had_trial, purchased_at, revoke_reason,
 	last_event_at, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, now(), now())
 ON CONFLICT (source, external_id) DO UPDATE SET
 	user_id = EXCLUDED.user_id,
 	tier = EXCLUDED.tier,
@@ -82,7 +81,7 @@ RETURNING `+grantColumns,
 		g.UserID, string(g.Source), g.ExternalID, string(g.Tier), nullable(g.ProductID),
 		nullable(string(g.BillingInterval)), string(g.Status), g.PeriodEnd, g.GraceUntil,
 		g.AutoRenew, g.InTrial, g.HadTrial, g.PurchasedAt, nullable(string(g.RevokeReason)),
-		g.LastEventAt, g.CreatedAt, g.UpdatedAt)
+		g.LastEventAt)
 	out, err := scanGrant(row)
 	if err != nil {
 		return Grant{}, fmt.Errorf("upsert grant %s/%s: %w", g.Source, g.ExternalID, err)

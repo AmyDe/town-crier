@@ -80,7 +80,8 @@ const (
 const stripeLeeway = 24 * time.Hour
 
 // Grant is one entitlement paid for through one source. (Source, ExternalID)
-// is unique. ID, CreatedAt and UpdatedAt are populated by the store.
+// is unique. ID, CreatedAt and UpdatedAt are set by the store; values passed to
+// it are ignored.
 type Grant struct {
 	ID              int64
 	UserID          string
@@ -105,6 +106,10 @@ type Grant struct {
 // IsLifetime reports whether the grant never expires.
 func (g Grant) IsLifetime() bool { return g.BillingInterval == IntervalLifetime }
 
+func (g Grant) canBeOpenEnded() bool {
+	return g.Source == SourceAdmin || g.Source == SourceOfferCode
+}
+
 func (g Grant) leeway() time.Duration {
 	if g.Source == SourceStripe {
 		return stripeLeeway
@@ -114,8 +119,9 @@ func (g Grant) leeway() time.Duration {
 
 // GivesAccessAt reports whether the grant entitles its user to its tier at
 // now. Only active and grace grants can; lifetime grants always do, others
-// until period_end (plus 24 hours for Stripe) or grace_until. A grant with no
-// period_end and no grace_until has no end.
+// until period_end (plus 24 hours for Stripe) or grace_until. With no
+// period_end and no grace_until, an admin or offer-code grant has no end and
+// any other non-lifetime grant gives no access.
 func (g Grant) GivesAccessAt(now time.Time) bool {
 	if g.Status != StatusActive && g.Status != StatusGrace {
 		return false
@@ -125,12 +131,13 @@ func (g Grant) GivesAccessAt(now time.Time) bool {
 }
 
 // effectiveEnd returns the instant access stops; bounded is false when access
-// never ends.
+// never ends. A payment grant with no recorded end returns the zero time, so a
+// missed cancellation cannot give access for ever.
 func (g Grant) effectiveEnd() (end time.Time, bounded bool) {
 	if g.IsLifetime() {
 		return time.Time{}, false
 	}
-	if g.PeriodEnd == nil && g.GraceUntil == nil {
+	if g.PeriodEnd == nil && g.GraceUntil == nil && g.canBeOpenEnded() {
 		return time.Time{}, false
 	}
 	if g.PeriodEnd != nil {
