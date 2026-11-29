@@ -119,8 +119,9 @@ jobs:
 
       - name: Assert Xcode 27
         run: |
-          xcodebuild -version
-          xcodebuild -version | head -n1 | grep -q '^Xcode 27\.' || { echo "::error::Expected Xcode 27.x"; exit 1; }
+          version=$(xcodebuild -version)
+          echo "$version"
+          [[ "$version" == "Xcode 27."* ]] || { echo "::error::Expected Xcode 27.x"; exit 1; }
 
       - name: Cache SPM build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -171,8 +172,9 @@ jobs:
 
       - name: Assert Xcode 27
         run: |
-          xcodebuild -version
-          xcodebuild -version | head -n1 | grep -q '^Xcode 27\.' || { echo "::error::Expected Xcode 27.x"; exit 1; }
+          version=$(xcodebuild -version)
+          echo "$version"
+          [[ "$version" == "Xcode 27."* ]] || { echo "::error::Expected Xcode 27.x"; exit 1; }
 
       - name: Cache SPM
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

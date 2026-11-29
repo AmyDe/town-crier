@@ -252,7 +252,10 @@ jobs:
           key: ios-${{ runner.os }}-${{ hashFiles('mobile/ios/Package.resolved') }}
           restore-keys: ios-${{ runner.os }}-
       - name: Assert Xcode 27
-        run: xcodebuild -version | head -n1 | grep -q '^Xcode 27\.'
+        run: |
+          version=$(xcodebuild -version)
+          echo "$version"
+          [[ "$version" == "Xcode 27."* ]] || { echo "::error::Expected Xcode 27.x"; exit 1; }
       - run: brew install xcodegen
       - run: xcodegen generate
         working-directory: mobile/ios
