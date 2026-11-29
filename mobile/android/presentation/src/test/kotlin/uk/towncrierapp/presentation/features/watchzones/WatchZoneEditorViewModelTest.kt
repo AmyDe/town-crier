@@ -134,6 +134,16 @@ class WatchZoneEditorViewModelTest {
     }
 
     @Test
+    fun `slider float error above 2 km does not show the large zone warning`() {
+        val viewModel =
+            WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.PRO)
+
+        viewModel.updateRadius(2_000.0001f)
+
+        assertFalse(viewModel.uiState.value.showsLargeZoneWarning)
+    }
+
+    @Test
     fun `a custom shape shows the large zone warning only when its area exceeds a 2 km circle`() {
         val viewModel =
             WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.PRO)
