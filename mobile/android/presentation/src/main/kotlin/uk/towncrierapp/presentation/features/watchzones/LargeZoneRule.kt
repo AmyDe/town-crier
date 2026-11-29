@@ -4,6 +4,7 @@ import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.LargeZone
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundaryResult
+import kotlin.math.roundToInt
 
 /**
  * Whether the zone being edited is large: the radius in circle mode, the
@@ -16,7 +17,8 @@ internal fun isLargeZone(
 ): Boolean =
     when (shapeMode) {
         WatchZoneShapeMode.CIRCLE -> {
-            LargeZone.isLarge(radiusMetres.toDouble())
+            // The slider's pixel round trip can report its 2,000 m step as 2,000.0001.
+            LargeZone.isLarge(radiusMetres.roundToInt().toDouble())
         }
 
         WatchZoneShapeMode.CUSTOM -> {
