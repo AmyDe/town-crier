@@ -1,0 +1,177 @@
+package entitlements
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// PostgresStore is the pgx-backed Store. It holds no connection; every call
+// runs on the DBTX it is given.
+type PostgresStore struct{}
+
+var _ Store = (*PostgresStore)(nil)
+
+// NewPostgresStore returns a PostgresStore.
+func NewPostgresStore() *PostgresStore { return &PostgresStore{} }
+
+const grantColumns = `id, user_id, source, external_id, tier, product_id, billing_interval, status,
+	period_end, grace_until, auto_renew, in_trial, had_trial, purchased_at, revoke_reason,
+	last_event_at, created_at, updated_at`
+
+func scanGrant(row pgx.Row) (Grant, error) {
+	var (
+		g                            Grant
+		source, tier, status         string
+		productID, interval, revoked *string
+	)
+	err := row.Scan(&g.ID, &g.UserID, &source, &g.ExternalID, &tier, &productID, &interval, &status,
+		&g.PeriodEnd, &g.GraceUntil, &g.AutoRenew, &g.InTrial, &g.HadTrial, &g.PurchasedAt, &revoked,
+		&g.LastEventAt, &g.CreatedAt, &g.UpdatedAt)
+	if err != nil {
+		return Grant{}, err
+	}
+	g.Source, g.Tier, g.Status = Source(source), Tier(tier), Status(status)
+	if productID != nil {
+		g.ProductID = *productID
+	}
+	if interval != nil {
+		g.BillingInterval = Interval(*interval)
+	}
+	if revoked != nil {
+		g.RevokeReason = RevokeReason(*revoked)
+	}
+	return g, nil
+}
+
+func nullable(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// Upsert inserts the grant or updates the existing row for its (source,
+// external_id), keeping created_at and never clearing had_trial. It returns
+// the stored row.
+func (*PostgresStore) Upsert(ctx context.Context, db DBTX, g Grant) (Grant, error) {
+	row := db.QueryRow(ctx, `
+INSERT INTO subscription_grants (user_id, source, external_id, tier, product_id, billing_interval, status,
+	period_end, grace_until, auto_renew, in_trial, had_trial, purchased_at, revoke_reason,
+	last_event_at, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+ON CONFLICT (source, external_id) DO UPDATE SET
+	user_id = EXCLUDED.user_id,
+	tier = EXCLUDED.tier,
+	product_id = EXCLUDED.product_id,
+	billing_interval = EXCLUDED.billing_interval,
+	status = EXCLUDED.status,
+	period_end = EXCLUDED.period_end,
+	grace_until = EXCLUDED.grace_until,
+	auto_renew = EXCLUDED.auto_renew,
+	in_trial = EXCLUDED.in_trial,
+	had_trial = subscription_grants.had_trial OR EXCLUDED.had_trial,
+	purchased_at = COALESCE(EXCLUDED.purchased_at, subscription_grants.purchased_at),
+	revoke_reason = EXCLUDED.revoke_reason,
+	last_event_at = EXCLUDED.last_event_at,
+	updated_at = EXCLUDED.updated_at
+RETURNING `+grantColumns,
+		g.UserID, string(g.Source), g.ExternalID, string(g.Tier), nullable(g.ProductID),
+		nullable(string(g.BillingInterval)), string(g.Status), g.PeriodEnd, g.GraceUntil,
+		g.AutoRenew, g.InTrial, g.HadTrial, g.PurchasedAt, nullable(string(g.RevokeReason)),
+		g.LastEventAt, g.CreatedAt, g.UpdatedAt)
+	out, err := scanGrant(row)
+	if err != nil {
+		return Grant{}, fmt.Errorf("upsert grant %s/%s: %w", g.Source, g.ExternalID, err)
+	}
+	return out, nil
+}
+
+// ListByUser returns every grant of the user ordered by id.
+func (*PostgresStore) ListByUser(ctx context.Context, db DBTX, userID string) ([]Grant, error) {
+	rows, err := db.Query(ctx, `SELECT `+grantColumns+` FROM subscription_grants WHERE user_id = $1 ORDER BY id`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list grants: %w", err)
+	}
+	return collectGrants(rows)
+}
+
+// FindBySourceExternalID returns the grant or ErrGrantNotFound.
+func (*PostgresStore) FindBySourceExternalID(ctx context.Context, db DBTX, source Source, externalID string) (Grant, error) {
+	g, err := scanGrant(db.QueryRow(ctx,
+		`SELECT `+grantColumns+` FROM subscription_grants WHERE source = $1 AND external_id = $2`,
+		string(source), externalID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Grant{}, ErrGrantNotFound
+	}
+	if err != nil {
+		return Grant{}, fmt.Errorf("find grant: %w", err)
+	}
+	return g, nil
+}
+
+// AppendEvent records the event, returning ErrDuplicateEvent when its
+// (source, external event id) already exists. A duplicate does not abort an
+// enclosing transaction.
+func (*PostgresStore) AppendEvent(ctx context.Context, db DBTX, e Event) error {
+	var detail any
+	if len(e.Detail) > 0 {
+		detail = e.Detail
+	}
+	tag, err := db.Exec(ctx, `
+INSERT INTO subscription_events (user_id, source, external_event_id, event_type, grant_external_id, outcome, detail, occurred_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (source, external_event_id) WHERE external_event_id IS NOT NULL DO NOTHING`,
+		nullable(e.UserID), string(e.Source), nullable(e.ExternalEventID), e.EventType,
+		nullable(e.GrantExternalID), string(e.Outcome), detail, e.OccurredAt)
+	if err != nil {
+		return fmt.Errorf("append event: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrDuplicateEvent
+	}
+	return nil
+}
+
+// EventExists reports whether an event with the external id was recorded.
+func (*PostgresStore) EventExists(ctx context.Context, db DBTX, source EventSource, externalEventID string) (bool, error) {
+	var exists bool
+	err := db.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM subscription_events WHERE source = $1 AND external_event_id = $2)`,
+		string(source), externalEventID).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("event exists: %w", err)
+	}
+	return exists, nil
+}
+
+// StripeDueForReconcile returns active or grace Stripe grants whose period_end
+// is at or before now+window, including those already past it.
+func (*PostgresStore) StripeDueForReconcile(ctx context.Context, db DBTX, now time.Time, window time.Duration) ([]Grant, error) {
+	rows, err := db.Query(ctx, `SELECT `+grantColumns+` FROM subscription_grants
+WHERE source = 'stripe' AND status IN ('active', 'grace') AND period_end <= $1
+ORDER BY period_end, id`, now.Add(window))
+	if err != nil {
+		return nil, fmt.Errorf("stripe due for reconcile: %w", err)
+	}
+	return collectGrants(rows)
+}
+
+func collectGrants(rows pgx.Rows) ([]Grant, error) {
+	defer rows.Close()
+	var out []Grant
+	for rows.Next() {
+		g, err := scanGrant(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan grant: %w", err)
+		}
+		out = append(out, g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate grants: %w", err)
+	}
+	return out, nil
+}

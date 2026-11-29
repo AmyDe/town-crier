@@ -19,6 +19,8 @@ var Tables = []Table{
 	{Name: "device_registrations", OrderBy: "user_id, token"},
 	{Name: "offer_codes", OrderBy: "code"},
 	{Name: "offer_code_redemptions", OrderBy: "id"},
+	{Name: "subscription_grants", OrderBy: "id"},
+	{Name: "subscription_events", OrderBy: "id"},
 }
 
 // Excluded lists the tables deliberately left out of the backup: public data
