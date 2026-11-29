@@ -12,6 +12,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
+
+	"github.com/AmyDe/town-crier/api-go/internal/email"
 )
 
 func newHTTPTestClient(srv *httptest.Server) *Client {
@@ -64,5 +66,39 @@ func TestClient_SendMapsRejectionToError(t *testing.T) {
 	err := newHTTPTestClient(srv).Send(context.Background(), testMessage())
 	if !errors.Is(err, ErrSendFailed) {
 		t.Fatalf("err = %v, want ErrSendFailed", err)
+	}
+}
+
+func TestClient_SendMapsThrottlingToRateLimited(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Amzn-Errortype", "TooManyRequestsException")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(`{"message":"slow down"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	err := newHTTPTestClient(srv).Send(context.Background(), testMessage())
+	if !errors.Is(err, email.ErrRateLimited) {
+		t.Errorf("err = %v, want email.ErrRateLimited", err)
+	}
+	if !errors.Is(err, ErrSendFailed) {
+		t.Errorf("err = %v, want ErrSendFailed", err)
+	}
+}
+
+func TestClient_SendHonoursCancelledContext(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	err := newHTTPTestClient(srv).Send(ctx, testMessage())
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }
