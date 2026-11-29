@@ -104,17 +104,23 @@ jobs:
     name: iOS unit tests + lint
     needs: guard
     if: needs.guard.outputs.should-release == 'true'
-    runs-on: macos-latest
+    # macos-latest images lack Xcode 27; uploads need the iOS 27 SDK from April 2027
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           persist-credentials: false
 
-      - name: Select Xcode (latest stable — needs Swift 6.1+ for our Package.swift)
+      - name: Select Xcode (latest stable)
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
           xcode-version: latest-stable
+
+      - name: Assert Xcode 27
+        run: |
+          xcodebuild -version
+          xcodebuild -version | head -n1 | grep -q '^Xcode 27\.' || { echo "::error::Expected Xcode 27.x"; exit 1; }
 
       - name: Cache SPM build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -146,7 +152,8 @@ jobs:
     name: Build & upload to TestFlight
     needs: [guard, test]
     if: needs.guard.outputs.should-release == 'true'
-    runs-on: macos-latest
+    # macos-latest images lack Xcode 27; uploads need the iOS 27 SDK from April 2027
+    runs-on: xcode-27
     timeout-minutes: 60
     environment: production
     steps:
@@ -157,10 +164,15 @@ jobs:
           # subjects/trailers between the previous tag and this one (tc-9sef).
           fetch-depth: 0
 
-      - name: Select Xcode (latest stable — needs Swift 6.1+ for our Package.swift)
+      - name: Select Xcode (latest stable)
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
           xcode-version: latest-stable
+
+      - name: Assert Xcode 27
+        run: |
+          xcodebuild -version
+          xcodebuild -version | head -n1 | grep -q '^Xcode 27\.' || { echo "::error::Expected Xcode 27.x"; exit 1; }
 
       - name: Cache SPM
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
