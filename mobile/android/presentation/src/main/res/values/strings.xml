@@ -77,10 +77,11 @@
     <string name="watch_zone_editor_polygon_invalid_shape">This shape isn\'t valid — its edges cross. Adjust it and try again.</string>
     <string name="watch_zone_editor_custom_shape_upsell_body">Personal and Pro can draw a custom shape instead of a circle.</string>
 
-    <!-- Large-zone warning + unlock-larger-zones chip (tc-1zb7 / tc-42gc / tc-z95t) -->
+    <!-- Large-zone warning + unlock-larger-zones chip -->
     <string name="large_zone_warning_title">Large zones can be slower to browse</string>
     <string name="large_zone_warning_speed">Your notifications work as normal, but the map and list can take a few seconds to load, especially in cities.</string>
     <string name="large_zone_warning_advice">Just want to keep an eye on your street? Stick to 100-500 m in built-up areas, and under 2 km everywhere else.</string>
+    <string name="large_zone_loading_message">Loading a large zone. This can take a few seconds.</string>
     <string name="unlock_larger_zones_title">Do more with a plan</string>
     <string name="unlock_larger_zones_body">Bigger watch zones up to 10 km, more than one zone, and instant alerts by push and email. Free gives you a weekly digest.</string>
 

@@ -20,9 +20,13 @@ public data class ApplicationListUiState(
     val nextCursor: String? = null,
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
+    val loadHasBeenSlow: Boolean = false,
     val error: DomainError? = null,
 ) {
     public val hasMore: Boolean get() = nextCursor != null
+
+    public val showsLargeZoneLoadingMessage: Boolean
+        get() = loadHasBeenSlow && zones.any { it.id == selectedZoneId && it.isLarge }
 
     public val unreadCount: Int get() = applications.count { it.latestUnreadEvent != null }
 

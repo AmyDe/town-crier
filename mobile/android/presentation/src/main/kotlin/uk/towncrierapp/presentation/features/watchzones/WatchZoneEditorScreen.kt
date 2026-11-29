@@ -143,13 +143,6 @@ internal fun WatchZoneEditorScreen(
     }
 }
 
-/**
- * The shape-choice half of the editor once a centre coordinate exists: the
- * Circle/Custom toggle (paid tiers only), then either the radius slider +
- * static preview or the polygon-drawing surface, then the custom-shape
- * upsell for a Free-tier user. Split out of [WatchZoneEditorScreen] to keep
- * that composable under detekt's LongMethod budget.
- */
 @Composable
 private fun ShapeSection(
     state: WatchZoneEditorUiState,

@@ -47,6 +47,8 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.ApplicationRow
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
+import uk.towncrierapp.presentation.designsystem.components.LargeZoneAwareSpinner
+import uk.towncrierapp.presentation.designsystem.components.LargeZoneLoadingMessage
 import uk.towncrierapp.presentation.designsystem.components.Masthead
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 
@@ -122,25 +124,48 @@ internal fun ApplicationListScreen(
                     onFilterSelected = onFilterSelected,
                     modifier = Modifier.padding(vertical = TownCrierSpacing.sm),
                 )
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    when {
-                        state.isLoading && state.applications.isEmpty() -> {
-                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                        }
+                ApplicationListBody(
+                    state = state,
+                    onItemVisible = onItemVisible,
+                    onApplicationClick = onApplicationClick,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
 
-                        state.applications.isEmpty() -> {
-                            EmptyApplicationsState(modifier = Modifier.align(Alignment.Center))
-                        }
+@Composable
+private fun ApplicationListBody(
+    state: ApplicationListUiState,
+    onItemVisible: (Int) -> Unit,
+    onApplicationClick: (PlanningApplication) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        if (state.showsLargeZoneLoadingMessage && state.applications.isNotEmpty()) {
+            LargeZoneLoadingMessage(modifier = Modifier.fillMaxWidth().padding(horizontal = TownCrierSpacing.md))
+        }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                state.isLoading && state.applications.isEmpty() -> {
+                    LargeZoneAwareSpinner(
+                        showsLargeZoneMessage = state.showsLargeZoneLoadingMessage,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
 
-                        else -> {
-                            ApplicationsList(
-                                applications = state.applications,
-                                isLoadingMore = state.isLoadingMore,
-                                onItemVisible = onItemVisible,
-                                onApplicationClick = onApplicationClick,
-                            )
-                        }
-                    }
+                state.applications.isEmpty() -> {
+                    EmptyApplicationsState(modifier = Modifier.align(Alignment.Center))
+                }
+
+                else -> {
+                    ApplicationsList(
+                        applications = state.applications,
+                        isLoadingMore = state.isLoadingMore,
+                        onItemVisible = onItemVisible,
+                        onApplicationClick = onApplicationClick,
+                    )
                 }
             }
         }
