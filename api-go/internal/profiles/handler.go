@@ -146,8 +146,8 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 }
 
 // updateRequest is the PATCH /v1/me body. DigestDay accepts either the weekday
-// name ("Wednesday") or its integer index. Omitted fields take their command
-// defaults via toPreferences.
+// name ("Wednesday") or its integer index. Omitted fields leave the stored
+// preference unchanged.
 type updateRequest struct {
 	PushEnabled        *bool           `json:"pushEnabled"`
 	DigestDay          *digestDayValue `json:"digestDay"`
@@ -156,9 +156,8 @@ type updateRequest struct {
 	SavedDecisionEmail *bool           `json:"savedDecisionEmail"`
 }
 
-// patch implements PATCH /v1/me. Unset body fields take their command defaults
-// (pushEnabled true, digestDay Monday, the rest true), then the merged
-// preferences replace the profile's.
+// patch implements PATCH /v1/me. Only the preferences present in the body
+// change; an empty body changes nothing.
 func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 	subject := auth.Subject(r.Context())
 
@@ -175,7 +174,7 @@ func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		p.UpdatePreferences(req.toPreferences())
+		p.UpdatePreferences(req.mergeOnto(p.Preferences))
 		profile = p
 		return h.store.Save(ctx, p)
 	})
@@ -346,11 +345,9 @@ func parseWeekday(name string) (time.Weekday, error) {
 	return time.Sunday, fmt.Errorf("unknown weekday %q", name)
 }
 
-// toPreferences merges the PATCH body onto the command defaults: an absent field
-// takes its default (pushEnabled true, digestDay Monday, email/saved flags true),
-// so a partial body never silently zeroes an unspecified preference.
-func (req updateRequest) toPreferences() NotificationPreferences {
-	prefs := DefaultPreferences()
+// mergeOnto returns current with each field the request sets overwritten.
+func (req updateRequest) mergeOnto(current NotificationPreferences) NotificationPreferences {
+	prefs := current
 	if req.PushEnabled != nil {
 		prefs.PushEnabled = *req.PushEnabled
 	}
