@@ -56,22 +56,24 @@ func TestPostgresStore_ListQueriesRunInExecMode(t *testing.T) {
 		name string
 		call func(context.Context, *PostgresStore) error
 	}
-	calls := []listCall{
-		{"nearby", func(ctx context.Context, s *PostgresStore) error {
-			_, _, err := s.FindNearbyPage(ctx, 51.5, -0.1, 1000, 10, "")
-			return err
-		}},
-		{"boundary", func(ctx context.Context, s *PostgresStore) error {
-			_, _, err := s.FindInBoundaryPage(ctx, 51.5, -0.1, ring, 10, "")
-			return err
-		}},
-	}
+	sorts := []Sort{SortDistance, SortNewest, SortOldest, SortStatus, SortRecentActivity}
 	filters := []struct {
 		name   string
 		status string
 		unread bool
 	}{{name: "unfiltered"}, {name: "status", status: StatusPermitted}, {name: "unread", unread: true}}
-	for _, sort := range []Sort{SortDistance, SortNewest, SortOldest, SortStatus, SortRecentActivity} {
+	calls := make([]listCall, 0, 2+2*len(sorts)*len(filters))
+	calls = append(calls,
+		listCall{"nearby", func(ctx context.Context, s *PostgresStore) error {
+			_, _, err := s.FindNearbyPage(ctx, 51.5, -0.1, 1000, 10, "")
+			return err
+		}},
+		listCall{"boundary", func(ctx context.Context, s *PostgresStore) error {
+			_, _, err := s.FindInBoundaryPage(ctx, 51.5, -0.1, ring, 10, "")
+			return err
+		}},
+	)
+	for _, sort := range sorts {
 		for _, f := range filters {
 			calls = append(calls,
 				listCall{"zone/" + string(sort) + "/" + f.name, func(ctx context.Context, s *PostgresStore) error {
