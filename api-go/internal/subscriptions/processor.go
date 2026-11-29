@@ -96,6 +96,8 @@ func (p *NotificationProcessor) Process(ctx context.Context, signedPayload strin
 		return false, nil
 	}
 
+	notification.AutoRenew = p.resolveAutoRenew(ctx, notification)
+
 	wasNew := false
 	err = profiles.RetryOnConflict(ctx, profiles.DefaultSaveAttempts, func(ctx context.Context) error {
 		var err error
@@ -112,12 +114,37 @@ func (p *NotificationProcessor) Process(ctx context.Context, signedPayload strin
 	return wasNew, nil
 }
 
-func activateSubscription(profile *profiles.UserProfile, txn DecodedTransaction) (bool, error) {
+// resolveAutoRenew verifies and decodes the optional signedRenewalInfo. Any
+// failure yields nil so the stored status is left unchanged: renewal info is
+// auxiliary and must never fail the notification.
+func (p *NotificationProcessor) resolveAutoRenew(ctx context.Context, notification DecodedNotification) *bool {
+	if notification.SignedRenewalInfo == "" {
+		return nil
+	}
+	renewalJSON, err := p.verifier.VerifyAndDecode(notification.SignedRenewalInfo)
+	if err != nil {
+		p.logger.WarnContext(ctx, "renewal info verification failed",
+			"notificationType", notification.NotificationType, "error", err)
+		return nil
+	}
+	renewal, err := DecodeRenewalInfo(renewalJSON)
+	if err != nil {
+		p.logger.WarnContext(ctx, "renewal info decode failed",
+			"notificationType", notification.NotificationType, "error", err)
+		return nil
+	}
+	return &renewal.AutoRenewEnabled
+}
+
+func activateSubscription(profile *profiles.UserProfile, notification DecodedNotification, txn DecodedTransaction) (bool, error) {
 	tier, err := TierForProduct(txn.ProductID)
 	if err != nil {
 		return false, err
 	}
 	profile.ActivateAppStoreSubscription(tier, txn.ExpiresDate, txn.ProductID, txn.IsFreeTrial())
+	if notification.AutoRenew != nil {
+		profile.SetAutoRenew(*notification.AutoRenew)
+	}
 	return true, nil
 }
 
@@ -130,11 +157,17 @@ func applyNotification(profile *profiles.UserProfile, notification DecodedNotifi
 
 	switch notification.NotificationType {
 	case "SUBSCRIBED", "OFFER_REDEEMED", "DID_RENEW":
-		return activateSubscription(profile, txn)
+		return activateSubscription(profile, notification, txn)
+
+	case "DID_CHANGE_RENEWAL_STATUS":
+		if notification.AutoRenew == nil {
+			return false, nil
+		}
+		return profile.SetAutoRenew(*notification.AutoRenew), nil
 
 	case "DID_CHANGE_RENEWAL_PREF":
 		if notification.Subtype == "UPGRADE" {
-			return activateSubscription(profile, txn)
+			return activateSubscription(profile, notification, txn)
 		}
 		// DOWNGRADE: no state change — it takes effect at the next renewal.
 		return false, nil

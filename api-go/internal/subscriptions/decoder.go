@@ -54,6 +54,10 @@ type DecodedNotification struct {
 	NotificationUUID      string
 	SignedTransactionInfo string
 	SignedRenewalInfo     string
+	// AutoRenew is the verified auto-renew status from SignedRenewalInfo. It is
+	// nil when the renewal info is absent or could not be verified or decoded;
+	// DecodeNotification never sets it.
+	AutoRenew *bool
 }
 
 type appleTransactionPayload struct {
