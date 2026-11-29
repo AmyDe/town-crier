@@ -59,7 +59,8 @@ const page = shell
 
 writeFileSync(indexUrl, page);
 
-const webhookDocs = (await import('../dist-ssr/webhookDocs.js')).renderWebhookDocs();
+const { renderWebhookDocs, applyPageMetadata } = await import('../dist-ssr/webhookDocs.js');
+const webhookDocs = renderWebhookDocs();
 if (!webhookDocs.html.includes('Set up a webhook')) {
   fail('the webhook docs render does not contain "Set up a webhook"');
 }
@@ -85,9 +86,8 @@ const docsLinks = docsStylesheets
   .join('');
 
 // Served at /developers/webhooks via the rewrite in staticwebapp.config.json.
-const docsPage = shell
+const docsPage = applyPageMetadata(shell, webhookDocs)
   .replace(MARKER, () => `<div id="root">${webhookDocs.html}</div>`)
-  .replace(/<title>[^<]*<\/title>/, () => `<title>${webhookDocs.title}</title>`)
   .replace('</head>', () => `${docsLinks}</head>`);
 
 mkdirSync(new URL('developers/', dist), { recursive: true });
