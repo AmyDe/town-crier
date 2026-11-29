@@ -116,6 +116,8 @@ func TestScanUserRow_CreatedAt(t *testing.T) {
 		// lifetime_tier, lifetime_original_transaction_id, lifetime_purchased_at, subscription_product_id,
 		// subscription_in_trial,
 		"Free", nil, nil, nil, false,
+		// subscription_auto_renew,
+		nil,
 		// last_active_at, last_active_at_epoch, created_at, watch_zone_count, version
 		lastActive, lastActive.UnixMilli(), created, nil, 0,
 	}}
@@ -142,6 +144,7 @@ func TestScanUserRow_LifetimeColumns(t *testing.T) {
 		"{}",
 		"Pro", nil, nil, nil,
 		"Pro", "life-1", purchased, "uk.towncrierapp.pro.annual", true,
+		false,
 		lastActive, lastActive.UnixMilli(), lastActive, nil, 0,
 	}}
 
@@ -166,6 +169,28 @@ func TestScanUserRow_LifetimeColumns(t *testing.T) {
 	}
 }
 
+func TestScanUserRow_AutoRenew(t *testing.T) {
+	t.Parallel()
+	lastActive := time.Date(2026, 6, 1, 9, 0, 0, 0, time.UTC)
+	row := &fakeScanRow{cols: []any{
+		"auth0|u1", "u@example.com", true, 1,
+		true, true, true,
+		"{}",
+		"Pro", nil, nil, nil,
+		"Free", nil, nil, nil, false,
+		false,
+		lastActive, lastActive.UnixMilli(), lastActive, nil, 0,
+	}}
+
+	p, _, err := scanUserRow(row)
+	if err != nil {
+		t.Fatalf("scanUserRow: %v", err)
+	}
+	if p.SubscriptionAutoRenew == nil || *p.SubscriptionAutoRenew {
+		t.Errorf("SubscriptionAutoRenew = %v, want false", p.SubscriptionAutoRenew)
+	}
+}
+
 func TestScanUserRow_RejectsUnknownLifetimeTier(t *testing.T) {
 	t.Parallel()
 	lastActive := time.Date(2026, 6, 1, 9, 0, 0, 0, time.UTC)
@@ -175,6 +200,7 @@ func TestScanUserRow_RejectsUnknownLifetimeTier(t *testing.T) {
 		"{}",
 		"Free", nil, nil, nil,
 		"Platinum", nil, nil, nil, false,
+		nil,
 		lastActive, lastActive.UnixMilli(), lastActive, nil, 0,
 	}}
 
