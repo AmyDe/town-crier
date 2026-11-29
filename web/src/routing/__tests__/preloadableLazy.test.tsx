@@ -1,14 +1,11 @@
-import { Suspense } from 'react';
+import { Suspense, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { afterEach, describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { preloadableLazy } from '../preloadableLazy';
 
-const containers: HTMLElement[] = [];
-
-function firstPaintOf(Component: React.ComponentType): string {
+function firstPaintOf(Component: ComponentType): string {
   const container = document.createElement('div');
-  containers.push(container);
   const root = createRoot(container);
   flushSync(() => {
     root.render(
@@ -17,7 +14,9 @@ function firstPaintOf(Component: React.ComponentType): string {
       </Suspense>,
     );
   });
-  return container.textContent ?? '';
+  const text = container.textContent ?? '';
+  root.unmount();
+  return text;
 }
 
 function Page() {
@@ -25,10 +24,6 @@ function Page() {
 }
 
 describe('preloadableLazy', () => {
-  afterEach(() => {
-    containers.length = 0;
-  });
-
   it('suspends on first render when it was not preloaded', () => {
     const { Component } = preloadableLazy(async () => ({ default: Page }));
 
