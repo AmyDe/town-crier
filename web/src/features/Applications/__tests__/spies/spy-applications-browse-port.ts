@@ -16,7 +16,6 @@ export class SpyApplicationsBrowsePort implements ApplicationsBrowsePort {
 
   holdFetches = false;
   private heldFetches: ((result: ApplicationsPageResult) => void)[] = [];
-  /** Held fetches whose signal aborts reject with an AbortError, as `fetch` does. */
 
   get heldFetchCount(): number {
     return this.heldFetches.length;
