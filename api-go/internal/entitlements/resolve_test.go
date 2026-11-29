@@ -152,6 +152,21 @@ func TestGrant_GivesAccessAt(t *testing.T) {
 			g.PeriodEnd = &end
 		}), now, true},
 		{"admin without end", grant(SourceAdmin, TierPro, func(g *Grant) { g.PeriodEnd = nil }), now, true},
+		{"offer code without end", grant(SourceOfferCode, TierPro, func(g *Grant) { g.PeriodEnd = nil }), now, true},
+		{"stripe without any end", grant(SourceStripe, TierPro, func(g *Grant) { g.PeriodEnd = nil }), now, false},
+		{"apple without any end", grant(SourceApple, TierPro, func(g *Grant) { g.PeriodEnd = nil }), now, false},
+		{"stripe lifetime source without lifetime interval or end", grant(SourceStripeLifetime, TierPro, func(g *Grant) { g.PeriodEnd = nil }), now, false},
+		{"apple lifetime source without lifetime interval or end", grant(SourceAppleLifetime, TierPro, func(g *Grant) { g.PeriodEnd = nil }), now, false},
+		{"stripe bounded by grace alone", grant(SourceStripe, TierPro, func(g *Grant) {
+			g.Status = StatusGrace
+			g.PeriodEnd = nil
+			g.GraceUntil = ptr(now.Add(time.Hour))
+		}), now, true},
+		{"apple past grace alone", grant(SourceApple, TierPro, func(g *Grant) {
+			g.Status = StatusGrace
+			g.PeriodEnd = nil
+			g.GraceUntil = ptr(now.Add(-time.Second))
+		}), now, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -184,5 +199,21 @@ func TestResolve_GraceWinnerCarriesGraceExpiry(t *testing.T) {
 	})}, now)
 	if got.Tier != TierPro || got.GracePeriodExpiry == nil || !got.GracePeriodExpiry.Equal(graceEnd) {
 		t.Fatalf("Resolve = %+v", got)
+	}
+}
+
+func TestResolve_PaymentGrantWithoutAnyEndGivesNoAccess(t *testing.T) {
+	t.Parallel()
+	for _, source := range []Source{SourceStripe, SourceApple} {
+		t.Run(string(source), func(t *testing.T) {
+			t.Parallel()
+			got := Resolve([]Grant{
+				grant(source, TierPro, func(g *Grant) { g.PeriodEnd = nil }),
+				grant(SourceOfferCode, TierPersonal, nil),
+			}, now)
+			if got.Tier != TierPersonal || got.Source != SourceOfferCode {
+				t.Fatalf("Resolve = %+v", got)
+			}
+		})
 	}
 }

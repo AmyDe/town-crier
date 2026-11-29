@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AmyDe/town-crier/api-go/internal/platform/postgres/pgtest"
@@ -35,8 +36,6 @@ func intGrant(userID string, source Source, externalID string, mutate func(*Gran
 		Status:          StatusActive,
 		PeriodEnd:       ptr(intNow.Add(30 * 24 * time.Hour)),
 		LastEventAt:     intNow,
-		CreatedAt:       intNow,
-		UpdatedAt:       intNow,
 	}
 	if mutate != nil {
 		mutate(&g)
@@ -55,6 +54,9 @@ func TestPostgresStore_UpsertInsertsThenUpdatesBySourceExternalID(t *testing.T) 
 	if first.ID == 0 {
 		t.Fatal("insert returned no ID")
 	}
+	if first.CreatedAt.IsZero() || first.UpdatedAt.IsZero() {
+		t.Fatalf("store did not set timestamps: created %v updated %v", first.CreatedAt, first.UpdatedAt)
+	}
 
 	later := intNow.Add(time.Hour)
 	second, err := store.Upsert(ctx, pool, intGrant("u1", SourceStripe, "sub_1", func(g *Grant) {
@@ -63,8 +65,8 @@ func TestPostgresStore_UpsertInsertsThenUpdatesBySourceExternalID(t *testing.T) 
 		g.HadTrial = false
 		g.AutoRenew = true
 		g.LastEventAt = later
-		g.UpdatedAt = later
 		g.CreatedAt = later
+		g.UpdatedAt = later
 	}))
 	if err != nil {
 		t.Fatalf("update: %v", err)
@@ -78,8 +80,12 @@ func TestPostgresStore_UpsertInsertsThenUpdatesBySourceExternalID(t *testing.T) 
 	if !second.HadTrial {
 		t.Fatal("had_trial must stay true once set")
 	}
-	if !second.CreatedAt.Equal(intNow) || !second.UpdatedAt.Equal(later) || !second.LastEventAt.Equal(later) {
-		t.Fatalf("timestamps = created %v updated %v last %v", second.CreatedAt, second.UpdatedAt, second.LastEventAt)
+	if !second.CreatedAt.Equal(first.CreatedAt) || !second.UpdatedAt.After(first.UpdatedAt) || !second.LastEventAt.Equal(later) {
+		t.Fatalf("timestamps = created %v -> %v, updated %v -> %v, last %v",
+			first.CreatedAt, second.CreatedAt, first.UpdatedAt, second.UpdatedAt, second.LastEventAt)
+	}
+	if second.UpdatedAt.Equal(later) {
+		t.Fatal("store kept the caller's updated_at")
 	}
 
 	var n int
@@ -111,6 +117,27 @@ func TestPostgresStore_UpsertRoundTripsAllFields(t *testing.T) {
 		got.PeriodEnd != nil || got.GraceUntil == nil || got.PurchasedAt == nil ||
 		got.RevokeReason != RevokeRefund {
 		t.Fatalf("round trip = %+v", got)
+	}
+}
+
+func TestMigrations_RecurringGrantRequiresPeriodEnd(t *testing.T) {
+	store, pool := newIntStore(t)
+	ctx := context.Background()
+	for _, interval := range []Interval{IntervalMonth, IntervalYear} {
+		_, err := store.Upsert(ctx, pool, intGrant("u1", SourceStripe, "sub_"+string(interval), func(g *Grant) {
+			g.BillingInterval = interval
+			g.PeriodEnd = nil
+		}))
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.ConstraintName != "subscription_grants_recurring_period_end_check" {
+			t.Fatalf("%s grant with null period_end: err = %v, want check violation", interval, err)
+		}
+	}
+	if _, err := store.Upsert(ctx, pool, intGrant("u1", SourceAdmin, "admin_1", func(g *Grant) {
+		g.BillingInterval = ""
+		g.PeriodEnd = nil
+	})); err != nil {
+		t.Fatalf("open-ended grant without interval rejected: %v", err)
 	}
 }
 
