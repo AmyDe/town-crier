@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	tokenExchangeScope = "api://AzureADTokenExchange/.default"
+	tokenExchangeScope = "api://AzureADTokenExchange/.default" //nolint:gosec // G101: a public OAuth scope, not a credential
 	tokenTimeout       = 30 * time.Second
 )
 
