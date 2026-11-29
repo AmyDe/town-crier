@@ -114,7 +114,7 @@ func TestScanUserRow_CreatedAt(t *testing.T) {
 		// tier, subscription_expiry, original_transaction_id, grace_period_expiry,
 		"Free", nil, nil, nil,
 		// lifetime_tier, lifetime_original_transaction_id, lifetime_purchased_at, subscription_product_id,
-		// subscription_in_trial,
+		// subscription_in_trial, subscription_auto_renew,
 		"Free", nil, nil, nil, false,
 		// subscription_auto_renew,
 		nil,
