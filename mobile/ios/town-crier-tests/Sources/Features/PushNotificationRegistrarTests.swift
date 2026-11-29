@@ -96,6 +96,49 @@ struct PushNotificationRegistrarTests {
     #expect(notificationService.registerDeviceTokenCalls == ["abcd"])
   }
 
+  // MARK: - Failed registration
+
+  private struct BackendDown: Error {}
+
+  @Test("failed registration keeps the token and a later flush sends it")
+  func didReceiveDeviceToken_backendFails_laterFlushSends() async {
+    let (sut, notificationService, _) = makeSUT(session: .valid)
+    notificationService.registerDeviceTokenResult = .failure(BackendDown())
+
+    await sut.didReceiveDeviceToken(Data([0xAB, 0xCD]))
+    notificationService.registerDeviceTokenResult = .success(())
+    await sut.flushPendingRegistration()
+
+    #expect(notificationService.registerDeviceTokenCalls == ["abcd", "abcd"])
+  }
+
+  @Test("failed flush keeps the token queued for the next flush")
+  func flushPendingRegistration_backendFails_keepsToken() async {
+    let (sut, notificationService, authService) = makeSUT(session: nil)
+    await sut.didReceiveDeviceToken(Data([0x0A, 0x0B]))
+    authService.currentSessionResult = .valid
+    notificationService.registerDeviceTokenResult = .failure(BackendDown())
+    await sut.flushPendingRegistration()
+
+    notificationService.registerDeviceTokenResult = .success(())
+    await sut.flushPendingRegistration()
+    await sut.flushPendingRegistration()
+
+    #expect(notificationService.registerDeviceTokenCalls == ["0a0b", "0a0b"])
+  }
+
+  @Test("successful flush clears the token")
+  func flushPendingRegistration_success_clearsToken() async {
+    let (sut, notificationService, authService) = makeSUT(session: nil)
+    await sut.didReceiveDeviceToken(Data([0x01]))
+    authService.currentSessionResult = .valid
+
+    await sut.flushPendingRegistration()
+    await sut.flushPendingRegistration()
+
+    #expect(notificationService.registerDeviceTokenCalls == ["01"])
+  }
+
   // MARK: - Token rotation / re-registration on each launch
 
   @Test("didReceiveDeviceToken while authenticated re-POSTs on every call (token rotation)")
