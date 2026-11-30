@@ -17,6 +17,7 @@
 
 .input {
   flex: 1;
+  min-width: 0;
   height: 44px;
   padding: 0 var(--tc-space-md);
   border: 1px solid var(--tc-border);
@@ -45,6 +46,7 @@
 }
 
 .button {
+  flex-shrink: 0;
   height: 44px;
   padding: 0 var(--tc-space-md);
   border: none;

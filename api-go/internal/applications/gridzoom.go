@@ -49,6 +49,23 @@ func FinestGridDegrees() float64 {
 	return zoomGridDegrees[maxZoom]
 }
 
+// memberListMinZoom is the lowest request zoom at which clients can no longer
+// split a cell by zooming further (the iOS tap-zoom clamp lands on 19).
+const memberListMinZoom = 19
+
+// CoalesceDegreesForZoom returns the coalesce threshold for a request zoom:
+// the finest cell below zoom 19, and the request's own cell size from zoom 19
+// up. A multi-member cell whose member extent is under the threshold carries
+// an applicationIds list; at the deepest zooms clients cannot zoom further, so
+// the list must cover cells wider than the finest one. Out-of-range zooms
+// resolve to the finest cell.
+func CoalesceDegreesForZoom(zoom int) float64 {
+	if zoom < memberListMinZoom || zoom > maxZoom {
+		return FinestGridDegrees()
+	}
+	return zoomGridDegrees[zoom]
+}
+
 // BBox is a parsed ?bbox=west,south,east,north viewport rectangle in WGS84
 // decimal degrees, as produced by ParseBBox.
 type BBox struct {

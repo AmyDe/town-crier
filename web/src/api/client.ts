@@ -10,12 +10,17 @@ export class ApiRequestError extends Error {
   }
 }
 
+export interface RequestOptions {
+  readonly signal?: AbortSignal;
+}
+
 export interface ApiClient {
-  get<T>(path: string, params?: Record<string, string>): Promise<T>;
+  get<T>(path: string, params?: Record<string, string>, options?: RequestOptions): Promise<T>;
   /** Like `get`, but also returns the response headers, e.g. `X-Next-Cursor` for keyset pagination. */
   getWithHeaders<T>(
     path: string,
     params?: Record<string, string>,
+    options?: RequestOptions,
   ): Promise<{ body: T; headers: Headers }>;
   post<T>(path: string, body?: unknown): Promise<T>;
   put<T = void>(path: string, body?: unknown): Promise<T>;
@@ -33,6 +38,7 @@ export function createApiClient(
     path: string,
     body?: unknown,
     params?: Record<string, string>,
+    signal?: AbortSignal,
   ): Promise<{ body: unknown; response: Response }> {
     const token = await getToken();
     let url = `${baseUrl}${path}`;
@@ -52,6 +58,7 @@ export function createApiClient(
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal,
     });
 
     if (!response.ok) {
@@ -78,15 +85,26 @@ export function createApiClient(
     return { body: await response.json(), response };
   }
 
-  async function request<T>(method: string, path: string, body?: unknown, params?: Record<string, string>): Promise<T> {
-    const { body: parsed } = await requestRaw(method, path, body, params);
+  async function request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    params?: Record<string, string>,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const { body: parsed } = await requestRaw(method, path, body, params, signal);
     return parsed as T;
   }
 
   return {
-    get: <T>(path: string, params?: Record<string, string>) => request<T>('GET', path, undefined, params),
-    getWithHeaders: async <T>(path: string, params?: Record<string, string>) => {
-      const { body, response } = await requestRaw('GET', path, undefined, params);
+    get: <T>(path: string, params?: Record<string, string>, options?: RequestOptions) =>
+      request<T>('GET', path, undefined, params, options?.signal),
+    getWithHeaders: async <T>(
+      path: string,
+      params?: Record<string, string>,
+      options?: RequestOptions,
+    ) => {
+      const { body, response } = await requestRaw('GET', path, undefined, params, options?.signal);
       return { body: body as T, headers: response.headers };
     },
     post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),

@@ -10,7 +10,7 @@ import {
 } from './examples';
 import styles from './WebhookDocsPage.module.css';
 
-const PAGE_TITLE = 'Webhooks | Town Crier';
+export const WEBHOOK_DOCS_TITLE = 'Webhooks | Town Crier';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -33,7 +33,7 @@ function CodeBlock({ label, code }: { label: string; code: string }) {
 export function WebhookDocsPage() {
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = PAGE_TITLE;
+    document.title = WEBHOOK_DOCS_TITLE;
     return () => {
       document.title = previousTitle;
     };

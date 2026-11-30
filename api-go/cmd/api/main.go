@@ -196,10 +196,30 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		logger.Error("shutdown", "error", err)
 	}
+	if !waitBounded(shutdownCtx, subscriptionNotifier.Wait) {
+		logger.Warn("shutdown deadline reached with subscription webhook deliveries in flight")
+	}
 	// Stop the counter only after in-flight requests finish, so its final flush holds their visits.
 	stopClicks()
 	<-clicksDone
 	logger.Info("api stopped")
+}
+
+// waitBounded runs wait and reports whether it returned before ctx ended.
+// The wait goroutine is abandoned if ctx wins, which is acceptable only
+// because the process is about to exit.
+func waitBounded(ctx context.Context, wait func()) bool {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		wait()
+	}()
+	select {
+	case <-done:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 // probePostgresManagedIdentity opens the managed-identity Postgres pool, runs a

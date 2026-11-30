@@ -48,7 +48,7 @@ func (h *clustersHandler) clusters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	gridSize, ok := parseClustersZoom(q.Get("zoom"))
+	gridSize, coalesce, ok := parseClustersZoom(q.Get("zoom"))
 	if !ok {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -66,17 +66,16 @@ func (h *clustersHandler) clusters(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	clusters, err := h.store.FindClustersInZone(ctx, ClusterQuery{
-		Latitude:        lat,
-		Longitude:       lng,
-		RadiusMetres:    radius,
-		West:            box.West,
-		South:           box.South,
-		East:            box.East,
-		North:           box.North,
-		GridSizeDegrees: gridSize,
-		Status:          status,
-		// Always the finest grid cell size, independent of the request's zoom.
-		CoalesceThresholdDegrees: FinestGridDegrees(),
+		Latitude:                 lat,
+		Longitude:                lng,
+		RadiusMetres:             radius,
+		West:                     box.West,
+		South:                    box.South,
+		East:                     box.East,
+		North:                    box.North,
+		GridSizeDegrees:          gridSize,
+		Status:                   status,
+		CoalesceThresholdDegrees: coalesce,
 	})
 	if err != nil {
 		serverError(w, r, h.logger, "find clusters near point", err)
@@ -91,12 +90,16 @@ func (h *clustersHandler) clusters(w http.ResponseWriter, r *http.Request) {
 }
 
 // parseClustersZoom rejects rather than clamps: zoom has no sensible default.
-func parseClustersZoom(raw string) (float64, bool) {
+func parseClustersZoom(raw string) (grid, coalesce float64, ok bool) {
 	z, err := strconv.Atoi(raw)
 	if err != nil {
-		return 0, false
+		return 0, 0, false
 	}
-	return GridDegreesForZoom(z)
+	grid, ok = GridDegreesForZoom(z)
+	if !ok {
+		return 0, 0, false
+	}
+	return grid, CoalesceDegreesForZoom(z), true
 }
 
 // parseClustersStatus mirrors watchzones' parseStatus: "All" or absent means

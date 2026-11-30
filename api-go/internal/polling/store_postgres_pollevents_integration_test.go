@@ -250,3 +250,21 @@ func TestPostgresOracleStore_DiffsInsertClassifyAndList(t *testing.T) {
 		t.Fatalf("still pending: %+v", pending)
 	}
 }
+
+func TestPostgresPollEventStore_RecordsPushExpiredWithoutAxis(t *testing.T) {
+	ctx := context.Background()
+	pool := newPollEventPool(t)
+	s := NewPostgresPollEventStore(pool)
+	at := time.Date(2026, 6, 10, 23, 0, 0, 0, time.UTC)
+	mustRecord(t, s, PollEvent{Kind: EventPushExpired, At: at, Detail: 7})
+
+	var detail int
+	var axis *string
+	err := pool.QueryRow(ctx, "SELECT detail, axis FROM poll_event WHERE kind = 'push_expired' AND at = $1", at).Scan(&detail, &axis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail != 7 || axis != nil {
+		t.Errorf("detail=%d axis=%v, want 7 and nil", detail, axis)
+	}
+}

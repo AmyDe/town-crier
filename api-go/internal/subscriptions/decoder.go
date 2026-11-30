@@ -54,6 +54,10 @@ type DecodedNotification struct {
 	NotificationUUID      string
 	SignedTransactionInfo string
 	SignedRenewalInfo     string
+	// AutoRenew is the verified auto-renew status from SignedRenewalInfo. It is
+	// nil when the renewal info is absent or could not be verified or decoded;
+	// DecodeNotification never sets it.
+	AutoRenew *bool
 }
 
 type appleTransactionPayload struct {
@@ -162,4 +166,33 @@ func DecodeNotification(jsonStr string) (DecodedNotification, error) {
 
 func missingField(subject, field string) error {
 	return &PayloadError{Message: fmt.Sprintf("The %s JSON is missing the required '%s' field.", subject, field)}
+}
+
+// DecodedRenewalInfo is the decoded JWSRenewalInfoDecodedPayload (StoreKit 2),
+// reduced to the field the reminder feature needs. AutoRenewEnabled is true
+// when Apple reports autoRenewStatus 1 and false for 0.
+type DecodedRenewalInfo struct {
+	AutoRenewEnabled bool
+}
+
+type appleRenewalPayload struct {
+	AutoRenewStatus *int `json:"autoRenewStatus"`
+}
+
+// DecodeRenewalInfo maps the verified signedRenewalInfo JSON onto a
+// DecodedRenewalInfo. A missing or unrecognised autoRenewStatus is a
+// *PayloadError so callers can leave the stored value unchanged.
+func DecodeRenewalInfo(jsonStr string) (DecodedRenewalInfo, error) {
+	if strings.TrimSpace(jsonStr) == "" {
+		return DecodedRenewalInfo{}, &PayloadError{Message: "The renewal info JSON is empty."}
+	}
+
+	var p appleRenewalPayload
+	if err := json.Unmarshal([]byte(jsonStr), &p); err != nil {
+		return DecodedRenewalInfo{}, &PayloadError{Message: "The renewal info JSON is malformed."}
+	}
+	if p.AutoRenewStatus == nil || (*p.AutoRenewStatus != 0 && *p.AutoRenewStatus != 1) {
+		return DecodedRenewalInfo{}, missingField("renewal info", "autoRenewStatus")
+	}
+	return DecodedRenewalInfo{AutoRenewEnabled: *p.AutoRenewStatus == 1}, nil
 }

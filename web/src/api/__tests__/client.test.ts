@@ -112,3 +112,37 @@ describe('createApiClient — getWithHeaders', () => {
     expect(body).toEqual({ ok: true });
   });
 });
+
+describe('createApiClient — abort signal', () => {
+  it('passes a provided signal to fetch from get', async () => {
+    const spy = new SpyFetch();
+    const controller = new AbortController();
+
+    await clientWith(spy).get('/v1/x', undefined, { signal: controller.signal });
+
+    expect(spy.calls[0]!.init?.signal).toBe(controller.signal);
+  });
+
+  it('passes a provided signal to fetch from getWithHeaders', async () => {
+    const spy = new SpyFetch();
+    spy.response = new Response('[]', { status: 200 });
+    const controller = new AbortController();
+
+    await clientWith(spy).getWithHeaders('/v1/x', undefined, { signal: controller.signal });
+
+    expect(spy.calls[0]!.init?.signal).toBe(controller.signal);
+  });
+
+  it('passes no signal when none is provided', async () => {
+    const spy = new SpyFetch();
+    spy.response = new Response('[]', { status: 200 });
+    const client = clientWith(spy);
+
+    await client.get('/v1/x');
+    spy.response = new Response('[]', { status: 200 });
+    await client.getWithHeaders('/v1/x');
+
+    expect(spy.calls[0]!.init?.signal).toBeUndefined();
+    expect(spy.calls[1]!.init?.signal).toBeUndefined();
+  });
+});

@@ -17,17 +17,13 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 )
 
-// fakeCodeStore is a hand-written codeStore double that mirrors the real
-// Postgres store's two-write redemption model: a child-table row per
-// (code, user) plus the parent code's RedemptionCount. RedeemWithCAS enforces
-// the same invariants the real transaction does — one redemption per user per
-// code, and a hard cap at MaxRedemptions — entirely in memory, guarded by a
-// mutex so the concurrency test below can drive it from multiple goroutines.
+// fakeCodeStore mirrors the Postgres store's invariants (one redemption per
+// user per code, hard cap at MaxRedemptions) in memory, under a mutex so the
+// concurrency test can drive it from multiple goroutines.
 type fakeCodeStore struct {
 	codes       map[string]OfferCode
 	redemptions map[string][]Redemption // canonical code -> its redemptions
 	saved       *OfferCode
-	saveErr     error
 	mu          sync.Mutex
 }
 
@@ -43,15 +39,6 @@ func (f *fakeCodeStore) Get(_ context.Context, canonical string) (OfferCode, err
 		return OfferCode{}, ErrNotFound
 	}
 	return c, nil
-}
-
-func (f *fakeCodeStore) Save(_ context.Context, c OfferCode) error {
-	if f.saveErr != nil {
-		return f.saveErr
-	}
-	cp := c
-	f.saved = &cp
-	return nil
 }
 
 // RedeemWithCAS mirrors PostgresStore.RedeemWithCAS: reject a second
@@ -187,8 +174,6 @@ func seededCode(t *testing.T) *fakeCodeStore {
 	return seededCodeWithCap(t, 1)
 }
 
-// seededCodeWithCap returns a fakeCodeStore holding one code minted with the
-// given redemption cap.
 func seededCodeWithCap(t *testing.T, maxRedemptions int) *fakeCodeStore {
 	t.Helper()
 	c, err := NewOfferCode("ABCDEFGHJKMN", profiles.TierPro, 30, "campaign", maxRedemptions,
@@ -221,15 +206,12 @@ func TestRedeem_HappyPath(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json; charset=utf-8" {
 		t.Errorf("content-type = %q", ct)
 	}
-	// The code is persisted as fully redeemed by the caller.
 	if codes.saved == nil || !codes.saved.IsFullyRedeemed() {
 		t.Errorf("code not saved fully redeemed: %+v", codes.saved)
 	}
-	// The profile is activated to the granted tier and persisted.
 	if profile.saved == nil || profile.saved.Tier != profiles.TierPro || profile.saved.SubscriptionExpiry == nil {
 		t.Errorf("profile not activated: %+v", profile.saved)
 	}
-	// Auth0 is told the new tier exactly once.
 	if auth0.calls != 1 || auth0.gotUserID != "auth0|u1" || auth0.gotTier != "Pro" {
 		t.Errorf("auth0 sync wrong: %+v", auth0)
 	}

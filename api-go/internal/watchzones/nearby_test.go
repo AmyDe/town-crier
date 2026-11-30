@@ -1925,6 +1925,54 @@ func TestClusters_CoalesceThresholdIsFinestGridRegardlessOfZoom(t *testing.T) {
 	}
 }
 
+// TestClusters_CoalesceThresholdFollowsDeepZoom proves the coalesce threshold is
+// the finest cell below zoom 19 and the request's own cell from zoom 19, on both
+// the circle and the custom-shape boundary paths.
+func TestClusters_CoalesceThresholdFollowsDeepZoom(t *testing.T) {
+	t.Parallel()
+	finest := 45.0 / float64(uint64(1)<<20)
+	tests := []struct {
+		zoom int
+		want float64
+	}{
+		{15, finest},
+		{18, finest},
+		{19, 45.0 / float64(uint64(1)<<19)},
+		{20, finest},
+	}
+	for _, tc := range tests {
+		t.Run("circle/"+strconv.Itoa(tc.zoom), func(t *testing.T) {
+			t.Parallel()
+			apps := &fakeAppFinder{}
+			mux := newNearbyMux(t, clusterDeps(t, apps))
+			rec := doReq(t, mux, http.MethodGet, "/v1/me/watch-zones/zone-1/applications/clusters?bbox=-0.2,51.4,-0.05,51.6&zoom="+strconv.Itoa(tc.zoom), "")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("got %d, want 200", rec.Code)
+			}
+			if got := apps.lastClusterQuery.CoalesceThresholdDegrees; got != tc.want {
+				t.Errorf("threshold: got %v, want %v", got, tc.want)
+			}
+		})
+		t.Run("boundary/"+strconv.Itoa(tc.zoom), func(t *testing.T) {
+			t.Parallel()
+			apps := &fakeAppFinder{}
+			mux := newNearbyMux(t, nearbyDeps{
+				store:    &fakeZoneStore{zones: []WatchZone{mustCustomShapeZone(t)}},
+				apps:     apps,
+				profiles: &fakeProfileReader{},
+				unread:   &fakeUnread{},
+			})
+			rec := doReq(t, mux, http.MethodGet, "/v1/me/watch-zones/zone-1/applications/clusters?bbox=-0.2,51.4,-0.05,51.6&zoom="+strconv.Itoa(tc.zoom), "")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("got %d, want 200", rec.Code)
+			}
+			if got := apps.lastBoundaryClusterQuery.CoalesceThresholdDegrees; got != tc.want {
+				t.Errorf("threshold: got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestClusters_WireShape_ApplicationIds pins the additive member-list contract: an
 // unsplittable coincident cell carries applicationIds listing its members, while a
 // splittable multi-member cell omits the field entirely (omitempty). The status

@@ -3,24 +3,24 @@ module town-crier-infra
 go 1.26.6
 
 require (
-	github.com/pulumi/pulumi-azure-native-sdk/alertsmanagement/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/app/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/applicationinsights/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/authorization/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/communication/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/consumption/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/containerregistry/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/dbforpostgresql/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/logic/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/managedidentity/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/monitor/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/operationalinsights/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/portal/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/resources/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/storage/v3 v3.30.0
-	github.com/pulumi/pulumi-azure-native-sdk/web/v3 v3.30.0
+	github.com/pulumi/pulumi-azure-native-sdk/alertsmanagement/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/app/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/applicationinsights/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/authorization/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/communication/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/consumption/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/containerregistry/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/dbforpostgresql/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/logic/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/managedidentity/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/monitor/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/operationalinsights/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/portal/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/resources/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/storage/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/web/v3 v3.32.0
 	github.com/pulumi/pulumi-random/sdk/v4 v4.21.6
-	github.com/pulumi/pulumi/sdk/v3 v3.276.0
+	github.com/pulumi/pulumi/sdk/v3 v3.277.0
 )
 
 require (
@@ -91,7 +91,7 @@ require (
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/pkg/term v1.1.0 // indirect
 	github.com/pulumi/appdash v0.0.0-20231130102222-75f619a67231 // indirect
-	github.com/pulumi/pulumi-azure-native-sdk/v3 v3.30.0 // indirect
+	github.com/pulumi/pulumi-azure-native-sdk/v3 v3.32.0 // indirect
 	github.com/pulumi/pulumi-cloud-sdk/go v1.20261104.0 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/rogpeppe/go-internal v1.14.1 // indirect
@@ -122,14 +122,14 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.0 // indirect
 	go.uber.org/atomic v1.11.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
-	golang.org/x/mod v0.41.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
-	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
-	golang.org/x/term v0.47.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
-	golang.org/x/tools v0.51.0 // indirect
+	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/mod v0.42.0 // indirect
+	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/term v0.48.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/tools v0.52.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260928230214-8a89bd6388cc // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc // indirect
 	google.golang.org/grpc v1.83.2 // indirect

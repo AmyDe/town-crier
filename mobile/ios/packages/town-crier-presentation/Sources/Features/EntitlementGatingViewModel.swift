@@ -1,7 +1,5 @@
 import TownCrierDomain
 
-/// A protocol for ViewModels that intercept `DomainError.insufficientEntitlement`
-/// and present the subscription upsell sheet instead of a generic error state.
 @MainActor
 protocol EntitlementGatingViewModel: ErrorHandlingViewModel {
   var entitlementGate: Entitlement? { get set }

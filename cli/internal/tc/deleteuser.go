@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const deleteUserUsage = "Usage: tc delete-user --email <email> | --user-id <id>"
+const deleteUserUsage = "Usage: tc delete-user --email <email> | --user-id <id> --yes"
 
 // deleteUserRequest is the POST /v1/admin/users/erase body; exactly one field
 // is set.
@@ -42,6 +42,13 @@ func runDeleteUser(ctx context.Context, client *Client, env Env, args *ParsedArg
 	req, target, label := deleteUserRequest{Email: email}, email, "email"
 	if hasUserID {
 		req, target, label = deleteUserRequest{UserID: userID}, userID, "user id"
+	}
+
+	printTarget(env, client)
+	if _, yes := args.GetOptional("yes"); !yes {
+		fmt.Fprintf(env.Err, "This would permanently erase the %s %s on %s. Nothing was deleted.\n", label, target, client.Host())
+		fmt.Fprintln(env.Err, "Run again with --yes to erase it.")
+		return exitUsage
 	}
 
 	if hasEmail {

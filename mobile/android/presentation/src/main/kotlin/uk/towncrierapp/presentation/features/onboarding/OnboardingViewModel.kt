@@ -20,7 +20,6 @@ import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.domain.watchzones.WatchZoneLimits
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
-import uk.towncrierapp.presentation.designsystem.components.LARGE_RADIUS_WARNING_THRESHOLD_METRES
 import uk.towncrierapp.presentation.features.watchzones.PolygonDrawingState
 import uk.towncrierapp.presentation.features.watchzones.ShapeForSave
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneShapeEvent
@@ -113,9 +112,7 @@ public class OnboardingViewModel(
     }
 
     public fun updateRadius(value: Float) {
-        _uiState.update {
-            it.copy(radiusMetres = value, showsLargeRadiusWarning = value >= LARGE_RADIUS_WARNING_THRESHOLD_METRES)
-        }
+        _uiState.update { it.copy(radiusMetres = value) }
     }
 
     /** Builds the [WatchZone] in memory only - nothing is saved until [completeOnboarding] - and advances to the notification-permission step. */
@@ -273,7 +270,6 @@ public class OnboardingViewModel(
                 tier = newTier,
                 maxRadiusMetres = newMax,
                 radiusMetres = clampedRadius,
-                showsLargeRadiusWarning = clampedRadius >= LARGE_RADIUS_WARNING_THRESHOLD_METRES,
                 canUnlockLargerRadius = paywallAvailable && newTier < SubscriptionTier.PRO,
                 hasInstantAlertEntitlement = FeatureGate(newTier).hasEntitlement(INSTANT_ALERT_ENTITLEMENT),
                 allowsCustomBoundary = limits.allowsCustomBoundary,

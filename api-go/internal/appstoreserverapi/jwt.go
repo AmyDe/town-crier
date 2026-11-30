@@ -16,16 +16,12 @@ import (
 // jwtValidity stays under Apple's iat+60m exp ceiling.
 const jwtValidity = 55 * time.Minute
 
-// jwtHeader is the JWS header the App Store Server API expects: ES256 with
-// the 10-character key id and an explicit typ.
 type jwtHeader struct {
 	Alg string `json:"alg"`
 	Kid string `json:"kid"`
 	Typ string `json:"typ"`
 }
 
-// jwtClaims is the JWS payload App Store Connect API auth requires: issuer,
-// issued-at, expiry, audience, and the bundle id.
 type jwtClaims struct {
 	Iss string `json:"iss"`
 	Iat int64  `json:"iat"`
