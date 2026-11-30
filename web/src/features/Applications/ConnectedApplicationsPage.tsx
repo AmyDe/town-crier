@@ -17,6 +17,7 @@ export function ConnectedApplicationsPage() {
           status: query.status,
           unread: query.unread,
           cursor: query.cursor,
+          signal: query.signal,
         }),
       // Whole-zone unread total: exhausts the unread-only paged query (following
       // X-Next-Cursor); `sort` is irrelevant to a count.

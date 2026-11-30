@@ -9,6 +9,7 @@ import type {
 } from '../../domain/types';
 import type { MapBounds, MapPort } from '../../domain/ports/map-port';
 import { extractErrorMessage } from '../../utils/extractErrorMessage';
+import { isAbortError } from '../../utils/isAbortError';
 
 const REGION_DEBOUNCE_MS = 250;
 
@@ -36,6 +37,7 @@ export function useMapData(port: MapPort) {
   statusFilterRef.current = selectedStatusFilter;
   const regionRef = useRef<MapRegion | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clustersAbortRef = useRef<AbortController | null>(null);
 
   const selectedZone = useMemo(
     () => zones.find((z) => z.id === selectedZoneId) ?? null,
@@ -65,13 +67,23 @@ export function useMapData(port: MapPort) {
 
   const fetchClusters = useCallback(
     async (zoneId: WatchZoneId, region: MapRegion, status: ApplicationStatus | null) => {
+      clustersAbortRef.current?.abort();
+      const controller = new AbortController();
+      clustersAbortRef.current = controller;
       inFlightClustersRef.current += 1;
       setIsFetchingClusters(true);
       try {
-        const result = await port.fetchClusters(zoneId, region.bounds, region.zoom, status);
+        const result = await port.fetchClusters(
+          zoneId,
+          region.bounds,
+          region.zoom,
+          status,
+          controller.signal,
+        );
         setClusters(result);
         setError(null);
       } catch (err: unknown) {
+        if (isAbortError(err)) return;
         // A transient pan/zoom refetch failure keeps the last good clusters
         // rather than blanking the map; surface an error only when there is
         // nothing to show yet.
@@ -144,6 +156,7 @@ export function useMapData(port: MapPort) {
     return () => {
       isMountedRef.current = false;
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      clustersAbortRef.current?.abort();
     };
   }, []);
 
