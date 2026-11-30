@@ -26,6 +26,8 @@ import uk.towncrierapp.domain.map.MapViewport
 import uk.towncrierapp.domain.map.zoomedInto
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
+import uk.towncrierapp.presentation.features.SLOW_LOAD_DELAY_MILLIS
+import uk.towncrierapp.presentation.features.SlowLoadTracker
 
 /**
  * Drives the Map tab: server-side cluster rendering for the current
@@ -46,6 +48,7 @@ public class MapViewModel(
     private val savedApplicationRepository: SavedApplicationRepository,
     private val mapPreferencesStore: MapPreferencesStore,
     private val debounceMillis: Long = DEBOUNCE_MILLIS,
+    slowLoadDelayMillis: Long = SLOW_LOAD_DELAY_MILLIS,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MapUiState())
     public val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
@@ -64,7 +67,13 @@ public class MapViewModel(
      */
     private var fetchJob: Job? = null
 
+    private val slowLoad =
+        SlowLoadTracker(viewModelScope, slowLoadDelayMillis) { isSlow ->
+            _uiState.update { it.copy(loadHasBeenSlow = isSlow) }
+        }
+
     public fun load() {
+        val loadToken = slowLoad.begin()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
@@ -83,6 +92,7 @@ public class MapViewModel(
                 _uiState.update { it.copy(error = e) }
             }
             _uiState.update { it.copy(isLoading = false, hasLoaded = true) }
+            slowLoad.end(loadToken)
         }
     }
 
@@ -103,7 +113,7 @@ public class MapViewModel(
                     lastZoom = zoom
                 },
             ) {
-                fetchClustersAndUpdateState(repository, _uiState, viewport, zoom)
+                slowLoad.endingCurrent { fetchClustersAndUpdateState(repository, _uiState, viewport, zoom) }
             }
     }
 
@@ -114,6 +124,7 @@ public class MapViewModel(
         // a later call) must never take this write down with it, and a slow/failed write
         // must never delay or block the map from refetching.
         viewModelScope.launch { mapPreferencesStore.writeLastSelectedZoneId(zone.id) }
+        slowLoad.begin()
         val (viewport, zoom) = MapViewport.initial(zone.centre, zone.radiusMetres)
         _uiState.update { it.copy(pendingCameraTarget = viewport) }
         fetchJob?.cancel()
@@ -127,7 +138,7 @@ public class MapViewModel(
                     lastZoom = zoom
                 },
             ) {
-                fetchClustersAndUpdateState(repository, _uiState, viewport, zoom)
+                slowLoad.endingCurrent { fetchClustersAndUpdateState(repository, _uiState, viewport, zoom) }
             }
     }
 
@@ -147,7 +158,7 @@ public class MapViewModel(
                     lastZoom = zoom
                 },
             ) {
-                fetchClustersAndUpdateState(repository, _uiState, viewport, zoom)
+                slowLoad.endingCurrent { fetchClustersAndUpdateState(repository, _uiState, viewport, zoom) }
             }
     }
 

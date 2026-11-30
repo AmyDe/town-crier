@@ -16,7 +16,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
-/** `PreferenceDataStoreFactory.create` over a temp file runs on the plain JVM, so no Robolectric is needed. */
 class DataStoreSubscriptionTierCacheTest {
     private fun aDataStore(directory: File) =
         PreferenceDataStoreFactory.create { File(directory, "test.preferences_pb") }

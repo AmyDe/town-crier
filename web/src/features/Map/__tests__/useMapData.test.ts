@@ -286,4 +286,84 @@ describe('useMapData', () => {
       });
     });
   });
+
+  describe('aborting superseded cluster requests', () => {
+    async function heldHook(spy: SpyMapPort) {
+      spy.fetchMyZonesResult = [aZone()];
+      spy.holdClusterRequests = true;
+      return loadedHook(spy);
+    }
+
+    async function regionAndFetch(view: Awaited<ReturnType<typeof loadedHook>>, spy: SpyMapPort, bounds: MapBounds, count: number) {
+      act(() => {
+        view.result.current.onRegionChange(bounds, 13);
+      });
+      await waitFor(() => {
+        expect(spy.fetchClustersCalls).toHaveLength(count);
+      });
+    }
+
+    it('aborts the first request when a second region change fetches', async () => {
+      const spy = new SpyMapPort();
+      const view = await heldHook(spy);
+
+      await regionAndFetch(view, spy, BOUNDS, 1);
+      const first = spy.fetchClustersCalls[0]!.signal;
+      expect(first?.aborted).toBe(false);
+
+      await regionAndFetch(view, spy, OTHER_BOUNDS, 2);
+
+      expect(first?.aborted).toBe(true);
+      expect(spy.fetchClustersCalls[1]!.signal?.aborted).toBe(false);
+    });
+
+    it('treats the abort as a no-op: no error, clusters unchanged', async () => {
+      const spy = new SpyMapPort();
+      spy.fetchClustersResult = [aBubbleCluster()];
+      const view = await heldHook(spy);
+      await regionAndFetch(view, spy, BOUNDS, 1);
+      act(() => {
+        spy.settleClusterRequest([aBubbleCluster()]);
+      });
+      await waitFor(() => {
+        expect(view.result.current.clusters).toEqual([aBubbleCluster()]);
+      });
+
+      await regionAndFetch(view, spy, OTHER_BOUNDS, 2);
+      await regionAndFetch(view, spy, BOUNDS, 3);
+
+      expect(spy.fetchClustersCalls[1]!.signal?.aborted).toBe(true);
+      expect(view.result.current.error).toBeNull();
+      expect(view.result.current.clusters).toEqual([aBubbleCluster()]);
+      act(() => {
+        spy.settleClusterRequest([aSinglePinCluster()], 1);
+      });
+      await waitFor(() => {
+        expect(view.result.current.isFetchingClusters).toBe(false);
+      });
+      expect(view.result.current.error).toBeNull();
+    });
+
+    it('surfaces no error when an abort hits an empty map', async () => {
+      const spy = new SpyMapPort();
+      const view = await heldHook(spy);
+      await regionAndFetch(view, spy, BOUNDS, 1);
+      await regionAndFetch(view, spy, OTHER_BOUNDS, 2);
+
+      await waitFor(() => {
+        expect(view.result.current.isFetchingClusters).toBe(true);
+      });
+      expect(view.result.current.error).toBeNull();
+    });
+
+    it('aborts the in-flight request on unmount', async () => {
+      const spy = new SpyMapPort();
+      const view = await heldHook(spy);
+      await regionAndFetch(view, spy, BOUNDS, 1);
+
+      view.unmount();
+
+      expect(spy.fetchClustersCalls[0]!.signal?.aborted).toBe(true);
+    });
+  });
 });

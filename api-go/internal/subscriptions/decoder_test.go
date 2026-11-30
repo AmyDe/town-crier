@@ -2,6 +2,7 @@ package subscriptions
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -228,6 +229,46 @@ func TestDecodeTransaction_OfferDiscountType(t *testing.T) {
 			}
 			if got.IsFreeTrial() != tt.wantTrial {
 				t.Errorf("IsFreeTrial = %v, want %v", got.IsFreeTrial(), tt.wantTrial)
+			}
+		})
+	}
+}
+
+func TestDecodeRenewalInfo(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		json      string
+		wantOn    bool
+		wantErr   bool
+		wantField string
+	}{
+		{"auto-renew on", `{"autoRenewStatus":1,"autoRenewProductId":"uk.towncrierapp.pro.annual","environment":"Production"}`, true, false, ""},
+		{"auto-renew off", `{"autoRenewStatus":0,"expirationIntent":1}`, false, false, ""},
+		{"missing status", `{"autoRenewProductId":"uk.towncrierapp.pro.annual"}`, false, true, "autoRenewStatus"},
+		{"unknown status", `{"autoRenewStatus":7}`, false, true, "autoRenewStatus"},
+		{"malformed", `{`, false, true, ""},
+		{"empty", ``, false, true, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := DecodeRenewalInfo(tc.json)
+			if tc.wantErr {
+				var pe *PayloadError
+				if !errors.As(err, &pe) {
+					t.Fatalf("err = %v, want *PayloadError", err)
+				}
+				if tc.wantField != "" && !strings.Contains(pe.Message, tc.wantField) {
+					t.Errorf("message %q does not name %q", pe.Message, tc.wantField)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("DecodeRenewalInfo: %v", err)
+			}
+			if got.AutoRenewEnabled != tc.wantOn {
+				t.Errorf("AutoRenewEnabled = %v, want %v", got.AutoRenewEnabled, tc.wantOn)
 			}
 		})
 	}

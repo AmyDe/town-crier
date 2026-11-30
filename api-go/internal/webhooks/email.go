@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/AmyDe/town-crier/api-go/internal/acsemail"
+	"github.com/AmyDe/town-crier/api-go/internal/email"
 )
 
 const (
@@ -21,12 +21,12 @@ const (
 
 // disabledEmail tells the owner of an endpoint that it was switched off. The
 // message names neither the webhook URL nor its host.
-func disabledEmail(recipient, endpointID string, reason DisabledReason, at time.Time) acsemail.Message {
+func disabledEmail(recipient, endpointID string, reason DisabledReason, at time.Time) email.Message {
 	intro := disabledFailuresIntro
 	if reason == DisabledGone {
 		intro = disabledGoneIntro
 	}
-	return acsemail.Message{
+	return email.Message{
 		Sender:           senderAddress,
 		Recipient:        recipient,
 		Subject:          disabledSubject,

@@ -29,7 +29,6 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   changes:
@@ -79,7 +78,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: api-go/go.mod
           # No go.sum yet (zero dependencies); enable module caching when one appears.
@@ -96,7 +95,7 @@ jobs:
         working-directory: api-go
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.12
+          version: v2.15
           working-directory: api-go
 
   go-test:
@@ -109,7 +108,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: api-go/go.mod
           cache: false
@@ -149,7 +148,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: api-go/go.mod
           cache: false
@@ -174,7 +173,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: cli/go.mod
           # No go.sum yet (zero dependencies); enable module caching when one appears.
@@ -191,7 +190,7 @@ jobs:
         working-directory: cli
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.12
+          version: v2.15
           working-directory: cli
 
   cli-build-test:
@@ -204,7 +203,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: cli/go.mod
           cache: false
@@ -541,7 +540,7 @@ jobs:
       # "Manual integration" / annotations recipe). uvx runs a pinned
       # release straight from PyPI without a persistent install step.
       - name: Install uv (for zizmor via uvx)
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Run zizmor (GitHub Actions security lint)
         # --format=github emits GH-native error annotations and preserves
@@ -556,6 +555,40 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: uvx "zizmor@1.26.1" --format=github .
 
+  # ── Go vulnerability scan ────────────────────────────
+
+  govulncheck:
+    name: "govulncheck: ${{ matrix.module }}"
+    needs: changes
+    if: needs.changes.outputs.go == 'true' || needs.changes.outputs.cli == 'true' || needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [api-go, cli, infra]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - name: Read Go minor version
+        id: gover
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          set -euo pipefail
+          minor=$(awk '/^go /{split($2,v,"."); print v[1] "." v[2]; exit}' "$MODULE/go.mod")
+          echo "minor=$minor" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ steps.gover.outputs.minor }}
+          check-latest: true
+          cache: false
+      - run: go version
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+      - run: govulncheck ./...
+        working-directory: ${{ matrix.module }}
+
   # ── Gate (sole required status check) ────────────────
 
   gate:
@@ -568,7 +601,7 @@ jobs:
     # so without `changes` in this needs array a failing coverage assertion
     # would be silently swallowed and `gate` would report success (issue
     # #835 slice 2 — found during implementation, not in the original scope).
-    needs: [changes, go-lint, go-test, go-integration, cli-lint, cli-build-test, ios-lint, ios-build-test, ios-release-note-guard, android-lint, android-build-test, android-release-note-guard, web-lint, web-build-test, infra-preview, worker-test, github-actions-lint]
+    needs: [changes, go-lint, go-test, go-integration, cli-lint, cli-build-test, ios-lint, ios-build-test, ios-release-note-guard, android-lint, android-build-test, android-release-note-guard, web-lint, web-build-test, infra-preview, worker-test, github-actions-lint, govulncheck]
     if: always() && (github.event_name != 'pull_request' || github.event.action != 'closed')
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -593,6 +626,7 @@ jobs:
             "${{ needs.infra-preview.result }}"
             "${{ needs.worker-test.result }}"
             "${{ needs.github-actions-lint.result }}"
+            "${{ needs.govulncheck.result }}"
           )
           for r in "${results[@]}"; do
             if [[ "$r" == "failure" || "$r" == "cancelled" ]]; then

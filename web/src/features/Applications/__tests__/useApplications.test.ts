@@ -63,7 +63,7 @@ describe('useApplications — initial selection', () => {
       expect(result.current.applications).toHaveLength(1);
     });
     expect(browsePort.fetchByZoneCalls).toHaveLength(1);
-    expect(browsePort.fetchByZoneCalls[0]).toEqual({
+    expect(browsePort.fetchByZoneCalls[0]).toMatchObject({
       zoneId: cambridgeZone().id,
       sort: 'recent-activity',
       status: null,
@@ -521,5 +521,62 @@ describe('useApplications — availableSortOptions', () => {
     act(() => result.current.setSort('distance'));
 
     await waitFor(() => expect(browsePort.fetchByZoneCalls.at(-1)!.sort).toBe('distance'));
+  });
+});
+
+describe('useApplications — aborting a superseded first page', () => {
+  it('aborts the in-flight first page when the sort changes, and sets no error', async () => {
+    const browsePort = new SpyApplicationsBrowsePort();
+    browsePort.holdFetches = true;
+    const zones = [cambridgeZone()];
+
+    const { result } = renderHook(() => useApplications(makeOptions({ browsePort, zones })));
+    await waitFor(() => expect(browsePort.fetchByZoneCalls).toHaveLength(1));
+    const first = browsePort.fetchByZoneCalls[0]!.signal;
+    expect(first?.aborted).toBe(false);
+
+    act(() => result.current.setSort('oldest'));
+    await waitFor(() => expect(browsePort.fetchByZoneCalls).toHaveLength(2));
+
+    expect(first?.aborted).toBe(true);
+    expect(browsePort.fetchByZoneCalls[1]!.signal?.aborted).toBe(false);
+    expect(result.current.error).toBeNull();
+    expect(result.current.isLoading).toBe(true);
+
+    act(() => browsePort.settleHeldFetch({ rows: [undecidedApplication()], nextCursor: null }));
+    act(() => browsePort.settleHeldFetch({ rows: [permittedApplication()], nextCursor: null }));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.error).toBeNull();
+    expect(result.current.applications).toHaveLength(1);
+  });
+
+  it('aborts the in-flight first page on unmount', async () => {
+    const browsePort = new SpyApplicationsBrowsePort();
+    browsePort.holdFetches = true;
+    const zones = [cambridgeZone()];
+
+    const { unmount } = renderHook(() => useApplications(makeOptions({ browsePort, zones })));
+    await waitFor(() => expect(browsePort.fetchByZoneCalls).toHaveLength(1));
+
+    unmount();
+
+    expect(browsePort.fetchByZoneCalls[0]!.signal?.aborted).toBe(true);
+  });
+
+  it('passes no signal on load-more pages', async () => {
+    const browsePort = new SpyApplicationsBrowsePort();
+    browsePort.fetchByZoneResponder = (q) =>
+      q.cursor === null
+        ? { rows: [withUid(undecidedApplication(), 'a')], nextCursor: 'more' }
+        : { rows: [withUid(permittedApplication(), 'b')], nextCursor: null };
+    const zones = [cambridgeZone()];
+
+    const { result } = renderHook(() => useApplications(makeOptions({ browsePort, zones })));
+    await waitFor(() => expect(result.current.applications).toHaveLength(1));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.applications).toHaveLength(2));
+
+    expect(browsePort.fetchByZoneCalls[0]!.signal).toBeDefined();
+    expect(browsePort.fetchByZoneCalls[1]!.signal).toBeUndefined();
   });
 });

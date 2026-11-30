@@ -14,7 +14,23 @@ type SitemapEntry struct {
 	Path    string
 	Kind    string
 	Lastmod *time.Time
+	// Loc is the absolute URL for a page outside /planning; empty for catalog pages.
+	Loc string
 }
+
+func (e SitemapEntry) loc() string {
+	if e.Loc != "" {
+		return e.Loc
+	}
+	return pagePath(e.Path)
+}
+
+// staticSitemapEntries are indexable pages the web app prerenders that no catalog row describes.
+func staticSitemapEntries() []SitemapEntry {
+	return []SitemapEntry{{Kind: kindStatic, Loc: siteOrigin + "/developers/webhooks"}}
+}
+
+const kindStatic = "static"
 
 func lastmodDay(t *time.Time) string {
 	if t == nil {
@@ -30,7 +46,7 @@ func renderSitemap(entries []SitemapEntry) string {
 		if i > 0 {
 			b.WriteByte('\n')
 		}
-		b.WriteString("  <url>\n    <loc>" + pagePath(e.Path) + "</loc>")
+		b.WriteString("  <url>\n    <loc>" + e.loc() + "</loc>")
 		if day := lastmodDay(e.Lastmod); day != "" {
 			b.WriteString("\n    <lastmod>" + day + "</lastmod>")
 		}
@@ -64,7 +80,7 @@ func SitemapPairs(ctx context.Context, r SitemapReader) ([]SitemapPair, error) {
 	}
 	pairs := make([]SitemapPair, len(entries))
 	for i, e := range entries {
-		pairs[i] = SitemapPair{Loc: pagePath(e.Path), Lastmod: lastmodDay(e.Lastmod)}
+		pairs[i] = SitemapPair{Loc: e.loc(), Lastmod: lastmodDay(e.Lastmod)}
 	}
 	return pairs, nil
 }
@@ -84,5 +100,5 @@ func rolledUpSitemap(ctx context.Context, r SitemapReader) ([]SitemapEntry, erro
 			entries[i].Lastmod = newest(entries, seocatalog.KindTown)
 		}
 	}
-	return entries, nil
+	return append(entries, staticSitemapEntries()...), nil
 }

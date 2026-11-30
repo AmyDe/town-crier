@@ -12,8 +12,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/AmyDe/town-crier/api-go/internal/acsemail"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
+	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -38,9 +38,9 @@ const (
 	emailKindHourly = "digest-hourly"
 )
 
-// emailSender is the instrumented email transport (*acsemail.InstrumentedSender).
+// emailSender is the instrumented email transport (*email.InstrumentedSender).
 type emailSender interface {
-	Send(ctx context.Context, kind string, msg acsemail.Message) error
+	Send(ctx context.Context, kind string, msg email.Message) error
 }
 
 // profileReader selects users by digest day (weekly), records the weekly send
@@ -200,8 +200,8 @@ func (h *Handler) RunWeekly(ctx context.Context) error {
 			lastEmailStart = h.clock()
 			emailsAttempted++
 			err := h.sendDigestEmail(ctx, emailKindWeekly, weeklyCycleKey(now), profile.UserID, *profile.Email, notifs, showFreeTierNotice)
-			if errors.Is(err, acsemail.ErrRateLimited) {
-				h.logger.WarnContext(ctx, "weekly digest: ACS rate limited, stopping run", "user", profile.UserID)
+			if errors.Is(err, email.ErrRateLimited) {
+				h.logger.WarnContext(ctx, "weekly digest: email provider rate limited, stopping run", "user", profile.UserID)
 				break
 			}
 			if err == nil {
@@ -394,10 +394,10 @@ func weeklyCycleKey(now time.Time) string {
 // sendDigestEmail dedups notifs per application, groups them by watch zone,
 // renders the email and sends it. Callers pass the pre-dedup slice, so the
 // hourly cycle still marks a suppressed duplicate sent. cycleKey plus the user
-// ID form the ACS repeatability key. It logs and returns any definite failure
+// ID form the repeatability key. It logs and returns any definite failure
 // so the hourly cycle can skip marking emailSent. An accepted send whose final
 // status is unknown counts as sent.
-func (h *Handler) sendDigestEmail(ctx context.Context, kind, cycleKey, userID, email string, notifs []notifications.DigestNotification, showFreeTierNotice bool) error {
+func (h *Handler) sendDigestEmail(ctx context.Context, kind, cycleKey, userID, recipient string, notifs []notifications.DigestNotification, showFreeTierNotice bool) error {
 	zones, err := h.zones.GetByUserID(ctx, userID)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "digest email: load zones failed", "user", userID, "error", err)
@@ -411,16 +411,16 @@ func (h *Handler) sendDigestEmail(ctx context.Context, kind, cycleKey, userID, e
 	deduped := dedupByApplication(notifs)
 	sections, saved, total := groupByZone(deduped, zoneName)
 
-	msg := acsemail.Message{
+	msg := email.Message{
 		Sender:    senderAddress,
-		Recipient: email,
+		Recipient: recipient,
 		Subject:   buildDigestSubject(total, sections, saved),
 		HTMLBody:  buildDigestHTML(sections, saved, total, showFreeTierNotice),
 
 		RepeatabilityKey: userID + "|" + cycleKey,
 	}
 	if err := h.email.Send(ctx, kind, msg); err != nil {
-		if errors.Is(err, acsemail.ErrAcceptedStatusUnknown) {
+		if errors.Is(err, email.ErrAcceptedStatusUnknown) {
 			h.logger.WarnContext(ctx, "digest email: accepted but status unknown, treating as sent", "user", userID, "error", err)
 			return nil
 		}

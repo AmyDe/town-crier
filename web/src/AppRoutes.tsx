@@ -6,6 +6,7 @@ import { ConnectedLegalPage } from './features/legal/ConnectedLegalPage';
 import { AuthGuard } from './auth/AuthGuard';
 import { OnboardingGate } from './auth/OnboardingGate';
 import { AppShell } from './components/AppShell/AppShell';
+import { webhookDocsRoute } from './routing/webhookDocsRoute';
 
 // Lazy (GH#863, tc-rrv7i.2): the location gate's LocationPicker pulls in
 // react-leaflet/leaflet, same as the other map-carrying routes below. /search
@@ -47,9 +48,6 @@ const ConnectedWatchZoneEditPage = lazy(() =>
 const ConnectedMapPage = lazy(() =>
   import('./features/Map/ConnectedMapPage').then((m) => ({ default: m.ConnectedMapPage })),
 );
-const WebhookDocsPage = lazy(() =>
-  import('./features/WebhookDocs/WebhookDocsPage').then((m) => ({ default: m.WebhookDocsPage })),
-);
 const ConnectedSettingsPage = lazy(() =>
   import('./features/Settings/ConnectedSettingsPage').then((m) => ({ default: m.ConnectedSettingsPage })),
 );
@@ -61,7 +59,7 @@ export function AppRoutes() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/callback" element={<CallbackPage />} />
       <Route path="/legal/:type" element={<ConnectedLegalPage />} />
-      <Route path="/developers/webhooks" element={<Suspense fallback={null}><WebhookDocsPage /></Suspense>} />
+      <Route path={webhookDocsRoute.path} element={<Suspense fallback={null}><webhookDocsRoute.Component /></Suspense>} />
       <Route path="/search" element={<Suspense fallback={null}><ConnectedSearchPage /></Suspense>} />
 
       {/* Authenticated routes */}

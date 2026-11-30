@@ -26,6 +26,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/digest"
 	"github.com/AmyDe/town-crier/api-go/internal/dormant"
+	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/erasure"
 	"github.com/AmyDe/town-crier/api-go/internal/fcm"
 	"github.com/AmyDe/town-crier/api-go/internal/metrics"
@@ -39,6 +40,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/polling"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/savedapplications"
+	"github.com/AmyDe/town-crier/api-go/internal/sesemail"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptions"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionsweep"
@@ -204,7 +206,8 @@ func buildNotifyFanOut(cfg platform.Config, registry *metrics.Registry, pool *pg
 	pushDispatcher := buildPlatformDispatcher(cfg, registry, logger)
 	coalescer := notifydispatch.NewPushCoalescer(st.device, st.notifState, pushDispatcher, zoneStore, st.notification, time.Now, logger)
 	if cfg.NotifyPushRecoveryEnabled {
-		coalescer = coalescer.WithRecovery(st.notification, st.profile)
+		coalescer = coalescer.WithRecovery(st.notification, st.profile).
+			WithRecoveryReporting(pushExpiryEvents{events: polling.NewPostgresPollEventStore(pool)}, registry)
 	}
 	outbox := webhooks.NewOutbox(pool, authorities.NewLookup(), uuid.NewString, time.Now)
 	enqueuer := notifydispatch.NewEnqueuer(
@@ -216,6 +219,15 @@ func buildNotifyFanOut(cfg platform.Config, registry *metrics.Registry, pool *pg
 		uuid.NewString, time.Now, logger,
 	).WithWebhooks(outbox)
 	return dispatcher, enqueuer, coalescer
+}
+
+// pushExpiryEvents adapts the poll_event store to the coalescer's expiry recorder.
+type pushExpiryEvents struct {
+	events *polling.PostgresPollEventStore
+}
+
+func (p pushExpiryEvents) RecordPushExpired(ctx context.Context, at time.Time, count int) error {
+	return p.events.Record(ctx, polling.PollEvent{Kind: polling.EventPushExpired, At: at, Detail: count})
 }
 
 // buildDigester wires the digest handler; senders fall back to NoOp when their
@@ -378,21 +390,59 @@ func buildAppStoreReconcile(cfg platform.Config, st *stores, logger *slog.Logger
 }
 
 // buildInstrumentedEmailSender gives each email one "Email send" span, distinct
-// from the underlying "ACS email send" HTTP client spans.
-func buildInstrumentedEmailSender(cfg platform.Config, logger *slog.Logger) *acsemail.InstrumentedSender {
-	return acsemail.NewInstrumentedSender(buildEmailSender(cfg, logger))
+// from the underlying provider HTTP client spans.
+func buildInstrumentedEmailSender(cfg platform.Config, logger *slog.Logger) *email.InstrumentedSender {
+	return email.NewInstrumentedSender(buildEmailSender(cfg, logger))
 }
 
-func buildEmailSender(cfg platform.Config, logger *slog.Logger) acsemail.EmailSender {
+type emailBuilders struct {
+	acs func(cfg platform.Config, logger *slog.Logger) email.EmailSender
+	ses func(opts sesemail.Options) (email.EmailSender, error)
+}
+
+func buildEmailSender(cfg platform.Config, logger *slog.Logger) email.EmailSender {
+	return buildEmailSenderWith(cfg, logger, emailBuilders{
+		acs: buildACSSender,
+		ses: func(opts sesemail.Options) (email.EmailSender, error) { return sesemail.NewClient(opts) },
+	})
+}
+
+func buildEmailSenderWith(cfg platform.Config, logger *slog.Logger, b emailBuilders) email.EmailSender {
+	switch cfg.EmailProvider {
+	case "", "acs":
+		return b.acs(cfg, logger)
+	case "ses":
+		if cfg.SESSenderRoleARN == "" {
+			logger.Error("ses selected but SES_SENDER_ROLE_ARN unset; emails disabled (NoOp sender)")
+			return email.NewNoOpSender()
+		}
+		sender, err := b.ses(sesemail.Options{
+			Region:                  cfg.SESRegion,
+			RoleARN:                 cfg.SESSenderRoleARN,
+			ConfigurationSet:        cfg.SESConfigurationSet,
+			ManagedIdentityClientID: cfg.AzureClientID,
+		})
+		if err != nil {
+			logger.Error("build ses email client; falling back to NoOp sender", "error", err)
+			return email.NewNoOpSender()
+		}
+		return sender
+	default:
+		logger.Error("unknown EMAIL_PROVIDER; using acs", "provider", cfg.EmailProvider)
+		return b.acs(cfg, logger)
+	}
+}
+
+func buildACSSender(cfg platform.Config, logger *slog.Logger) email.EmailSender {
 	conn := cfg.ACSConnectionString.Expose()
 	if conn == "" {
 		logger.Info("acs connection string unset; emails disabled (NoOp sender)")
-		return acsemail.NewNoOpSender()
+		return email.NewNoOpSender()
 	}
 	client, err := acsemail.NewClient(conn, logger, time.Now)
 	if err != nil {
 		logger.Error("build acs email client; falling back to NoOp sender", "error", err)
-		return acsemail.NewNoOpSender()
+		return email.NewNoOpSender()
 	}
 	return client
 }

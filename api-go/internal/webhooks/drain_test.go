@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AmyDe/town-crier/api-go/internal/acsemail"
+	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 )
@@ -267,7 +267,7 @@ func profileWithEmail(email *string) fakeProfiles {
 
 type sentEmail struct {
 	kind string
-	msg  acsemail.Message
+	msg  email.Message
 }
 
 type fakeEmailSender struct {
@@ -277,7 +277,7 @@ type fakeEmailSender struct {
 	ctxErr error
 }
 
-func (f *fakeEmailSender) Send(ctx context.Context, kind string, msg acsemail.Message) error {
+func (f *fakeEmailSender) Send(ctx context.Context, kind string, msg email.Message) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ctxErr = ctx.Err()
@@ -667,7 +667,7 @@ func TestDrain_NoEmailUnlessThisCallDisabled(t *testing.T) {
 
 func TestDrain_EmailFailureDoesNotUndoTheSwitchOff(t *testing.T) {
 	t.Parallel()
-	for _, sendErr := range []error{errors.New("acs rejected"), acsemail.ErrAcceptedStatusUnknown} {
+	for _, sendErr := range []error{errors.New("acs rejected"), email.ErrAcceptedStatusUnknown} {
 		fx := newDrainFixture()
 		fx.email.err = sendErr
 		fx.store.addEndpoint("e1", FormatJSON)

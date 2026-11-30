@@ -28,10 +28,10 @@ func NewPostgresPollEventStore(pool *pgxpool.Pool) *PostgresPollEventStore {
 	return &PostgresPollEventStore{pool: pool}
 }
 
-// Record appends one event. A surge has no axis.
+// Record appends one event. A surge or push expiry has no axis.
 func (s *PostgresPollEventStore) Record(ctx context.Context, e PollEvent) error {
 	var axis *string
-	if e.Kind != EventSurge {
+	if e.Kind != EventSurge && e.Kind != EventPushExpired {
 		a := axisName(e.Axis)
 		axis = &a
 	}

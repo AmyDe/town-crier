@@ -301,6 +301,17 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
+	// Identity of the nightly pg-backup job, mapped to the towncrier_backup_reader Postgres role.
+	// Its blob data role lives in the environment stacks, not here.
+	backupReaderIdentity, err := managedidentity.NewUserAssignedIdentity(ctx, "id-town-crier-backup-reader", &managedidentity.UserAssignedIdentityArgs{
+		ResourceName:      pulumi.String("id-town-crier-backup-reader"),
+		ResourceGroupName: resourceGroup.Name,
+		Tags:              tags,
+	})
+	if err != nil {
+		return err
+	}
+
 	// Azure Database for PostgreSQL — Flexible Server, shared by the dev and prod databases.
 	// Burstable B1ms, single-AZ, public network access, 7-day non-geo-redundant backups.
 	// Protect stops Pulumi from deleting or replacing the server, which would drop both databases.
@@ -852,18 +863,18 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	const acsEmailSendFailuresQuery = `AppDependencies
+	const emailSendFailuresQuery = `AppDependencies
 | where Name == "Email send"
 | where tostring(Properties["deployment.environment"]) == "prod"
 | where Success == false`
 	if err = createLogAlert(ctx, resourceGroup, logAnalytics.ID(), actionGroup, tags, logAlertSpec{
 		name:        "alert-acs-email-send-failures-prod",
-		displayName: "ACS email send failures (prod)",
+		displayName: "Email send failures (prod)",
 		description: "More than 2 prod digest emails failed in the last hour.",
 		severity:    2,
 		window:      "PT1H",
 		freq:        "PT15M",
-		query:       acsEmailSendFailuresQuery,
+		query:       emailSendFailuresQuery,
 		threshold:   2,
 	}); err != nil {
 		return err
@@ -1116,6 +1127,9 @@ expected
 	// PrincipalId is required by env-stack role assignments, which are keyed to the principal
 	// (object) ID.
 	ctx.Export("cosmosDataIdentityPrincipalId", cosmosDataIdentity.PrincipalId)
+	ctx.Export("backupReaderIdentityId", backupReaderIdentity.ID())
+	ctx.Export("backupReaderIdentityClientId", backupReaderIdentity.ClientId)
+	ctx.Export("backupReaderIdentityPrincipalId", backupReaderIdentity.PrincipalId)
 	ctx.Export("containerAppsEnvironmentId", containerAppsEnv.ID())
 	// Postgres Flexible Server. The admin password
 	// is a Pulumi secret (RandomPassword.Result); env stacks read these to build per-env

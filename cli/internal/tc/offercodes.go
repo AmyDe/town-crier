@@ -91,6 +91,7 @@ func runGenerateOfferCodes(ctx context.Context, client *Client, env Env, args *P
 		Count: count, Tier: tier, DurationDays: durationDays,
 		Label: label, MaxRedemptions: maxRedemptionsPtr,
 	}
+	printTarget(env, client)
 	resp, err := client.Post(ctx, "/v1/admin/offer-codes", req)
 	if err != nil {
 		fmt.Fprintf(env.Err, "API error: %s\n", err)

@@ -43,8 +43,8 @@ import java.io.File
 /**
  * The Settings screen: account display, appearance picker, notification
  * preferences entry, subscription, data attribution, legal documents,
- * GDPR export, sign-out, account deletion, and about. Port of iOS
- * `SettingsView`. Row order is the epic's fixed inventory — do not reorder.
+ * GDPR export, sign-out, account deletion, and about.
+ * Row order is the epic's fixed inventory — do not reorder.
  */
 @Composable
 public fun SettingsRoute(

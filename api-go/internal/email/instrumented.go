@@ -1,4 +1,4 @@
-package acsemail
+package email
 
 import (
 	"context"
@@ -9,11 +9,11 @@ import (
 )
 
 // tracerName labels the "Email send" wrapper span this package emits.
-const tracerName = "github.com/AmyDe/town-crier/api-go/internal/acsemail"
+const tracerName = "github.com/AmyDe/town-crier/api-go/internal/email"
 
 // InstrumentedSender wraps an EmailSender in exactly one "Email send" span per
 // call, tagged email.kind, so each email is one dependency however many
-// transport-level "ACS email send" spans (a POST plus status polls) it emits.
+// transport-level provider spans (e.g. a POST plus status polls) it emits.
 // It never alters the wrapped spans.
 type InstrumentedSender struct {
 	next EmailSender

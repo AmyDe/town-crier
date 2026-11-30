@@ -171,11 +171,11 @@ func TestPostgresStore_Search_RankingOrder(t *testing.T) {
 	store := newAppPGStore(t)
 	ctx := context.Background()
 
-	const query = "hawthorn"
+	const query = "hawthorn9"
 
 	byRef := at(searchApp("R1", query, 100), 1000)      // tier 1, far
 	byAddress := at(searchApp("R2", "uid-r2", 100), 50) // tier 2, near
-	byAddress.Address = "9 Hawthorn Close, Sometown"
+	byAddress.Address = "9 Hawthorn9 Close, Sometown"
 	for _, a := range []PlanningApplication{byRef, byAddress} {
 		if err := store.Upsert(ctx, a); err != nil {
 			t.Fatalf("Upsert %s: %v", a.Name, err)
@@ -208,12 +208,12 @@ func TestPostgresStore_Search_NearestFirstAcrossAllThreeTiers(t *testing.T) {
 	store := newAppPGStore(t)
 	ctx := context.Background()
 
-	const query = "crocus"
+	const query = "crocus5"
 
 	byDescription := at(searchApp("N1", "uid-n1", 100), 100) // tier 3, nearest
-	byDescription.Description = "Removal of a crocus border"
+	byDescription.Description = "Removal of a crocus5 border"
 	byAddress := at(searchApp("N2", "uid-n2", 100), 500) // tier 2, middle
-	byAddress.Address = "3 Crocus Way, Sometown"
+	byAddress.Address = "3 Crocus5 Way, Sometown"
 	byRef := at(searchApp("N3", query, 100), 900) // tier 1, farthest
 	for _, a := range []PlanningApplication{byRef, byAddress, byDescription} {
 		if err := store.Upsert(ctx, a); err != nil {
@@ -371,15 +371,15 @@ func TestPostgresStore_Search_PerTierCapPreservesRefineFlag(t *testing.T) {
 	store := newAppPGStore(t)
 	ctx := context.Background()
 
-	exact := at(searchApp("T1", "onlyoneref", 100), 100)
-	prefix := at(searchApp("T2", "onlyonerefplus", 100), 100)
+	exact := at(searchApp("T1", "25/0001", 100), 100)
+	prefix := at(searchApp("T2", "25/0001/A", 100), 100)
 	for _, a := range []PlanningApplication{exact, prefix} {
 		if err := store.Upsert(ctx, a); err != nil {
 			t.Fatalf("Upsert %s: %v", a.Name, err)
 		}
 	}
 
-	apps, refine, err := store.Search(ctx, "onlyoneref", "", pgCentreLat, pgCentreLon, 1)
+	apps, refine, err := store.Search(ctx, "25/0001", "", pgCentreLat, pgCentreLon, 1)
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
@@ -405,12 +405,12 @@ func TestPostgresStore_Search_CrossTierDuplicateCountsOnce(t *testing.T) {
 	store := newAppPGStore(t)
 	ctx := context.Background()
 
-	const query = "duplimatch"
+	const query = "duplimatch7"
 
 	crossMatch := at(searchApp("X1", query, 100), 100) // tier 1 AND tier 2
-	crossMatch.Address = "1 Duplimatch Road, Sometown"
+	crossMatch.Address = "1 Duplimatch7 Road, Sometown"
 	other := at(searchApp("X2", "uid-x2", 100), 200) // tier 2 only
-	other.Address = "2 Duplimatch Road, Sometown"
+	other.Address = "2 Duplimatch7 Road, Sometown"
 	for _, a := range []PlanningApplication{crossMatch, other} {
 		if err := store.Upsert(ctx, a); err != nil {
 			t.Fatalf("Upsert %s: %v", a.Name, err)

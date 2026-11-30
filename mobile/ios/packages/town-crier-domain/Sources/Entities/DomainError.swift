@@ -57,6 +57,7 @@ public enum DomainError: Error, Equatable, Sendable {
   case notificationPermissionDenied
   case purchaseFailed(String)
   case purchaseCancelled
+  case purchasePending
   case productNotFound(String)
   case restoreFailed(String)
   case unexpected(String)
@@ -80,6 +81,8 @@ public enum DomainError: Error, Equatable, Sendable {
       return "Sign In Failed"
     case .logoutFailed:
       return "Sign Out Failed"
+    case .purchasePending:
+      return "Purchase Pending"
     case .purchaseFailed, .purchaseCancelled, .restoreFailed, .productNotFound:
       return "Purchase Error"
     case .applicationNotFound:
@@ -127,6 +130,8 @@ public enum DomainError: Error, Equatable, Sendable {
       return "The planning application could not be found."
     case .notificationPermissionDenied:
       return "Notification permission is required. Enable it in Settings."
+    case .purchasePending:
+      return "Your purchase is waiting for approval. We'll unlock it once it's approved."
     case .purchaseFailed, .purchaseCancelled, .restoreFailed, .productNotFound:
       return "There was a problem with your purchase. Please try again."
     case .insufficientEntitlement:
@@ -178,7 +183,7 @@ public enum DomainError: Error, Equatable, Sendable {
     case .authenticationFailed, .invalidPostcode,
       .invalidCoordinate, .invalidWatchZoneRadius, .invalidWatchZoneName,
       .invalidStatusTransition, .applicationNotFound, .notificationPermissionDenied,
-      .purchaseCancelled, .productNotFound, .insufficientEntitlement,
+      .purchaseCancelled, .purchasePending, .productNotFound, .insufficientEntitlement,
       .deviceLocalZoneLimitReached, .invalidWatchZoneBoundaryVertexCount,
       .invalidWatchZoneBoundaryDuplicateVertex, .invalidWatchZoneBoundarySelfIntersecting,
       .invalidWatchZoneBoundaryOutOfBounds, .invalidWatchZoneBoundaryTooLarge,
