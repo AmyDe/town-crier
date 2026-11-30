@@ -1,4 +1,4 @@
-package acsemail
+package email
 
 import (
 	"context"
@@ -124,5 +124,23 @@ func TestInstrumentedSender_RecordsErrorAndStatusOnFailure(t *testing.T) {
 	}
 	if got, ok := attrString(span, "email.kind"); !ok || got != "digest-hourly" {
 		t.Errorf("email.kind: got %q (present=%v), want %q", got, ok, "digest-hourly")
+	}
+}
+
+func testMessage() Message {
+	return Message{
+		Sender:    "hello@towncrierapp.uk",
+		Recipient: "user@example.com",
+		Subject:   "Planning update",
+		HTMLBody:  "<p>hi</p>",
+	}
+}
+
+func TestNoOpSender_SendIsNoError(t *testing.T) {
+	t.Parallel()
+
+	sender := NewNoOpSender()
+	if err := sender.Send(context.Background(), testMessage()); err != nil {
+		t.Fatalf("Send: %v", err)
 	}
 }

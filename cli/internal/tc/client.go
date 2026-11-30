@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -53,6 +54,16 @@ func (c *Client) do(ctx context.Context, method, path string, body any) (*http.R
 		req.Header.Set("Content-Type", "application/json")
 	}
 	return c.http.Do(req)
+}
+
+// Host returns the host (and port, if any) of the base URL, with no scheme,
+// path or credentials.
+func (c *Client) Host() string {
+	u, err := url.Parse(c.baseURL)
+	if err != nil || u.Host == "" {
+		return c.baseURL
+	}
+	return u.Host
 }
 
 // Post sends a JSON POST and returns the raw response.

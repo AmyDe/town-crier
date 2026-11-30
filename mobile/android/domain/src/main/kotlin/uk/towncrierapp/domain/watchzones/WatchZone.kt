@@ -22,6 +22,10 @@ public data class WatchZone(
     public val emailInstantEnabled: Boolean = true,
     public val boundary: WatchZoneBoundary? = null,
 ) {
+    /** Whether this zone is large under [LargeZone]: by area for a custom shape, otherwise by radius. */
+    public val isLarge: Boolean
+        get() = boundary?.let(LargeZone::isLarge) ?: LargeZone.isLarge(radiusMetres)
+
     init {
         require(name.isNotBlank()) { "watch zone name must not be blank" }
         require(radiusMetres > 0) { "radius must be > 0, was $radiusMetres" }

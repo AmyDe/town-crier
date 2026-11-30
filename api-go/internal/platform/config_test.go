@@ -490,3 +490,57 @@ func TestLoadConfig_AppStoreReconcile(t *testing.T) {
 		}
 	})
 }
+
+func TestLoadConfig_EmailProvider(t *testing.T) {
+	tests := []struct {
+		name         string
+		env          map[string]string
+		wantProvider string
+		wantRole     string
+		wantConfig   string
+		wantRegion   string
+	}{
+		{
+			name:         "defaults",
+			env:          map[string]string{"EMAIL_PROVIDER": "", "SES_SENDER_ROLE_ARN": "", "SES_CONFIGURATION_SET": "", "SES_REGION": ""},
+			wantProvider: "acs",
+			wantRegion:   "eu-west-2",
+		},
+		{
+			name: "ses configured",
+			env: map[string]string{
+				"EMAIL_PROVIDER":        " SES ",
+				"SES_SENDER_ROLE_ARN":   "arn:aws:iam::123456789012:role/town-crier-ses-sender",
+				"SES_CONFIGURATION_SET": "town-crier-transactional",
+				"SES_REGION":            "eu-west-1",
+			},
+			wantProvider: "ses",
+			wantRole:     "arn:aws:iam::123456789012:role/town-crier-ses-sender",
+			wantConfig:   "town-crier-transactional",
+			wantRegion:   "eu-west-1",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := LoadConfig()
+			if err != nil {
+				t.Fatalf("LoadConfig: %v", err)
+			}
+			if cfg.EmailProvider != tt.wantProvider {
+				t.Errorf("EmailProvider: got %q, want %q", cfg.EmailProvider, tt.wantProvider)
+			}
+			if cfg.SESSenderRoleARN != tt.wantRole {
+				t.Errorf("SESSenderRoleARN: got %q, want %q", cfg.SESSenderRoleARN, tt.wantRole)
+			}
+			if cfg.SESConfigurationSet != tt.wantConfig {
+				t.Errorf("SESConfigurationSet: got %q, want %q", cfg.SESConfigurationSet, tt.wantConfig)
+			}
+			if cfg.SESRegion != tt.wantRegion {
+				t.Errorf("SESRegion: got %q, want %q", cfg.SESRegion, tt.wantRegion)
+			}
+		})
+	}
+}

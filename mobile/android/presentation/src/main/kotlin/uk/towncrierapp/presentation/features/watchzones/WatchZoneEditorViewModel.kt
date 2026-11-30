@@ -20,7 +20,6 @@ import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.domain.watchzones.WatchZoneLimits
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
-import uk.towncrierapp.presentation.designsystem.components.LARGE_RADIUS_WARNING_THRESHOLD_METRES
 import java.util.UUID
 
 /**
@@ -54,10 +53,7 @@ public class WatchZoneEditorViewModel(
 
     public fun updateRadius(value: Float) {
         _uiState.update {
-            it.copy(
-                radiusMetres = value,
-                showsLargeRadiusWarning = value >= LARGE_RADIUS_WARNING_THRESHOLD_METRES,
-            )
+            it.copy(radiusMetres = value)
         }
     }
 
@@ -263,7 +259,6 @@ private fun initialState(
         featureGate = FeatureGate(tier),
         instantAlertEntitlement = Entitlement.STATUS_CHANGE_ALERTS,
         canUnlockLargerRadius = tier < SubscriptionTier.PRO,
-        showsLargeRadiusWarning = radius >= LARGE_RADIUS_WARNING_THRESHOLD_METRES,
         isSaveEnabled = editingZone != null,
         allowsCustomBoundary = limits.allowsCustomBoundary,
         shapeMode = if (boundary != null) WatchZoneShapeMode.CUSTOM else WatchZoneShapeMode.CIRCLE,

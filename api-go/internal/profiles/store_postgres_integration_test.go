@@ -1249,3 +1249,51 @@ func TestPostgresAdminStore_ByDigestDay_OrdersByUserID(t *testing.T) {
 		}
 	}
 }
+
+func TestPostgresStore_SubscriptionAutoRenewRoundTrip(t *testing.T) {
+	pool := pgtest.New(t)
+	pgtest.Truncate(t, pool, "users")
+	store := NewPostgresStore(pool)
+	admin := NewPostgresAdminStore(pool)
+	ctx := context.Background()
+
+	p := pgProfile(t, "auth0|renew1", "renew@example.com")
+	if err := store.Save(ctx, p); err != nil {
+		t.Fatalf("Save default: %v", err)
+	}
+	got, err := store.Get(ctx, p.UserID)
+	if err != nil {
+		t.Fatalf("Get default: %v", err)
+	}
+	if got.SubscriptionAutoRenew != nil {
+		t.Errorf("new profile SubscriptionAutoRenew = %v, want nil (unknown)", *got.SubscriptionAutoRenew)
+	}
+
+	got.SetAutoRenew(false)
+	if err := admin.Save(ctx, got); err != nil {
+		t.Fatalf("admin Save: %v", err)
+	}
+	got, err = store.Get(ctx, p.UserID)
+	if err != nil {
+		t.Fatalf("Get after admin save: %v", err)
+	}
+	if got.SubscriptionAutoRenew == nil || *got.SubscriptionAutoRenew {
+		t.Errorf("after admin Save SubscriptionAutoRenew = %v, want false", got.SubscriptionAutoRenew)
+	}
+
+	got.SetAutoRenew(true)
+	_, etag, err := store.GetWithETag(ctx, p.UserID)
+	if err != nil {
+		t.Fatalf("GetWithETag: %v", err)
+	}
+	if err := store.UpdateZoneCountWithCAS(ctx, p.UserID, got, etag); err != nil {
+		t.Fatalf("UpdateZoneCountWithCAS: %v", err)
+	}
+	got, err = store.Get(ctx, p.UserID)
+	if err != nil {
+		t.Fatalf("Get after CAS: %v", err)
+	}
+	if got.SubscriptionAutoRenew == nil || !*got.SubscriptionAutoRenew {
+		t.Errorf("after CAS update SubscriptionAutoRenew = %v, want true", got.SubscriptionAutoRenew)
+	}
+}

@@ -8,7 +8,7 @@ import uk.towncrierapp.domain.map.MapViewport
 import uk.towncrierapp.domain.watchzones.WatchZone
 
 /**
- * `MapScreen` state. Port of iOS `MapViewModel`'s published state.
+ * `MapScreen` state.
  *
  * [stackedApplications] is non-null only while the disambiguation list for an
  * unsplittable cluster is showing — the summary sheet
@@ -25,6 +25,7 @@ public data class MapUiState(
     val selectedStatusFilter: ApplicationStatus? = null,
     val clusters: List<MapCluster> = emptyList(),
     val isLoading: Boolean = false,
+    val loadHasBeenSlow: Boolean = false,
     val hasLoaded: Boolean = false,
     val error: DomainError? = null,
     val selectedApplication: PlanningApplication? = null,
@@ -37,5 +38,8 @@ public data class MapUiState(
 
     public val showZonePicker: Boolean get() = zones.size > 1
 
-    public val isEmpty: Boolean get() = hasLoaded && clusters.isEmpty() && error == null && !isLoading
+    public val showsLargeZoneLoadingMessage: Boolean get() = loadHasBeenSlow && selectedZone?.isLarge == true
+
+    public val isEmpty: Boolean
+        get() = hasLoaded && clusters.isEmpty() && error == null && !isLoading && !loadHasBeenSlow
 }

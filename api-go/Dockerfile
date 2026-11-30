@@ -1,5 +1,5 @@
 # Town Crier API (Go)
-FROM golang:1.26-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 
 # go.* matches go.mod now and go.sum once dependencies arrive.
