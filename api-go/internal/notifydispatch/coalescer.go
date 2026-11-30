@@ -54,6 +54,18 @@ type pendingPushStore interface {
 	PendingPushes(ctx context.Context, cutoff time.Time, limit int) ([]notifications.PendingPush, error)
 }
 
+// pushExpiryRecorder durably records that recovery expired pending pushes.
+type pushExpiryRecorder interface {
+	RecordPushExpired(ctx context.Context, at time.Time, count int) error
+}
+
+// recoveryMetrics counts recovery outcomes.
+type recoveryMetrics interface {
+	PushRecovered(ctx context.Context, n int)
+	PushExpired(ctx context.Context, n int)
+	PushResentInflight(ctx context.Context, n int)
+}
+
 // Recovery bounds: a pending push older than pendingPushMaxAge is expired, and
 // one Recover call loads at most recoveryBatchLimit rows.
 const (
@@ -94,6 +106,8 @@ type PushCoalescer struct {
 	zones      zoneNameReader
 	marker     pushMarker
 	pending    pendingPushStore
+	expiries   pushExpiryRecorder
+	metrics    recoveryMetrics
 	profiles   profileReader
 	now        func() time.Time
 	logger     *slog.Logger
@@ -134,6 +148,14 @@ func NewPushCoalescer(devices deviceReader, state stateReader, dispatcher *Platf
 func (c *PushCoalescer) WithRecovery(pending pendingPushStore, profs profileReader) *PushCoalescer {
 	c.pending = pending
 	c.profiles = profs
+	return c
+}
+
+// WithRecoveryReporting makes Recover record a push_expired event and count
+// its outcomes. Either argument may be nil.
+func (c *PushCoalescer) WithRecoveryReporting(expiries pushExpiryRecorder, m recoveryMetrics) *PushCoalescer {
+	c.expiries = expiries
+	c.metrics = m
 	return c
 }
 
@@ -342,6 +364,14 @@ func (c *PushCoalescer) Recover(ctx context.Context, now time.Time) error {
 	}
 	if expired > 0 {
 		c.logger.WarnContext(ctx, "push.expired", "count", expired)
+		if c.metrics != nil {
+			c.metrics.PushExpired(ctx, expired)
+		}
+		if c.expiries != nil {
+			if err := c.expiries.RecordPushExpired(ctx, now, expired); err != nil {
+				c.logger.WarnContext(ctx, "push.expired_event_failed", "count", expired, "error", err)
+			}
+		}
 	}
 	rows, err := c.pending.PendingPushes(ctx, cutoff, recoveryBatchLimit)
 	if err != nil {
@@ -374,6 +404,10 @@ func (c *PushCoalescer) Recover(ctx context.Context, now time.Time) error {
 	if recovered > 0 {
 		c.logger.InfoContext(ctx, "push.recovered", "count", recovered,
 			"oldestAgeSeconds", int(now.Sub(oldest).Seconds()), "resentInflight", resent)
+		if c.metrics != nil {
+			c.metrics.PushRecovered(ctx, recovered)
+			c.metrics.PushResentInflight(ctx, resent)
+		}
 	}
 	return nil
 }
