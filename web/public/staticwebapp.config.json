@@ -15,6 +15,10 @@
   },
   "routes": [
     {
+      "route": "/developers/webhooks",
+      "rewrite": "/developers/webhooks.html"
+    },
+    {
       "route": "/assets/*",
       "headers": {
         "Cache-Control": "public, max-age=31536000, immutable"

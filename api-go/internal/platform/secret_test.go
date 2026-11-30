@@ -39,7 +39,7 @@ func TestSecretString_NotLeakedViaFmtOrSlog(t *testing.T) {
 
 	var sb strings.Builder
 	logger := slog.New(slog.NewTextHandler(&sb, nil))
-	logger.Info("config", "cosmosKey", s)
+	logger.Info("config", "apiKey", s)
 
 	if strings.Contains(sb.String(), "leak-me") {
 		t.Errorf("slog leaked the secret: %s", sb.String())

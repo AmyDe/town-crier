@@ -57,7 +57,7 @@ func SearchRoutes(mux *http.ServeMux, store searchStore, resolver authoritySlugR
 }
 
 // search returns the nearest-first match set. A missing or too-short q (unless
-// it looks like a reference), a missing or unparseable lat or lon, or an
+// it looks like a reference), a missing, unparseable, non-finite or out-of-range lat or lon, or an
 // unresolvable authority slug is a bodyless 400; a store failure is a bodyless
 // 500 (both envelopes backfilled by middleware.ErrorBody).
 func (h *searchHandler) search(w http.ResponseWriter, r *http.Request) {
@@ -69,12 +69,7 @@ func (h *searchHandler) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	lat, ok := parseRequiredCoord(q.Get("lat"))
-	if !ok {
-		w.WriteHeader(http.StatusBadRequest)
-		return
-	}
-	lon, ok := parseRequiredCoord(q.Get("lon"))
+	lat, lon, ok := parseNearPointCoordinates(q.Get("lat"), q.Get("lon"))
 	if !ok {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -146,20 +141,6 @@ func parseSearchLimit(raw string) int {
 		return searchMaxLimit
 	}
 	return n
-}
-
-// parseRequiredCoord parses a mandatory lat/lon query parameter, reporting
-// false for a missing, empty, or unparseable value.
-func parseRequiredCoord(raw string) (float64, bool) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return 0, false
-	}
-	v, err := strconv.ParseFloat(raw, 64)
-	if err != nil {
-		return 0, false
-	}
-	return v, true
 }
 
 // resolveAuthorityParam resolves the authority=<id-or-slug> filter to an

@@ -24,6 +24,7 @@ import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 
 /**
  * Create or edit a watch zone: name → postcode lookup (create only) → radius
@@ -142,13 +143,6 @@ internal fun WatchZoneEditorScreen(
     }
 }
 
-/**
- * The shape-choice half of the editor once a centre coordinate exists: the
- * Circle/Custom toggle (paid tiers only), then either the radius slider +
- * static preview or the polygon-drawing surface, then the custom-shape
- * upsell for a Free-tier user. Split out of [WatchZoneEditorScreen] to keep
- * that composable under detekt's LongMethod budget.
- */
 @Composable
 private fun ShapeSection(
     state: WatchZoneEditorUiState,
@@ -186,6 +180,10 @@ private fun ShapeSection(
                     onShapeEvent = onShapeEvent,
                 )
             }
+        }
+
+        if (state.showsLargeZoneWarning) {
+            LargeZoneWarning()
         }
 
         if (!state.allowsCustomBoundary) {
@@ -253,7 +251,6 @@ private fun WatchZoneEditorScreenGeocodedPreview() {
                     radiusMetres = 2_500f,
                     maxRadiusMetres = 5_000f,
                     canUnlockLargerRadius = true,
-                    showsLargeRadiusWarning = true,
                     isSaveEnabled = true,
                 ),
             onNameChange = {},

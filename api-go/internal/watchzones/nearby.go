@@ -461,7 +461,7 @@ func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	gridSize, ok := parseZoom(r.URL.Query().Get("zoom"))
+	gridSize, coalesce, ok := parseZoom(r.URL.Query().Get("zoom"))
 	if !ok {
 		h.writeError(w, r, http.StatusBadRequest, invalidZoomMessage)
 		return
@@ -482,34 +482,27 @@ func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 	var clusters []applications.Cluster
 	if zone.IsCustomShape() {
 		clusters, err = h.apps.FindClustersInBoundary(r.Context(), applications.BoundaryClusterQuery{
-			Boundary:        boundaryCoordinates(zone.Boundary),
-			West:            box.West,
-			South:           box.South,
-			East:            box.East,
-			North:           box.North,
-			GridSizeDegrees: gridSize,
-			Status:          status,
-			// See the circle path below for the coalesce-threshold rationale --
-			// identical here.
-			CoalesceThresholdDegrees: applications.FinestGridDegrees(),
+			Boundary:                 boundaryCoordinates(zone.Boundary),
+			West:                     box.West,
+			South:                    box.South,
+			East:                     box.East,
+			North:                    box.North,
+			GridSizeDegrees:          gridSize,
+			Status:                   status,
+			CoalesceThresholdDegrees: coalesce,
 		})
 	} else {
 		clusters, err = h.apps.FindClustersInZone(r.Context(), applications.ClusterQuery{
-			Latitude:        zone.Latitude,
-			Longitude:       zone.Longitude,
-			RadiusMetres:    zone.RadiusMetres,
-			West:            box.West,
-			South:           box.South,
-			East:            box.East,
-			North:           box.North,
-			GridSizeDegrees: gridSize,
-			Status:          status,
-			// The coalesce threshold is the finest (zoom-20) grid cell size, not the
-			// request's own grid: a multi-member cell whose member points already span
-			// less than this can never be split by zooming, so the store attaches an
-			// applicationIds member list. applications.FinestGridDegrees() keeps it
-			// tracking the shared zoom -> grid policy with no separate constant.
-			CoalesceThresholdDegrees: applications.FinestGridDegrees(),
+			Latitude:                 zone.Latitude,
+			Longitude:                zone.Longitude,
+			RadiusMetres:             zone.RadiusMetres,
+			West:                     box.West,
+			South:                    box.South,
+			East:                     box.East,
+			North:                    box.North,
+			GridSizeDegrees:          gridSize,
+			Status:                   status,
+			CoalesceThresholdDegrees: coalesce,
 		})
 	}
 	if err != nil {
@@ -527,15 +520,19 @@ func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 // applications.GridDegreesForZoom. An absent or non-integer value is rejected
 // locally; an out-of-range one is rejected by GridDegreesForZoom — either way a
 // garbage zoom is a clean 400, never a silent default.
-func parseZoom(raw string) (float64, bool) {
+func parseZoom(raw string) (grid, coalesce float64, ok bool) {
 	if raw == "" {
-		return 0, false
+		return 0, 0, false
 	}
 	z, err := strconv.Atoi(raw)
 	if err != nil {
-		return 0, false
+		return 0, 0, false
 	}
-	return applications.GridDegreesForZoom(z)
+	grid, ok = applications.GridDegreesForZoom(z)
+	if !ok {
+		return 0, 0, false
+	}
+	return grid, applications.CoalesceDegreesForZoom(z), true
 }
 
 // parseLimit resolves ?limit= to a bounded page size: absent, non-numeric, or

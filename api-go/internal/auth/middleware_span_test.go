@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -19,8 +18,8 @@ import (
 // spanStarter mimics otelhttp (the outermost wrapper in production, see
 // cmd/api/wiring.go): it begins a server span on the request context before
 // RequireAuth runs, so the middleware has a live span to stamp attributes on.
-func spanStarter(next http.Handler) http.Handler {
-	tracer := otel.Tracer("test")
+func spanStarter(tp oteltrace.TracerProvider, next http.Handler) http.Handler {
+	tracer := tp.Tracer("test")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, span := tracer.Start(r.Context(), "request", oteltrace.WithSpanKind(oteltrace.SpanKindServer))
 		defer span.End()
@@ -33,16 +32,11 @@ func spanStarter(next http.Handler) http.Handler {
 func serveAndRecordSpan(t *testing.T, h http.Handler, path string, configure func(*http.Request)) sdktrace.ReadOnlySpan {
 	t.Helper()
 
-	prev := otel.GetTracerProvider()
 	rec := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
-	otel.SetTracerProvider(tp)
-	t.Cleanup(func() {
-		_ = tp.Shutdown(context.Background())
-		otel.SetTracerProvider(prev)
-	})
+	t.Cleanup(func() { _ = tp.Shutdown(context.Background()) })
 
-	srv := httptest.NewServer(spanStarter(h))
+	srv := httptest.NewServer(spanStarter(tp, h))
 	t.Cleanup(srv.Close)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

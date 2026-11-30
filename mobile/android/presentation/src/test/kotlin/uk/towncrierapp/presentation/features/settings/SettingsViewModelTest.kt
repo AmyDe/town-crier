@@ -20,10 +20,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Port of iOS `SettingsViewModelTests`/`SettingsViewModelAccountDeletionTests`/
- * `SettingsViewModelDataExportTests`, adapted to the Android ports (tc-4jjw).
- */
 @ExtendWith(MainDispatcherExtension::class)
 class SettingsViewModelTest {
     private fun makeSut(

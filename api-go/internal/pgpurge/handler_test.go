@@ -75,8 +75,51 @@ func TestHandler_Run_ErrorOnNotifsPurgeReturnsError(t *testing.T) {
 	if err == nil {
 		t.Fatal("Run: expected error from notifs purge, got nil")
 	}
-	if devices.calls != 0 {
-		t.Errorf("device purger called %d times after notifs error, want 0", devices.calls)
+	if devices.calls != 1 {
+		t.Errorf("device purger called %d times after notifs error, want 1", devices.calls)
+	}
+}
+
+func TestHandler_Run_NotifFailureStillRunsEveryOtherStep(t *testing.T) {
+	t.Parallel()
+
+	down := errors.New("notifs down")
+	devices := &fakePurger{rowsResult: 5}
+	deliveries := &fakeDeliveryPurger{rowsResult: 3}
+	poll := &fakePollPurger{}
+	h := pgpurge.New(&fakePurger{err: down}, devices, deliveries, 90*24*time.Hour, 180*24*time.Hour, fixedClock(testNow), discardLogger()).
+		WithPollRetention(poll)
+
+	n, d, err := h.Run(context.Background())
+
+	if !errors.Is(err, down) {
+		t.Errorf("err = %v, want it to wrap the notification error", err)
+	}
+	if n != 0 || d != 5 {
+		t.Errorf("counts = %d, %d, want 0, 5", n, d)
+	}
+	if devices.calls != 1 || deliveries.calls != 1 || poll.calls != 1 {
+		t.Errorf("calls devices=%d deliveries=%d poll=%d, want 1 each", devices.calls, deliveries.calls, poll.calls)
+	}
+}
+
+func TestHandler_Run_TwoFailuresAreBothReturned(t *testing.T) {
+	t.Parallel()
+
+	notifErr := errors.New("notifs down")
+	pollErr := errors.New("poll down")
+	var logs bytes.Buffer
+	h := pgpurge.New(&fakePurger{err: notifErr}, &fakePurger{rowsResult: 1}, &fakeDeliveryPurger{rowsResult: 4},
+		90*24*time.Hour, 180*24*time.Hour, fixedClock(testNow), slog.New(slog.NewJSONHandler(&logs, nil))).
+		WithPollRetention(&fakePollPurger{err: pollErr})
+
+	_, _, err := h.Run(context.Background())
+
+	if !errors.Is(err, notifErr) || !errors.Is(err, pollErr) {
+		t.Errorf("err = %v, want both the notification and poll errors", err)
+	}
+	if !strings.Contains(logs.String(), `"webhookDeliveriesDeleted":4`) {
+		t.Errorf("log = %s, want the summary line despite failures", logs.String())
 	}
 }
 

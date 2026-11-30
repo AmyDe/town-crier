@@ -16,6 +16,8 @@ export interface ApplicationsBrowseQuery {
   readonly status: ApplicationStatus | null;
   readonly unread: boolean;
   readonly cursor: string | null;
+  /** Aborting rejects the request with an `AbortError`. */
+  readonly signal?: AbortSignal;
 }
 
 /**

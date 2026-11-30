@@ -451,18 +451,13 @@ func collectPage[T any](
 	return apps, next, nil
 }
 
-// collectKeysetPage runs a date-projection keyset query (scanDatePageRow rows —
-// appColumns + authority_code, shared by the start_date and app_state sorts) and
-// returns the hydrated apps plus the next-page cursor, empty unless the page is
-// full. cursorOf builds the continuation cursor from the last row of a full page;
-// sort supplies error context only. It routes the collect-and-mint tail through
-// collectPage, adapting cursorOf (a pageCursor builder) into the encode-and-wrap
-// closure collectPage expects.
+// List queries use QueryExecModeExec: a cached generic plan ignores how many
+// rows this zone holds.
 func (s *PostgresStore) collectKeysetPage(ctx context.Context, sort Sort, latitude, longitude float64, query string, args []any, limit int, cursorOf func(datePageRow) pageCursor) ([]PlanningApplication, string, error) {
 	wrap := func(err error) error {
 		return fmt.Errorf("find applications by %s near (%v, %v): %w", sort, latitude, longitude, err)
 	}
-	rows, err := s.db.Query(ctx, query, args...)
+	rows, err := s.db.Query(ctx, query, append([]any{pgx.QueryExecModeExec}, args...)...)
 	if err != nil {
 		return nil, "", wrap(err)
 	}
@@ -641,15 +636,12 @@ func scanActivityPageRow(row pgx.CollectableRow) (activityPageRow, error) {
 	return r, nil
 }
 
-// findRecentActivityZonePage serves SortRecentActivity: the GREATEST(start_date,
-// unread.created_at) DESC NULLS LAST query with a keyset cursor on (activity_ts,
-// authority_code, planit_name). userID scopes the joined unread notifications.
 func (s *PostgresStore) findRecentActivityZonePage(ctx context.Context, userID string, latitude, longitude, radiusMetres float64, limit int, c *pageCursor) ([]PlanningApplication, string, error) {
 	query, args := recentActivityZoneQuery(userID, latitude, longitude, radiusMetres, limit, c)
 	wrap := func(err error) error {
 		return fmt.Errorf("find applications by %s near (%v, %v): %w", SortRecentActivity, latitude, longitude, err)
 	}
-	rows, err := s.db.Query(ctx, query, args...)
+	rows, err := s.db.Query(ctx, query, append([]any{pgx.QueryExecModeExec}, args...)...)
 	if err != nil {
 		return nil, "", wrap(err)
 	}
@@ -946,13 +938,11 @@ func activityKeysetPredicate(c *pageCursor, b *argBuilder) string {
 		" OR (" + activityExpr + " = " + tsP + "::timestamptz AND (authority_code, planit_name) > (" + acP + ", " + nameP + ")))"
 }
 
-// collectFilteredDistancePage runs a filtered distance query (nearbyRow
-// projection) and mints a filter-stamped (distance, planit_name) next cursor.
 func (s *PostgresStore) collectFilteredDistancePage(ctx context.Context, q InZoneQuery, query string, args []any) ([]PlanningApplication, string, error) {
 	wrap := func(err error) error {
 		return fmt.Errorf("find filtered applications by distance near (%v, %v): %w", q.Latitude, q.Longitude, err)
 	}
-	rows, err := s.db.Query(ctx, query, args...)
+	rows, err := s.db.Query(ctx, query, append([]any{pgx.QueryExecModeExec}, args...)...)
 	if err != nil {
 		return nil, "", wrap(err)
 	}
@@ -970,14 +960,11 @@ func (s *PostgresStore) collectFilteredDistancePage(ctx context.Context, q InZon
 		q.Limit, wrap)
 }
 
-// collectFilteredActivityPage runs a filtered recent-activity query (activity
-// projection) and mints a filter-stamped (activity_ts, authority_code,
-// planit_name) next cursor.
 func (s *PostgresStore) collectFilteredActivityPage(ctx context.Context, q InZoneQuery, query string, args []any) ([]PlanningApplication, string, error) {
 	wrap := func(err error) error {
 		return fmt.Errorf("find filtered applications by %s near (%v, %v): %w", SortRecentActivity, q.Latitude, q.Longitude, err)
 	}
-	rows, err := s.db.Query(ctx, query, args...)
+	rows, err := s.db.Query(ctx, query, append([]any{pgx.QueryExecModeExec}, args...)...)
 	if err != nil {
 		return nil, "", wrap(err)
 	}

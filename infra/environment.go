@@ -84,6 +84,17 @@ func cloudflareIngressIPRestrictions() app.IpSecurityRestrictionRuleArray {
 	return rules
 }
 
+// apiIngressTraffic declares ACA's default routing (all traffic to the latest revision) because
+// Pulumi's ignoreChanges cannot ignore an ingress.traffic array the program omits but Azure returns.
+func apiIngressTraffic() app.TrafficWeightArray {
+	return app.TrafficWeightArray{
+		&app.TrafficWeightArgs{
+			LatestRevision: pulumi.Bool(true),
+			Weight:         pulumi.Int(100),
+		},
+	}
+}
+
 // apiHealthProbes leaves timing and threshold fields unset so ACA applies its defaults; the
 // endpoint does no work, so there is no latency profile to tune for.
 func apiHealthProbes() app.ContainerAppProbeArray {
@@ -393,6 +404,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 			External:      pulumi.Bool(true),
 			TargetPort:    pulumi.Int(apiContainerPort),
 			Transport:     pulumi.String(string(app.IngressTransportMethodHttp)),
+			Traffic:       apiIngressTraffic(),
 			CustomDomains: goApiCustomDomains,
 			// Lock the *.azurecontainerapps.io origin to Cloudflare IPv4 ranges so it can
 			// only be reached via the Cloudflare proxy, not bypassed directly.
@@ -449,7 +461,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 			},
 		},
 		Tags: tags,
-	}, pulumi.IgnoreChanges([]string{"template.containers[0].image", "configuration.ingress.traffic", "template.revisionSuffix"}))
+	}, pulumi.IgnoreChanges([]string{"template.containers[0].image", "template.revisionSuffix"}))
 	if err != nil {
 		return err
 	}

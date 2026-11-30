@@ -157,7 +157,7 @@ func runDigest(ctx context.Context, spanName string, budget time.Duration, diges
 	defer span.End()
 
 	if digester == nil {
-		logger.ErrorContext(ctx, "digest mode requires Cosmos + ACS/APNs config (COSMOS_ENDPOINT et al.); refusing to run", "span", spanName)
+		logger.ErrorContext(ctx, "digest mode requires Postgres, ACS and APNs config; refusing to run", "span", spanName)
 		return 1
 	}
 
@@ -181,7 +181,7 @@ func runDormant(ctx context.Context, runner DormantRunner, logger *slog.Logger) 
 	defer span.End()
 
 	if runner == nil {
-		logger.ErrorContext(ctx, "dormant-cleanup requires Cosmos config (COSMOS_ENDPOINT et al.); refusing to run")
+		logger.ErrorContext(ctx, "dormant-cleanup requires Postgres config; refusing to run")
 		return 1
 	}
 
@@ -205,7 +205,7 @@ func runSweep(ctx context.Context, runner SweepRunner, logger *slog.Logger) int 
 	defer span.End()
 
 	if runner == nil {
-		logger.ErrorContext(ctx, "subscription-sweep requires Cosmos config (COSMOS_ENDPOINT et al.); refusing to run")
+		logger.ErrorContext(ctx, "subscription-sweep requires Postgres config; refusing to run")
 		return 1
 	}
 
@@ -230,7 +230,7 @@ func runPurge(ctx context.Context, runner PurgeRunner, logger *slog.Logger) int 
 	defer span.End()
 
 	if runner == nil {
-		logger.InfoContext(ctx, "pg-purge: store backend is not postgres; Cosmos TTL handles expiry")
+		logger.InfoContext(ctx, "pg-purge: no purge runner configured; nothing to do")
 		return 0
 	}
 

@@ -25,12 +25,14 @@ export interface MapPort {
   /**
    * Fetches the cluster aggregates for the visible `bounds` at `zoom` of one
    * zone. `status`, when non-null, filters server-side by PlanIt `app_state`.
+   * Aborting `signal` rejects the request with an `AbortError`.
    */
   fetchClusters(
     zoneId: WatchZoneId,
     bounds: MapBounds,
     zoom: number,
     status: ApplicationStatus | null,
+    signal?: AbortSignal,
   ): Promise<readonly MapCluster[]>;
   /** Point-reads the full application identified by a single-member cell. */
   fetchApplicationByMember(member: ClusterMember): Promise<PlanningApplication>;
