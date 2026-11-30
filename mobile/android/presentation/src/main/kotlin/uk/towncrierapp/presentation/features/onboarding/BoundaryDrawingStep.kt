@@ -15,6 +15,7 @@ import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.features.watchzones.PolygonDrawingSection
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneShapeEvent
@@ -56,6 +57,9 @@ internal fun BoundaryDrawingStep(
                 onShapeEvent = onShapeEvent,
                 modifier = Modifier.weight(1f),
             )
+        }
+        if (state.showsLargeZoneWarning) {
+            LargeZoneWarning()
         }
         PrimaryButton(
             text = stringResource(R.string.onboarding_boundary_drawing_confirm_button),
