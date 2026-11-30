@@ -27,6 +27,9 @@ func TestPollJobEnv_ProdSettings(t *testing.T) {
 		"NOTIFY_EVENT_SURGE_THRESHOLD":        "10000",
 	}
 	got := pollSettings("prod")
+	if _, ok := got["NOTIFY_PUSH_RECOVERY_ENABLED"]; ok {
+		t.Errorf("NOTIFY_PUSH_RECOVERY_ENABLED is set in prod: %v", got)
+	}
 	if len(got) != len(want) {
 		t.Errorf("got %d vars, want %d: %v", len(got), len(want), got)
 	}
@@ -48,6 +51,7 @@ func TestPollJobEnv_DevSettings(t *testing.T) {
 		"POLLING_ENABLED_DEFAULT":        "false",
 		"POLLING_ORACLE_ENABLED":         "true",
 		"POLLING_FULL_READ_MAX_AGE_DAYS": devPollingFullReadMaxAgeDays,
+		"NOTIFY_PUSH_RECOVERY_ENABLED":   "true",
 	}
 	for k, v := range want {
 		if got[k] != v {

@@ -339,3 +339,36 @@ func TestProfile_SubscriptionInTrial(t *testing.T) {
 		})
 	}
 }
+
+func TestUserProfile_SetAutoRenew(t *testing.T) {
+	t.Parallel()
+	on, off := true, false
+	tests := []struct {
+		name        string
+		start       *bool
+		set         bool
+		wantChanged bool
+	}{
+		{"unknown to on", nil, true, true},
+		{"unknown to off", nil, false, true},
+		{"on to off", &on, false, true},
+		{"off to on", &off, true, true},
+		{"on to on", &on, true, false},
+		{"off to off", &off, false, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &UserProfile{SubscriptionAutoRenew: tc.start}
+
+			changed := p.SetAutoRenew(tc.set)
+
+			if changed != tc.wantChanged {
+				t.Errorf("changed = %v, want %v", changed, tc.wantChanged)
+			}
+			if p.SubscriptionAutoRenew == nil || *p.SubscriptionAutoRenew != tc.set {
+				t.Errorf("SubscriptionAutoRenew = %v, want %v", p.SubscriptionAutoRenew, tc.set)
+			}
+		})
+	}
+}

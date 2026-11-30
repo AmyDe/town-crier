@@ -56,7 +56,7 @@ func TestSitemapPairSource_ConvertsPairs(t *testing.T) {
 	t.Parallel()
 	src := sitemapPairSource{reader: fakeSitemapReader{entries: []seopage.SitemapEntry{{Path: "", Kind: "hub"}, {Path: "cornwall", Kind: "authority"}}}}
 	pairs, err := src.Pairs(context.Background())
-	if err != nil || len(pairs) != 2 || pairs[1].Loc != "https://towncrierapp.uk/planning/cornwall" {
+	if err != nil || len(pairs) != 3 || pairs[1].Loc != "https://towncrierapp.uk/planning/cornwall" || pairs[2].Loc != "https://towncrierapp.uk/developers/webhooks" {
 		t.Errorf("pairs = %v, err %v", pairs, err)
 	}
 }

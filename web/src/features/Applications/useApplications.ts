@@ -8,6 +8,7 @@ import type {
 import type { ApplicationsBrowsePort } from '../../domain/ports/applications-browse-port';
 import type { NotificationStateRepository } from '../../domain/ports/notification-state-repository';
 import { extractErrorMessage } from '../../utils/extractErrorMessage';
+import { isAbortError } from '../../utils/isAbortError';
 
 const APPLICATIONS_SORT_VALUES: readonly ApplicationsSort[] = [
   'recent-activity',
@@ -129,6 +130,7 @@ export function useApplications(options: UseApplicationsOptions) {
     const status = state.selectedStatusFilter;
     const unread = state.unreadOnly;
     const requestId = ++requestIdRef.current;
+    const controller = new AbortController();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState((prev) => ({
       ...prev,
@@ -139,13 +141,13 @@ export function useApplications(options: UseApplicationsOptions) {
       error: null,
     }));
     browsePort
-      .fetchByZone({ zoneId: zone.id, sort, status, unread, cursor: null })
+      .fetchByZone({ zoneId: zone.id, sort, status, unread, cursor: null, signal: controller.signal })
       .then(({ rows, nextCursor }) => {
         if (requestId !== requestIdRef.current) return;
         setState((prev) => ({ ...prev, applications: rows, nextCursor, isLoading: false }));
       })
       .catch((err: unknown) => {
-        if (requestId !== requestIdRef.current) return;
+        if (isAbortError(err) || requestId !== requestIdRef.current) return;
         setState((prev) => ({
           ...prev,
           applications: [],
@@ -154,6 +156,9 @@ export function useApplications(options: UseApplicationsOptions) {
           error: extractErrorMessage(err, 'Unknown error'),
         }));
       });
+    return () => {
+      controller.abort();
+    };
   }, [
     state.selectedZone,
     state.sort,

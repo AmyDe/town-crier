@@ -1,6 +1,5 @@
 /// A feature entitlement that a subscription tier may grant.
 ///
-/// Used to parameterise UI gating decisions and the subscription upsell sheet.
 /// Must remain in sync with the API's `EntitlementMap`.
 public enum Entitlement: String, CaseIterable, Sendable, Identifiable {
   case statusChangeAlerts

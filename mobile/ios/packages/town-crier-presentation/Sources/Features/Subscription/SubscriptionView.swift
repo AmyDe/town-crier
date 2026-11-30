@@ -24,6 +24,9 @@ public struct SubscriptionView: View {
         } else if let error = viewModel.error {
           errorSection(error)
         } else {
+          if let message = viewModel.purchasePendingMessage {
+            pendingPurchaseBanner(message)
+          }
           productsSection
           restoreSection
         }
@@ -303,6 +306,25 @@ public struct SubscriptionView: View {
         .font(TCTypography.caption)
         .foregroundStyle(Color.tcAmber)
     }
+  }
+
+  // MARK: - Pending purchase
+
+  private func pendingPurchaseBanner(_ message: String) -> some View {
+    HStack(alignment: .top, spacing: TCSpacing.small) {
+      Image(systemName: "clock.fill")
+        .foregroundStyle(Color.tcStatusPending)
+        .accessibilityHidden(true)
+
+      Text(message)
+        .font(TCTypography.body)
+        .foregroundStyle(Color.tcTextPrimary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .padding(TCSpacing.medium)
+    .background(Color.tcStatusPending.opacity(0.15))
+    .clipShape(RoundedRectangle(cornerRadius: TCCornerRadius.medium))
+    .accessibilityElement(children: .combine)
   }
 
   // MARK: - Error

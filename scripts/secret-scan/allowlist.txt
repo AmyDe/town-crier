@@ -121,3 +121,23 @@ a428ef3737ab1fc3  # api-go/internal/applications/thinclusters_test.go:36 high-en
 2c7a10bc42c3d903  # api-go/internal/applications/thinclusters_test.go:37 high-entropy-string: SHA-256 digest of query text
 b60e6711f69f86c5  # infra/shared.go:379 secret-assignment: PasswordAuth set to the literal Disabled, not a password
 e4966108672f2b1b  # .github/actions/pgmigrate/action.yml:53 secret-assignment: AZURE_TOKEN_CREDENTIALS set to the credential type name AzureCLICredential, not a secret
+3b33904b3489861a  # api-go/cmd/api/webhooks_wiring_test.go:27 secret-assignment: fake webhook secret in test fixture
+db305ba5fe201c92  # api-go/internal/webhooks/endpoint_test.go:104 secret-assignment: fake webhook secret in test fixture
+f39d55ec6e4244a0  # api-go/internal/webhooks/signature_test.go:10 secret-assignment: fake webhook secret in test fixture
+c2954902b8c5406c  # api-go/internal/webhooks/validate_test.go:22 url-credentials: fake URL userinfo in validation test
+459faceb0f180b03  # mobile/ios/town-crier-tests/Sources/Features/APIWebhookRepositoryTests.swift:191 secret-assignment: fake webhook secret in test fixture
+b063913207c88c68  # mobile/ios/town-crier-tests/Sources/Features/APIWebhookRepositoryTests.swift:250 secret-assignment: fake webhook secret in test fixture
+5beb4e690d0280fb  # mobile/ios/town-crier-tests/Sources/Features/URLSessionAPIClientWebhookErrorMappingTests.swift:70 secret-assignment: fake webhook secret in test fixture
+97572f3ff3038c3c  # mobile/ios/town-crier-tests/Sources/Features/WebhookViewModelFeedbackTests.swift:25 secret-assignment: fake webhook secret in test fixture
+667ecdb23eb5e2ca  # mobile/ios/town-crier-tests/Sources/Features/WebhookViewModelSecretVisibilityTests.swift:28 secret-assignment: fake webhook secret in test fixture
+81c258136cd10e15  # mobile/ios/town-crier-tests/Sources/Features/WebhookViewModelSecretVisibilityTests.swift:72 secret-assignment: fake webhook secret in test fixture
+8afa1168b0a5a0bd  # mobile/ios/town-crier-tests/Sources/Features/WebhookViewModelSecretVisibilityTests.swift:83 secret-assignment: fake webhook secret in test fixture
+71ae4bfd17f42b13  # mobile/ios/town-crier-tests/Sources/Features/WebhookViewModelTests.swift:39 secret-assignment: fake webhook secret in test fixture
+ca52eda1d9a0d2ce  # mobile/ios/town-crier-tests/Sources/Features/WebhookViewModelTests.swift:208 secret-assignment: fake webhook secret in test fixture
+1f92693c6bb91da1  # mobile/ios/town-crier-tests/Sources/Features/WebhookViewModelTests.swift:252 secret-assignment: fake webhook secret in test fixture
+5be59e691297bcea  # web/src/features/Settings/__tests__/ApiWebhookRepository.test.ts:64 secret-assignment: fake webhook secret in test fixture
+dfaeacbbe70a0bd0  # web/src/features/Settings/__tests__/ApiWebhookRepository.test.ts:99 secret-assignment: fake webhook secret in test fixture
+b3cd1a51b8edfb72  # web/src/features/Settings/__tests__/WebhookSection.test.tsx:135 secret-assignment: fake webhook secret in test fixture
+77a27a789829f726  # web/src/features/Settings/__tests__/spies/spy-webhook-repository.ts:24 secret-assignment: fake webhook secret in test fixture
+ef5c23e1bc135ee0  # web/src/features/Settings/__tests__/spies/spy-webhook-repository.ts:46 secret-assignment: fake webhook secret in test fixture
+8d6dcdff80db5287  # web/src/features/WebhookDocs/__tests__/WebhookDocsPage.test.tsx:17 secret-assignment: fake webhook secret in test fixture

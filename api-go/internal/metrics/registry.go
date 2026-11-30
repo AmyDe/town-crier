@@ -33,6 +33,10 @@ type Registry struct {
 	watchZonesDeleted metric.Int64Counter
 
 	pushDeliveryFailed metric.Int64Counter
+
+	pushRecovered      metric.Int64Counter
+	pushExpired        metric.Int64Counter
+	pushResentInflight metric.Int64Counter
 }
 
 // New builds the registry from a meter. Construction errors are deliberately
@@ -65,6 +69,19 @@ func New(meter metric.Meter) *Registry {
 	r.pushDeliveryFailed = counter(
 		"towncrier.push.delivery_failed",
 		metric.WithDescription("Per-device push send delivery failures (APNs or FCM), tagged by platform. Excludes routine invalid-token rejections (410/BadDeviceToken/UNREGISTERED etc.), which are expected churn the caller prunes, not a failure."),
+	)
+
+	r.pushRecovered = counter(
+		"towncrier.push.recovered",
+		metric.WithDescription("Pending pushes re-queued by recovery after an interrupted run"),
+	)
+	r.pushExpired = counter(
+		"towncrier.push.expired",
+		metric.WithDescription("Pending pushes dropped by recovery for exceeding the age limit"),
+	)
+	r.pushResentInflight = counter(
+		"towncrier.push.resent_inflight",
+		metric.WithDescription("Recovered pushes that an earlier run had attempted but never marked sent"),
 	)
 
 	return r
@@ -129,4 +146,29 @@ func (r *Registry) PushDeliveryFailed(ctx context.Context, platform string) {
 		return
 	}
 	r.pushDeliveryFailed.Add(ctx, 1, metric.WithAttributes(attribute.String("platform", platform)))
+}
+
+// PushRecovered counts n pending pushes re-queued by recovery.
+func (r *Registry) PushRecovered(ctx context.Context, n int) {
+	if r == nil || r.pushRecovered == nil {
+		return
+	}
+	r.pushRecovered.Add(ctx, int64(n))
+}
+
+// PushExpired counts n pending pushes dropped by recovery as too old.
+func (r *Registry) PushExpired(ctx context.Context, n int) {
+	if r == nil || r.pushExpired == nil {
+		return
+	}
+	r.pushExpired.Add(ctx, int64(n))
+}
+
+// PushResentInflight counts n recovered pushes an earlier run had attempted
+// but never marked sent, so a duplicate delivery is possible.
+func (r *Registry) PushResentInflight(ctx context.Context, n int) {
+	if r == nil || r.pushResentInflight == nil {
+		return
+	}
+	r.pushResentInflight.Add(ctx, int64(n))
 }

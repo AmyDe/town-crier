@@ -84,6 +84,17 @@ func cloudflareIngressIPRestrictions() app.IpSecurityRestrictionRuleArray {
 	return rules
 }
 
+// apiIngressTraffic declares ACA's default routing (all traffic to the latest revision) because
+// Pulumi's ignoreChanges cannot ignore an ingress.traffic array the program omits but Azure returns.
+func apiIngressTraffic() app.TrafficWeightArray {
+	return app.TrafficWeightArray{
+		&app.TrafficWeightArgs{
+			LatestRevision: pulumi.Bool(true),
+			Weight:         pulumi.Int(100),
+		},
+	}
+}
+
 // apiHealthProbes leaves timing and threshold fields unset so ACA applies its defaults; the
 // endpoint does no work, so there is no latency profile to tune for.
 func apiHealthProbes() app.ContainerAppProbeArray {
@@ -112,6 +123,8 @@ type envContext struct {
 	acrPullIdentityID           pulumi.StringOutput
 	cosmosDataIdentityID        pulumi.StringOutput
 	cosmosDataIdentityClientID  pulumi.StringOutput
+	backupIdentityID            pulumi.StringOutput
+	backupIdentityClientID      pulumi.StringOutput
 	postgresServerFqdn          pulumi.StringOutput
 	appInsightsConnectionString pulumi.StringOutput
 	acsConnectionString         pulumi.StringOutput
@@ -286,6 +299,8 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		acrPullIdentityID:          acrPullIdentityID,
 		cosmosDataIdentityID:       cosmosDataIdentityID,
 		cosmosDataIdentityClientID: cosmosDataIdentityClientID,
+		backupIdentityID:           shared.GetStringOutput(pulumi.String("backupReaderIdentityId")),
+		backupIdentityClientID:     shared.GetStringOutput(pulumi.String("backupReaderIdentityClientId")),
 		// Postgres FQDN threaded through so the worker-job path (createWorkerJob /
 		// addGoWorkerEnv, which only receives ec) can build the prod Postgres connection
 		// env. The API container reaches `shared` directly, so it doesn't need this.
@@ -389,6 +404,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 			External:      pulumi.Bool(true),
 			TargetPort:    pulumi.Int(apiContainerPort),
 			Transport:     pulumi.String(string(app.IngressTransportMethodHttp)),
+			Traffic:       apiIngressTraffic(),
 			CustomDomains: goApiCustomDomains,
 			// Lock the *.azurecontainerapps.io origin to Cloudflare IPv4 ranges so it can
 			// only be reached via the Cloudflare proxy, not bypassed directly.
@@ -445,7 +461,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 			},
 		},
 		Tags: tags,
-	}, pulumi.IgnoreChanges([]string{"template.containers[0].image", "configuration.ingress.traffic", "template.revisionSuffix"}))
+	}, pulumi.IgnoreChanges([]string{"template.containers[0].image", "template.revisionSuffix"}))
 	if err != nil {
 		return err
 	}
@@ -476,6 +492,9 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 	// pg-purge — daily at 02:00 UTC. Enforces the 90-day Notifications and 180-day
 	// DeviceRegistrations retention.
 	if err = createWorkerJob(ctx, ec, "pg-purge", "0 2 * * *", 600, "pg-purge"); err != nil {
+		return err
+	}
+	if err = createWorkerJob(ctx, ec, "pg-backup", "15 5 * * *", 600, "pg-backup"); err != nil {
 		return err
 	}
 	// Dev and prod share one Postgres server, so their catalog rebuilds must not overlap.
@@ -537,6 +556,12 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		return err
 	}
 
+	err = createBackupStorage(ctx, env, resourceGroup.Name,
+		shared.GetStringOutput(pulumi.String("backupReaderIdentityPrincipalId")), tags)
+	if err != nil {
+		return err
+	}
+
 	ctx.Export("resourceGroupName", resourceGroup.Name)
 	ctx.Export("staticWebAppName", staticWebApp.Name)
 
@@ -546,23 +571,44 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 // manualTrigger is the cronExpression value that makes createWorkerJob create a Manual-trigger job.
 const manualTrigger = ""
 
+const (
+	backupWorkerMode    = "pg-backup"
+	backupPostgresUser  = "towncrier_backup_reader"
+	backupContainerName = "pg-backups"
+	backupRetentionDays = 30
+
+	// Storage Blob Data Contributor: data-plane read and write of blobs.
+	storageBlobDataContributorRoleID = "ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+)
+
 // createWorkerJob creates a Container Apps Job for a background worker. It is Schedule-triggered
 // unless cronExpression is manualTrigger.
+//
+// The pg-backup mode runs as the backup identity with no application secrets, so a bug or leak
+// there reaches neither the API's data identity nor ACS, APNs or Auth0.
 func createWorkerJob(ctx *pulumi.Context, ec envContext, nameSuffix, cronExpression string, replicaTimeout int, workerMode string) error {
+	isBackup := workerMode == backupWorkerMode
+	dataIdentityID, dataIdentityClientID := ec.cosmosDataIdentityID, ec.cosmosDataIdentityClientID
+	if isBackup {
+		dataIdentityID, dataIdentityClientID = ec.backupIdentityID, ec.backupIdentityClientID
+	}
 	envVars := app.EnvironmentVarArray{
 		app.EnvironmentVarArgs{Name: pulumi.String("OTEL_SERVICE_NAME"), Value: pulumi.String(ImageRepoWorker)},
 		app.EnvironmentVarArgs{Name: pulumi.String("WORKER_MODE"), Value: pulumi.String(workerMode)},
-		app.EnvironmentVarArgs{Name: pulumi.String("AZURE_CLIENT_ID"), Value: ec.cosmosDataIdentityClientID},
+		app.EnvironmentVarArgs{Name: pulumi.String("AZURE_CLIENT_ID"), Value: dataIdentityClientID},
 		app.EnvironmentVarArgs{Name: pulumi.String("APPLICATIONINSIGHTS_CONNECTION_STRING"), Value: ec.appInsightsConnectionString},
 	}
 	envVars = addGoWorkerEnv(envVars, ec, workerMode)
 
 	// The acs-connection-string, apns-auth-key and fcm-service-account secrets exist on every
-	// job; dormant-cleanup and subscription-sweep also need the Auth0 Management (M2M) credentials.
-	secrets := app.SecretArray{
-		&app.SecretArgs{Name: pulumi.String("acs-connection-string"), Value: ec.acsConnectionString},
-		&app.SecretArgs{Name: pulumi.String("apns-auth-key"), Value: ec.apnsAuthKey},
-		&app.SecretArgs{Name: pulumi.String("fcm-service-account"), Value: ec.fcmServiceAccountJSON},
+	// job except pg-backup; dormant-cleanup and subscription-sweep also need the Auth0 Management (M2M) credentials.
+	secrets := app.SecretArray{}
+	if !isBackup {
+		secrets = append(secrets,
+			&app.SecretArgs{Name: pulumi.String("acs-connection-string"), Value: ec.acsConnectionString},
+			&app.SecretArgs{Name: pulumi.String("apns-auth-key"), Value: ec.apnsAuthKey},
+			&app.SecretArgs{Name: pulumi.String("fcm-service-account"), Value: ec.fcmServiceAccountJSON},
+		)
 	}
 	if workerMode == "dormant-cleanup" || workerMode == "subscription-sweep" {
 		secrets = append(secrets,
@@ -590,6 +636,10 @@ func createWorkerJob(ctx *pulumi.Context, ec envContext, nameSuffix, cronExpress
 		Secrets: secrets,
 	}
 
+	if isBackup {
+		configuration.ReplicaRetryLimit = pulumi.Int(0)
+	}
+
 	if cronExpression == manualTrigger {
 		configuration.TriggerType = pulumi.String(string(app.TriggerTypeManual))
 		configuration.ManualTriggerConfig = &app.JobConfigurationManualTriggerConfigArgs{
@@ -607,7 +657,7 @@ func createWorkerJob(ctx *pulumi.Context, ec envContext, nameSuffix, cronExpress
 
 	jobIdentities := pulumi.StringArray{
 		ec.acrPullIdentityID,
-		ec.cosmosDataIdentityID,
+		dataIdentityID,
 	}
 
 	_, err := app.NewJob(ctx, fmt.Sprintf("job-tc-%s-%s", nameSuffix, ec.env), &app.JobArgs{
@@ -642,13 +692,24 @@ func createWorkerJob(ctx *pulumi.Context, ec envContext, nameSuffix, cronExpress
 func addGoWorkerEnv(envVars app.EnvironmentVarArray, ec envContext, workerMode string) app.EnvironmentVarArray {
 	// AZURE_CLIENT_ID, set on every worker job by createWorkerJob, doubles as the identity for the
 	// Entra MI token fetch.
+	postgresUser := "towncrier_api"
+	if workerMode == backupWorkerMode {
+		postgresUser = backupPostgresUser
+	}
 	envVars = append(envVars,
 		app.EnvironmentVarArgs{Name: pulumi.String("POSTGRES_HOST"), Value: ec.postgresServerFqdn},
 		app.EnvironmentVarArgs{Name: pulumi.String("POSTGRES_DB"), Value: pulumi.String("town_crier_" + ec.env)},
-		app.EnvironmentVarArgs{Name: pulumi.String("POSTGRES_USER"), Value: pulumi.String("towncrier_api")},
+		app.EnvironmentVarArgs{Name: pulumi.String("POSTGRES_USER"), Value: pulumi.String(postgresUser)},
 		app.EnvironmentVarArgs{Name: pulumi.String("POSTGRES_SSLMODE"), Value: pulumi.String("require")},
 		app.EnvironmentVarArgs{Name: pulumi.String("POSTGRES_AUTH"), Value: pulumi.String("azure-managed-identity")},
 	)
+
+	if workerMode == backupWorkerMode {
+		envVars = append(envVars,
+			app.EnvironmentVarArgs{Name: pulumi.String("BACKUP_BLOB_URL"), Value: pulumi.String(BackupBlobURL(ec.env))},
+			app.EnvironmentVarArgs{Name: pulumi.String("BACKUP_CONTAINER"), Value: pulumi.String(backupContainerName)},
+		)
+	}
 
 	if workerMode == "poll" {
 		envVars = append(envVars, pollJobEnv(ec.env)...)
@@ -747,6 +808,7 @@ func pollSettings(env string) map[string]string {
 	if env == "dev" {
 		vars["POLLING_AREA_ID"] = devPollingAreaID
 		vars["POLLING_ORACLE_ENABLED"] = "true"
+		vars["NOTIFY_PUSH_RECOVERY_ENABLED"] = "true"
 	}
 	return vars
 }
@@ -822,10 +884,8 @@ func createBlobStorage(ctx *pulumi.Context, env string, resourceGroupName pulumi
 		return err
 	}
 
-	// Built-in role: Storage Blob Data Contributor — data-plane read+write of blobs. Scoped to
-	// the account (it holds only this one container). PrincipalId is the CI service principal
-	// (town-crier-github-actions) object ID.
-	const storageBlobDataContributorRoleID = "ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+	// Scoped to the account (it holds only this one container). PrincipalId is the CI service
+	// principal (town-crier-github-actions) object ID.
 	subscriptionID := subscriptionFromID(account.ID())
 	_, err = authorization.NewRoleAssignment(ctx, fmt.Sprintf("seo-snapshot-blob-contributor-%s", env), &authorization.RoleAssignmentArgs{
 		Scope: account.ID(),
@@ -851,4 +911,80 @@ func createBlobStorage(ctx *pulumi.Context, env string, resourceGroupName pulumi
 	}
 
 	return nil
+}
+
+// createBackupStorage provisions the per-environment backup Storage Account (Cool tier, same
+// hardening as createBlobStorage), its private pg-backups container and the retention policy.
+// Only the backup identity gets a data-plane role: CI and the API identity get none.
+func createBackupStorage(ctx *pulumi.Context, env string, resourceGroupName pulumi.StringOutput, backupIdentityPrincipalID pulumi.StringOutput, tags pulumi.StringMap) error {
+	account, err := storage.NewStorageAccount(ctx, BackupStorageAccountName(env), &storage.StorageAccountArgs{
+		AccountName:       pulumi.String(BackupStorageAccountName(env)),
+		ResourceGroupName: resourceGroupName,
+		Kind:              pulumi.String(string(storage.KindStorageV2)),
+		Sku: &storage.SkuArgs{
+			Name: pulumi.String(string(storage.SkuName_Standard_LRS)),
+		},
+		AccessTier:             storage.AccessTierCool,
+		AllowBlobPublicAccess:  pulumi.Bool(false),
+		AllowSharedKeyAccess:   pulumi.Bool(false),
+		EnableHttpsTrafficOnly: pulumi.Bool(true),
+		MinimumTlsVersion:      pulumi.String(string(storage.MinimumTlsVersion_TLS1_2)),
+		NetworkRuleSet: &storage.NetworkRuleSetArgs{
+			Bypass:        pulumi.String("None"),
+			DefaultAction: storage.DefaultActionAllow,
+		},
+		Tags: tags,
+	}, pulumi.IgnoreChanges([]string{"networkRuleSet.ipRules", "networkRuleSet.virtualNetworkRules"}))
+	if err != nil {
+		return err
+	}
+
+	_, err = storage.NewBlobContainer(ctx, fmt.Sprintf("pg-backups-%s", env), &storage.BlobContainerArgs{
+		AccountName:       account.Name,
+		ResourceGroupName: resourceGroupName,
+		ContainerName:     pulumi.String(backupContainerName),
+		PublicAccess:      storage.PublicAccessNone,
+	})
+	if err != nil {
+		return err
+	}
+
+	_, err = storage.NewManagementPolicy(ctx, fmt.Sprintf("pg-backups-retention-%s", env), &storage.ManagementPolicyArgs{
+		AccountName:          account.Name,
+		ResourceGroupName:    resourceGroupName,
+		ManagementPolicyName: pulumi.String("default"),
+		Policy: &storage.ManagementPolicySchemaArgs{
+			Rules: storage.ManagementPolicyRuleArray{
+				&storage.ManagementPolicyRuleArgs{
+					Name:    pulumi.String("delete-old-backups"),
+					Enabled: pulumi.Bool(true),
+					Type:    pulumi.String("Lifecycle"),
+					Definition: &storage.ManagementPolicyDefinitionArgs{
+						Filters: &storage.ManagementPolicyFilterArgs{
+							BlobTypes: pulumi.StringArray{pulumi.String("blockBlob")},
+						},
+						Actions: &storage.ManagementPolicyActionArgs{
+							BaseBlob: &storage.ManagementPolicyBaseBlobArgs{
+								Delete: &storage.DateAfterModificationArgs{
+									DaysAfterCreationGreaterThan: pulumi.Float64(backupRetentionDays),
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+	if err != nil {
+		return err
+	}
+
+	_, err = authorization.NewRoleAssignment(ctx, fmt.Sprintf("pg-backups-blob-contributor-%s", env), &authorization.RoleAssignmentArgs{
+		Scope: account.ID(),
+		RoleDefinitionId: pulumi.Sprintf(
+			"/subscriptions/%s/providers/Microsoft.Authorization/roleDefinitions/%s", subscriptionFromID(account.ID()), storageBlobDataContributorRoleID),
+		PrincipalId:   backupIdentityPrincipalID,
+		PrincipalType: pulumi.String(string(authorization.PrincipalTypeServicePrincipal)),
+	})
+	return err
 }

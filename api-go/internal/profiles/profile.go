@@ -188,7 +188,10 @@ type UserProfile struct {
 	// window is a free trial. It is always false for offer-code grants, admin
 	// grants and lifetime purchases.
 	SubscriptionInTrial bool
-	LastActiveAt        time.Time
+	// SubscriptionAutoRenew is Apple's auto-renew status for the current App
+	// Store subscription. Nil means unknown.
+	SubscriptionAutoRenew *bool
+	LastActiveAt          time.Time
 	// CreatedAt is the profile's creation time. It is owned by the database
 	// (users.created_at DEFAULT CURRENT_TIMESTAMP) and read-only in Go: Save
 	// never writes it. NewProfile stamps it for the in-memory create response,
@@ -291,6 +294,16 @@ func (p *UserProfile) ActivateAppStoreSubscription(tier SubscriptionTier, expiry
 	p.ActivateSubscription(tier, expiry)
 	p.SubscriptionProductID = &productID
 	p.SubscriptionInTrial = inTrial
+}
+
+// SetAutoRenew records the App Store auto-renew status and reports whether it
+// differs from the stored value (unknown counts as different).
+func (p *UserProfile) SetAutoRenew(enabled bool) bool {
+	if p.SubscriptionAutoRenew != nil && *p.SubscriptionAutoRenew == enabled {
+		return false
+	}
+	p.SubscriptionAutoRenew = &enabled
+	return true
 }
 
 // ExpireSubscription ends the subscription entitlement: it clears the expiry,

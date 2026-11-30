@@ -16,9 +16,7 @@ type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// Store is the full method set the apple-notification idempotency store exposes
-// to its consumers and the exported consumer-side interface cmd/api's wiring
-// accepts.
+// Store is the apple-notification idempotency store cmd/api's wiring accepts.
 type Store interface {
 	IsProcessed(ctx context.Context, notificationUUID string) (bool, error)
 	MarkProcessed(ctx context.Context, notificationUUID string) error
@@ -30,20 +28,15 @@ var (
 )
 
 // PostgresNotificationStore records and detects processed App Store Server
-// Notifications in the apple_notifications table.
-//
-// The natural key is notification_uuid (the UUID Apple supplies on every
-// delivery), so IsProcessed is a single EXISTS point read and MarkProcessed is
-// an INSERT ... ON CONFLICT (notification_uuid) DO UPDATE — last-writer-wins,
-// so a re-delivery that races past IsProcessed is silently absorbed.
+// Notifications in the apple_notifications table. MarkProcessed is
+// last-writer-wins, so a re-delivery that races past IsProcessed is absorbed.
 type PostgresNotificationStore struct {
 	db  querier
 	now func() time.Time
 }
 
 // NewPostgresNotificationStore returns a store over the given pgx pool (or any
-// querier). now supplies the processed_at timestamp for MarkProcessed (injected
-// for deterministic tests).
+// querier). now supplies the processed_at timestamp for MarkProcessed.
 func NewPostgresNotificationStore(db querier, now func() time.Time) *PostgresNotificationStore {
 	return &PostgresNotificationStore{db: db, now: now}
 }
@@ -51,8 +44,6 @@ func NewPostgresNotificationStore(db querier, now func() time.Time) *PostgresNot
 const isProcessedQuery = "SELECT EXISTS(SELECT 1 FROM apple_notifications WHERE notification_uuid = $1)"
 
 // IsProcessed reports whether the notification UUID has already been handled.
-// It maps a SELECT EXISTS result directly to bool; the database guarantees this
-// query always returns exactly one row, so ErrNoRows cannot occur.
 func (s *PostgresNotificationStore) IsProcessed(ctx context.Context, notificationUUID string) (bool, error) {
 	var processed bool
 	if err := s.db.QueryRow(ctx, isProcessedQuery, notificationUUID).Scan(&processed); err != nil {

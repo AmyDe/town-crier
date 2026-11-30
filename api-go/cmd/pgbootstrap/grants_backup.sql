@@ -21,4 +21,7 @@ GRANT SELECT ON notification_state TO {{.Role}};
 GRANT SELECT ON device_registrations TO {{.Role}};
 GRANT SELECT ON offer_codes TO {{.Role}};
 GRANT SELECT ON offer_code_redemptions TO {{.Role}};
+GRANT SELECT ON subscription_reminders TO {{.Role}};
+GRANT SELECT ON subscription_grants TO {{.Role}};
+GRANT SELECT ON subscription_events TO {{.Role}};
 GRANT SELECT ON goose_db_version TO {{.Role}};

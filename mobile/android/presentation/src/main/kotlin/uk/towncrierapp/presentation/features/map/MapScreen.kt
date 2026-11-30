@@ -51,6 +51,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierRadius
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
+import uk.towncrierapp.presentation.designsystem.components.LargeZoneAwareSpinner
 import uk.towncrierapp.presentation.features.applicationlist.applicationErrorMessageRes
 
 /**
@@ -225,7 +226,10 @@ private fun BoxScope.MapBody(
 ) {
     when {
         state.isLoading && !state.hasLoaded -> {
-            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            LargeZoneAwareSpinner(
+                showsLargeZoneMessage = state.showsLargeZoneLoadingMessage,
+                modifier = Modifier.align(Alignment.Center).padding(TownCrierSpacing.xl),
+            )
         }
 
         // The map itself always renders once something has loaded — an error or an
@@ -262,8 +266,11 @@ private fun BoxScope.MapBody(
                     }
                 }
             }
-            if (state.isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.TopCenter).padding(TownCrierSpacing.md))
+            if (state.isLoading || state.showsLargeZoneLoadingMessage) {
+                LargeZoneAwareSpinner(
+                    showsLargeZoneMessage = state.showsLargeZoneLoadingMessage,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(TownCrierSpacing.md),
+                )
             }
         }
     }

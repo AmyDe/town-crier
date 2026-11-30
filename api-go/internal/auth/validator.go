@@ -88,14 +88,23 @@ func (a *Auth0Validator) ValidateToken(ctx context.Context, token string) (Claim
 
 // profileClaims captures the non-registered claims the create-profile path
 // reads: email, email_verified, and the (non-authoritative) subscription_tier.
-// Validate is a no-op — these are informational, not security-critical.
+// Validate rejects machine-to-machine tokens (gty=client-credentials): the API
+// serves user tokens only.
 type profileClaims struct {
 	Email            string `json:"email"`
 	EmailVerified    bool   `json:"email_verified"`
 	SubscriptionTier string `json:"subscription_tier"`
+	GrantType        string `json:"gty"`
 }
 
-func (*profileClaims) Validate(context.Context) error { return nil }
+const grantTypeClientCredentials = "client-credentials"
+
+func (c *profileClaims) Validate(context.Context) error {
+	if c.GrantType == grantTypeClientCredentials {
+		return errors.New("client-credentials tokens are not accepted")
+	}
+	return nil
+}
 
 // claimsFromValidated maps the library's ValidatedClaims to our Claims. An
 // unexpected type or an empty subject is an error, since every Auth0 access

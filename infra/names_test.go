@@ -23,7 +23,11 @@ func parseResourceNamesEnv(t *testing.T, path string) map[string]string {
 	if err != nil {
 		t.Fatalf("open %s: %v", path, err)
 	}
-	defer f.Close()
+	t.Cleanup(func() {
+		if err := f.Close(); err != nil {
+			t.Errorf("close %s: %v", path, err)
+		}
+	})
 
 	values := make(map[string]string)
 	scanner := bufio.NewScanner(f)

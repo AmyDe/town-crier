@@ -168,6 +168,17 @@ type Config struct {
 	// a SecretString. Empty means the worker wires a NoOp email sender.
 	ACSConnectionString SecretString
 
+	// EmailProvider selects the digest email transport: "acs" (default) or
+	// "ses". Any other value is passed through for the worker to reject.
+	EmailProvider string
+	// SESSenderRoleARN is the AWS role the worker assumes via web identity to
+	// send through SES. Empty with EmailProvider "ses" means a NoOp sender.
+	SESSenderRoleARN string
+	// SESConfigurationSet is the SES configuration set applied to every send.
+	SESConfigurationSet string
+	// SESRegion is the SES endpoint region; defaults to eu-west-2.
+	SESRegion string
+
 	// NotificationsRetentionDays is the number of days to keep Notifications rows
 	// when running the pg-purge job. Loaded from NOTIFICATIONS_RETENTION_DAYS;
 	// defaults to 90.
@@ -289,6 +300,11 @@ func LoadConfig() (Config, error) {
 
 		ACSConnectionString: NewSecret(os.Getenv("ACS_CONNECTION_STRING")),
 
+		EmailProvider:       emailProvider(os.Getenv("EMAIL_PROVIDER")),
+		SESSenderRoleARN:    os.Getenv("SES_SENDER_ROLE_ARN"),
+		SESConfigurationSet: os.Getenv("SES_CONFIGURATION_SET"),
+		SESRegion:           getenv("SES_REGION", "eu-west-2"),
+
 		NotificationsRetentionDays:       getenvInt("NOTIFICATIONS_RETENTION_DAYS", 90),
 		DeviceRegistrationsRetentionDays: getenvInt("DEVICE_REGISTRATIONS_RETENTION_DAYS", 180),
 
@@ -367,6 +383,13 @@ func parseAppleEnvironments(raw string) []string {
 		return []string{defaultAppleEnvironment}
 	}
 	return envs
+}
+
+func emailProvider(raw string) string {
+	if v := strings.ToLower(strings.TrimSpace(raw)); v != "" {
+		return v
+	}
+	return "acs"
 }
 
 func getenv(key, fallback string) string {

@@ -365,36 +365,66 @@ func TestHandler_CreateProfile_ReportsEffectiveTierForLapsedPaid(t *testing.T) {
 	}
 }
 
-func TestHandler_PatchProfile_UpdatesAndDefaults(t *testing.T) {
-	t.Parallel()
+func patchPreferences(t *testing.T, stored NotificationPreferences, body string) NotificationPreferences {
+	t.Helper()
 
 	store := newFakeStore()
 	existing, _ := NewProfile("auth0|abc", "", time.Now())
+	existing.Preferences = stored
 	store.byID["auth0|abc"] = existing
 	h := newTestHandler(store, newFakeAuth0())
 
-	// iOS-style body: omits digestDay and emailDigestEnabled, which must take the
-	// command defaults (Monday / true).
-	body := `{"pushEnabled":false,"savedDecisionPush":false,"savedDecisionEmail":false}`
 	rec := httptest.NewRecorder()
 	h.patch(rec, withSubject(http.MethodPatch, "/v1/me", "auth0|abc", body))
-
 	if rec.Code != http.StatusOK {
 		t.Fatalf("patch status: got %d, want 200", rec.Code)
 	}
-	var got map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &got)
-	if got["pushEnabled"] != false {
-		t.Errorf("pushEnabled: got %v, want false", got["pushEnabled"])
+	if len(store.saved) == 0 {
+		t.Fatal("profile was not saved")
 	}
-	if got["digestDay"] != "Monday" {
-		t.Errorf("digestDay default: got %v, want Monday", got["digestDay"])
+	return store.saved[len(store.saved)-1].Preferences
+}
+
+func TestHandler_PatchProfile_KeepsStoredPreferencesTheBodyOmits(t *testing.T) {
+	t.Parallel()
+
+	stored := NotificationPreferences{
+		PushEnabled:        true,
+		DigestDay:          time.Friday,
+		EmailDigestEnabled: false,
+		SavedDecisionPush:  false,
+		SavedDecisionEmail: false,
 	}
-	if got["emailDigestEnabled"] != true {
-		t.Errorf("emailDigestEnabled default: got %v, want true", got["emailDigestEnabled"])
+	got := patchPreferences(t, stored, `{"pushEnabled":false}`)
+
+	want := stored
+	want.PushEnabled = false
+	if got != want {
+		t.Errorf("preferences: got %+v, want %+v", got, want)
 	}
-	if got["savedDecisionPush"] != false {
-		t.Errorf("savedDecisionPush: got %v, want false", got["savedDecisionPush"])
+}
+
+func TestHandler_PatchProfile_SetsEveryFieldWhenBodyHasAll(t *testing.T) {
+	t.Parallel()
+
+	stored := NotificationPreferences{PushEnabled: true, DigestDay: time.Friday, EmailDigestEnabled: true, SavedDecisionPush: true, SavedDecisionEmail: true}
+	body := `{"pushEnabled":false,"digestDay":"Wednesday","emailDigestEnabled":false,"savedDecisionPush":false,"savedDecisionEmail":false}`
+	got := patchPreferences(t, stored, body)
+
+	want := NotificationPreferences{DigestDay: time.Wednesday}
+	if got != want {
+		t.Errorf("preferences: got %+v, want %+v", got, want)
+	}
+}
+
+func TestHandler_PatchProfile_EmptyBodyChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	stored := NotificationPreferences{PushEnabled: false, DigestDay: time.Saturday, EmailDigestEnabled: false, SavedDecisionPush: true, SavedDecisionEmail: false}
+	for _, body := range []string{``, `{}`} {
+		if got := patchPreferences(t, stored, body); got != stored {
+			t.Errorf("body %q: got %+v, want %+v", body, got, stored)
+		}
 	}
 }
 
@@ -617,7 +647,7 @@ func TestHandler_DeleteProfile_WebhookDeleteFailureLeavesProfileAndAuth0Intact(t
 // Auth0 is deleted last: an Auth0 Management-API failure must not strand
 // un-erased data, so by the time it runs every container and the profile row
 // are already gone.
-func TestHandler_DeleteProfile_Auth0DeletedAfterAllCosmosData(t *testing.T) {
+func TestHandler_DeleteProfile_Auth0DeletedAfterAllUserData(t *testing.T) {
 	t.Parallel()
 
 	store := newFakeStore()

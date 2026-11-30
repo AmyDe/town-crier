@@ -40,3 +40,15 @@ func StaticWebAppName(env string) string {
 func StorageAccountName(env string) string {
 	return fmt.Sprintf("sttowncrier%s", env)
 }
+
+// BackupStorageAccountName returns the Azure Storage Account name that holds the nightly
+// Postgres backups for env. It is separate from StorageAccountName so a data role on one
+// never reaches the other.
+func BackupStorageAccountName(env string) string {
+	return fmt.Sprintf("sttcbackup%s", env)
+}
+
+// BackupBlobURL returns the blob endpoint of the backup account for env.
+func BackupBlobURL(env string) string {
+	return fmt.Sprintf("https://%s.blob.core.windows.net/", BackupStorageAccountName(env))
+}
