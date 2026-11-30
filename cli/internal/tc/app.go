@@ -42,6 +42,7 @@ list-users options:
 delete-user options:
   --email <email>      Erase every account with this exact email
   --user-id <id>       Erase this user id; finishes an erasure that failed
+  --yes                Required; without it nothing is sent
   Pass exactly one. Asks you to type it again before it erases anything.
 
 polling-switch options:
