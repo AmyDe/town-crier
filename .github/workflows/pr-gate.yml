@@ -95,7 +95,7 @@ jobs:
         working-directory: api-go
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.12
+          version: v2.15
           working-directory: api-go
 
   go-test:
@@ -190,7 +190,7 @@ jobs:
         working-directory: cli
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.12
+          version: v2.15
           working-directory: cli
 
   cli-build-test:
