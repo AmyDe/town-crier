@@ -101,7 +101,7 @@ public final class StoreKitSubscriptionService: SubscriptionService, @unchecked 
       throw DomainError.purchaseCancelled
 
     case .pending:
-      throw DomainError.purchaseFailed("Purchase is pending approval")
+      throw DomainError.purchasePending
 
     @unknown default:
       throw DomainError.purchaseFailed("Unknown purchase result")

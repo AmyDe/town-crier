@@ -286,6 +286,7 @@ struct TownCrierApp: App {
         guard newPhase == .active else { return }
         coordinator.recordAppForegrounded(isReactivation: oldPhase == .background)
         Task { await coordinator.syncBadge() }
+        Task { await pushRegistrar.flushPendingRegistration() }
       }
       .requestingReview(when: coordinator)
       .preferredColorScheme(appearanceStore.appearanceMode.preferredColorScheme)
