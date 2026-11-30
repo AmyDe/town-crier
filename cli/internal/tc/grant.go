@@ -33,6 +33,7 @@ func runGrantSubscription(ctx context.Context, client *Client, env Env, args *Pa
 	tier = normalizedTier
 
 	req := grantSubscriptionRequest{Email: email, Tier: tier}
+	printTarget(env, client)
 	resp, err := client.Put(ctx, "/v1/admin/subscriptions", req)
 	if err != nil {
 		fmt.Fprintf(env.Err, "API error: %s\n", err)

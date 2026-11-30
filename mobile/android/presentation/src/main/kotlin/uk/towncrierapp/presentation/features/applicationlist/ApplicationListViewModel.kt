@@ -19,6 +19,8 @@ import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
+import uk.towncrierapp.presentation.features.SLOW_LOAD_DELAY_MILLIS
+import uk.towncrierapp.presentation.features.SlowLoadTracker
 
 public class ApplicationListViewModel(
     private val applicationRepository: PlanningApplicationRepository,
@@ -26,6 +28,7 @@ public class ApplicationListViewModel(
     private val notificationStateRepository: NotificationStateRepository,
     private val applicationCacheStore: ApplicationCacheStore,
     private val preferencesStore: ApplicationListPreferencesStore,
+    slowLoadDelayMillis: Long = SLOW_LOAD_DELAY_MILLIS,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ApplicationListUiState())
     public val uiState: StateFlow<ApplicationListUiState> = _uiState.asStateFlow()
@@ -36,6 +39,10 @@ public class ApplicationListViewModel(
     private var loadJob: Job? = null
     private var fetchJob: Job? = null
     private var loadMoreJob: Job? = null
+    private val slowLoad =
+        SlowLoadTracker(viewModelScope, slowLoadDelayMillis) { isSlow ->
+            _uiState.update { it.copy(loadHasBeenSlow = isSlow) }
+        }
 
     public fun load() {
         if (hasLoadedSuccessfully) return
@@ -131,7 +138,12 @@ public class ApplicationListViewModel(
         fetchJob?.cancel()
         loadMoreJob?.cancel()
         _uiState.update { it.copy(isLoadingMore = false) }
-        fetchJob = viewModelScope.launch { fetchPage() }
+        val loadToken = slowLoad.begin()
+        fetchJob =
+            viewModelScope.launch {
+                fetchPage()
+                slowLoad.end(loadToken)
+            }
     }
 
     private suspend fun fetchPage() {

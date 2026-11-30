@@ -27,7 +27,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.CustomShapeUpsellGraphic
-import uk.towncrierapp.presentation.designsystem.components.LargeRadiusWarning
+import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.UnlockLargerZonesChip
 import uk.towncrierapp.presentation.features.watchzones.RadiusFormatter
@@ -98,8 +98,8 @@ internal fun RadiusPickerStep(
         if (state.canUnlockLargerRadius) {
             UnlockLargerZonesChip(onClick = onUnlockLargerZonesClick)
         }
-        if (state.showsLargeRadiusWarning) {
-            LargeRadiusWarning()
+        if (state.showsLargeZoneWarning) {
+            LargeZoneWarning()
         }
         Spacer(modifier = Modifier.weight(1f))
         PrimaryButton(text = stringResource(R.string.onboarding_radius_confirm_button), onClick = onConfirmClick)
@@ -195,7 +195,6 @@ private fun RadiusPickerStepWarningPreview() {
                     radiusMetres = 2_500f,
                     maxRadiusMetres = 5_000f,
                     canUnlockLargerRadius = true,
-                    showsLargeRadiusWarning = true,
                 ),
             onRadiusChange = {},
             onConfirmClick = {},

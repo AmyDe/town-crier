@@ -19,6 +19,7 @@ const (
 	EventWindowMissed    = "window_missed"
 	EventSurge           = "surge"
 	EventOracleDone      = "oracle_done"
+	EventPushExpired     = "push_expired"
 )
 
 // PollEvent is one durable poll_event row. Day is set for window-scoped kinds.

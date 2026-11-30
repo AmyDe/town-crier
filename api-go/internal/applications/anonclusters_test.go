@@ -268,7 +268,7 @@ func TestClustersHandler_PassesParamsToStore(t *testing.T) {
 		t.Errorf("status: got %q, want %q", q.Status, "Permitted")
 	}
 	if q.CoalesceThresholdDegrees != FinestGridDegrees() {
-		t.Errorf("coalesce threshold: got %v, want %v (finest grid, independent of request zoom)", q.CoalesceThresholdDegrees, FinestGridDegrees())
+		t.Errorf("coalesce threshold: got %v, want %v (finest grid below zoom 19)", q.CoalesceThresholdDegrees, FinestGridDegrees())
 	}
 }
 

@@ -29,9 +29,10 @@ export class ApiMapAdapter implements MapPort {
     bounds: MapBounds,
     zoom: number,
     status: ApplicationStatus | null,
+    signal?: AbortSignal,
   ): Promise<readonly MapCluster[]> {
     const bbox = `${bounds.west},${bounds.south},${bounds.east},${bounds.north}`;
-    return this.apps.getClusters(zoneId, { bbox, zoom, status });
+    return this.apps.getClusters(zoneId, { bbox, zoom, status, signal });
   }
 
   async fetchApplicationByMember(member: ClusterMember): Promise<PlanningApplication> {

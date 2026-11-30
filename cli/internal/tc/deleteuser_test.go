@@ -40,7 +40,7 @@ func deleteUserEnv(stdin string) (Env, *bytes.Buffer, *bytes.Buffer) {
 func runDeleteUserWith(t *testing.T, server *httptest.Server, stdin string, args ...string) (int, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
 	env, out, errBuf := deleteUserEnv(stdin)
-	code := runDeleteUser(context.Background(), clientFor(server), env, ParseArgs(append([]string{"delete-user"}, args...)))
+	code := runDeleteUser(context.Background(), clientFor(server), env, ParseArgs(append([]string{"delete-user", "--yes"}, args...)))
 	return code, out, errBuf
 }
 

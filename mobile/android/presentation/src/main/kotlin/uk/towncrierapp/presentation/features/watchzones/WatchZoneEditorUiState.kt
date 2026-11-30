@@ -29,7 +29,6 @@ public data class WatchZoneEditorUiState(
     val featureGate: FeatureGate = FeatureGate(SubscriptionTier.FREE),
     val instantAlertEntitlement: Entitlement = Entitlement.STATUS_CHANGE_ALERTS,
     val canUnlockLargerRadius: Boolean = false,
-    val showsLargeRadiusWarning: Boolean = false,
     val isSaveEnabled: Boolean = false,
     val saveCompleted: Boolean = false,
     val navigateToPaywall: Boolean = false,
@@ -51,6 +50,9 @@ public data class WatchZoneEditorUiState(
     val canClosePolygon: Boolean = false,
     val boundaryError: Boolean = false,
 ) {
+    val showsLargeZoneWarning: Boolean
+        get() = isLargeZone(shapeMode, radiusMetres, polygonVertices)
+
     public companion object {
         public const val MIN_RADIUS_METRES: Float = 100f
         public const val DEFAULT_RADIUS_METRES: Float = 1_000f
