@@ -322,17 +322,12 @@ func boundaryStatusZoneQuery(boundaryJSON string, limit int, c *pageCursor) (str
 	}
 }
 
-// findRecentActivityBoundaryZonePage serves SortRecentActivity, mirroring
-// zonepage.go's findRecentActivityZonePage: it reuses scanActivityPageRow /
-// activityAppOf / activityCursorOf unchanged, only the query selection
-// (boundaryRecentActivityZoneQuery) differs. userID scopes the joined unread
-// notifications.
 func (s *PostgresStore) findRecentActivityBoundaryZonePage(ctx context.Context, userID string, latitude, longitude float64, boundaryJSON string, limit int, c *pageCursor) ([]PlanningApplication, string, error) {
 	query, args := boundaryRecentActivityZoneQuery(userID, boundaryJSON, limit, c)
 	wrap := func(err error) error {
 		return fmt.Errorf("find applications by %s near (%v, %v): %w", SortRecentActivity, latitude, longitude, err)
 	}
-	rows, err := s.db.Query(ctx, query, args...)
+	rows, err := s.db.Query(ctx, query, append([]any{pgx.QueryExecModeExec}, args...)...)
 	if err != nil {
 		return nil, "", wrap(err)
 	}
@@ -445,14 +440,11 @@ func buildBoundaryZoneQueryOn(q InBoundaryQuery, boundaryJSON string, c *pageCur
 	return sb.String(), b.args, nil
 }
 
-// collectFilteredBoundaryDistancePage mirrors collectFilteredDistancePage: a
-// filtered distance query (nearbyRow projection) minting a filter-stamped
-// (distance, planit_name) next cursor.
 func (s *PostgresStore) collectFilteredBoundaryDistancePage(ctx context.Context, q InBoundaryQuery, query string, args []any) ([]PlanningApplication, string, error) {
 	wrap := func(err error) error {
 		return fmt.Errorf("find filtered applications by distance near (%v, %v): %w", q.Latitude, q.Longitude, err)
 	}
-	rows, err := s.db.Query(ctx, query, args...)
+	rows, err := s.db.Query(ctx, query, append([]any{pgx.QueryExecModeExec}, args...)...)
 	if err != nil {
 		return nil, "", wrap(err)
 	}
@@ -470,14 +462,11 @@ func (s *PostgresStore) collectFilteredBoundaryDistancePage(ctx context.Context,
 		q.Limit, wrap)
 }
 
-// collectFilteredBoundaryActivityPage mirrors collectFilteredActivityPage: a
-// filtered recent-activity query (activity projection) minting a
-// filter-stamped (activity_ts, authority_code, planit_name) next cursor.
 func (s *PostgresStore) collectFilteredBoundaryActivityPage(ctx context.Context, q InBoundaryQuery, query string, args []any) ([]PlanningApplication, string, error) {
 	wrap := func(err error) error {
 		return fmt.Errorf("find filtered applications by %s near (%v, %v): %w", SortRecentActivity, q.Latitude, q.Longitude, err)
 	}
-	rows, err := s.db.Query(ctx, query, args...)
+	rows, err := s.db.Query(ctx, query, append([]any{pgx.QueryExecModeExec}, args...)...)
 	if err != nil {
 		return nil, "", wrap(err)
 	}

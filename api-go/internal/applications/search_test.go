@@ -150,6 +150,15 @@ func TestSearchHandler_ValidatesCoordinates(t *testing.T) {
 		{name: "unparseable lat", lat: "not-a-number", lon: "-0.1278", wantCalls: 0, wantOK: false},
 		{name: "unparseable lon", lat: "51.5074", lon: "not-a-number", wantCalls: 0, wantOK: false},
 		{name: "negative coordinates are valid floats", lat: "-33.8688", lon: "151.2093", wantCalls: 1, wantOK: true},
+		{name: "NaN lat", lat: "NaN", lon: "-0.1278"},
+		{name: "NaN lon", lat: "51.5074", lon: "NaN"},
+		{name: "Inf lat", lat: "Inf", lon: "-0.1278"},
+		{name: "-Inf lon", lat: "51.5074", lon: "-Inf"},
+		{name: "lat above range", lat: "91", lon: "-0.1278"},
+		{name: "lat below range", lat: "-91", lon: "-0.1278"},
+		{name: "lon above range", lat: "51.5074", lon: "181"},
+		{name: "lon below range", lat: "51.5074", lon: "-181"},
+		{name: "boundary lat and lon are valid", lat: "90", lon: "-180", wantCalls: 1, wantOK: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

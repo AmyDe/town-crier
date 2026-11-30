@@ -1,8 +1,6 @@
 import Foundation
 import TownCrierDomain
 
-/// Records the signed transactions passed to `verify` and returns a
-/// preconfigured result (or throws a preconfigured error).
 final class SpySubscriptionVerifier: SubscriptionVerificationService, @unchecked Sendable {
   private let lock = NSLock()
   private var recorded: [String] = []
@@ -21,7 +19,6 @@ final class SpySubscriptionVerifier: SubscriptionVerificationService, @unchecked
     lock.withLock { recorded }
   }
 
-  /// The `signedTransactions` lists passed to `verifyRestore`, one entry per call.
   var restoredTransactionBatches: [[String]] {
     lock.withLock { recordedRestoreBatches }
   }

@@ -206,7 +206,8 @@ func buildNotifyFanOut(cfg platform.Config, registry *metrics.Registry, pool *pg
 	pushDispatcher := buildPlatformDispatcher(cfg, registry, logger)
 	coalescer := notifydispatch.NewPushCoalescer(st.device, st.notifState, pushDispatcher, zoneStore, st.notification, time.Now, logger)
 	if cfg.NotifyPushRecoveryEnabled {
-		coalescer = coalescer.WithRecovery(st.notification, st.profile)
+		coalescer = coalescer.WithRecovery(st.notification, st.profile).
+			WithRecoveryReporting(pushExpiryEvents{events: polling.NewPostgresPollEventStore(pool)}, registry)
 	}
 	outbox := webhooks.NewOutbox(pool, authorities.NewLookup(), uuid.NewString, time.Now)
 	enqueuer := notifydispatch.NewEnqueuer(
@@ -218,6 +219,15 @@ func buildNotifyFanOut(cfg platform.Config, registry *metrics.Registry, pool *pg
 		uuid.NewString, time.Now, logger,
 	).WithWebhooks(outbox)
 	return dispatcher, enqueuer, coalescer
+}
+
+// pushExpiryEvents adapts the poll_event store to the coalescer's expiry recorder.
+type pushExpiryEvents struct {
+	events *polling.PostgresPollEventStore
+}
+
+func (p pushExpiryEvents) RecordPushExpired(ctx context.Context, at time.Time, count int) error {
+	return p.events.Record(ctx, polling.PollEvent{Kind: polling.EventPushExpired, At: at, Detail: count})
 }
 
 // buildDigester wires the digest handler; senders fall back to NoOp when their

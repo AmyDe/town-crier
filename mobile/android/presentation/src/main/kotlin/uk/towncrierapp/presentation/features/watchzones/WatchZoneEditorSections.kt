@@ -29,7 +29,6 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
 import uk.towncrierapp.presentation.designsystem.components.CustomShapeUpsellGraphic
 import uk.towncrierapp.presentation.designsystem.components.GatedToggle
-import uk.towncrierapp.presentation.designsystem.components.LargeRadiusWarning
 import uk.towncrierapp.presentation.designsystem.components.UnlockLargerZonesChip
 
 /** The editor's per-section building blocks — split from `WatchZoneEditorScreen.kt` to keep both files under the file/class function-count budget. */
@@ -125,9 +124,6 @@ internal fun RadiusSection(
         }
         if (state.canUnlockLargerRadius) {
             UnlockLargerZonesChip(onClick = onUnlockLargerZonesClick)
-        }
-        if (state.showsLargeRadiusWarning) {
-            LargeRadiusWarning()
         }
     }
 }

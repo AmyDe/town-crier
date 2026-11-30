@@ -77,7 +77,7 @@ const userSelectCols = `user_id, email, push_enabled, digest_day,
 	zone_preferences::text,
 	tier, subscription_expiry, original_transaction_id, grace_period_expiry,
 	lifetime_tier, lifetime_original_transaction_id, lifetime_purchased_at, subscription_product_id,
-	subscription_in_trial,
+	subscription_in_trial, subscription_auto_renew,
 	last_active_at, last_active_at_epoch, created_at, watch_zone_count, version`
 
 // rowScanner is the minimal interface that both pgx.Row (returned by QueryRow)
@@ -101,6 +101,7 @@ func scanUserRow(row rowScanner) (*UserProfile, int, error) {
 		lifetimeOriginalTxnID        *string
 		subscriptionProductID        *string
 		subscriptionInTrial          bool
+		subscriptionAutoRenew        *bool
 		pushEnabled                  bool
 		digestDay                    int
 		emailDigestEnabled           *bool
@@ -122,7 +123,7 @@ func scanUserRow(row rowScanner) (*UserProfile, int, error) {
 		&zonePrefText,
 		&tier, &subscriptionExpiry, &originalTransactionID, &gracePeriodExpiry,
 		&lifetimeTier, &lifetimeOriginalTxnID, &lifetimePurchasedAt, &subscriptionProductID,
-		&subscriptionInTrial,
+		&subscriptionInTrial, &subscriptionAutoRenew,
 		&lastActiveAt, &lastActiveAtEpoch, &createdAt, &watchZoneCount, &version,
 	); err != nil {
 		return nil, 0, err
@@ -163,6 +164,7 @@ func scanUserRow(row rowScanner) (*UserProfile, int, error) {
 		LifetimePurchasedAt:           lifetimePurchasedAt,
 		SubscriptionProductID:         subscriptionProductID,
 		SubscriptionInTrial:           subscriptionInTrial,
+		SubscriptionAutoRenew:         subscriptionAutoRenew,
 		LastActiveAt:                  lastActiveAt,
 		CreatedAt:                     createdAt,
 		WatchZoneCount:                watchZoneCount,
@@ -228,10 +230,10 @@ INSERT INTO users (
 	tier, subscription_expiry, original_transaction_id, grace_period_expiry,
 	lifetime_tier, lifetime_original_transaction_id, lifetime_purchased_at, subscription_product_id,
 	subscription_in_trial,
-	last_active_at, last_active_at_epoch, watch_zone_count, version
+	last_active_at, last_active_at_epoch, watch_zone_count, subscription_auto_renew, version
 ) VALUES (
 	$1, $2, $3, $4, $5, $6, $7, $8::jsonb,
-	$9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, 0
+	$9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, 0
 )`
 
 const pgUpdateUserQuery = `
@@ -255,8 +257,9 @@ UPDATE users SET
 	last_active_at                   = $18,
 	last_active_at_epoch             = $19,
 	watch_zone_count                 = $20,
+	subscription_auto_renew          = $21,
 	version                          = users.version + 1
-WHERE user_id = $1 AND version = $21`
+WHERE user_id = $1 AND version = $22`
 
 const (
 	pgUniqueViolation          = "23505"
@@ -287,6 +290,7 @@ func saveProfile(ctx context.Context, db querier, p *UserProfile) error {
 		p.LifetimeTier.String(), p.LifetimeOriginalTransactionID, p.LifetimePurchasedAt, p.SubscriptionProductID,
 		p.SubscriptionInTrial,
 		p.LastActiveAt, p.LastActiveAt.UnixMilli(), p.WatchZoneCount,
+		p.SubscriptionAutoRenew,
 	}
 
 	if p.IsNew {
@@ -395,6 +399,7 @@ func (s *PostgresStore) UpdateZoneCountWithCAS(ctx context.Context, userID strin
 		p.LifetimeTier.String(), p.LifetimeOriginalTransactionID, p.LifetimePurchasedAt, p.SubscriptionProductID,
 		p.SubscriptionInTrial,
 		p.LastActiveAt, p.LastActiveAt.UnixMilli(), p.WatchZoneCount,
+		p.SubscriptionAutoRenew,
 		expectedVersion,
 	)
 	if err != nil {
