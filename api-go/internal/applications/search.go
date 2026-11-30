@@ -230,38 +230,49 @@ type appIdentity struct {
 	name   string
 }
 
-// Search runs the three match tiers' KNN queries sequentially against the
-// (lat, lon) query point, merges their rows deduplicated by
-// (area_id, planit_name), and sorts by distance then planit_name. It truncates
-// to limit and returns true when more matches exist (each tier asks for
-// limit+1 rows). authorityCode "" applies no authority filter.
+type searchTier struct {
+	sql  string
+	args []any
+}
+
+// searchTiers returns the tier queries to run, in order. The reference tier
+// runs only when the query contains a digit: a uid KNN scan with no matching
+// uid reads the whole table.
+func searchTiers(query, likePattern string, authorityArg any, lon, lat float64, perTierCap int) []searchTier {
+	tiers := make([]searchTier, 0, 3)
+	if looksLikeReference(query) {
+		tiers = append(tiers, searchTier{searchTier1Query, []any{lon, lat, query, likePattern, authorityArg, perTierCap}})
+	}
+	return append(tiers,
+		searchTier{searchTier2Query, []any{lon, lat, query, authorityArg, perTierCap}},
+		searchTier{searchTier3Query, []any{lon, lat, query, authorityArg, perTierCap}},
+	)
+}
+
+// Search runs the match tiers' KNN queries sequentially against the (lat, lon)
+// query point, merges their rows deduplicated by (area_id, planit_name), and
+// sorts by distance then planit_name. The reference tier runs only for queries
+// containing a digit. It truncates to limit and returns true when more matches
+// exist (each tier asks for limit+1 rows). authorityCode "" applies no
+// authority filter.
 func (s *PostgresStore) Search(ctx context.Context, query, authorityCode string, lat, lon float64, limit int) ([]PlanningApplication, bool, error) {
 	var authorityArg any
 	if authorityCode != "" {
 		authorityArg = authorityCode
 	}
 	likePattern := strings.ToLower(escapeLikeWildcards(query)) + "%"
-	perTierCap := limit + 1
-
-	tiers := []struct {
-		sql  string
-		args []any
-	}{
-		{searchTier1Query, []any{lon, lat, query, likePattern, authorityArg, perTierCap}},
-		{searchTier2Query, []any{lon, lat, query, authorityArg, perTierCap}},
-		{searchTier3Query, []any{lon, lat, query, authorityArg, perTierCap}},
-	}
+	tiers := searchTiers(query, likePattern, authorityArg, lon, lat, limit+1)
 
 	merged := make(map[appIdentity]nearbyRow)
-	for i, t := range tiers {
+	for _, t := range tiers {
 		// QueryExecModeExec keeps Postgres on a custom plan: a generic plan does a full FTS scan and sort.
 		rows, err := s.db.Query(ctx, t.sql, append([]any{pgx.QueryExecModeExec}, t.args...)...)
 		if err != nil {
-			return nil, false, fmt.Errorf("search applications %q (tier %d): %w", query, i+1, err)
+			return nil, false, fmt.Errorf("search applications %q: %w", query, err)
 		}
 		tierRows, err := pgx.CollectRows(rows, scanNearbyRow)
 		if err != nil {
-			return nil, false, fmt.Errorf("search applications %q (tier %d): %w", query, i+1, err)
+			return nil, false, fmt.Errorf("search applications %q: %w", query, err)
 		}
 		for _, r := range tierRows {
 			id := appIdentity{areaID: r.app.AreaID, name: r.app.Name}
