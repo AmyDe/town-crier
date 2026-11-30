@@ -23,7 +23,6 @@ var errGrantNotHealable = errors.New("offer-code grant cannot be re-applied")
 // codeStore is the consumer-side offer-code store the redeem handler needs.
 type codeStore interface {
 	Get(ctx context.Context, canonical string) (OfferCode, error)
-	Save(ctx context.Context, c OfferCode) error
 	// RedeemWithCAS atomically redeems the code for userID at now. Returns
 	// ErrNotFound if the code doesn't exist, ErrAlreadyRedeemed if every
 	// redemption slot is already consumed, or ErrAlreadyRedeemedByUser if
