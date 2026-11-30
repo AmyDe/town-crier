@@ -1,6 +1,7 @@
 package applications
 
 import (
+	"strconv"
 	"testing"
 )
 
@@ -80,6 +81,30 @@ func TestParseBBox(t *testing.T) {
 			}
 			if ok && got != tc.want {
 				t.Errorf("ParseBBox(%q) = %+v, want %+v", tc.raw, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestCoalesceDegreesForZoom(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		zoom int
+		want float64
+	}{
+		{-1, 45.0 / float64(uint64(1)<<20)},
+		{0, 45.0 / float64(uint64(1)<<20)},
+		{15, 45.0 / float64(uint64(1)<<20)},
+		{18, 45.0 / float64(uint64(1)<<20)},
+		{19, 45.0 / float64(uint64(1)<<19)},
+		{20, 45.0 / float64(uint64(1)<<20)},
+		{21, 45.0 / float64(uint64(1)<<20)},
+	}
+	for _, tc := range tests {
+		t.Run(strconv.Itoa(tc.zoom), func(t *testing.T) {
+			t.Parallel()
+			if got := CoalesceDegreesForZoom(tc.zoom); got != tc.want {
+				t.Errorf("CoalesceDegreesForZoom(%d) = %v, want %v", tc.zoom, got, tc.want)
 			}
 		})
 	}
