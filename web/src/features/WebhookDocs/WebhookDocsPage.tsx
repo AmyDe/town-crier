@@ -51,8 +51,9 @@ export function WebhookDocsPage() {
 
       <Section title="Set up a webhook">
         <p>
-          Sign in on the web, open <Link to="/settings">Settings</Link>, enter your URL, choose
-          JSON, Slack or Discord and save. We show your signing secret once, so copy it then. If
+          In the iOS app, open Settings and tap Webhooks. On the web, sign in and open{' '}
+          <Link to="/settings">Settings</Link>. Enter your URL, choose JSON, Slack or Discord and
+          save. We show your signing secret once, so copy it then. If
           you lose it, rotate it to get a new one. The old one stops working.
         </p>
         <p>
