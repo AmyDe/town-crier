@@ -617,7 +617,7 @@ func TestHandler_DeleteProfile_WebhookDeleteFailureLeavesProfileAndAuth0Intact(t
 // Auth0 is deleted last: an Auth0 Management-API failure must not strand
 // un-erased data, so by the time it runs every container and the profile row
 // are already gone.
-func TestHandler_DeleteProfile_Auth0DeletedAfterAllCosmosData(t *testing.T) {
+func TestHandler_DeleteProfile_Auth0DeletedAfterAllUserData(t *testing.T) {
 	t.Parallel()
 
 	store := newFakeStore()
