@@ -1,9 +1,9 @@
-package acsemail
+package email
 
 import "context"
 
-// NoOpSender is wired when no ACS connection string is configured, so a local
-// dev or email-less job boots cleanly without ACS credentials. It drops every
+// NoOpSender is wired when no email provider is configured, so a local
+// dev or email-less job boots cleanly without provider credentials. It drops every
 // email.
 type NoOpSender struct{}
 

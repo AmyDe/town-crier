@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AmyDe/town-crier/api-go/internal/email"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 )
 
@@ -37,8 +38,8 @@ func newTestClient(t *testing.T, srv *httptest.Server) *Client {
 	return client
 }
 
-func testMessage() Message {
-	return Message{
+func testMessage() email.Message {
+	return email.Message{
 		Sender:    "hello@towncrierapp.uk",
 		Recipient: "user@example.com",
 		Subject:   "Planning update",
@@ -184,15 +185,6 @@ func TestClient_ReturnsErrorOnSendRejection(t *testing.T) {
 	}
 }
 
-func TestNoOpSender_SendIsNoError(t *testing.T) {
-	t.Parallel()
-
-	sender := NewNoOpSender()
-	if err := sender.Send(context.Background(), testMessage()); err != nil {
-		t.Fatalf("Send: %v", err)
-	}
-}
-
 var guidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 func TestClient_SendsRepeatabilityHeaders(t *testing.T) {
@@ -219,7 +211,7 @@ func TestClient_SendsRepeatabilityHeaders(t *testing.T) {
 	msg.RepeatabilityKey = "user-1|hourly:2026-10-24T10"
 	other := msg
 	other.RepeatabilityKey = "user-1|hourly:2026-10-24T11"
-	for _, m := range []Message{msg, msg, other} {
+	for _, m := range []email.Message{msg, msg, other} {
 		if err := client.Send(context.Background(), m); err != nil {
 			t.Fatalf("Send: %v", err)
 		}
@@ -280,7 +272,7 @@ func TestClient_AcceptedThenPollTimeoutIsStatusUnknown(t *testing.T) {
 	srvURL = srv.URL
 
 	err := newTestClient(t, srv).Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrAcceptedStatusUnknown) {
+	if !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		t.Fatalf("err = %v, want ErrAcceptedStatusUnknown", err)
 	}
 	if errors.Is(err, ErrSendFailed) {
@@ -306,7 +298,7 @@ func TestClient_AcceptedThenPollErrorIsStatusUnknown(t *testing.T) {
 	srvURL = srv.URL
 
 	err := newTestClient(t, srv).Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrAcceptedStatusUnknown) {
+	if !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		t.Fatalf("err = %v, want ErrAcceptedStatusUnknown", err)
 	}
 }
@@ -321,7 +313,7 @@ func TestClient_ConflictOnSendIsStatusUnknown(t *testing.T) {
 	defer srv.Close()
 
 	err := newTestClient(t, srv).Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrAcceptedStatusUnknown) {
+	if !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		t.Fatalf("err = %v, want ErrAcceptedStatusUnknown", err)
 	}
 }
@@ -394,7 +386,7 @@ func TestSend_PollThrottledUntilBudgetExhausted(t *testing.T) {
 	client := newTestClient(t, srv)
 
 	err := client.Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrAcceptedStatusUnknown) {
+	if !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		t.Fatalf("err = %v, want ErrAcceptedStatusUnknown", err)
 	}
 	if *gets != client.maxPolls {
@@ -409,7 +401,7 @@ func TestSend_PollNon429ErrorStillFailsFast(t *testing.T) {
 	})
 
 	err := newTestClient(t, srv).Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrAcceptedStatusUnknown) {
+	if !errors.Is(err, email.ErrAcceptedStatusUnknown) {
 		t.Fatalf("err = %v, want ErrAcceptedStatusUnknown", err)
 	}
 	if *gets != 1 {
@@ -433,7 +425,7 @@ func TestSend_Post429IsRateLimited(t *testing.T) {
 	defer srv.Close()
 
 	err := newTestClient(t, srv).Send(context.Background(), testMessage())
-	if !errors.Is(err, ErrRateLimited) {
+	if !errors.Is(err, email.ErrRateLimited) {
 		t.Errorf("err = %v, want ErrRateLimited", err)
 	}
 	if !errors.Is(err, ErrSendFailed) {

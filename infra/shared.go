@@ -863,18 +863,18 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	const acsEmailSendFailuresQuery = `AppDependencies
+	const emailSendFailuresQuery = `AppDependencies
 | where Name == "Email send"
 | where tostring(Properties["deployment.environment"]) == "prod"
 | where Success == false`
 	if err = createLogAlert(ctx, resourceGroup, logAnalytics.ID(), actionGroup, tags, logAlertSpec{
 		name:        "alert-acs-email-send-failures-prod",
-		displayName: "ACS email send failures (prod)",
+		displayName: "Email send failures (prod)",
 		description: "More than 2 prod digest emails failed in the last hour.",
 		severity:    2,
 		window:      "PT1H",
 		freq:        "PT15M",
-		query:       acsEmailSendFailuresQuery,
+		query:       emailSendFailuresQuery,
 		threshold:   2,
 	}); err != nil {
 		return err
