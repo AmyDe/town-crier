@@ -3,10 +3,6 @@ import Foundation
 /// Reports an Apple-signed StoreKit 2 transaction to the Town Crier backend so
 /// the server can cryptographically verify it and update the user's
 /// entitlement state.
-///
-/// On-device StoreKit verification is the source of truth for *local* feature
-/// gating; this port exists so the server is told about a purchase and can
-/// enforce tier-gated API requests (e.g. the watch-zone quota).
 public protocol SubscriptionVerificationService: Sendable {
   /// Sends a compact JWS StoreKit 2 transaction to `POST /v1/subscriptions/verify`
   /// and returns the server-resolved entitlement state.

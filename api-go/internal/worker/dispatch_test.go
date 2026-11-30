@@ -297,10 +297,10 @@ func TestRun_PgPurgeWithNilRunnerExitsZero(t *testing.T) {
 	code := Run(context.Background(), "pg-purge", nil, nil, nil, nil, nil, nil, nil, nil, logger)
 
 	if code != 0 {
-		t.Errorf("exit code: got %d, want 0 when purger is nil (Cosmos TTL active)", code)
+		t.Errorf("exit code: got %d, want 0 when purger is nil (no runner configured)", code)
 	}
-	if !strings.Contains(buf.String(), "Cosmos TTL") {
-		t.Errorf("log should mention Cosmos TTL, got: %s", buf.String())
+	if !strings.Contains(buf.String(), "no purge runner configured") {
+		t.Errorf("log should mention missing purge runner, got: %s", buf.String())
 	}
 }
 

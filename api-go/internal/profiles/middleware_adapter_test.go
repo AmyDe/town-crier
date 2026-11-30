@@ -54,7 +54,7 @@ func TestActivityRecorder_UnknownUserIsNoOp(t *testing.T) {
 	}
 }
 
-func TestTierLookup_PaidFromCosmosProfile(t *testing.T) {
+func TestTierLookup_PaidFromStoredProfile(t *testing.T) {
 	t.Parallel()
 
 	store := newFakeStore()
