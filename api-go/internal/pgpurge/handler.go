@@ -5,6 +5,7 @@ package pgpurge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -70,36 +71,42 @@ func (h *Handler) WithPollRetention(p pollPurger) *Handler {
 	return h
 }
 
-// Run purges notifications, then devices, then webhook deliveries, then poll
-// data, and returns the notification and device counts purged; a failure skips
-// the rest.
+// Run purges notifications, devices, webhook deliveries and poll data. Every
+// step runs even when an earlier one fails. It returns the notification and
+// device counts purged (zero for a failed step) and the joined step errors,
+// each wrapping its cause.
 func (h *Handler) Run(ctx context.Context) (int, int, error) {
 	now := h.now()
+	var errs []error
 
 	notifCutoff := now.Add(-h.notifRetention)
+	var notifsPurged int
 	n, err := h.notifs.PurgeOlderThan(ctx, notifCutoff)
 	if err != nil {
-		return 0, 0, fmt.Errorf("purge notifications: %w", err)
+		errs = append(errs, fmt.Errorf("purge notifications: %w", err))
+	} else {
+		notifsPurged = int(n)
 	}
-	notifsPurged := int(n)
 
 	deviceCutoff := now.Add(-h.deviceRetention)
+	var devicesPurged int
 	d, err := h.devices.PurgeOlderThan(ctx, deviceCutoff)
 	if err != nil {
-		return notifsPurged, 0, fmt.Errorf("purge device registrations: %w", err)
+		errs = append(errs, fmt.Errorf("purge device registrations: %w", err))
+	} else {
+		devicesPurged = int(d)
 	}
-	devicesPurged := int(d)
 
 	deliveriesDeleted, err := h.deliveries.PurgeDeliveriesOlderThan(ctx, now.Add(-webhookDeliveryRetention))
 	if err != nil {
-		return notifsPurged, devicesPurged, fmt.Errorf("purge webhook deliveries: %w", err)
+		errs = append(errs, fmt.Errorf("purge webhook deliveries: %w", err))
 	}
 
 	var pollDeleted map[string]int64
 	if h.poll != nil {
 		pollDeleted, err = h.poll.Purge(ctx, now)
 		if err != nil {
-			return notifsPurged, devicesPurged, fmt.Errorf("purge poll data: %w", err)
+			errs = append(errs, fmt.Errorf("purge poll data: %w", err))
 		}
 	}
 
@@ -108,8 +115,9 @@ func (h *Handler) Run(ctx context.Context) (int, int, error) {
 		"notificationsDeleted", notifsPurged,
 		"deviceRegistrationsDeleted", devicesPurged,
 		"webhookDeliveriesDeleted", deliveriesDeleted,
+		"failedSteps", len(errs),
 		"notifCutoff", notifCutoff,
 		"deviceCutoff", deviceCutoff)
 
-	return notifsPurged, devicesPurged, nil
+	return notifsPurged, devicesPurged, errors.Join(errs...)
 }

@@ -6,6 +6,7 @@ import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.Postcode
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneShapeMode
+import uk.towncrierapp.presentation.features.watchzones.isLargeZone
 
 /**
  * `OnboardingScreen` state. [isComplete] is a one-shot signal the Route
@@ -23,7 +24,6 @@ public data class OnboardingUiState(
     val radiusMetres: Float = DEFAULT_RADIUS_METRES,
     val minRadiusMetres: Float = MIN_RADIUS_METRES,
     val maxRadiusMetres: Float = DEFAULT_RADIUS_METRES,
-    val showsLargeRadiusWarning: Boolean = false,
     val canUnlockLargerRadius: Boolean = false,
     val pendingZone: WatchZone? = null,
     val hasInstantAlertEntitlement: Boolean = false,
@@ -40,6 +40,9 @@ public data class OnboardingUiState(
     val boundaryError: Boolean = false,
     val navigateToPaywall: Boolean = false,
 ) {
+    val showsLargeZoneWarning: Boolean
+        get() = isLargeZone(shapeMode, radiusMetres, polygonVertices)
+
     public companion object {
         public const val MIN_RADIUS_METRES: Float = 100f
         public const val DEFAULT_RADIUS_METRES: Float = 1_000f

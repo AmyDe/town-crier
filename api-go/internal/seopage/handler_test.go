@@ -168,8 +168,8 @@ func TestRoutes_Sitemap(t *testing.T) {
 	if err := xml.Unmarshal([]byte(resp.Body), &doc); err != nil {
 		t.Fatalf("sitemap is not valid XML: %v", err)
 	}
-	if len(doc.URLs) != len(fs.pages) {
-		t.Fatalf("sitemap has %d urls, want %d", len(doc.URLs), len(fs.pages))
+	if len(doc.URLs) != len(fs.pages)+1 {
+		t.Fatalf("sitemap has %d urls, want %d catalog pages plus the webhook docs", len(doc.URLs), len(fs.pages))
 	}
 	for i, p := range fs.pages {
 		want := "https://towncrierapp.uk/planning"
@@ -180,11 +180,24 @@ func TestRoutes_Sitemap(t *testing.T) {
 			t.Errorf("url %d loc = %q, want %q (sort_order)", i, doc.URLs[i].Loc, want)
 		}
 	}
-	if last := doc.URLs[len(doc.URLs)-1]; last.Loc != "https://towncrierapp.uk/planning/towns" || last.Lastmod != "2026-06-28" {
+	if last := doc.URLs[len(doc.URLs)-2]; last.Loc != "https://towncrierapp.uk/planning/towns" || last.Lastmod != "2026-06-28" {
 		t.Errorf("last url = %+v, want towns index with the newest town lastmod", last)
 	}
 	if got := resp.Header.Get("Last-Modified"); got != "Sun, 28 Jun 2026 00:00:00 GMT" {
 		t.Errorf("Last-Modified = %q", got)
+	}
+}
+
+func TestRoutes_SitemapListsWebhookDocs(t *testing.T) {
+	t.Parallel()
+	resp := get(t, newTestMux(t, loadFixture(t)), "/sitemap.xml", true)
+	var doc sitemapDoc
+	if err := xml.Unmarshal([]byte(resp.Body), &doc); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	last := doc.URLs[len(doc.URLs)-1]
+	if last.Loc != "https://towncrierapp.uk/developers/webhooks" || last.Lastmod != "" {
+		t.Errorf("last url = %+v, want the webhook docs page without a lastmod", last)
 	}
 }
 

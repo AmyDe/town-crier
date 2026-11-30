@@ -31,6 +31,7 @@ export interface GetByZonePageOptions {
   readonly cursor: string | null;
   /** Page size; omitted lets the server apply its default (150, ceiling 500). */
   readonly limit?: number;
+  readonly signal?: AbortSignal;
 }
 
 /** One page of list rows plus the cursor for the next page (`null` = last). */
@@ -46,6 +47,7 @@ export interface GetClustersOptions {
   readonly zoom: number;
   /** Optional PlanIt `app_state` to filter by, server-side. */
   readonly status?: string | null;
+  readonly signal?: AbortSignal;
 }
 
 function mapClusterToDomain(dto: MapClusterDto): MapCluster {
@@ -86,6 +88,7 @@ export function applicationsApi(client: ApiClient) {
         .getWithHeaders<readonly PlanningApplicationSummary[]>(
           `/v1/me/watch-zones/${zoneId}/applications`,
           params,
+          { signal: options.signal },
         )
         .then(({ body, headers }) => ({
           rows: body,
@@ -105,6 +108,7 @@ export function applicationsApi(client: ApiClient) {
         .get<readonly MapClusterDto[]>(
           `/v1/me/watch-zones/${zoneId}/applications/clusters`,
           params,
+          { signal: options.signal },
         )
         .then((dtos) => dtos.map(mapClusterToDomain));
     },

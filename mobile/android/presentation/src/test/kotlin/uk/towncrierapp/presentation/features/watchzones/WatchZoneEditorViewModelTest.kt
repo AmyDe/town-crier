@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
+import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
 import uk.towncrierapp.domain.watchzones.aCoordinate
@@ -121,14 +122,53 @@ class WatchZoneEditorViewModelTest {
     }
 
     @Test
-    fun `updateRadius shows the large radius warning at or above the threshold`() {
+    fun `a circle shows the large zone warning only above a 2 km circle`() {
         val viewModel =
             WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.PRO)
 
-        viewModel.updateRadius(2_100f)
-        assertTrue(viewModel.uiState.value.showsLargeRadiusWarning)
+        viewModel.updateRadius(2_001f)
+        assertTrue(viewModel.uiState.value.showsLargeZoneWarning)
 
-        viewModel.updateRadius(2_099f)
-        assertFalse(viewModel.uiState.value.showsLargeRadiusWarning)
+        viewModel.updateRadius(2_000f)
+        assertFalse(viewModel.uiState.value.showsLargeZoneWarning)
+    }
+
+    @Test
+    fun `slider float error above 2 km does not show the large zone warning`() {
+        val viewModel =
+            WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.PRO)
+
+        viewModel.updateRadius(2_000.0001f)
+
+        assertFalse(viewModel.uiState.value.showsLargeZoneWarning)
+    }
+
+    @Test
+    fun `a custom shape shows the large zone warning only when its area exceeds a 2 km circle`() {
+        val viewModel =
+            WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.PRO)
+        viewModel.onShapeEvent(WatchZoneShapeEvent.ModeSelected(WatchZoneShapeMode.CUSTOM))
+        listOf(
+            Coordinate(51.50, -0.20),
+            Coordinate(51.50, -0.13),
+            Coordinate(51.54, -0.13),
+            Coordinate(51.54, -0.20),
+        ).forEach { viewModel.onShapeEvent(WatchZoneShapeEvent.VertexAdded(it)) }
+        assertTrue(viewModel.uiState.value.showsLargeZoneWarning)
+
+        viewModel.onShapeEvent(WatchZoneShapeEvent.VertexMoved(2, Coordinate(51.52, -0.15)))
+        viewModel.onShapeEvent(WatchZoneShapeEvent.VertexMoved(1, Coordinate(51.50, -0.18)))
+        viewModel.onShapeEvent(WatchZoneShapeEvent.VertexMoved(3, Coordinate(51.52, -0.20)))
+        assertFalse(viewModel.uiState.value.showsLargeZoneWarning)
+    }
+
+    @Test
+    fun `a custom shape with too few vertices does not show the large zone warning`() {
+        val viewModel =
+            WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.PRO)
+        viewModel.updateRadius(5_000f)
+        viewModel.onShapeEvent(WatchZoneShapeEvent.ModeSelected(WatchZoneShapeMode.CUSTOM))
+
+        assertFalse(viewModel.uiState.value.showsLargeZoneWarning)
     }
 }

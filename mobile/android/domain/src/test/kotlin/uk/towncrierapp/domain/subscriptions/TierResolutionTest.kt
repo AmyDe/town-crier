@@ -3,7 +3,6 @@ package uk.towncrierapp.domain.subscriptions
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
-/** The retry-once-on-free orchestration lives in `:presentation`'s auth coordinator, not here. */
 class TierResolutionTest {
     @Test
     fun `a present server tier wins outright when it is the richest source`() {

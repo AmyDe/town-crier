@@ -53,6 +53,9 @@ func TestRegistry_RecordsAllInstrumentNames(t *testing.T) {
 	reg.WatchZoneUpdated(ctx)
 	reg.WatchZoneDeleted(ctx)
 	reg.PushDeliveryFailed(ctx, "apns")
+	reg.PushRecovered(ctx, 1)
+	reg.PushExpired(ctx, 1)
+	reg.PushResentInflight(ctx, 1)
 
 	got := metricNames(collect())
 
@@ -63,6 +66,9 @@ func TestRegistry_RecordsAllInstrumentNames(t *testing.T) {
 		"towncrier.watchzones.updated",
 		"towncrier.watchzones.deleted",
 		"towncrier.push.delivery_failed",
+		"towncrier.push.recovered",
+		"towncrier.push.expired",
+		"towncrier.push.resent_inflight",
 	}
 	for _, name := range want {
 		if _, ok := got[name]; !ok {
@@ -84,6 +90,9 @@ func TestRegistry_NilIsNoOp(t *testing.T) {
 	reg.WatchZoneUpdated(ctx)
 	reg.WatchZoneDeleted(ctx)
 	reg.PushDeliveryFailed(ctx, "apns")
+	reg.PushRecovered(ctx, 1)
+	reg.PushExpired(ctx, 1)
+	reg.PushResentInflight(ctx, 1)
 }
 
 // TestRegistry_PushDeliveryFailedTagsPlatform pins that the counter must
@@ -119,5 +128,40 @@ func TestRegistry_PushDeliveryFailedTagsPlatform(t *testing.T) {
 	}
 	if !foundPlatform {
 		t.Error("push.delivery_failed missing platform tag")
+	}
+}
+
+func TestRegistry_PushRecoveryCountersAddTheGivenCount(t *testing.T) {
+	t.Parallel()
+	reg, collect := newTestRegistry(t)
+	ctx := context.Background()
+
+	reg.PushRecovered(ctx, 5)
+	reg.PushRecovered(ctx, 2)
+	reg.PushExpired(ctx, 3)
+	reg.PushResentInflight(ctx, 4)
+	reg.PushExpired(ctx, 0)
+
+	got := map[string]int64{}
+	for _, sm := range collect().ScopeMetrics {
+		for _, m := range sm.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok {
+				continue
+			}
+			for _, dp := range sum.DataPoints {
+				got[m.Name] += dp.Value
+			}
+		}
+	}
+	want := map[string]int64{
+		"towncrier.push.recovered":       7,
+		"towncrier.push.expired":         3,
+		"towncrier.push.resent_inflight": 4,
+	}
+	for name, v := range want {
+		if got[name] != v {
+			t.Errorf("%s = %d, want %d", name, got[name], v)
+		}
 	}
 }

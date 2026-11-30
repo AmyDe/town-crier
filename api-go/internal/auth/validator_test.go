@@ -2,9 +2,14 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/auth0/go-jwt-middleware/v3/validator"
 )
@@ -127,5 +132,85 @@ func TestClaimsFromValidated_MapsCustomClaims(t *testing.T) {
 	}
 	if got.Email != "u@example.com" || !got.EmailVerified || got.SubscriptionTier != "Pro" {
 		t.Errorf("custom claims not mapped: %+v", got)
+	}
+}
+
+const (
+	testIssuer   = "https://tenant.example/"
+	testAudience = "https://api.example"
+)
+
+var testSigningKey = []byte("0123456789abcdef0123456789abcdef")
+
+func signTestToken(t *testing.T, claims map[string]any) string {
+	t.Helper()
+	enc := base64.RawURLEncoding
+	header, err := json.Marshal(map[string]string{"alg": "HS256", "typ": "JWT"})
+	if err != nil {
+		t.Fatalf("marshal header: %v", err)
+	}
+	payload, err := json.Marshal(claims)
+	if err != nil {
+		t.Fatalf("marshal payload: %v", err)
+	}
+	signingInput := enc.EncodeToString(header) + "." + enc.EncodeToString(payload)
+	mac := hmac.New(sha256.New, testSigningKey)
+	mac.Write([]byte(signingInput))
+	return signingInput + "." + enc.EncodeToString(mac.Sum(nil))
+}
+
+func newLocalValidator(t *testing.T) *Auth0Validator {
+	t.Helper()
+	inner, err := validator.New(
+		validator.WithKeyFunc(func(context.Context) (any, error) { return testSigningKey, nil }),
+		validator.WithAlgorithm(validator.HS256),
+		validator.WithIssuer(testIssuer),
+		validator.WithAudience(testAudience),
+		validator.WithCustomClaims(func() validator.CustomClaims { return &profileClaims{} }),
+	)
+	if err != nil {
+		t.Fatalf("validator.New: %v", err)
+	}
+	return &Auth0Validator{inner: inner}
+}
+
+func TestAuth0Validator_GrantType(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		gty     any
+		wantErr bool
+	}{
+		{"client-credentials rejected", "client-credentials", true},
+		{"no gty accepted", nil, false},
+		{"password accepted", "password", false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			claims := map[string]any{
+				"iss": testIssuer,
+				"aud": testAudience,
+				"sub": "auth0|abc123",
+				"exp": time.Now().Add(time.Hour).Unix(),
+			}
+			if tc.gty != nil {
+				claims["gty"] = tc.gty
+			}
+			got, err := newLocalValidator(t).ValidateToken(context.Background(), signTestToken(t, claims))
+			if tc.wantErr {
+				if err == nil {
+					t.Fatal("ValidateToken accepted a client-credentials token")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ValidateToken: %v", err)
+			}
+			if got.Subject != "auth0|abc123" {
+				t.Errorf("Subject = %q", got.Subject)
+			}
+		})
 	}
 }

@@ -14,6 +14,7 @@ export interface FetchClustersCall {
   readonly bounds: MapBounds;
   readonly zoom: number;
   readonly status: ApplicationStatus | null;
+  readonly signal: AbortSignal | undefined;
 }
 
 export class SpyMapPort implements MapPort {
@@ -57,11 +58,15 @@ export class SpyMapPort implements MapPort {
     bounds: MapBounds,
     zoom: number,
     status: ApplicationStatus | null,
+    signal?: AbortSignal,
   ): Promise<readonly MapCluster[]> {
-    this.fetchClustersCalls.push({ zoneId, bounds, zoom, status });
+    this.fetchClustersCalls.push({ zoneId, bounds, zoom, status, signal });
     if (this.holdClusterRequests) {
       return new Promise((resolve, reject) => {
         this.pendingClusterRequests.push({ resolve, reject });
+        signal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        });
       });
     }
     if (this.fetchClustersError) {

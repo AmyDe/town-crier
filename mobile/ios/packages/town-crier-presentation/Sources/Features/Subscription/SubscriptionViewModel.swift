@@ -19,6 +19,9 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
   @Published public var isManageSubscriptionsPresented = false
   @Published public var isTransactionClaimedAlertPresented = false
 
+  /// Informational (non-error) message shown while an Ask to Buy purchase awaits approval.
+  @Published public private(set) var purchasePendingMessage: String?
+
   /// The legal document currently presented over the paywall, if any. A sheet local
   /// to `SubscriptionView`, because the root coordinator already owns the paywall sheet.
   @Published public var presentedLegalDocument: LegalDocumentType?
@@ -124,6 +127,7 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
   public func purchase(productId: String) async {
     isPurchasing = true
     error = nil
+    purchasePendingMessage = nil
     do {
       let entitlement = try await subscriptionService.purchase(productId)
       currentEntitlement = entitlement
@@ -133,6 +137,8 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
       }
     } catch DomainError.purchaseCancelled {
       // User cancelled — not an error
+    } catch DomainError.purchasePending {
+      purchasePendingMessage = DomainError.purchasePending.userMessage
     } catch DomainError.transactionAlreadyClaimed {
       isTransactionClaimedAlertPresented = true
       onPurchaseFailed?()

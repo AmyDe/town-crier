@@ -88,7 +88,7 @@ private fun authMethodLabelRes(authMethod: AuthMethod?): Int =
         AuthMethod.UNKNOWN, null -> R.string.settings_signin_method_unknown
     }
 
-/** All four appearance options are always visible (epic #770 pre-resolved decision) — never a collapsed picker. */
+/** All four appearance options are always visible — never a collapsed picker. */
 @Composable
 internal fun AppearanceSection(
     selected: Appearance,

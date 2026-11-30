@@ -3,9 +3,6 @@ import TownCrierDomain
 
 /// HTTP adapter for `SubscriptionVerificationService` that POSTs Apple-signed
 /// StoreKit 2 transactions to `POST /v1/subscriptions/verify`.
-///
-/// The request carries the compact JWS string(s) verbatim; the backend
-/// cryptographically verifies them against Apple's certificate chain.
 public final class HttpSubscriptionVerificationService: SubscriptionVerificationService, Sendable {
   private let apiClient: URLSessionAPIClient
 
