@@ -59,11 +59,9 @@ type exportedSubscription struct {
 	LifetimePurchasedAt           *platform.DotNetTime `json:"lifetimePurchasedAt"`
 }
 
-// The following child-record shapes are the neutral return types of the
-// consumer-side ExportReaders (export_readers.go), so
-// they are exported: cmd/api's store adapters build them directly, keeping the
-// store -> row mapping out of profiles (which must not import the feature
-// packages — see the import-cycle note in export_readers.go).
+// The Exported* shapes are returned by the consumer-side ExportReaders; they are
+// exported because cmd/api's adapters build them, as profiles cannot import the
+// feature packages.
 type ExportedWatchZone struct {
 	ID           string              `json:"id"`
 	Name         string              `json:"name"`

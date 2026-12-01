@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// activityWriteDedupeWindow is the 24h deduplication window for activity writes:
-// activity is persisted at most once per 24h to avoid an upsert per request.
+// activityWriteDedupeWindow avoids an activity upsert on every request.
 const activityWriteDedupeWindow = 24 * time.Hour
 
 // activityStore is the slice of the profile store the recorder uses.

@@ -10,10 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// PostgresAdminStore serves the admin-surface's cross-user profile operations:
-// find-by-email, find-by-original-transaction-id, digest-day candidates,
-// dormant-account scan, lapsed-paid sweep, save (grant write-back), and the
-// paged user list.
+// PostgresAdminStore serves the admin surface's cross-user profile operations.
 type PostgresAdminStore struct {
 	db querier
 }
@@ -24,8 +21,6 @@ func NewPostgresAdminStore(db querier) *PostgresAdminStore {
 	return &PostgresAdminStore{db: db}
 }
 
-// collectUsers drains pgx.Rows into a []*UserProfile slice, scanning each row
-// with scanUserRow. It closes the rows on return and propagates Rows.Err().
 func collectUsers(rows pgx.Rows) ([]*UserProfile, error) {
 	defer rows.Close()
 	var profiles []*UserProfile

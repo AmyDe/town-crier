@@ -26,14 +26,11 @@ type Auth0Manager interface {
 	DeleteUser(ctx context.Context, userID string) error
 }
 
-// tokenExpirySkew shortens the cached token's lifetime by 60 seconds so it is
-// refreshed before Auth0 considers it expired.
+// tokenExpirySkew refreshes the cached token before Auth0 considers it expired.
 const tokenExpirySkew = 60 * time.Second
 
-// auth0RequestTimeout bounds every outbound call to the Auth0 Management API.
 const auth0RequestTimeout = 15 * time.Second
 
-// maxAuth0ResponseBytes caps the response body read from Auth0.
 const maxAuth0ResponseBytes = 1 << 20
 
 // Auth0Client is a hand-rolled Auth0 Management API client using the M2M
@@ -131,8 +128,6 @@ func (c *Auth0Client) DeleteUser(ctx context.Context, userID string) error {
 	return nil
 }
 
-// token returns a valid management-API access token, minting a fresh one via the
-// client-credentials grant only when the cached token is absent or expired.
 func (c *Auth0Client) token(ctx context.Context) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
