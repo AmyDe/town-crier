@@ -2,8 +2,7 @@ import SwiftUI
 import TownCrierDomain
 
 /// Edits the anonymous user's single device-local zone: name → postcode →
-/// radius picker → map preview → save (GH#888: no create mode any more — see
-/// ``DeviceLocalZoneEditorViewModel``'s docs).
+/// radius picker → map preview → save.
 ///
 /// The postcode field is always shown, even though the zone already has a
 /// coordinate: it's the only way left to correct a mistyped onboarding
@@ -106,8 +105,6 @@ public struct DeviceLocalZoneEditorView: View {
   private var radiusSection: some View {
     Section("Radius") {
       VStack(alignment: .leading, spacing: TCSpacing.small) {
-        // Radius values render in mono (GH#857/#896), matching every other
-        // metadata value (postcodes, refs, dates, distances).
         Text(formatRadius(viewModel.selectedRadiusMetres))
           .font(TCTypography.monoEmphasis)
           .foregroundStyle(Color.tcTextPrimary)

@@ -17,13 +17,9 @@ public struct OnboardingView: View {
         stepIndicator
           .padding(.top, TCSpacing.medium)
 
-        // A single `.frame(maxHeight: .infinity)` — rather than sandwiching
-        // the step between two `Spacer()`s — centres short steps exactly as
-        // before, but gives a scrolling step (``RadiusPickerStepView``,
-        // tc-7se1w.4) the whole remaining height to scroll within. Two
-        // flanking `Spacer()`s would instead tie with the step's own
-        // `ScrollView` for "infinite" flexibility and split the space
-        // between them, shrinking the very viewport that needed to grow.
+        // One `.frame(maxHeight: .infinity)` rather than flanking `Spacer()`s,
+        // which would tie with a scrolling step's `ScrollView` for flexibility
+        // and shrink its viewport.
         Group {
           switch viewModel.currentStep {
           case .welcome:
@@ -63,10 +59,6 @@ public struct OnboardingView: View {
         }
       }
     )
-    // In-wizard custom-shape upsell: same "sheet over
-    // the wizard" pattern as the radius upsell above, so a successful
-    // purchase can swap the radius step for the boundary-drawing step in
-    // place without losing the in-progress postcode/geocode.
     .sheet(
       isPresented: $viewModel.isCustomShapeUpsellPresented,
       onDismiss: { Task { await viewModel.reconcileTierAfterCustomShapeUpgrade() } },

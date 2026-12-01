@@ -67,11 +67,8 @@ public final class UserDefaultsAnonymousBrowseStateRepository: AnonymousBrowseSt
       self.createdAt = createdAt
     }
 
-    /// Custom decode so a blob saved before `radiusMetres` existed (GH#868
-    /// Phase 3, pre-refinement) still loads — a live TestFlight tester's
-    /// already-persisted anonymous session shouldn't be silently dropped by
-    /// this change. Falls back to the same 2000m default
-    /// `AnonymousBrowseState` itself seeds.
+    /// Blobs saved before `radiusMetres` existed still decode, falling back to
+    /// the same 2000m default `AnonymousBrowseState` seeds.
     init(from decoder: Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       postcode = try container.decode(String.self, forKey: .postcode)

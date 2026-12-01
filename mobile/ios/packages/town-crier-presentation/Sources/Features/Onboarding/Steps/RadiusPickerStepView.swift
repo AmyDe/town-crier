@@ -6,15 +6,9 @@ import SwiftUI
 /// tier's maximum radius so a free user cannot exceed their 2 km cap by
 /// construction.
 ///
-/// Wrapped in a `ScrollView`: this step can stack the radius
-/// control, the larger-radius upsell chip, the custom-shape card, and the
-/// large-radius warning all at once, and `OnboardingView` gives the step
-/// the full height below the step indicator rather than centring it — so on
-/// a compact screen or with larger Dynamic Type, content that doesn't fit
-/// scrolls instead of being silently clipped past the bottom of the
-/// viewport. A tester who never scrolled would see the visible portion but
-/// could miss anything pushed below the fold; before this fix there was no
-/// way to reach it at all.
+/// Wrapped in a `ScrollView` because the step can stack the radius control,
+/// upsell chip, custom-shape card and large-radius warning; `OnboardingView`
+/// gives it the full remaining height so overflow scrolls rather than clips.
 struct RadiusPickerStepView: View {
   @ObservedObject var viewModel: OnboardingViewModel
 
@@ -32,21 +26,13 @@ struct RadiusPickerStepView: View {
 
         radiusControl
 
-        // Custom-shape mention (GH#1031, tc-6he3x.10; placement tc-7se1w.4):
-        // shown directly below the radius control, ahead of the larger-radius
-        // chip, so the newer polygon capability isn't the last thing a user
-        // scrolls past. Free tier sees the upsell card; a tier that already
-        // has the entitlement sees an equally clear card rather than a bare
-        // text link (previously the only mention it got).
         if !viewModel.canDrawCustomShape {
           CustomShapeUpsellCard {
             viewModel.requestCustomShapeUpgrade()
           }
         } else {
-          // Re-entry point for a user whose tier already allows custom shapes
-          // — without this, backing out of the drawing step once
-          // would strand an already-paying user on a circle for the rest of
-          // onboarding, since the upsell card above only shows pre-purchase.
+          // Re-entry for an already-entitled user who backed out of the drawing
+          // step; the upsell card above only shows pre-purchase.
           CustomShapeAvailableCard {
             viewModel.selectCustomShape()
           }

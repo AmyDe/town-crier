@@ -1,20 +1,16 @@
 import SwiftUI
 
 /// Persistent call-to-action pinned above the anonymous map's bottom safe
-/// area (GH#868 Phase 3.4).
+/// area.
 ///
 /// Copy is a deliberate product/legal decision — do not deviate, and never
 /// say "instant": that's a paid-tier word (free accounts get the weekly
 /// digest only; instant alerts are a paid, server-enforced entitlement
 /// pitched on the wizard's own upsell step, not here).
 ///
-/// Public Notice (GH#857/#896): a plain notice-card container (1px
-/// `tcBorder`, `TCCornerRadius.medium`, `tcSurface` background) with a
-/// sans headline (GH#912 Phase 5 — display-serif dropped everywhere) — NOT
-/// the upsell treatment (no amber border/eyebrow).
-/// On every screen this banner appears on, its own `PrimaryButton` is
-/// already that screen's one filled-amber container (amber-rationing rule);
-/// see the epic's pre-resolved decision on this in GH#896.
+/// A plain notice-card container, NOT the upsell treatment (no amber
+/// border/eyebrow): its own `PrimaryButton` is already the screen's one
+/// filled-amber container (amber-rationing rule).
 public struct AccountCTABanner: View {
   public enum Copy {
     public static let headline = "Want to know when something changes here?"

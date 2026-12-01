@@ -68,10 +68,7 @@ public struct AnonymousSettingsView: View {
       Button {
         onCreateAccount()
       } label: {
-        // Amber rationing (GH#857/#896): this row is a List navigation
-        // action, not a filled CTA container, so it takes the same
-        // tcTextPrimary treatment as the authed SettingsView's "Manage
-        // Subscription" row rather than amber.
+        // Amber rationing: a List navigation row, not a filled CTA, so not amber.
         Text("Create free account")
           .font(TCTypography.bodyEmphasis)
           .foregroundStyle(Color.tcTextPrimary)
