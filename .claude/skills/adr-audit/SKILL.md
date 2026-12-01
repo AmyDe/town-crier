@@ -246,7 +246,7 @@ If changes were made:
    - For memo graduation: `docs(memo): graduate memo NNNN → Superseded by ADR MMMM`
    - For README corrections: `docs(readme): correct [what drifted]`
    - For multiple changes: `docs: audit — [summary of all changes]`
-3. Use the `/ship` skill to push via PR if available, otherwise `git push` directly
+3. Push the branch and open a PR with `gh pr create`. Never push to main.
 
 ## Idempotency
 

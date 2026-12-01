@@ -68,7 +68,6 @@ The **Auto-merge** workflow (`.github/workflows/auto-merge.yml`) is deliberately
 
 - **Automated or scheduled context** (cron routine, unattended `/loop`, any session not driven live by the user): never merge, even with all checks green. Stop at "PR Gate passed". Scheduled work can land when the user can't test it; that is exactly what this control is for.
 - **Interactive local session:** a human-directed merge is a judgment call. Ask first by default (live product, paying customers); the user may say go ahead for a small, well-tested change.
-- The `ship` skill stops at "PR Gate passed" and does not merge.
 
 ### iOS releases
 
@@ -205,7 +204,7 @@ Use `bd` for ALL task tracking; never TodoWrite, TaskCreate or markdown files. `
 All local code changes happen in a worktree, never the main tree (parallel conversations conflict).
 
 - **Location: `<repo>/.claude/worktrees/<name>`.** EnterWorktree auto-approves only there; elsewhere it prompts, which can't be pre-approved and stalls unattended sessions. So bd's default `<repo>/<name>` layout is banned: `bd worktree create .claude/worktrees/<name>` (path), but `bd worktree remove <name>` (bare name).
-- **Use `scripts/wf/worktree-setup.sh <name> [--branch <branch>]`.** It resets local main to `origin/main`, runs `bd worktree create` (never raw `git worktree add`), verifies git registered the path, applies the bd workarounds (GH#3421 port symlink, beads#3593 chmod; remove when upstream fixes ship), resets the worktree to `origin/main`, and prints the absolute path. Its header documents the manual fallback. Then `EnterWorktree path: "<printed path>"`; finish with `/ship` or `ExitWorktree`.
+- **Use `scripts/wf/worktree-setup.sh <name> [--branch <branch>]`.** It resets local main to `origin/main`, runs `bd worktree create` (never raw `git worktree add`), verifies git registered the path, applies the bd workarounds (GH#3421 port symlink, beads#3593 chmod; remove when upstream fixes ship), resets the worktree to `origin/main`, and prints the absolute path. Its header documents the manual fallback. Then `EnterWorktree path: "<printed path>"`; finish by opening a PR from the worktree branch, then `ExitWorktree`.
 - Hooks block Write/Edit on code files outside a worktree and raw `git worktree add`; do not work around them. Legacy worktrees at `<repo>/<name>` are still accepted so in-flight work isn't stranded; create new ones under `.claude/worktrees/`.
 - **The orchestrator creates the worktree**, not the subagent, and dispatches workers with the path in hand, keeping create/verify/remove in one place.
 - **Exception: cloud (web) sessions work in the main tree.** They run alone in a container on their own clone and branch, which already isolates them. Worktrees also fail there: bd's SEC-003 check reads home from the account database, not `$HOME`, and containers run as root (`/root`) with the repo under `/home/user`, so `bd worktree create` rejects `.beads` as an "unsafe location" (tc-aj2pn). `.claude/require-worktree.sh` exits early when `CLAUDE_CODE_REMOTE=true`.

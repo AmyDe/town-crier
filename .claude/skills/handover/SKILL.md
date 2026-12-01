@@ -87,7 +87,7 @@ DELIVERY — you orchestrate; you do NOT write code yourself:
   2. Dispatch the matching TDD worker: <worker(s) + allowed path(s)>. UI work also consults
      design-language. <Out of boundary? dispatch a general-purpose subagent naming the exact
      files + acceptance + these guardrails instead.>
-  3. Validate the stack's tests/build, then ship via `/ship` (PR + gate, never push to main).
+  3. Validate the stack's tests/build, then open a PR with `gh pr create` and watch the gate (never push to main).
 
 CURRENT STATE: branch <branch>; landed <done>; remaining <slices, in order>.
 
