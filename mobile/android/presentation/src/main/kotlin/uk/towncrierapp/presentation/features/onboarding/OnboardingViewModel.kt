@@ -340,15 +340,8 @@ private fun OnboardingUiState.withPolygonDrawing(drawing: PolygonDrawingState): 
         boundaryError = drawing.boundaryError,
     )
 
-/** Discards any in-progress drawing and reverts to [WatchZoneShapeMode.CIRCLE] - what stepping back out of [OnboardingStep.BoundaryDrawing] does. */
 private fun OnboardingUiState.discardCustomShapeDrawing(): OnboardingUiState = withPolygonDrawing(PolygonDrawingState())
 
-/**
- * Swaps [OnboardingStep.Radius] for [OnboardingStep.BoundaryDrawing] when -
- * and only when - currently on the radius step and [OnboardingUiState.allowsCustomBoundary]
- * is true. Shared by [OnboardingViewModel.selectCustomShape] and
- * [OnboardingViewModel.reconcileTierAfterCustomShapeUpgrade].
- */
 private fun OnboardingUiState.enterBoundaryDrawingIfEligible(): OnboardingUiState =
     if (step == OnboardingStep.Radius && allowsCustomBoundary) {
         copy(shapeMode = WatchZoneShapeMode.CUSTOM, step = OnboardingStep.BoundaryDrawing)

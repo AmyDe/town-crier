@@ -2,11 +2,9 @@ import MapKit
 import SwiftUI
 import TownCrierDomain
 
-/// The Map tab of the anonymous (pre-signup) tab shell (GH#868 Phase 3;
-/// promoted from the sole anonymous screen to a tab in GH#879 Phase 3).
+/// The Map tab of the anonymous (pre-signup) tab shell.
 /// Centred on the active device-local zone's coordinate, fetches pins via
-/// ``AnonymousMapViewModel``, and clusters them on-device (GH#868 Phase 3
-/// refinement). The persistent ``AccountCTABanner`` is hosted once by
+/// ``AnonymousMapViewModel``, and clusters them on-device. The persistent ``AccountCTABanner`` is hosted once by
 /// `AnonymousMainTabView` above the tab bar rather than
 /// here, so it appears over every tab, not just this one. A pin tap shows a
 /// reduced-feature summary preview; a cluster tap zooms in, unless its
@@ -14,13 +12,10 @@ import TownCrierDomain
 /// ``StackedApplicationsSheet`` disambiguation list instead;
 /// anything deeper than the summary preview presents the full detail screen.
 ///
-/// GH#912 Phase 4 ("honest anon map"): the radius slider that used to float
-/// over the bottom safe area is gone — the monitoring radius is now chosen
-/// once, on the postcode-entry screen (``AnonymousPostcodeEntryView``), and
-/// afterwards only editable via `DeviceLocalZoneEditorView` on the Zones
-/// tab. The map is now a pure viewer: its drawn circle always exactly
-/// matches the actual `near-point` fetch boundary (``AnonymousMapViewModel/radiusMetres``),
-/// and panning never changes it.
+/// The map is a pure viewer: the radius is chosen on
+/// ``AnonymousPostcodeEntryView`` and edited via `DeviceLocalZoneEditorView`,
+/// so the drawn circle always matches the `near-point` fetch boundary
+/// (``AnonymousMapViewModel/radiusMetres``) and panning never changes it.
 ///
 /// On iOS, pins render via ``AnonymousClusteredMapView`` (`MKMapView` +
 /// MapKit's built-in client-side clustering — near-point returns at most 200

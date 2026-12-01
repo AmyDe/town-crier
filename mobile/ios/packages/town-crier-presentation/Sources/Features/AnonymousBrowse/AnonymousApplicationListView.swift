@@ -69,8 +69,8 @@ public struct AnonymousApplicationListView: View {
             }
           }
 
-          // GH#888: the on-device cap is one zone — adding another always
-          // routes to the sign-up CTA rather than a device-local editor.
+          // The on-device cap is one zone, so adding another always routes
+          // to the sign-up CTA.
           CapsuleChipView(
             label: "+ Add area",
             isSelected: false

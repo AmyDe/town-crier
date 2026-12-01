@@ -13,7 +13,6 @@ export function useOnboarding(port: OnboardingPort) {
   const [geocode, setGeocode] = useState<GeocodeResult | null>(null);
   const [postcode, setPostcode] = useState('');
   const [radiusMetres, setRadiusMetres] = useState(1000);
-  // New onboarding users have no subscription yet, so the tier starts Free.
   const [tier, setTier] = useState<SubscriptionTier>('Free');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

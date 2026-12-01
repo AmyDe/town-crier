@@ -33,11 +33,9 @@ public class AuthCoordinator(
     public val onboardingPresentation: StateFlow<OnboardingPresentation> = _onboardingPresentation.asStateFlow()
 
     /**
-     * Runs the full signed-in sequence: ensure profile → resolve tier →
-     * persist → resolve the onboarding gate from account state. Call on
-     * every signed-out→signed-in transition, including cold-start session
-     * restore. The watch-zone check must stay last: moving it any earlier
-     * reproduces a production bug.
+     * Call on every signed-out→signed-in transition, including cold-start
+     * session restore. The watch-zone check must stay last: moving it any
+     * earlier reproduces a production bug.
      */
     @Suppress("SwallowedException")
     // Both catches below are deliberate degrade paths: a refresh failure keeps

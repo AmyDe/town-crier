@@ -68,14 +68,14 @@ public class SessionCache(
         return result
     }
 
-    /** Stores [session] directly — used after a successful login or refresh round-trip. */
+    /** Stores [session] directly. */
     @Suppress("RedundantSuspendModifier")
     // False positive — see current() above.
     public suspend fun store(session: AuthSession) {
         mutex.withLock { cached = session }
     }
 
-    /** Drops the cached session and cancels any in-flight load — used on logout and unrecoverable refresh failures. */
+    /** Drops the cached session and cancels any in-flight load. */
     @Suppress("RedundantSuspendModifier")
     // False positive — see current() above.
     public suspend fun clear() {

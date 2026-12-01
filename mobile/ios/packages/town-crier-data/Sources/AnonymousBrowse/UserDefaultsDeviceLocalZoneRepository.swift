@@ -14,14 +14,9 @@ import TownCrierDomain
 /// `AnonymousBrowseState` itself is left untouched —
 /// `AppCoordinator+Onboarding`'s post-signup prefill still reads it.
 ///
-/// Trim: every ``loadAll()`` call also idempotently enforces the
-/// cap dropping from 3 to 1 — if more than one zone is stored (a device that
-/// installed a Phase 4/5 TestFlight build before this change), it keeps the
-/// ACTIVE zone (falling back to the first if none is active), persists the
-/// reduced set, and clears the discarded zones. No new one-shot flag is
-/// needed for this: it is safe to re-run on every call because it is a
-/// no-op once at most one zone remains. User-approved 2026-07-08 — existing
-/// multi-zone TestFlight installs are not a migration concern beyond this.
+/// Every ``loadAll()`` also enforces the one-zone cap: if more than one zone
+/// is stored it keeps the active zone (else the first), persists that and
+/// clears the rest. Safe to repeat; it is a no-op once at most one zone remains.
 public final class UserDefaultsDeviceLocalZoneRepository: DeviceLocalZoneRepository,
   @unchecked Sendable {
   private let defaults: UserDefaults
@@ -85,10 +80,8 @@ public final class UserDefaultsDeviceLocalZoneRepository: DeviceLocalZoneReposit
 
   // MARK: - Trim
 
-  /// Enforces the cap on read: keeps only the active zone (or the first
-  /// zone, if none is marked active) when more than one is stored, and
-  /// persists the reduction so subsequent calls are a no-op. Returns the
-  /// (possibly already-compliant) stored zones.
+  /// Keeps only the active zone (else the first) when more than one is stored,
+  /// persisting the reduction. Returns the resulting zones.
   private func trimToActiveZoneIfNeeded() -> [DeviceLocalZone] {
     let zones = storedZones()
     guard zones.count > 1 else { return zones }

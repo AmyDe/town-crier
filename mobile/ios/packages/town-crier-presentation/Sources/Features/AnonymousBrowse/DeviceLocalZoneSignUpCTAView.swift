@@ -48,7 +48,6 @@ public struct DeviceLocalZoneSignUpCTAView: View {
         .font(TCTypography.displayLarge)
         .foregroundStyle(Color.tcAmber)
 
-      // Brass small-caps eyebrow (upsell treatment, GH#857/#896).
       Text(Copy.eyebrow)
         .font(TCTypography.captionEmphasis)
         .textCase(.uppercase)
@@ -92,8 +91,7 @@ public struct DeviceLocalZoneSignUpCTAView: View {
     .background(Color.tcSurfaceElevated)
     .clipShape(RoundedRectangle(cornerRadius: TCCornerRadius.large))
     .overlay(
-      // Upsell treatment border (GH#857/#896) — no fill, matching the
-      // design language's "outline carries the accent" rule.
+      // No fill: the design language's "outline carries the accent" rule.
       RoundedRectangle(cornerRadius: TCCornerRadius.large)
         .strokeBorder(Color.tcAmber, lineWidth: 1.5)
     )

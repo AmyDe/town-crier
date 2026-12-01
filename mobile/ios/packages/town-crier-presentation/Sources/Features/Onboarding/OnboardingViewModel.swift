@@ -140,16 +140,9 @@ public final class OnboardingViewModel: ObservableObject, ErrorHandlingViewModel
   }
 
   /// Seeds the wizard's postcode/coordinate/radius from an already-resolved
-  /// anonymous browse session and jumps straight to the radius step,
-  /// skipping postcode entry a second time. Used for the anonymous browse
-  /// post-signup handoff (GH#868 Phase 3.5, radius carried through in the
-  /// Phase 3 refinement): a user who located themselves — and picked a live
-  /// monitoring radius — before creating an account shouldn't be asked for
-  /// either again. `radiusMetres` is clamped to `[100, maxRadiusMetres]` so a
-  /// stale or legacy persisted value can never land outside the radius
-  /// step's own slider bounds. Additive — the normal (non-prefilled) flow
-  /// through `.postcodeEntry` -> ``submitPostcode()`` is unchanged for every
-  /// other caller.
+  /// anonymous browse session and jumps straight to the radius step.
+  /// `radiusMetres` is clamped to `[100, maxRadiusMetres]` so a stale
+  /// persisted value can never land outside the slider's bounds.
   public func prefill(postcode: Postcode, coordinate: Coordinate, radiusMetres: Double) {
     postcodeInput = postcode.value
     validatedPostcode = postcode
@@ -196,11 +189,8 @@ public final class OnboardingViewModel: ObservableObject, ErrorHandlingViewModel
     isLoading = false
   }
 
-  /// The maximum radius the user's tier permits, in metres. The radius slider
-  /// is bounded at this so a free user cannot pick a zone larger than their
-  /// tier allows — replacing the old discrete picker that wrongly offered 5 km
-  /// to free accounts (cap 2 km). Shared source of truth with the editor via
-  /// ``WatchZoneLimits``.
+  /// The maximum radius the user's tier permits, in metres; bounds the radius
+  /// slider. Shared source of truth with the editor via ``WatchZoneLimits``.
   public var maxRadiusMetres: Double {
     WatchZoneLimits(tier: subscriptionTier).maxRadiusMetres
   }

@@ -29,10 +29,9 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneShapeEvent
 
 /**
- * The onboarding wizard: one route hosting all four steps behind a single
- * [OnboardingViewModel] instance (never re-created per step), with a linear
- * progress affordance across the top. The device-permission request (API
- * 33+) is wired here rather than in the ViewModel, since
+ * The onboarding wizard: one route hosting every step behind a single
+ * [OnboardingViewModel] instance (never re-created per step). The
+ * notification-permission request (API 33+) lives here because
  * `rememberLauncherForActivityResult` needs a composable scope; its result is
  * deliberately ignored, so completion proceeds regardless of grant/deny.
  */

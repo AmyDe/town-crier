@@ -14,10 +14,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 )
 
-// querier is the consumer-side slice of *pgxpool.Pool the store uses:
-// parameterised exec/query/query-row. Defining it here (not importing pgxpool)
-// keeps the store decoupled from the concrete pool and lets a pgx.Tx stand in.
-// Both *pgxpool.Pool and pgx.Tx satisfy it structurally.
+// querier is the slice of *pgxpool.Pool the store uses; pgx.Tx also satisfies it.
 type querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
@@ -35,9 +32,7 @@ type Store interface {
 	UpdateZoneCountWithCAS(ctx context.Context, userID string, p *UserProfile, etag string) error
 }
 
-// AdminProfileStore is the full admin-store method set *PostgresAdminStore
-// satisfies, covering the cross-user surface (find-by-email, digest-day and
-// dormant scans, lapsed-paid sweep, save, paged list).
+// AdminProfileStore is the method set *PostgresAdminStore satisfies.
 type AdminProfileStore interface {
 	GetByEmail(ctx context.Context, email string) (*UserProfile, error)
 	GetByOriginalTransactionID(ctx context.Context, originalTransactionID string) (*UserProfile, error)
@@ -80,19 +75,13 @@ const userSelectCols = `user_id, email, push_enabled, digest_day,
 	subscription_in_trial, subscription_auto_renew,
 	last_active_at, last_active_at_epoch, created_at, watch_zone_count, version`
 
-// rowScanner is the minimal interface that both pgx.Row (returned by QueryRow)
-// and pgx.Rows (returned by Query, positioned via Next) satisfy. Defining it
-// here lets scanUserRow serve both point-reads (PostgresStore.Get,
-// GetWithETag) and collection scans (collectUsers in admin_store_postgres.go)
-// without a concrete adapter type.
+// rowScanner is satisfied by both pgx.Row and pgx.Rows.
 type rowScanner interface {
 	Scan(dest ...any) error
 }
 
-// scanUserRow scans one row from the users table into a UserProfile plus the
-// raw version integer. zone_preferences is cast to text on the wire so pgx
-// delivers it as a plain string we can unmarshal; all nullable columns scan
-// into pointer types.
+// scanUserRow scans one users row plus its version; zone_preferences arrives
+// cast to text.
 func scanUserRow(row rowScanner) (*UserProfile, int, error) {
 	var (
 		userID, tier, zonePrefText   string
@@ -191,8 +180,6 @@ func unmarshalZonePrefs(text string) (map[string]ZonePreferences, error) {
 	return zones, nil
 }
 
-// marshalZonePrefs encodes the domain ZonePreferences map to a JSON string
-// suitable for passing as a parameter with ::jsonb cast.
 func marshalZonePrefs(zones map[string]ZonePreferences) (string, error) {
 	if len(zones) == 0 {
 		return "{}", nil
