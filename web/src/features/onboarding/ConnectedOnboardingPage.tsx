@@ -26,8 +26,8 @@ export function ConnectedOnboardingPage() {
     const profile = userProfileApi(client);
     const zones = watchZonesApi(client);
     return {
-      createProfile: () => profile.create(),
-      createWatchZone: (request) => zones.create(request),
+      createProfile: profile.create,
+      createWatchZone: zones.create,
     };
   }, [client]);
 
