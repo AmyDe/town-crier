@@ -202,7 +202,7 @@ On approval:
    bd close <id>
    ```
 
-7. **Ship** via the `/ship` skill (creates PR, waits for CI, auto-merges). Do not `git push` directly to main — repo policy forbids it.
+7. **Open a PR**: push the branch and run `gh pr create`. Never push to main.
 
 ## Phase 6: File Code-Gap Beads
 

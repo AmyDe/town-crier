@@ -1,6 +1,6 @@
 ---
 name: release
-description: Create a new GitHub release with categorized release notes from conventional commits. MUST use this skill whenever the user says "release", "new release", "cut a release", "release a patch", "release a minor", "release a major", "bump the version", "new version", "tag a release", "ship a release", or any variation of wanting to create a versioned release. Also trigger when the user mentions "patch version", "minor version", or "major version" in a release context. Do NOT use for: creating PRs, deploying code, or shipping local changes to main (use the ship skill for that).
+description: Create a new GitHub release with categorized release notes from conventional commits. MUST use this skill whenever the user says "release", "new release", "cut a release", "release a patch", "release a minor", "release a major", "bump the version", "new version", "tag a release", "ship a release", or any variation of wanting to create a versioned release. Also trigger when the user mentions "patch version", "minor version", or "major version" in a release context. Do NOT use for: creating PRs, deploying code, or shipping local changes to main (open a PR with `gh pr create` for that).
 ---
 
 # Release
