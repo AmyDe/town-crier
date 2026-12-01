@@ -29,9 +29,7 @@ public data class OnboardingUiState(
     val hasInstantAlertEntitlement: Boolean = false,
     val isCompleting: Boolean = false,
     val isComplete: Boolean = false,
-    // [allowsCustomBoundary] must be kept in step with [tier] wherever that
-    // field changes. [navigateToPaywall] has no paywall to route to yet, so it
-    // is consumed as a no-op.
+    // Must be kept in step with [tier] wherever that field changes.
     val allowsCustomBoundary: Boolean = false,
     val shapeMode: WatchZoneShapeMode = WatchZoneShapeMode.CIRCLE,
     val polygonVertices: List<Coordinate> = emptyList(),
