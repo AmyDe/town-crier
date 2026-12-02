@@ -33,7 +33,6 @@ const contactUserAgentSuffix = "(+https://towncrierapp.uk; support@towncrierapp.
 // Axis selects which date field a window query filters on.
 type Axis int
 
-// The two window axes.
 const (
 	AxisStart Axis = iota
 	AxisDecided
@@ -81,7 +80,7 @@ func (c *Client) FetchWindowPage(ctx context.Context, q WindowQuery) (FetchPageR
 	target := c.baseURL + c.buildWindowPath(q)
 
 	if q.Work != "" {
-		ctx = withSpanAttrs(ctx, windowSpanAttrs(q))
+		ctx = context.WithValue(ctx, spanAttrsKey{}, windowSpanAttrs(q))
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
 	if err != nil {
@@ -145,10 +144,6 @@ func mapTransportError(ctx context.Context, err error) error {
 }
 
 type spanAttrsKey struct{}
-
-func withSpanAttrs(ctx context.Context, attrs []attribute.KeyValue) context.Context {
-	return context.WithValue(ctx, spanAttrsKey{}, attrs)
-}
 
 func windowSpanAttrs(q WindowQuery) []attribute.KeyValue {
 	attrs := []attribute.KeyValue{attribute.String("planit.work", string(q.Work))}
