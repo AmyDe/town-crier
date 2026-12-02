@@ -3,6 +3,7 @@ package polling
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -68,7 +69,7 @@ func TestPostgresRetentionStore_PurgeUsesEachTablesCutoff(t *testing.T) {
 }
 
 func containsTable(sql, table string) bool {
-	return len(sql) > len("DELETE FROM ")+len(table) && sql[:len("DELETE FROM ")+len(table)+1] == "DELETE FROM "+table+" "
+	return strings.HasPrefix(sql, "DELETE FROM "+table+" ")
 }
 
 func TestPostgresRetentionStore_PurgeStopsOnError(t *testing.T) {

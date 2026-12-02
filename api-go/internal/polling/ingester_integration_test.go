@@ -5,6 +5,7 @@ package polling
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -46,7 +47,7 @@ func TestEventIngester_Integration_Cases(t *testing.T) {
 		if err := ing.Ingest(ctx, app); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if got := eventKinds(t, pool); !equalStrings(got, want) {
+		if got := eventKinds(t, pool); !slices.Equal(got, want) {
 			t.Fatalf("%s: events = %v, want %v", name, got, want)
 		}
 	}
@@ -95,7 +96,7 @@ func TestEventIngester_Integration_NewDecidedEmitsBoth(t *testing.T) {
 	if err := ing.Ingest(context.Background(), evApp("Conditions", day(1), day(3))); err != nil {
 		t.Fatal(err)
 	}
-	if got := eventKinds(t, pool); !equalStrings(got, []string{"new_application", "decision"}) {
+	if got := eventKinds(t, pool); !slices.Equal(got, []string{"new_application", "decision"}) {
 		t.Fatalf("events = %v", got)
 	}
 }
