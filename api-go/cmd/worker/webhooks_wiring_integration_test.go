@@ -71,7 +71,7 @@ func queueAlerts(t *testing.T, pool *pgxpool.Pool, st *stores) {
 		Description: "Loft conversion", AppState: &state, Latitude: &lat, Longitude: &lng,
 		LastDifferent: time.Now().UTC(),
 	}
-	decision, enqueuer, _ := buildNotifyFanOut(pollTestConfig(), testRegistry(), pool, st.zone, st, discardLogger())
+	decision, enqueuer, _ := buildNotifyFanOut(pollTestConfig(), testRegistry(), pool, st, discardLogger())
 	if err := enqueuer.Enqueue(ctx, app, zone); err != nil {
 		t.Fatalf("enqueue: %v", err)
 	}

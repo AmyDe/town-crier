@@ -202,20 +202,20 @@ func buildPurger(cfg platform.Config, pool *pgxpool.Pool, st *stores, logger *sl
 
 // buildNotifyFanOut returns the collaborators the poll runner's event
 // dispatcher needs; the caller adds WithMetrics.
-func buildNotifyFanOut(cfg platform.Config, registry *metrics.Registry, pool *pgxpool.Pool, zoneStore watchzones.Store, st *stores, logger *slog.Logger) (*notifydispatch.DecisionDispatcher, *notifydispatch.Enqueuer, *notifydispatch.PushCoalescer) {
+func buildNotifyFanOut(cfg platform.Config, registry *metrics.Registry, pool *pgxpool.Pool, st *stores, logger *slog.Logger) (*notifydispatch.DecisionDispatcher, *notifydispatch.Enqueuer, *notifydispatch.PushCoalescer) {
 	pushDispatcher := buildPlatformDispatcher(cfg, registry, logger)
-	coalescer := notifydispatch.NewPushCoalescer(st.device, st.notifState, pushDispatcher, zoneStore, st.notification, time.Now, logger)
+	coalescer := notifydispatch.NewPushCoalescer(st.device, st.notifState, pushDispatcher, st.zone, st.notification, time.Now, logger)
 	if cfg.NotifyPushRecoveryEnabled {
 		coalescer = coalescer.WithRecovery(st.notification, st.profile).
 			WithRecoveryReporting(pushExpiryEvents{events: polling.NewPostgresPollEventStore(pool)}, registry)
 	}
 	outbox := webhooks.NewOutbox(pool, authorities.NewLookup(), uuid.NewString, time.Now)
 	enqueuer := notifydispatch.NewEnqueuer(
-		st.notification, zoneStore, st.profile, coalescer,
+		st.notification, st.zone, st.profile, coalescer,
 		uuid.NewString, time.Now, logger,
 	).WithWebhooks(outbox)
 	dispatcher := notifydispatch.NewDecisionDispatcher(
-		st.notification, zoneStore, st.savedApp, st.profile, coalescer,
+		st.notification, st.zone, st.savedApp, st.profile, coalescer,
 		uuid.NewString, time.Now, logger,
 	).WithWebhooks(outbox)
 	return dispatcher, enqueuer, coalescer
@@ -230,8 +230,6 @@ func (p pushExpiryEvents) RecordPushExpired(ctx context.Context, at time.Time, c
 	return p.events.Record(ctx, polling.PollEvent{Kind: polling.EventPushExpired, At: at, Detail: count})
 }
 
-// buildDigester wires the digest handler; senders fall back to NoOp when their
-// credentials are absent so the job still boots.
 func buildDigester(cfg platform.Config, registry *metrics.Registry, st *stores, logger *slog.Logger) *digest.Handler {
 	profileStore := digestProfiles{
 		admin: st.profileAdmin,
