@@ -134,9 +134,8 @@ func Run(ctx context.Context, mode string, digester DigestRunner, dormant Dorman
 	}
 }
 
-// runPoll executes one hourly poll run. The runner opens its own "PlanIt poll
-// run" span and reports health on it, so a PlanIt limit exits 0. A nil runner
-// (unwired job) or a runner error exits 1.
+// runPoll exits 0 on a PlanIt limit because the runner reports health on its own
+// span; a nil runner or a runner error exits 1.
 func runPoll(ctx context.Context, poller PollRunner, logger *slog.Logger) int {
 	if poller == nil {
 		logger.ErrorContext(ctx, "poll requires PlanIt and Postgres config; refusing to run")

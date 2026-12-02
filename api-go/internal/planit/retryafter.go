@@ -39,7 +39,6 @@ func http1123(value string) (time.Time, error) {
 			return t.UTC(), nil
 		}
 	}
-	// time.RFC1123 expects "GMT"; some servers send "UTC" or an offset.
 	t, err := time.Parse(time.RFC3339, value)
 	return t.UTC(), err
 }
