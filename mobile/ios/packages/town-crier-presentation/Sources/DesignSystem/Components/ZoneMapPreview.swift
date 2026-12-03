@@ -5,10 +5,6 @@ import TownCrierDomain
 /// A non-interactive map preview showing a zone's shape around a centre
 /// coordinate: a circle by default, or a custom-drawn polygon outline when
 /// `boundaryVertices` describes one.
-///
-/// Size is controlled externally via SwiftUI `.frame()` modifiers.
-/// The `strokeWidth` parameter allows callers to adjust border
-/// thickness for different display contexts (compact vs. large).
 struct ZoneMapPreview: View {
   let centre: Coordinate
   let radiusMetres: Double

@@ -2,11 +2,8 @@ import Foundation
 import TownCrierDomain
 
 /// Maps API-layer and network-layer errors to the appropriate `DomainError` case.
-///
-/// Repositories use this in their catch-all blocks instead of blanket-mapping
-/// every error to `.networkUnavailable`. Only actual `URLError` connectivity
-/// failures map to `.networkUnavailable`; HTTP errors map to `.serverError`
-/// or `.unexpected` as appropriate.
+/// Only `URLError` connectivity failures map to `.networkUnavailable`; HTTP
+/// errors map to `.serverError` or `.unexpected`.
 extension Error {
   func toDomainError() -> DomainError {
     if let apiError = self as? APIError {

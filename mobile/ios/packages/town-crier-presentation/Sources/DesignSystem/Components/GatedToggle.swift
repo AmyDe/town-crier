@@ -6,18 +6,6 @@ import TownCrierDomain
 /// When the entitlement is not granted, the toggle is disabled and an ``UpgradeBadgeView``
 /// is shown alongside. Tapping the disabled row triggers `onUpgradeRequired`, which the
 /// parent can use to present the subscription upsell sheet.
-///
-/// Usage:
-/// ```swift
-/// GatedToggle(
-///     label: "Status Changes",
-///     isOn: $statusChangesEnabled,
-///     entitlement: .statusChangeAlerts,
-///     featureGate: viewModel.featureGate
-/// ) {
-///     viewModel.showUpgradeSheet()
-/// }
-/// ```
 public struct GatedToggle: View {
   private let label: String
   @Binding private var isOn: Bool

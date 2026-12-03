@@ -4,24 +4,6 @@ import SwiftUI
 ///
 /// Applies `borderedProminent` style with `tcAmber` tint, `tcTextOnAccent` foreground,
 /// `bodyEmphasis` font, full-width layout, 44pt minimum height, and medium corner radius.
-///
-/// Usage:
-/// ```swift
-/// // Simple text label
-/// PrimaryButton("Subscribe") {
-///     await viewModel.subscribe()
-/// }
-///
-/// // Custom label with icon
-/// PrimaryButton {
-///     viewModel.openPortal()
-/// } label: {
-///     HStack {
-///         Image(systemName: "safari")
-///         Text("View on Council Portal")
-///     }
-/// }
-/// ```
 public struct PrimaryButton<Label: View>: View {
   private let action: () -> Void
   private let label: Label
