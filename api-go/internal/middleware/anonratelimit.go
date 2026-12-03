@@ -84,31 +84,15 @@ func AnonRateLimit(store *anonRateLimitStore, burst int, exempt func(*http.Reque
 }
 
 // anonBucket is one IP's token-bucket state as of lastRefill. Tokens are
-// computed lazily on each check — elapsed time since lastRefill multiplied by
-// the store's refill rate — rather than on a background ticker, so an IP that
-// never returns costs nothing beyond the map entry itself, and no goroutine
-// needs a shutdown path.
+// computed lazily on each check rather than on a background ticker.
 type anonBucket struct {
 	tokens     float64
 	lastRefill time.Time
 }
 
-// anonRateLimitStore is an in-memory token bucket keyed by resolved client
-// IP: each IP gets a bucket that starts full (at the per-call burst
-// capacity), drains by one token per allowed request, and refills at a
-// steady rate (refillPerSecond, injected at construction so tests can pin it)
-// independent of any fixed window boundary. netip.Addr is a small comparable
-// value, so it works directly as a map key with no string conversion (and
-// therefore no temptation to log it).
-//
-// Eviction is mandatory, or the per-IP map grows unbounded: the
-// token-bucket analogue of "all timestamps aged out of the window" is "the
-// bucket has refilled all the way back to capacity" — that state carries no
-// information beyond "no entry", so once a check computes a fully-refilled
-// bucket the key is deleted rather than left sitting in memory holding a full
-// bucket forever. This matters even more here than for the per-subject
-// store: the anonymous caller population is unbounded (any IP on the
-// internet), not the bounded set of registered users.
+// anonRateLimitStore is an in-memory token bucket keyed by resolved client IP.
+// A bucket that has refilled to capacity is indistinguishable from no entry, so
+// it is evicted; otherwise the map grows with every IP on the internet.
 type anonRateLimitStore struct {
 	now             func() time.Time
 	refillPerSecond float64
@@ -153,9 +137,6 @@ func (s *anonRateLimitStore) checkAndIncrement(addr netip.Addr, burst int) rateL
 		}
 	}
 
-	// A bucket back at full capacity carries no information beyond "no
-	// entry" — reclaim it now rather than leave a stale full bucket sitting
-	// in the map forever.
 	if tokens >= capacity {
 		delete(s.buckets, addr)
 	}

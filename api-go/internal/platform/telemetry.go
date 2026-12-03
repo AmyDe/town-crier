@@ -45,15 +45,9 @@ func deploymentEnvironment(postgresDB string) string {
 }
 
 // newTelemetryResource builds the OTel resource shared by the trace, log and
-// metric providers. service.name is set explicitly (Azure Monitor maps it to
-// AppRoleName); it deliberately keeps the current town-crier-{api,worker}-go
-// role names so existing Go-role dashboards keep matching. deployment.environment
-// is added from the POSTGRES_DB name so prod and dev signal separate as a
-// dimension instead of commingling under one role; it is omitted
-// entirely when the environment can't be derived (local dev, tests). WithFromEnv
-// is applied last so an infra-injected OTEL_RESOURCE_ATTRIBUTES (e.g.
-// deployment.environment=prod) can override these explicit values without a code
-// change.
+// metric providers. service.name keeps the town-crier-{api,worker}-go role names
+// so existing dashboards keep matching. WithFromEnv is applied last so an
+// infra-injected OTEL_RESOURCE_ATTRIBUTES can override these explicit values.
 func newTelemetryResource(ctx context.Context, serviceName, postgresDB string) (*resource.Resource, error) {
 	attrs := []attribute.KeyValue{semconv.ServiceName(serviceName)}
 	if env := deploymentEnvironment(postgresDB); env != "" {
@@ -65,26 +59,18 @@ func newTelemetryResource(ctx context.Context, serviceName, postgresDB string) (
 	)
 }
 
-// noopShutdown is returned when telemetry is disabled — there is nothing to flush.
 func noopShutdown(context.Context) error { return nil }
 
 // SetupTelemetry configures the global OpenTelemetry tracer, logger and meter
 // providers.
 //
-// When OTEL_EXPORTER_OTLP_ENDPOINT is unset or empty (local dev, tests, or the
-// contract suite) it self-disables: no exporters are
-// built, the global no-op TracerProvider, LoggerProvider and MeterProvider are
-// left in place, and a no-op shutdown is returned. This keeps every existing
-// test green with no infra-then-test split.
+// When OTEL_EXPORTER_OTLP_ENDPOINT is unset or empty it self-disables: the
+// global no-op providers are left in place and a no-op shutdown is returned.
 //
-// When the endpoint is set (injected by the ACA OTel agent) it builds OTLP/gRPC
-// trace, log AND metric exporters — otlptracegrpc.New / otlploggrpc.New /
-// otlpmetricgrpc.New read the endpoint and related standard OTEL_* env vars
-// themselves and dial lazily, so this never blocks even if the collector is
-// unreachable — installs SDK TracerProvider, LoggerProvider and MeterProvider as
-// the global providers (sharing one resource), sets a W3C TraceContext
-// propagator, starts Go runtime metrics against the new MeterProvider, and
-// returns a combined Shutdown that flushes all three providers.
+// When the endpoint is set it installs OTLP/gRPC trace, log and metric
+// providers (the exporters dial lazily, so this never blocks on an unreachable
+// collector), sets a W3C TraceContext propagator, starts Go runtime metrics,
+// and returns a combined shutdown that flushes all three providers.
 func SetupTelemetry(ctx context.Context, logger *slog.Logger) (func(context.Context) error, error) {
 	endpoint := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
 	if endpoint == "" {

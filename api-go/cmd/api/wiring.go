@@ -130,8 +130,7 @@ var anonymousPatterns = map[string]struct{}{
 
 // dispatchMux satisfies auth.RequireAuth's routeMatcher: pattern matching comes
 // from the embedded mux, while dispatch runs the post-auth pipeline (rate limit
-// -> activity recording -> handlers). This encodes the pipeline order in a
-// world where Go's mux both matches and dispatches.
+// -> activity recording -> handlers).
 type dispatchMux struct {
 	*http.ServeMux
 	dispatch http.Handler
@@ -361,20 +360,12 @@ func newRouter(
 		shareevents.Routes(mux, shareEventStore, time.Now, logger)
 	}
 	if seoStore != nil {
-		// The live SEO pages (ADR 0050): anonymous to Auth0 and gated by the site
-		// build key inside the handler (a missing or wrong key is a bodyless 404),
-		// so the apex Worker is the only caller that sees them. Build-key requests
-		// are already exempt from AnonRateLimit above.
+		// Anonymous to Auth0 and gated by the site build key inside the handler.
 		seopage.Routes(mux, seoStore, siteBuildKey, time.Now, logger)
 	}
 	if store != nil && watchZoneStore != nil && appStore != nil && notifStore != nil {
-		// Watch-zone create (returns nearby applications) + the per-zone
-		// applications list. Create enforces the tier's zone quota atomically via
-		// CAS on the profile counter (WithProfileCAS) — this is the only create
-		// path, so concurrent creates can never exceed the tier limit.
-		// store is non-nil here (guarded above), so no typed-nil concern. The
-		// applications list augments each row with its latest unread notification
-		// (read_at IS NULL, ADR 0035).
+		// This is the only zone-create path, and WithProfileCAS enforces the tier's
+		// zone quota atomically, so concurrent creates can never exceed the limit.
 		watchzones.NearbyRoutes(mux, watchZoneStore, store, appStore, notifStore, uuid.NewString, time.Now, logger, watchzones.WithMetricsRecorder(registry), watchzones.WithProfileCAS(store))
 	}
 	if savedStore != nil && appStore != nil {
@@ -384,12 +375,8 @@ func newRouter(
 		offercodes.Routes(mux, offerStore, store, auth0, notifier, time.Now, logger)
 	}
 	if adminStore != nil && offerStore != nil {
-		// Admin endpoints are anonymous to Auth0 and gated by the X-Admin-Key. The
-		// cross-user admin store backs grant/list/stats; the offer-code store backs
-		// both generate (writer) and the active-code column + comped-classification
-		// reader (RedeemedByUsers). The notif/saved/device readers enrich the user
-		// list and feed the stats reach block; each may be nil on a store-less boot,
-		// and the handlers treat a nil reader as "metric absent".
+		// Anonymous to Auth0 and gated by the X-Admin-Key. The notif/saved/device
+		// readers may be nil; the handlers treat a nil reader as "metric absent".
 		admin.Routes(mux, adminKey, adminStore, notifStore, savedStore, deviceStore, offerStore, auth0, notifier, offerStore, offercodes.NewRandomGenerator(), time.Now, logger)
 	}
 	if store != nil && adminStore != nil {
@@ -424,23 +411,13 @@ func newRouter(
 			),
 		),
 	)
-	// RouteSpan names the request span after the matched route and records the
-	// HTTP status code on it. It must run inside the otelhttp span — so
-	// the span it decorates is the request span — yet outermost among our own
-	// middleware so it observes the final status. It resolves the pattern from the
-	// mux directly (the same lookup RequireAuth uses), which is why it takes mux
-	// rather than relying on r.Pattern (lost across the chain's context copies).
+	// RouteSpan must run inside the otelhttp span yet outermost among our own
+	// middleware so it observes the final status. It takes mux because r.Pattern
+	// is lost across the chain's context copies.
 	chain = middleware.RouteSpan(mux)(chain)
-	// otelhttp wraps the whole chain so its span covers the request end to end,
-	// including the CORS, error-envelope and panic-recovery middleware. When
-	// telemetry is disabled (no OTLP endpoint) the global no-op TracerProvider
-	// makes this produce no-op spans at negligible cost, so the wiring stays
-	// unconditional and every existing httptest assertion is unaffected.
 	instrumented := otelhttp.NewHandler(chain, "town-crier-api-go", otelhttp.WithFilter(middleware.TraceFilter))
-	// StripForwardedFor is the true outermost wrapper, and has to be: otelhttp
-	// reads X-Forwarded-For when it starts the span, so the header must already
-	// be gone by then or the caller's IP lands on the span (and in App Insights).
-	// Nothing downstream reads the header — internal/clientip uses
-	// CF-Connecting-IP validated against the Cloudflare ranges.
+	// StripForwardedFor must be outermost: otelhttp reads X-Forwarded-For when it
+	// starts the span, so the header must be gone by then or the caller's IP lands
+	// on the span.
 	return middleware.StripForwardedFor(instrumented)
 }
