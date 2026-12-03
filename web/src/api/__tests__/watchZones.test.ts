@@ -23,7 +23,6 @@ function clientWith(spy: SpyFetch) {
   return createApiClient('https://api.test', () => Promise.resolve('tok-123'), spy.fn);
 }
 
-/** Parses the JSON body of a recorded request; asserts one was made. */
 function sentBody(spy: SpyFetch): unknown {
   const call = spy.calls[0];
   if (!call) {

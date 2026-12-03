@@ -10,10 +10,7 @@ interface RecordedGet {
   readonly options: RequestOptions | undefined;
 }
 
-/**
- * Hand-written ApiClient spy. Only `get`/`getWithHeaders` are exercised by the
- * applications API; the rest throw so an accidental call is loud.
- */
+/** Unused methods throw so an accidental call is loud. */
 class SpyApiClient implements ApiClient {
   getCalls: RecordedGet[] = [];
   getWithHeadersCalls: RecordedGet[] = [];
