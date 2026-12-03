@@ -108,10 +108,8 @@ internal fun extendedColors(palette: TcPalette): TownCrierColors =
     )
 
 /**
- * Town Crier's Material 3 theme. Maps the epic's color tokens onto a
- * [ColorScheme] (see [colorScheme]) and exposes the extended [TownCrierColors]
- * plus the Inter [TownCrierTypography] and [TownCrierShapes]. Dynamic color is
- * off by design — brand colors are pinned, never derived from wallpaper.
+ * Town Crier's Material 3 theme, exposing the extended [TownCrierColors]. Dynamic
+ * color is off by design: brand colors are pinned, never derived from wallpaper.
  */
 @Composable
 public fun TownCrierTheme(

@@ -6,12 +6,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import uk.towncrierapp.presentation.R
 
-/**
- * Inter — the same upstream release (v4.001, git-66647c0bb) the web app
- * self-hosts at `web/public/fonts/inter-latin*.woff2`, bundled here as
- * static-weight TTFs (Regular/Medium/SemiBold/Bold — the four weights the
- * type scale below uses). See `presentation/licenses/Inter-OFL.txt`.
- */
+/** Inter, bundled as static-weight TTFs. See `presentation/licenses/Inter-OFL.txt`. */
 internal val InterFontFamily =
     FontFamily(
         Font(R.font.inter_regular, FontWeight.Normal),
