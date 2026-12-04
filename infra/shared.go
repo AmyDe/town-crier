@@ -54,8 +54,6 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	// Azure Container Registry (shared across environments).
-	//
 	// RetentionPolicy is Premium-SKU only — Azure rejects any Policies block on Basic
 	// ("Policies are only supported for managed registries in Premium SKU"), so
 	// untagged-manifest cleanup must happen out-of-band.
@@ -72,7 +70,6 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	// User-assigned managed identity for AcrPull
 	acrPullIdentity, err := managedidentity.NewUserAssignedIdentity(ctx, "id-town-crier-acr-pull", &managedidentity.UserAssignedIdentityArgs{
 		ResourceName:      pulumi.String("id-town-crier-acr-pull"),
 		ResourceGroupName: resourceGroup.Name,
@@ -82,11 +79,8 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	// Extract subscription ID from the ACR's resource ID
-	// ACR ID format: /subscriptions/{subId}/resourceGroups/{rg}/providers/Microsoft.ContainerRegistry/registries/{name}
 	subscriptionID := subscriptionFromID(containerRegistry.ID())
 
-	// AcrPull role assignment — managed identity can pull images from the ACR
 	_, err = authorization.NewRoleAssignment(ctx, "acr-pull-role", &authorization.RoleAssignmentArgs{
 		Scope: containerRegistry.ID(),
 		RoleDefinitionId: pulumi.Sprintf(
@@ -98,7 +92,6 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	// AcrPush role assignment — CI service principal can push images to the ACR
 	_, err = authorization.NewRoleAssignment(ctx, "acr-push-role", &authorization.RoleAssignmentArgs{
 		Scope: containerRegistry.ID(),
 		RoleDefinitionId: pulumi.Sprintf(
@@ -110,7 +103,6 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	// Log Analytics Workspace (shared across environments)
 	logAnalytics, err := operationalinsights.NewWorkspace(ctx, "log-town-crier-shared", &operationalinsights.WorkspaceArgs{
 		WorkspaceName:     pulumi.String("log-town-crier-shared"),
 		ResourceGroupName: resourceGroup.Name,
@@ -168,7 +160,6 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	// Application Insights (shared, backed by Log Analytics)
 	appInsights, err := appinsights.NewComponent(ctx, "appi-town-crier-shared", &appinsights.ComponentArgs{
 		ResourceName:        pulumi.String("appi-town-crier-shared"),
 		ResourceGroupName:   resourceGroup.Name,
@@ -241,7 +232,6 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		tenantID = os.Getenv("ARM_TENANT_ID")
 	}
 
-	// Set the native ContainerAppConsoleLogs table to the Basic plan.
 	_, err = operationalinsights.NewTable(ctx, "table-containerappconsolelogs-basic", &operationalinsights.TableArgs{
 		ResourceGroupName: resourceGroup.Name,
 		WorkspaceName:     logAnalytics.Name,
@@ -252,7 +242,6 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	// Move the AppTraces table to the Basic Logs plan.
 	_, err = operationalinsights.NewTable(ctx, "table-apptraces-basic", &operationalinsights.TableArgs{
 		ResourceGroupName: resourceGroup.Name,
 		WorkspaceName:     logAnalytics.Name,
@@ -624,7 +613,6 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 	// alert-poll-queue-depth-prod is deliberately NOT duplicated here: the prod stack owns it
 	// (infra/environment.go, createPollQueueDepthAlert).
 
-	// Phase 2: availability tests.
 	if err = createAvailabilityCheck(ctx, resourceGroup, appInsights, actionGroup, tags,
 		"webtest-api-prod", "https://api.towncrierapp.uk/health"); err != nil {
 		return err
@@ -985,8 +973,6 @@ expected
 		return err
 	}
 
-	// Phase 5: subscription-level hygiene.
-
 	// Service Health — replaces reliance on the auto-created azureapp-auto action group, which
 	// only pushes to the Azure mobile app and isn't itself managed anywhere.
 	_, err = monitor.NewActivityLogAlert(ctx, "alert-service-health-shared", &monitor.ActivityLogAlertArgs{
@@ -1080,30 +1066,23 @@ expected
 				&portal.DashboardLensArgs{
 					Order: pulumi.Int(0),
 					Parts: portal.DashboardPartsArray{
-						// Row 1 (y=0): at a glance.
 						dashboardPart(0, 0, 4, 4, availabilityMetricTile(appInsightsID, "Availability %")),
 						dashboardPart(4, 0, 4, 4, kqlTile(appInsightsID, dashboardAPIRequestsByStatusQuery, "API Requests by Status Class", "class")),
 						dashboardPart(8, 0, 4, 4, kqlTile(appInsightsID, dashboardAPI5xxQuery, "API 5xx Errors", "")),
-						// Row 2 (y=4): API.
 						dashboardPart(0, 4, 4, 4, kqlTile(appInsightsID, dashboardAPILatencyP95Query, "API Latency p95 (ms)", "")),
 						dashboardPart(4, 4, 4, 4, kqlTile(appInsightsID, dashboardUserActionsQuery, "User Actions", "action")),
 						dashboardPart(8, 4, 4, 4, kqlTile(appInsightsID, dashboardDependencyFailuresQuery, "Dependency Failures (non-PlanIt)", "target")),
-						// Row 3 (y=8): polling pipeline.
 						dashboardPart(0, 8, 4, 4, kqlTile(appInsightsID, dashboardPollPagesQuery, "PlanIt Pages Read", "")),
 						dashboardPart(4, 8, 4, 4, kqlTile(appInsightsID, dashboardPlanItCallsByStatusQuery, "PlanIt Calls by HTTP Status", "status")),
 						dashboardPart(8, 8, 4, 4, kqlTile(appInsightsID, dashboardPollRunsByStopReasonQuery, "Poll Runs by Stop Reason", "stop")),
-						// Row 4 (y=12): PlanIt upstream.
 						dashboardPart(0, 12, 4, 4, kqlTile(appInsightsID, dashboardPlanItCallsQuery, "PlanIt Calls", "")),
 						dashboardPart(4, 12, 4, 4, kqlTile(appInsightsID, dashboardPlanIt429sQuery, "PlanIt 429s", "")),
 						dashboardPart(8, 12, 4, 4, kqlTile(appInsightsID, dashboardPlanItErrorsQuery, "PlanIt Errors (non-429)", "status")),
-						// Row 5 (y=16): notifications.
 						dashboardPart(0, 16, 6, 4, kqlTile(appInsightsID, dashboardEmailsByKindQuery, "Emails by Kind", "series")),
 						dashboardPart(6, 16, 6, 4, kqlTile(appInsightsID, dashboardAPNsPushesQuery, "APNs Pushes", "outcome")),
-						// Row 6 (y=20): Postgres platform metrics.
 						dashboardPart(0, 20, 4, 4, monitorChartTile(postgresServerID, "storage_percent", "Microsoft.DBforPostgreSQL/flexibleServers", "Postgres Storage %")),
 						dashboardPart(4, 20, 4, 4, monitorChartTile(postgresServerID, "cpu_credits_remaining", "Microsoft.DBforPostgreSQL/flexibleServers", "Postgres CPU Credits")),
 						dashboardPart(8, 20, 4, 4, monitorChartTile(postgresServerID, "active_connections", "Microsoft.DBforPostgreSQL/flexibleServers", "Postgres Connections")),
-						// Row 7 (y=24): other job cycles, PlanIt latency.
 						dashboardPart(4, 24, 4, 4, kqlTile(appInsightsID, dashboardJobCyclesByOutcomeQuery, "Job Cycles by Outcome", "series")),
 						dashboardPart(8, 24, 4, 4, kqlTile(appInsightsID, dashboardPlanItLatencyP95Query, "PlanIt Latency p95 (ms)", "")),
 						// Row 8 (y=28): this order matches a manual portal reorder, so drift checks
