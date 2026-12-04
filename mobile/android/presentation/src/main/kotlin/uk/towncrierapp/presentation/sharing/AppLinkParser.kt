@@ -5,12 +5,7 @@ import java.net.URI
 import java.net.URISyntaxException
 
 /**
- * Parses inbound App Link URLs (handed to the app via an `ACTION_VIEW` intent
- * whose data matched one of the manifest's `autoVerify` intent filters) into
- * the in-app [DeepLink] vocabulary. Port of iOS `UniversalLinkParser.parse`
- * (GH#782).
- *
- * Three shapes are recognised:
+ * Parses inbound App Link URLs into [DeepLink]. Three shapes are recognised:
  * - the public share scheme `/a/{authoritySlug}/{ref...}`, where `ref` is the
  *   application's full area-prefixed PlanIt name, verbatim (slashes preserved
  *   as path separators);
@@ -25,9 +20,8 @@ public object AppLinkParser {
 
     /** Parses the full URL string (e.g. `Intent.getDataString()`). Returns `null` for a malformed or unrecognised URL. */
     @Suppress("SwallowedException")
-    // A malformed URL is routine here (any URL this activity could receive
-    // that isn't one of the three recognised App Link shapes), not a
-    // diagnostic-worthy failure — treated the same as an unrecognised path.
+    // A malformed URL is routine input here, so it is treated as an
+    // unrecognised path rather than logged.
     public fun parse(url: String): DeepLink? {
         val path =
             try {

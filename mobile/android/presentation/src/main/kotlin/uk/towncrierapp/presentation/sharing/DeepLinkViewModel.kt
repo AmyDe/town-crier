@@ -12,18 +12,13 @@ import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
 
 /**
- * Resolves a parsed [DeepLink] (from an App Link, dispatched once
- * [PendingLinkHolder] has surfaced it post-auth) into a [DeepLinkResolution]
- * the NavHost layer acts on. Port of iOS `AppCoordinator+Detail`'s
- * `showApplicationDetail(_:)`/`showApplicationDetail(bySlug:ref:)` (GH#782).
+ * Resolves a parsed [DeepLink] into a [DeepLinkResolution] the NavHost layer
+ * acts on.
  *
- * [onOpenedAlert] fires the review-prompt `openedAlert` signal (GH #628) —
- * ONLY for the legacy by-id path (push taps and `/applications/{uid}` App
- * Links, the "instant-alert payoff moment"). A public share link is
- * deliberately excluded: arriving from a shared web link is not that payoff
- * moment (iOS `AppCoordinator.handleDeepLink`'s `.shareApplication` case
- * omits the signal — a deliberate distinction, not an oversight, ported
- * faithfully here).
+ * [onOpenedAlert] fires the review-prompt `openedAlert` signal only for the
+ * by-id path (push taps and `/applications/{uid}` App Links). A public share
+ * link deliberately omits it: arriving from a shared web link is not the
+ * instant-alert payoff.
  */
 public class DeepLinkViewModel(
     private val repository: PlanningApplicationRepository,

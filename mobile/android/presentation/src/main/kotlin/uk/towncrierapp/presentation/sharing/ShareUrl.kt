@@ -2,13 +2,11 @@ package uk.towncrierapp.presentation.sharing
 
 /**
  * Builds the canonical public share URL for a planning application:
- * `https://share.towncrierapp.uk/a/{authoritySlug}/{ref}`. Port of iOS
- * `ShareURL.build` (GH#738 Slice 4 / GH#782).
+ * `https://share.towncrierapp.uk/a/{authoritySlug}/{ref}`.
  *
- * [ref] is the application's full area-prefixed PlanIt name, verbatim — it
- * contains slashes (e.g. `Kingston/25/02755/CLC`), which are preserved as
- * path separators. [authoritySlug] always comes from the API (`authoritySlug`
- * on the detail/by-slug JSON) — this object never computes one.
+ * [ref] is the application's full area-prefixed PlanIt name, verbatim; its
+ * slashes are preserved as path separators. [authoritySlug] always comes from
+ * the API; this object never computes one.
  */
 public object ShareUrl {
     /** Origin of the public share surface. Mirrors the web `SHARE_ORIGIN` constant and iOS `ShareURL.origin`. */
@@ -29,12 +27,8 @@ public object ShareUrl {
     }
 }
 
-// The Kotlin equivalent of iOS's `CharacterSet.urlPathAllowed`: unreserved
-// characters, sub-delimiters, ":", "@", and "/" (so a literal "/" in `ref`
-// survives as a path separator rather than being escaped to "%2F"). Hand-
-// rolled rather than `android.net.Uri.encode` deliberately — this file needs
-// to be testable as a plain JVM unit (no Robolectric, per android-coding-
-// standards skill), and `android.net.Uri` is unusable off-device.
+// Equivalent of iOS `CharacterSet.urlPathAllowed`, keeping "/" so `ref` slashes
+// survive. Hand-rolled because `android.net.Uri` is unusable in plain JVM tests.
 private val PATH_ALLOWED_CHARS: Set<Char> =
     (('A'..'Z') + ('a'..'z') + ('0'..'9') + "-._~!$&'()*+,;=:@/".toList()).toSet()
 
