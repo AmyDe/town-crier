@@ -73,7 +73,7 @@ func (w *runWorld) ReadDelta(_ context.Context, item PlannedWork) WindowReadResu
 }
 
 func (w *runWorld) allWindowsComplete() {
-	today := time.Date(w.now.In(budgetLocation).Year(), w.now.In(budgetLocation).Month(), w.now.In(budgetLocation).Day(), 0, 0, 0, 0, time.UTC)
+	today := dateOnly(w.now.In(budgetLocation))
 	at := w.now.Add(-time.Hour)
 	for age := 0; age <= coverageBandMaxAge; age++ {
 		for _, axis := range []planit.Axis{planit.AxisStart, planit.AxisDecided} {

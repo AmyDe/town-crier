@@ -18,7 +18,7 @@ import (
 const retentionMonths = 12
 
 // Finder returns the dormant-account set: every profile last active strictly
-// before the cutoff. profiles.AdminStore satisfies it via Dormant.
+// before the cutoff.
 type Finder interface {
 	Dormant(ctx context.Context, cutoff time.Time) ([]*profiles.UserProfile, error)
 }

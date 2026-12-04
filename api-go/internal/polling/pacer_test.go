@@ -313,7 +313,7 @@ func TestPacer_Do_BudgetExhausted_NoRequestNoRow(t *testing.T) {
 	now := time.Date(2026, 6, 10, 20, 0, 0, 0, londonTZ)
 	p, log := newTestPacer(t, now, 300)
 	for i := range 300 {
-		log.rows = append(log.rows, PlanItCall{ID: int64(i + 1), At: now.Add(-time.Duration(i+2) * 5 * time.Second), Work: "window_start", Status: intp(200)})
+		log.rows = append(log.rows, PlanItCall{ID: int64(i + 1), At: now.Add(-time.Duration(i+2) * 5 * time.Second), Work: "window_start", Status: intPtr(200)})
 	}
 	calls := 0
 	_, err := p.Do(context.Background(), planit.WorkWindowStart, time.Time{}, 0, func(context.Context) (planit.FetchPageResult, error) {
@@ -332,7 +332,7 @@ func TestPacer_Do_BudgetDayRollsAt1800(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 10, 18, 1, 0, 0, londonTZ)
 	p, log := newTestPacer(t, now, 1)
-	log.rows = append(log.rows, PlanItCall{ID: 1, At: time.Date(2026, 6, 10, 17, 59, 0, 0, londonTZ), Work: "window_start", Status: intp(200)})
+	log.rows = append(log.rows, PlanItCall{ID: 1, At: time.Date(2026, 6, 10, 17, 59, 0, 0, londonTZ), Work: "window_start", Status: intPtr(200)})
 	if _, err := p.Do(context.Background(), planit.WorkWindowStart, time.Time{}, 0, okWork(1)); err != nil {
 		t.Fatalf("call after 18:00 should be in a fresh budget day: %v", err)
 	}
@@ -365,13 +365,13 @@ func TestPacer_Do_BackoffFromLatestRow(t *testing.T) {
 		row         PlanItCall
 		wantBackoff time.Duration
 	}{
-		{"429 with retry-after", PlanItCall{Status: intp(429), RetryAfter: d(20 * time.Minute)}, 20 * time.Minute},
-		{"429 capped at 3h", PlanItCall{Status: intp(429), RetryAfter: d(10 * time.Hour)}, 3 * time.Hour},
-		{"429 without retry-after defaults to 15m", PlanItCall{Status: intp(429)}, 15 * time.Minute},
-		{"403", PlanItCall{Status: intp(403)}, 24 * time.Hour},
+		{"429 with retry-after", PlanItCall{Status: intPtr(429), RetryAfter: d(20 * time.Minute)}, 20 * time.Minute},
+		{"429 capped at 3h", PlanItCall{Status: intPtr(429), RetryAfter: d(10 * time.Hour)}, 3 * time.Hour},
+		{"429 without retry-after defaults to 15m", PlanItCall{Status: intPtr(429)}, 15 * time.Minute},
+		{"403", PlanItCall{Status: intPtr(403)}, 24 * time.Hour},
 		{"timeout (null status)", PlanItCall{}, 30 * time.Minute},
-		{"502", PlanItCall{Status: intp(502)}, 30 * time.Minute},
-		{"500", PlanItCall{Status: intp(500)}, 30 * time.Minute},
+		{"502", PlanItCall{Status: intPtr(502)}, 30 * time.Minute},
+		{"500", PlanItCall{Status: intPtr(500)}, 30 * time.Minute},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -408,7 +408,7 @@ func TestPacer_Backoff_ReadFailureAfter200BacksOffLikeTimeout(t *testing.T) {
 	now := time.Date(2026, 6, 10, 20, 0, 0, 0, londonTZ)
 	at := now.Add(-time.Second)
 	p, log := newTestPacer(t, now, 300)
-	log.rows = append(log.rows, PlanItCall{ID: 1, Work: "window_start", At: at, Status: intp(200), Outcome: OutcomeReadFailed})
+	log.rows = append(log.rows, PlanItCall{ID: 1, Work: "window_start", At: at, Status: intPtr(200), Outcome: OutcomeReadFailed})
 	st, err := p.Backoff(context.Background(), now)
 	if err != nil {
 		t.Fatalf("Backoff: %v", err)
@@ -422,7 +422,7 @@ func TestPacer_Backoff_ReadFailureExpiresAfter30m(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 10, 20, 0, 0, 0, londonTZ)
 	p, log := newTestPacer(t, now, 300)
-	log.rows = append(log.rows, PlanItCall{ID: 1, Work: "window_start", At: now.Add(-31 * time.Minute), Status: intp(200), Outcome: OutcomeReadFailed})
+	log.rows = append(log.rows, PlanItCall{ID: 1, Work: "window_start", At: now.Add(-31 * time.Minute), Status: intPtr(200), Outcome: OutcomeReadFailed})
 	st, err := p.Backoff(context.Background(), now)
 	if err != nil || st.Active {
 		t.Fatalf("Backoff = %+v, %v; want inactive", st, err)
@@ -436,10 +436,10 @@ func TestPacer_Do_BackoffExpiresAndNonBackoffStatusesPass(t *testing.T) {
 		name string
 		row  PlanItCall
 	}{
-		{"429 expired", PlanItCall{Status: intp(429), RetryAfter: d(5 * time.Minute), At: now.Add(-6 * time.Minute)}},
+		{"429 expired", PlanItCall{Status: intPtr(429), RetryAfter: d(5 * time.Minute), At: now.Add(-6 * time.Minute)}},
 		{"timeout expired", PlanItCall{At: now.Add(-31 * time.Minute)}},
-		{"400 never backs off", PlanItCall{Status: intp(400), At: now.Add(-time.Second)}},
-		{"aborted (status 0) never backs off", PlanItCall{Status: intp(0), At: now.Add(-time.Second)}},
+		{"400 never backs off", PlanItCall{Status: intPtr(400), At: now.Add(-time.Second)}},
+		{"aborted (status 0) never backs off", PlanItCall{Status: intPtr(0), At: now.Add(-time.Second)}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -465,14 +465,14 @@ func TestPacer_Do_MapsResultsIntoRow(t *testing.T) {
 		wantRetry  *time.Duration
 		wantOut    string
 	}{
-		{"429 with retry-after", &planit.RateLimitError{RetryAfter: d(90 * time.Second)}, intp(429), d(90 * time.Second), ""},
-		{"429 without retry-after", &planit.RateLimitError{}, intp(429), nil, ""},
-		{"403", &planit.ForbiddenError{}, intp(403), nil, ""},
+		{"429 with retry-after", &planit.RateLimitError{RetryAfter: d(90 * time.Second)}, intPtr(429), d(90 * time.Second), ""},
+		{"429 without retry-after", &planit.RateLimitError{}, intPtr(429), nil, ""},
+		{"403", &planit.ForbiddenError{}, intPtr(403), nil, ""},
 		{"timeout", planitTimeout(), nil, nil, ""},
-		{"503", &planit.HTTPError{StatusCode: 503}, intp(503), nil, ""},
+		{"503", &planit.HTTPError{StatusCode: 503}, intPtr(503), nil, ""},
 		{"transport error", errors.New("dial tcp: refused"), nil, nil, ""},
-		{"decode failure after 200", &planit.ResponseError{StatusCode: 200, Err: errors.New("bad json")}, intp(200), nil, OutcomeReadFailed},
-		{"zero progress after 200", &planit.ResponseError{StatusCode: 200, Err: planit.ErrZeroProgress}, intp(200), nil, OutcomeReadFailed},
+		{"decode failure after 200", &planit.ResponseError{StatusCode: 200, Err: errors.New("bad json")}, intPtr(200), nil, OutcomeReadFailed},
+		{"zero progress after 200", &planit.ResponseError{StatusCode: 200, Err: planit.ErrZeroProgress}, intPtr(200), nil, OutcomeReadFailed},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -543,7 +543,7 @@ func TestPacer_Do_DeadlineDuringSpacingSendsNothingAndWritesNoRow(t *testing.T) 
 func TestPacer_Do_CancelDuringRealSpacingWaitReturnsPromptlyWithNoRow(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 10, 20, 0, 0, 0, londonTZ)
-	log := &fakePlanItCallLog{rows: []PlanItCall{{ID: 1, At: now, Status: intp(200)}}, next: 1}
+	log := &fakePlanItCallLog{rows: []PlanItCall{{ID: 1, At: now, Status: intPtr(200)}}, next: 1}
 	p := NewPacer(log, PacerConfig{DailyCap: 300, MinSpacing: 60 * time.Second}, func() time.Time { return now }, SleepContext)
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(10*time.Millisecond, cancel)
@@ -678,7 +678,5 @@ func TestPacer_CallsToday_CountsCurrentBudgetDayOnly(t *testing.T) {
 		t.Fatalf("CallsToday = %d, %v; want 2", n, err)
 	}
 }
-
-func intp(v int) *int { return &v }
 
 func planitTimeout() error { return errors.Join(planit.ErrTimeout, errors.New("deadline")) }

@@ -78,7 +78,7 @@ func buildPoller(cfg platform.Config, pool *pgxpool.Pool, registry *metrics.Regi
 	).WithSwitch(sw)
 	fetcher := polling.NewPacedWindowFetcher(pacer, client)
 
-	decision, enqueuer, coalescer := buildNotifyFanOut(cfg, registry, pool, st.zone, st, logger)
+	decision, enqueuer, coalescer := buildNotifyFanOut(cfg, registry, pool, st, logger)
 	enqueuer = enqueuer.WithMetrics(registry)
 	decision = decision.WithMetrics(registry)
 	dispatcher := appevents.NewDispatcher(

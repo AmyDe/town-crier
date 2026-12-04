@@ -30,7 +30,6 @@ const maxResponseBytes = 10 << 20 // 10 MiB
 // {"error": "..."} shape, small enough to be a safe OTel span attribute.
 const errorBodyPrefixBytes = 512
 
-// Sentinel errors for construction-time validation.
 var (
 	// ErrMissingBaseURL is returned when the PlanIt base URL is empty.
 	ErrMissingBaseURL = errors.New("planit base URL is required")

@@ -10,7 +10,7 @@ import (
 
 func healthyBand(now time.Time) []WindowState {
 	local := now.In(budgetLocation)
-	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+	today := dateOnly(local)
 	done := time.Date(local.Year(), local.Month(), local.Day()-1, 19, 0, 0, 0, budgetLocation)
 	var out []WindowState
 	for age := 0; age <= alertBandMaxAge; age++ {
