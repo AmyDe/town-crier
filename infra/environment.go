@@ -544,6 +544,16 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		return err
 	}
 
+	taggingEvalPrincipalID := ""
+	if env == "dev" {
+		taggingEvalPrincipalID = conf.Require("taggingEvalPrincipalId")
+	}
+	err = createTagging(ctx, env, resourceGroup.Name,
+		shared.GetStringOutput(pulumi.String("cosmosDataIdentityPrincipalId")), taggingEvalPrincipalID, tags)
+	if err != nil {
+		return err
+	}
+
 	err = createBackupStorage(ctx, env, resourceGroup.Name,
 		shared.GetStringOutput(pulumi.String("backupReaderIdentityPrincipalId")), tags)
 	if err != nil {
