@@ -19,20 +19,24 @@ type taggingModel struct {
 	format  string
 	name    string
 	version string
+	nano    bool
 }
 
+// The subscription has no GlobalStandard quota for the nano models until Microsoft grants it, and
+// creating a deployment without quota fails the whole stack update, so they sit behind a flag.
 var taggingModels = []taggingModel{
-	{"OpenAI", "gpt-5-nano", "2025-08-07"},
-	{"OpenAI", "gpt-4.1-nano", "2025-04-14"},
-	{"OpenAI-OSS", "gpt-oss-120b", "4"},
+	{"OpenAI-OSS", "gpt-oss-120b", "4", false},
+	{"OpenAI", "gpt-5-nano", "2025-08-07", true},
+	{"OpenAI", "gpt-4.1-nano", "2025-04-14", true},
 }
 
 // createTagging provisions the dev-only Azure OpenAI account and model deployments used by the
-// tagging eval. It is a no-op for every environment other than dev. Local auth is disabled, so
-// callers authenticate with Entra ID via the Cognitive Services User role granted to the data
-// identity and the eval principal.
+// tagging eval. It is a no-op for every environment other than dev. The nano deployments are
+// created only when nanoDeployments is true. Local auth is disabled, so callers authenticate with
+// Entra ID via the Cognitive Services User role granted to the data identity and the eval principal.
 func createTagging(ctx *pulumi.Context, env string, resourceGroupName pulumi.StringOutput,
-	dataIdentityPrincipalID pulumi.StringOutput, evalPrincipalID string, tags pulumi.StringMap) error {
+	dataIdentityPrincipalID pulumi.StringOutput, evalPrincipalID string, nanoDeployments bool,
+	tags pulumi.StringMap) error {
 	if env != "dev" {
 		return nil
 	}
@@ -58,6 +62,9 @@ func createTagging(ctx *pulumi.Context, env string, resourceGroupName pulumi.Str
 	// Azure rejects parallel deployment writes on one account with a 409, so they are chained.
 	var previous pulumi.Resource
 	for _, m := range taggingModels {
+		if m.nano && !nanoDeployments {
+			continue
+		}
 		opts := []pulumi.ResourceOption{}
 		if previous != nil {
 			opts = append(opts, pulumi.DependsOn([]pulumi.Resource{previous}))

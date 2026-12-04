@@ -549,7 +549,8 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		taggingEvalPrincipalID = conf.Require("taggingEvalPrincipalId")
 	}
 	err = createTagging(ctx, env, resourceGroup.Name,
-		shared.GetStringOutput(pulumi.String("cosmosDataIdentityPrincipalId")), taggingEvalPrincipalID, tags)
+		shared.GetStringOutput(pulumi.String("cosmosDataIdentityPrincipalId")), taggingEvalPrincipalID,
+		conf.GetBool("taggingNanoDeployments"), tags)
 	if err != nil {
 		return err
 	}
