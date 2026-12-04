@@ -122,13 +122,14 @@ func readPathCall(ctx context.Context, client *Client, method string, body any) 
 	return st, nil
 }
 
-func writeReadPathTable(w io.Writer, name string, st readPathStatus) {
-	onOff := func(b bool) string {
-		if b {
-			return "on"
-		}
-		return "off"
+func onOff(b bool) string {
+	if b {
+		return "on"
 	}
+	return "off"
+}
+
+func writeReadPathTable(w io.Writer, name string, st readPathStatus) {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "ENV\tTHIN_SYNC\tTHIN_LIST\tTHIN_MAP\tSOURCE\tREASON")
 	fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", name, onOff(st.ThinSync), onOff(st.ThinList), onOff(st.ThinMap), st.Source, st.Reason)
