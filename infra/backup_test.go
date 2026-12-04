@@ -29,6 +29,9 @@ func (m *recordingMocks) NewResource(args pulumi.MockResourceArgs) (string, reso
 	if args.TypeToken == "azure-native:storage:StorageAccount" {
 		id = "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Storage/storageAccounts/" + args.Name
 	}
+	if args.TypeToken == "azure-native:cognitiveservices:Account" {
+		id = "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.CognitiveServices/accounts/" + args.Name
+	}
 	return id, outputs, nil
 }
 

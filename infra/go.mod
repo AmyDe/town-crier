@@ -7,6 +7,7 @@ require (
 	github.com/pulumi/pulumi-azure-native-sdk/app/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/applicationinsights/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/authorization/v3 v3.32.0
+	github.com/pulumi/pulumi-azure-native-sdk/cognitiveservices/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/communication/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/consumption/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/containerregistry/v3 v3.32.0

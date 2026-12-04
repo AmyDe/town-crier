@@ -179,6 +179,8 @@ github.com/pulumi/pulumi-azure-native-sdk/applicationinsights/v3 v3.32.0 h1:PvuX
 github.com/pulumi/pulumi-azure-native-sdk/applicationinsights/v3 v3.32.0/go.mod h1:k02O+ox4N+FsBdNgMj3EM1GgicK3uqJByUK8MTZ98MI=
 github.com/pulumi/pulumi-azure-native-sdk/authorization/v3 v3.32.0 h1:NAfgQKXe+kQaLcXksXLUasuRd4cgEqlUlFArYjD+Ryg=
 github.com/pulumi/pulumi-azure-native-sdk/authorization/v3 v3.32.0/go.mod h1:hxucW0BsmQ1QYPK+x7UUZWx867okRvwR85NfclU0W6E=
+github.com/pulumi/pulumi-azure-native-sdk/cognitiveservices/v3 v3.32.0 h1:uaNrKL2pnj7KhVTPiVhywh52lq/adEBqNNWWzXSeWak=
+github.com/pulumi/pulumi-azure-native-sdk/cognitiveservices/v3 v3.32.0/go.mod h1:rTCh1SqGJYkQgjznY6bibAk74+AcUr3C+loemfNgRs8=
 github.com/pulumi/pulumi-azure-native-sdk/communication/v3 v3.32.0 h1:C17yKyw55G18BE09nGKFC6RT52LUljTwBOxM7fmvw7Q=
 github.com/pulumi/pulumi-azure-native-sdk/communication/v3 v3.32.0/go.mod h1:1p5IVS8Guphke4xLjy6dYSyNCbW7cGW8pAkfO5XWl9E=
 github.com/pulumi/pulumi-azure-native-sdk/consumption/v3 v3.32.0 h1:xm38YeOWtZR2dGvlCr0XkijcfS/B8fyDklusaQB5Zxo=

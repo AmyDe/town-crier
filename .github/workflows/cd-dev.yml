@@ -104,6 +104,9 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Register Microsoft.CognitiveServices
+        run: az provider register --namespace Microsoft.CognitiveServices --wait
+
       - name: Pulumi up (shared)
         working-directory: infra
         env:
@@ -138,6 +141,9 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Register Microsoft.CognitiveServices
+        run: az provider register --namespace Microsoft.CognitiveServices --wait
 
       - name: Select Pulumi stack
         working-directory: infra
