@@ -8,26 +8,18 @@ extension AppCoordinator {
     deepLinkError = nil
     switch deepLink {
     case .applicationDetail(let id):
-      // Switch to the Applications tab so the hoisted detail sheet
-      // modifier (TownCrierApp.swift) is in scope when SwiftUI evaluates
-      // the resulting `detailApplication` mutation. Without this, taps
-      // arriving while the user was on Saved/Map/Zones would foreground
-      // the app on the previous tab and the sheet would never present
-      // (tc-dt3x).
+      // Switch tabs first: the hoisted detail sheet modifier must be in scope
+      // when SwiftUI sees the `detailApplication` mutation, or the sheet never presents.
       selectedTab = .applications
-      // Opening an application from a push/deep link is the instant-alert payoff
-      // moment — a fire-eligible review signal (GH #628). This is deliberately
-      // distinct from browsing the in-app list.
+      // Opening from a push or deep link is the instant-alert payoff, so it
+      // records a review-prompt signal; browsing the in-app list does not.
       reviewPromptTracker?.record(.openedAlert)
       showApplicationDetail(id)
     case .applicationsList:
       selectedTab = .applications
     case let .shareApplication(authoritySlug, ref, linkCode):
-      // Inbound public share Universal Link. Switch to the
-      // Applications tab so the hoisted detail sheet modifier is in scope when
-      // SwiftUI evaluates the `detailApplication` mutation, then resolve the
-      // application via the anonymous by-slug read. No review-prompt signal —
-      // arriving from a shared web link is not the instant-alert payoff moment.
+      // No review-prompt signal: arriving from a shared web link is not the
+      // instant-alert payoff.
       selectedTab = .applications
       showApplicationDetail(bySlug: authoritySlug, ref: ref, linkCode: linkCode)
     }

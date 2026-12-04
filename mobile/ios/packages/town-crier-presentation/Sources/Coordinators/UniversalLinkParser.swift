@@ -23,12 +23,8 @@ public enum UniversalLinkParser {
     return parseApplications(path)
   }
 
-  /// Convenience overload for the raw `NSUserActivity` continuation object
-  /// both SwiftUI's `.onContinueUserActivity` and the UIKit-level
-  /// `application(_:continue:restorationHandler:)` fallback receive
-  /// (tc-28x2). Guards the activity type and unwraps `webpageURL` before
-  /// delegating to ``parse(_:URL)`` — the URL-path parsing logic is not
-  /// duplicated.
+  /// Parses the `webpageURL` of a browsing-web `NSUserActivity` via ``parse(_:URL)``.
+  /// Returns `nil` for any other activity type or a missing URL.
   public static func parse(_ activity: NSUserActivity) -> DeepLink? {
     guard activity.activityType == NSUserActivityTypeBrowsingWeb,
       let url = activity.webpageURL

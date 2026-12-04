@@ -3,10 +3,9 @@ import Foundation
 /// Builds the canonical public share URL for a planning application:
 /// `https://share.towncrierapp.uk/a/{authoritySlug}/{ref}`.
 ///
-/// `ref` is the application's full area-prefixed PlanIt `name`, verbatim — it
-/// contains slashes (e.g. `Kingston/25/02755/CLC`), which are preserved as path
-/// separators. `authoritySlug` always comes from the API (`authoritySlug` on
-/// the detail/by-slug JSON); iOS never computes it (GH #738 Slice 4).
+/// `ref` is the application's full area-prefixed PlanIt `name`, verbatim; its
+/// slashes are preserved as path separators. `authoritySlug` always comes from
+/// the API; iOS never computes it.
 public enum ShareURL {
   /// Origin of the public share surface. Mirrors the web `SHARE_ORIGIN`
   /// constant (`web/scripts/lib/constants.mjs`).
