@@ -20,8 +20,6 @@ const (
 	renderWait = 5 * time.Second
 )
 
-// imageStore caches baked share-card PNGs by area-scoped key; the handler
-// writes a card once on a miss.
 type imageStore interface {
 	Get(ctx context.Context, key string) (png []byte, found bool, err error)
 	Put(ctx context.Context, key string, png []byte) error

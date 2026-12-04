@@ -10,7 +10,6 @@ import (
 // under. The share_page_click_totals table rejects any other value.
 type SourceGroup string
 
-// The source groups.
 const (
 	SourceFacebook SourceGroup = "facebook"
 	SourceSEO      SourceGroup = "seo"

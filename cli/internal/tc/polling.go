@@ -244,10 +244,7 @@ func writePollingTable(w io.Writer, envs []*pollingEnv) {
 			continue
 		}
 		st := e.status
-		polling := "off"
-		if st.Enabled {
-			polling = "on"
-		}
+		polling := onOff(st.Enabled)
 		last, code := "-", "-"
 		if st.LastCallAt != nil {
 			last = st.LastCallAt.UTC().Format("2006-01-02 15:04:05")

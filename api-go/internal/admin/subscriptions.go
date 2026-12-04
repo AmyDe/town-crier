@@ -19,7 +19,6 @@ type grantRequest struct {
 	Tier  string `json:"tier"`
 }
 
-// grantResult is the response shape for PUT /v1/admin/subscriptions: { userId, email, tier }.
 type grantResult struct {
 	UserID string  `json:"userId"`
 	Email  *string `json:"email"`

@@ -12,16 +12,12 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 )
 
-// maxOfferCodeCount bounds a single generate request to 1000 codes.
 const maxOfferCodeCount = 1000
 
-// defaultMaxRedemptions applies when a mint request omits maxRedemptions.
 const defaultMaxRedemptions = 1
 
-// minRequestMaxRedemptions and maxRequestMaxRedemptions bound the
-// maxRedemptions field on a mint request, mirroring offercodes.NewOfferCode's
-// own bounds so a violation is reported here as a clean 400 rather than
-// surfacing as a 500 from the domain constructor.
+// Mirrors the offercodes.NewOfferCode bounds so a violation is a 400 here, not
+// a 500 from the constructor.
 const (
 	minRequestMaxRedemptions = 1
 	maxRequestMaxRedemptions = 10000
@@ -119,7 +115,6 @@ func (h *handler) generateOfferCodes(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// listedOfferCode is one row of the GET /v1/admin/offer-codes response.
 type listedOfferCode struct {
 	Code            string  `json:"code"`
 	Label           string  `json:"label"`

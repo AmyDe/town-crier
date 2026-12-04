@@ -3,16 +3,10 @@ import TownCrierData
 import TownCrierPresentation
 
 extension View {
-  /// Primary inbound entry point for both Auth0 callbacks and Universal
-  /// Links (tc-28x2, GH #763 Problem 1, second attempt). In a
-  /// SwiftUI-lifecycle app, inbound Universal Links are delivered to
-  /// `.onOpenURL`, NOT `.onContinueUserActivity` — the first attempt
-  /// (`UniversalLinkModifier`, kept as belt-and-braces) never fired
-  /// on-device because iOS never routed through that path here. `.onOpenURL`
-  /// also receives the Auth0 login/logout callback, so the URL is tried
-  /// against `OpenURLRoute.resolve` (== the already-tested
-  /// `UniversalLinkParser.parse`) first; only a non-match falls through to
-  /// `AuthCallbackHandler`.
+  /// Primary entry point for both Auth0 callbacks and Universal Links: in a
+  /// SwiftUI-lifecycle app, Universal Links arrive at `.onOpenURL`, not
+  /// `.onContinueUserActivity`. A URL that `OpenURLRoute.resolve` rejects falls
+  /// through to `AuthCallbackHandler`.
   func handlingOpenURL(coordinator: AppCoordinator) -> some View {
     modifier(OpenURLModifier(coordinator: coordinator))
   }

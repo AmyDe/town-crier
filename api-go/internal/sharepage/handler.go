@@ -59,7 +59,7 @@ func Routes(mux *http.ServeMux, store appStore, resolver slugResolver, clicks cl
 func appStoreRedirect(w http.ResponseWriter, r *http.Request) {
 	sharelink.Record(r)
 	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, ctaURL(), http.StatusFound)
+	http.Redirect(w, r, ctaURL, http.StatusFound)
 }
 
 // serve renders the branded 404 (never a 500) for an unknown slug or ref; a store

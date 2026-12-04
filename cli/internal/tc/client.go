@@ -14,7 +14,7 @@ import (
 
 const apiKeyHeader = "X-Admin-Key"
 
-const maxRespBytes = 10 << 20 // 10 MiB
+const maxRespBytes = 10 << 20
 
 // Client is a thin admin-API HTTP client. It targets the configured base URL and
 // attaches the X-Admin-Key header to every request. It does not enforce HTTPS,

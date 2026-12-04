@@ -19,7 +19,6 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// tileClient is the consumer-side seam over an OSM raster-tile source.
 type tileClient interface {
 	Fetch(ctx context.Context, z, x, y int) (image.Image, error)
 }

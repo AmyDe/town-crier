@@ -5,13 +5,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Holds an inbound App Link until the user is authenticated, then hands it
- * off exactly once (GH#782). A link tapped while signed out must NOT trigger
- * a fetch - the by-slug read is anonymous, but the app experience is authed
- * day-1 (no signed-out detail view) - so it is held here until
- * [onAuthenticationChanged] reports `true`, then surfaced via [readyLink] for
- * the composition layer to dispatch and [consume]. One instance lives for
- * the process lifetime, owned by the composition root (`AppGraph`).
+ * Holds an inbound App Link until [onAuthenticationChanged] reports `true`,
+ * then surfaces it exactly once via [readyLink] for the caller to dispatch and
+ * [consume]. A link tapped while signed out must not trigger a fetch: the app
+ * has no signed-out detail view.
  */
 public class PendingLinkHolder {
     private var isAuthenticated = false
