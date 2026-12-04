@@ -34,11 +34,9 @@ const (
 )
 
 // ctaURL is the sticky-CTA App Store link carrying the provider and share-page
-// campaign tokens, e.g. .../id6764095657?pt=128810278&ct=share-page&mt=8.
-func ctaURL() string {
-	return appStoreBaseURL + "?pt=" + appStoreProviderToken +
-		"&ct=" + shareCampaignToken + "&mt=" + appStoreMediaType
-}
+// campaign tokens.
+const ctaURL = appStoreBaseURL + "?pt=" + appStoreProviderToken +
+	"&ct=" + shareCampaignToken + "&mt=" + appStoreMediaType
 
 // pageView is the template-ready projection of a PlanningApplication; an empty
 // field means the template omits that section.
@@ -67,7 +65,6 @@ type pageView struct {
 	AuthorityURL   string
 }
 
-// dateEntry is one row of the key-dates timeline.
 type dateEntry struct {
 	Label string
 	Value string
@@ -191,8 +188,6 @@ func formatDate(t time.Time) string {
 	return t.Format("2 January 2006")
 }
 
-// summarise falls back to a place-based sentence when the record carries no
-// proposal text.
 func summarise(description, place string) string {
 	d := strings.TrimSpace(description)
 	if d == "" {
