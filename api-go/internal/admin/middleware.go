@@ -10,7 +10,6 @@ import (
 	"net/http"
 )
 
-// adminKeyHeader is the header carrying the shared admin key.
 const adminKeyHeader = "X-Admin-Key"
 
 // requireAdminKey wraps next with the shared-key gate: a request lacking a
