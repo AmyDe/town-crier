@@ -29,7 +29,6 @@ function offer(tierName: string, amount: string, period?: string) {
   };
 }
 
-/** schema.org objects that describe Town Crier on the landing page. */
 export function buildLandingJsonLd(): JsonLdObject[] {
   const offers = TIERS.flatMap((tier) => [
     offer(tier.name, tier.price, tier.period),
