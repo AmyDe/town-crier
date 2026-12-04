@@ -3,13 +3,6 @@ import SwiftUI
 /// A compact badge indicating that a feature requires a subscription upgrade.
 ///
 /// Amber outline only, never filled: filled amber is reserved for the paywall CTA button.
-///
-/// Usage:
-/// ```swift
-/// if viewModel.showUpgradeBadge {
-///     UpgradeBadgeView()
-/// }
-/// ```
 public struct UpgradeBadgeView: View {
   private let label: String
 

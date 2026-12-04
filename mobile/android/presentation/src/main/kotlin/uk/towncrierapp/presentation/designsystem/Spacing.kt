@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Town Crier's 4dp-base spacing scale (design-language skill). */
+/** Town Crier's 4dp-base spacing scale. */
 public object TownCrierSpacing {
     public val xs: Dp = 4.dp
     public val sm: Dp = 8.dp
@@ -29,7 +29,7 @@ public object TownCrierRadius {
     public val full: Shape = CircleShape
 }
 
-/** Overrides Material 3's default corner radii per the design-language skill. */
+/** Overrides Material 3's default corner radii. */
 internal val TownCrierShapes =
     Shapes(
         extraSmall = RoundedCornerShape(TownCrierRadius.sm),

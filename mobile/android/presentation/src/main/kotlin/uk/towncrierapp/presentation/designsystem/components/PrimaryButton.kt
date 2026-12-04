@@ -15,11 +15,7 @@ import androidx.compose.ui.unit.dp
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 
-/**
- * Town Crier's primary call-to-action: amber fill, full-width, 40% opacity
- * when disabled. There is no FAB variant in this design system — every
- * primary action is this button (design-language skill, Buttons).
- */
+/** Town Crier's primary call-to-action: amber fill, full-width, 40% opacity when disabled. */
 @Composable
 public fun PrimaryButton(
     text: String,

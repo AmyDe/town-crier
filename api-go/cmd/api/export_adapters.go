@@ -74,15 +74,9 @@ func (r webhookExportReader) WebhookByUser(ctx context.Context, userID string) (
 }
 
 // gdprWatchZoneWiring binds the GDPR erasure cascade (DELETE /v1/me) and the data
-// export (GET /v1/me/data) to the SAME watch-zone store the routes use, so a
-// user's watch zones are erased and exported. watchzones.Store
-// satisfies erasure.ChildDeleter directly (it exposes DeleteAllByUserID), so the
-// cascade needs no adapter; only the export needs the watchZoneExportReader row
-// mapping.
-//
-// A nil store (no backing configured) yields genuine nil wiring so the caller's
-// atomic cascade/export guards leave the GDPR paths unbuilt rather than holding a
-// nil deleter the cascade would dereference.
+// export (GET /v1/me/data) to the same watch-zone store the routes use. A nil
+// store yields genuine nil wiring so the caller's guards leave the GDPR paths
+// unbuilt rather than holding a nil deleter the cascade would dereference.
 func gdprWatchZoneWiring(store watchzones.Store) (erasure.ChildDeleter, profiles.WatchZoneReader) {
 	if store == nil {
 		return nil, nil
@@ -90,17 +84,8 @@ func gdprWatchZoneWiring(store watchzones.Store) (erasure.ChildDeleter, profiles
 	return store, watchZoneExportReader{store: store}
 }
 
-// The GDPR export (GET /v1/me/data) sources its child collections from the
-// per-feature stores. profiles must not import those packages (offercodes already
-// imports profiles, so a back-import would close a cycle — see
-// profiles/export_readers.go), so the store -> export-row mapping lives here, in
-// cmd/api, as thin adapters that satisfy the consumer-side profiles reader
-// interfaces. This mirrors the erasure wiring in gdprWiring: the wiring layer is the one place that depends on
-// both the stores and the profiles row types.
-
-// watchZoneExportReader adapts the watch-zone store to profiles.WatchZoneReader.
-// It holds the consumer-side watchzones.Store interface so GET /v1/me/data exports
-// a user's watch zones.
+// The export adapters live in cmd/api because profiles cannot import the
+// per-feature store packages without closing an import cycle.
 type watchZoneExportReader struct{ store watchzones.Store }
 
 func (r watchZoneExportReader) WatchZonesByUser(ctx context.Context, userID string) ([]profiles.ExportedWatchZone, error) {
@@ -137,17 +122,10 @@ func exportedBoundaryOf(b watchzones.Boundary) *profiles.ExportedBoundary {
 	return &profiles.ExportedBoundary{Type: "Polygon", Coordinates: [][][2]float64{ring}}
 }
 
-// allByUserReader is the narrowest consumer-side interface
-// notificationExportReader needs from the notification store.
-// *notifications.PostgresStore (which satisfies the full notifications.Store)
-// exposes AllByUser.
 type allByUserReader interface {
 	AllByUser(ctx context.Context, userID string) ([]notifications.DigestNotification, error)
 }
 
-// notificationExportReader adapts the notifications store to
-// profiles.NotificationReader. It reads the full record (AllByUser) so every
-// exported field is carried.
 type notificationExportReader struct{ store allByUserReader }
 
 func (r notificationExportReader) NotificationsByUser(ctx context.Context, userID string) ([]profiles.ExportedNotification, error) {
@@ -174,9 +152,6 @@ func (r notificationExportReader) NotificationsByUser(ctx context.Context, userI
 	return rows, nil
 }
 
-// savedApplicationExportReader adapts the saved-application store to
-// profiles.SavedApplicationReader via the consumer-side savedapplications.Store
-// interface.
 type savedApplicationExportReader struct {
 	store savedapplications.Store
 }
@@ -196,9 +171,6 @@ func (r savedApplicationExportReader) SavedApplicationsByUser(ctx context.Contex
 	return rows, nil
 }
 
-// deviceRegistrationExportReader adapts the device-token store to
-// profiles.DeviceRegistrationReader via the consumer-side devicetokens.Store
-// interface.
 type deviceRegistrationExportReader struct{ store devicetokens.Store }
 
 func (r deviceRegistrationExportReader) DeviceRegistrationsByUser(ctx context.Context, userID string) ([]profiles.ExportedDeviceRegistration, error) {

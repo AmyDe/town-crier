@@ -4,16 +4,6 @@ import SwiftUI
 ///
 /// Purely presentational: fill, text colour and border reflect `isSelected`,
 /// taps forward to `onTap`, and the caller owns all selection logic.
-///
-/// Usage:
-/// ```swift
-/// CapsuleChipView(
-///     label: "Pending",
-///     isSelected: viewModel.selectedStatusFilter == .undecided
-/// ) {
-///     viewModel.selectedStatusFilter = .undecided
-/// }
-/// ```
 public struct CapsuleChipView: View {
   private let label: String
   private let isSelected: Bool

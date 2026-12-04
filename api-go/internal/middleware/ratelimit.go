@@ -11,9 +11,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
 )
 
-// Rate-limit budgets: a fixed 1-minute window, 60 requests for free users,
-// 600 for paid. The in-memory store is correct because the app runs with
-// MaxReplicas = 1; a distributed store would be needed only if it scaled out.
+// The in-memory store is correct only because the app runs with MaxReplicas = 1.
 const (
 	rateLimitWindow = time.Minute
 	freeTierLimit   = 60
@@ -127,14 +125,8 @@ func (s *rateLimitStore) checkAndIncrement(userID string, limit int) rateLimitRe
 		}
 	}
 
-	// Persist the result of the in-place compaction. kept aliases the stored
-	// slice's backing array (kept := times[:0]); the map header is only updated
-	// when we reassign it. When everything aged out, reclaim the key (delete)
-	// rather than leaving an empty entry — this keeps the map sized to currently
-	// active users (OWASP API4). When some timestamps survive, write the
-	// compacted slice back so its length matches kept; otherwise the stored
-	// header would keep its old length with a stale tail and the next call would
-	// re-count those tail entries.
+	// Write the compacted slice back (or delete the key when empty) so the map
+	// stays bounded and the stored header has no stale tail to re-count.
 	if len(kept) == 0 {
 		delete(s.requests, userID)
 	} else {
