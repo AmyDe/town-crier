@@ -169,10 +169,11 @@ func loadRows(r io.Reader) ([]evalRow, error) {
 }
 
 type runResult struct {
-	preds         []tagging.ItemResult
-	usage         tagging.Usage
-	billedRows    int
-	failedBatches int
+	preds            []tagging.ItemResult
+	usage            tagging.Usage
+	billedRows       int
+	failedBatches    int
+	truncatedBatches int
 }
 
 // evaluate tags the rows in batches. The rows of a failed batch keep an empty
@@ -192,11 +193,16 @@ func evaluate(ctx context.Context, c classifier, rows []evalRow, logger *slog.Lo
 		if resp.Usage != (tagging.Usage{}) {
 			result.billedRows += len(chunk)
 		}
-		if err != nil {
+		switch {
+		case errors.Is(err, tagging.ErrTruncated):
+			result.truncatedBatches++
+		case err != nil:
 			result.failedBatches++
-			logger.ErrorContext(ctx, "batch failed", "firstRow", start+1, "error", err)
-		} else {
+		default:
 			copy(result.preds[start:start+len(chunk)], resp.Items)
+		}
+		if err != nil {
+			logger.ErrorContext(ctx, "batch failed", "firstRow", start+1, "error", err)
 		}
 		start += len(chunk)
 	}
@@ -307,6 +313,7 @@ func writeDeployment(w *strings.Builder, deployment, effort string, s scores, r 
 	fmt.Fprintf(w, "| Dwelling count exact match | %s (%d/%d) |\n", format(ratio(s.dwellingMatches, s.rows)), s.dwellingMatches, s.rows)
 	fmt.Fprintf(w, "| Failed items | %d |\n", s.failedItems)
 	fmt.Fprintf(w, "| Failed batches | %d |\n", r.failedBatches)
+	fmt.Fprintf(w, "| Truncated batches | %d |\n", r.truncatedBatches)
 	fmt.Fprintf(w, "| Input tokens | %d |\n", r.usage.InputTokens)
 	fmt.Fprintf(w, "| Output tokens (including reasoning) | %d |\n", r.usage.OutputTokens)
 	fmt.Fprintf(w, "| Reasoning tokens | %d |\n", r.usage.ReasoningTokens)

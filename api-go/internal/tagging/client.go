@@ -57,6 +57,11 @@ type Response struct {
 	Usage Usage
 }
 
+// ErrTruncated reports a model response cut off at the completion token limit,
+// which reasoning tokens count against. The error never carries any part of the
+// response.
+var ErrTruncated = errors.New("tagging: model response truncated")
+
 // StatusError reports a non-200 answer from the model endpoint.
 type StatusError struct {
 	Code int
@@ -186,7 +191,8 @@ func resultSchema() jsonSchema {
 
 type chatResponse struct {
 	Choices []struct {
-		Message chatMessage `json:"message"`
+		Message      chatMessage `json:"message"`
+		FinishReason string      `json:"finish_reason"`
 	} `json:"choices"`
 	Usage struct {
 		PromptTokens            int `json:"prompt_tokens"`
@@ -219,8 +225,9 @@ func (c *Client) requestBody(items []promptItem) ([]byte, error) {
 }
 
 // Classify asks the model to tag a batch, retrying once on a 429 or 5xx answer.
-// When the model answered but its content is unreadable, the error wraps
-// ErrBadResponse and the returned Response still carries the billed Usage.
+// When the model answered but its content is cut off or unreadable, the error
+// wraps ErrTruncated or ErrBadResponse and the returned Response still carries
+// the billed Usage.
 func (c *Client) Classify(ctx context.Context, batch Batch) (Response, error) {
 	if batch.Len() == 0 {
 		return Response{}, nil
@@ -288,6 +295,9 @@ func decodeResponse(payload []byte, size int) (Response, error) {
 	}}
 	if len(decoded.Choices) == 0 {
 		return out, ErrBadResponse
+	}
+	if decoded.Choices[0].FinishReason == "length" {
+		return out, ErrTruncated
 	}
 	items, err := parseItems(decoded.Choices[0].Message.Content, size)
 	if err != nil {
