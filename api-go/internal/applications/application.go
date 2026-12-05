@@ -35,6 +35,12 @@ type PlanningApplication struct {
 	Link          *string
 	LastDifferent time.Time
 
+	// WorkTags and DwellingCount are written only by the tagger, never by the
+	// poll upsert, and are in neither HasSame*FieldsAs comparison. WorkTags is
+	// nil when the application is not tagged.
+	WorkTags      []string
+	DwellingCount *int
+
 	// The fields below are every remaining top-level PlanIt core field plus
 	// other_fields, minus the three DP-restricted keys. All are silent (see
 	// HasSameSilentFieldsAs): a change in only these updates the stored row

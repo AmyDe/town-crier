@@ -116,7 +116,8 @@ func (s *PostgresStore) withLocalSetting(ctx context.Context, setStmt string, fn
 // absent); the geometry cast is required for the accessor functions.
 const appColumns = "planit_name, uid, area_name, area_id, address, postcode, " +
 	"description, app_type, app_state, app_size, start_date, decided_date, " +
-	"consulted_date, ST_Y(location::geometry), ST_X(location::geometry), url, link, last_different"
+	"consulted_date, ST_Y(location::geometry), ST_X(location::geometry), url, link, last_different, " +
+	"work_tags, dwelling_count"
 
 // appScanDest returns the scan destinations for appColumns, in order.
 func appScanDest(a *PlanningApplication) []any {
@@ -125,6 +126,7 @@ func appScanDest(a *PlanningApplication) []any {
 		&a.Description, &a.AppType, &a.AppState, &a.AppSize,
 		&a.StartDate, &a.DecidedDate, &a.ConsultedDate,
 		&a.Latitude, &a.Longitude, &a.URL, &a.Link, &a.LastDifferent,
+		&a.WorkTags, &a.DwellingCount,
 	}
 }
 
@@ -176,6 +178,11 @@ ON CONFLICT (authority_code, planit_name) DO UPDATE SET
 	url = EXCLUDED.url,
 	link = EXCLUDED.link,
 	last_different = EXCLUDED.last_different,
+	work_tags = CASE WHEN applications.description IS DISTINCT FROM EXCLUDED.description THEN NULL ELSE applications.work_tags END,
+	dwelling_count = CASE WHEN applications.description IS DISTINCT FROM EXCLUDED.description THEN NULL ELSE applications.dwelling_count END,
+	tag_version = CASE WHEN applications.description IS DISTINCT FROM EXCLUDED.description THEN NULL ELSE applications.tag_version END,
+	tagged_at = CASE WHEN applications.description IS DISTINCT FROM EXCLUDED.description THEN NULL ELSE applications.tagged_at END,
+	tag_attempts = CASE WHEN applications.description IS DISTINCT FROM EXCLUDED.description THEN 0 ELSE applications.tag_attempts END,
 	reference = EXCLUDED.reference,
 	altid = EXCLUDED.altid,
 	associated_id = EXCLUDED.associated_id,
