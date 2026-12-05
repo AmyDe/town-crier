@@ -54,13 +54,8 @@ func NewClient(baseURL string, httpClient *http.Client) (*Client, error) {
 }
 
 type postcodesIoResponse struct {
-	Status int                `json:"status"`
-	Result *postcodesIoResult `json:"result"`
-}
-
-type postcodesIoResult struct {
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
+	Status int          `json:"status"`
+	Result *Coordinates `json:"result"`
 }
 
 // Geocode resolves a normalised UK postcode to coordinates. The boolean reports
@@ -95,5 +90,5 @@ func (c *Client) Geocode(ctx context.Context, postcode string) (Coordinates, boo
 	if parsed.Status != 200 || parsed.Result == nil {
 		return Coordinates{}, false, nil
 	}
-	return Coordinates{Latitude: parsed.Result.Latitude, Longitude: parsed.Result.Longitude}, true, nil
+	return *parsed.Result, true, nil
 }
