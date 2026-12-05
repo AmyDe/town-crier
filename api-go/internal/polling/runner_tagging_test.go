@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/AmyDe/town-crier/api-go/internal/webhooks"
 )
 
 type fakeTaggingBackfill struct {
@@ -98,5 +100,63 @@ func TestRunner_CancelDuringFlushSkipsTaggingBackfill(t *testing.T) {
 
 	if backfill.calls != 0 {
 		t.Fatalf("backfill = %d, want 0 after a stop signal", backfill.calls)
+	}
+}
+
+type clockAdvancingDrainer struct {
+	w       *runWorld
+	advance time.Duration
+}
+
+func (d clockAdvancingDrainer) Drain(context.Context) webhooks.DrainResult {
+	d.w.now = d.w.now.Add(d.advance)
+	return webhooks.DrainResult{}
+}
+
+func TestRunner_TaggingBackfillIsBoundedByTheEndOfRunDeadline(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		elapsed  time.Duration
+		wantCall bool
+		want     time.Duration
+	}{
+		{"short run gets the full timeout", 10 * time.Minute, true, 5 * time.Minute},
+		{"run near the deadline is shortened", 56*time.Minute + 30*time.Second, true, 90 * time.Second},
+		{"run at its deadline skips the backfill", 57*time.Minute + 45*time.Second, false, 0},
+		{"run past its deadline skips the backfill", 59 * time.Minute, false, 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r, backfill := rigWithBackfill(t)
+			r.runner.d.Webhooks = clockAdvancingDrainer{w: r.world, advance: tc.elapsed}
+
+			if _, err := r.runner.Run(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+
+			if (backfill.calls == 1) != tc.wantCall {
+				t.Fatalf("backfill calls = %d, want call = %v", backfill.calls, tc.wantCall)
+			}
+			if tc.wantCall && (backfill.remaining > tc.want || backfill.remaining < tc.want-10*time.Second) {
+				t.Fatalf("backfill time limit = %v, want about %v", backfill.remaining, tc.want)
+			}
+		})
+	}
+}
+
+func TestRunner_EndOfRunDeadlineIsConfigurable(t *testing.T) {
+	t.Parallel()
+	r, backfill := rigWithBackfill(t)
+	r.runner.cfg.TaggingEndOfRunDeadline = time.Hour
+	r.runner.d.Webhooks = clockAdvancingDrainer{w: r.world, advance: 59 * time.Minute}
+
+	if _, err := r.runner.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if backfill.calls != 1 {
+		t.Fatalf("backfill calls = %d, want 1", backfill.calls)
 	}
 }
