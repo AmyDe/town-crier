@@ -113,6 +113,10 @@ type pushRecoverer interface {
 	Recover(ctx context.Context, now time.Time) error
 }
 
+type tagger interface {
+	TagKeys(ctx context.Context, keys []applications.AppKey)
+}
+
 // Dispatcher drains application_event. It holds no state between calls.
 type Dispatcher struct {
 	store    eventStore
@@ -121,6 +125,7 @@ type Dispatcher struct {
 	enqueuer enqueuer
 	push     pushFlusher
 	recover  pushRecoverer
+	tagger   tagger
 	cfg      Config
 	now      func() time.Time
 	logger   *slog.Logger
@@ -136,6 +141,13 @@ func NewDispatcher(store eventStore, apps applicationLoader, decision decisionDi
 // Flush only sends the pushes queued by Dispatch.
 func (d *Dispatcher) WithRecovery(r pushRecoverer) *Dispatcher {
 	d.recover = r
+	return d
+}
+
+// WithTagger makes Dispatch tag the applications of its live events before it
+// fans them out, so that tag filters see the tags. Tagging never fails Dispatch.
+func (d *Dispatcher) WithTagger(t tagger) *Dispatcher {
+	d.tagger = t
 	return d
 }
 
@@ -191,6 +203,10 @@ func (d *Dispatcher) Dispatch(ctx context.Context) (Result, error) {
 		return res, nil
 	}
 
+	if d.tagger != nil && len(live) > 0 {
+		d.tagger.TagKeys(ctx, keysOf(live))
+	}
+
 	attempted := 0
 	var lastErr error
 	for _, e := range live {
@@ -224,6 +240,14 @@ func (d *Dispatcher) Dispatch(ctx context.Context) (Result, error) {
 		return res, fmt.Errorf("all %d attempted events failed: %w", attempted, lastErr)
 	}
 	return res, nil
+}
+
+func keysOf(events []Event) []applications.AppKey {
+	keys := make([]applications.AppKey, len(events))
+	for i, e := range events {
+		keys[i] = applications.AppKey{UID: e.UID, AuthorityCode: e.AuthorityCode}
+	}
+	return keys
 }
 
 func (d *Dispatcher) process(ctx context.Context, e Event, now time.Time) (sent, stale bool, err error) {
