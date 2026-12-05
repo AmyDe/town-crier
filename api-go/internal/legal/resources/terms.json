@@ -1,7 +1,7 @@
 {
   "documentType": "terms",
   "title": "Terms of Service",
-  "lastUpdated": "2026-10-19",
+  "lastUpdated": "2026-12-05",
   "sections": [
     {
       "heading": "Acceptance of Terms",
@@ -9,7 +9,7 @@
     },
     {
       "heading": "Service Description",
-      "body": "Town Crier provides notifications about UK local authority planning applications based on your chosen locations. Planning data is sourced from PlanIt (planit.org.uk) and local authority public registers. While we strive for accuracy, we do not guarantee the completeness or timeliness of planning data."
+      "body": "Town Crier provides notifications about UK local authority planning applications based on your chosen locations. Planning data is sourced from PlanIt (planit.org.uk) and local authority public registers. While we strive for accuracy, we do not guarantee the completeness or timeliness of planning data. We sort applications into types of work automatically, using an AI model. These work tags, and any filters that use them, can be wrong or miss applications."
     },
     {
       "heading": "Subscriptions",
@@ -21,7 +21,7 @@
     },
     {
       "heading": "Limitation of Liability",
-      "body": "Planning data comes from councils and PlanIt and can be late, incomplete, or wrong. We are not liable for decisions made based on planning data shown in the app. Always verify critical planning information directly with your local authority. Otherwise, our total liability is limited to the amount you have paid for the service in the preceding 12 months. None of this limits our liability for death or personal injury caused by our negligence, for fraud, or for anything else the law doesn't let us limit, and it doesn't affect your rights under the Consumer Rights Act 2015."
+      "body": "Planning data comes from councils and PlanIt and can be late, incomplete, or wrong. The work tags we add to it can be wrong too. We are not liable for decisions made based on planning data or work tags shown in the app. Always verify critical planning information directly with your local authority. Otherwise, our total liability is limited to the amount you have paid for the service in the preceding 12 months. None of this limits our liability for death or personal injury caused by our negligence, for fraud, or for anything else the law doesn't let us limit, and it doesn't affect your rights under the Consumer Rights Act 2015."
     },
     {
       "heading": "Governing Law",
