@@ -1,6 +1,7 @@
 package tagging
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -55,5 +56,30 @@ func TestSystemPrompt_UsesTheOwnerDefinitions(t *testing.T) {
 		if !strings.Contains(prompt, "\n"+line+"\n") {
 			t.Errorf("prompt lacks the line %q", line)
 		}
+	}
+}
+
+func TestSystemPrompt_WritesTheLabellingRulesAfterTheTags(t *testing.T) {
+	t.Parallel()
+
+	want := []string{
+		"Tree works, telecoms equipment and advertisement signs get `trees`, `telecoms` or `advertising`, never `other`.",
+		"A replacement dwelling is `new_dwellings` with dwellings 1.",
+		"A conversion or change of use that creates homes is `new_dwellings` plus `change_of_use` or `flat_conversion`; dwellings is the number of new homes stated.",
+	}
+	if !slices.Equal(labellingRules, want) {
+		t.Errorf("labellingRules = %q, want %q", labellingRules, want)
+	}
+
+	_, afterTags, found := strings.Cut(systemPrompt(), "\n"+otherTag+": ")
+	if !found {
+		t.Fatal("prompt does not define the last tag")
+	}
+	_, rules, found := strings.Cut(afterTags, "\nRules:\n")
+	if !found {
+		t.Fatal("prompt has no Rules section after the tags")
+	}
+	if section := "- " + strings.Join(labellingRules, "\n- ") + "\n"; rules != section {
+		t.Errorf("Rules section = %q, want %q", rules, section)
 	}
 }
