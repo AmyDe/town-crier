@@ -80,7 +80,7 @@ func serveOG(t *testing.T, mux *http.ServeMux, path string) *httptest.ResponseRe
 func wireOG(t *testing.T, store appStore, resolver slugResolver, tiles tileClient, cache imageStore) *http.ServeMux {
 	t.Helper()
 	mux := http.NewServeMux()
-	ImageRoutes(mux, store, resolver, tiles, cache, slog.New(slog.DiscardHandler))
+	ImageRoutes(mux, store, resolver, &fakeHides{}, tiles, cache, slog.New(slog.DiscardHandler))
 	return mux
 }
 
@@ -348,7 +348,7 @@ func TestImageServe_RequestErrors_ClassifiedByRequestContext(t *testing.T) {
 			tiles := &fakeTiles{err: tt.tilesErr}
 			capture := &capturingHandler{}
 			mux := http.NewServeMux()
-			ImageRoutes(mux, store, resolver, tiles, newFakeImageStore(), slog.New(capture))
+			ImageRoutes(mux, store, resolver, &fakeHides{}, tiles, newFakeImageStore(), slog.New(capture))
 
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -455,6 +455,7 @@ func newLimitedHandler(t *testing.T, tiles tileClient, cache imageStore, wait ti
 	h := newImageHandler(
 		staticStore{app: coordApp(t)},
 		&fakeResolver{slugs: map[string]int{"croydon": 165}},
+		&fakeHides{},
 		tiles, cache, slog.New(slog.DiscardHandler), wait,
 	)
 	mux := http.NewServeMux()

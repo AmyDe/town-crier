@@ -43,7 +43,7 @@ func withHeader(headers map[string]string, key, value string) map[string]string 
 func serveClick(t *testing.T, clicks clickRecorder, store appStore, method, path string, headers map[string]string, logger *slog.Logger) *httptest.ResponseRecorder {
 	t.Helper()
 	mux := http.NewServeMux()
-	Routes(mux, store, &fakeResolver{slugs: map[string]int{"croydon": 165}}, clicks, logger)
+	Routes(mux, store, &fakeResolver{slugs: map[string]int{"croydon": 165}}, &fakeHides{}, clicks, logger)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
 	req.Header.Del("User-Agent")
