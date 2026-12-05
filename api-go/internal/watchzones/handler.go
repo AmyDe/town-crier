@@ -74,9 +74,9 @@ type profileCAS interface {
 	// GetWithETag reads the profile and its current etag for a CAS operation.
 	// Returns (nil, "", nil) when the profile is absent.
 	GetWithETag(ctx context.Context, userID string) (*profiles.UserProfile, string, error)
-	// UpdateZoneCountWithCAS replaces the profile document only if the stored
-	// etag still matches. Returns platform.ErrCASPreconditionFailed on a 412
-	// (concurrent writer won — the caller should re-read and retry).
+	// UpdateZoneCountWithCAS replaces the profile only if the stored etag still
+	// matches, returning platform.ErrCASPreconditionFailed when a concurrent
+	// writer won (the caller should re-read and retry).
 	UpdateZoneCountWithCAS(ctx context.Context, userID string, p *profiles.UserProfile, etag string) error
 }
 
@@ -114,10 +114,8 @@ func WithProfileReader(pr profileReader) Option {
 	return func(h *handler) { h.profiles = pr }
 }
 
-// handler serves the /v1/me/watch-zones surface. The auth middleware guarantees
-// a subject in context before these handlers run. The list/update/delete methods
-// use only store + logger; the create and applications methods (nearby.go) use
-// the remaining dependencies, which Routes leaves nil and NearbyRoutes populates.
+// handler serves the /v1/me/watch-zones surface. Routes leaves the create and
+// applications dependencies nil; NearbyRoutes populates them.
 type handler struct {
 	store      zoneStore
 	profiles   profileReader
@@ -130,10 +128,8 @@ type handler struct {
 	metrics    MetricsRecorder
 }
 
-// Routes registers the watch-zone list/update/delete endpoints on mux. POST
-// create and GET /{zoneId}/applications are registered separately by NearbyRoutes
-// (they need the profile, application, geocode, notification-state and
-// notification stores).
+// Routes registers the watch-zone list/update/delete endpoints on mux; the rest
+// of the surface is registered by NearbyRoutes.
 func Routes(mux *http.ServeMux, store zoneStore, logger *slog.Logger, opts ...Option) {
 	h := &handler{store: store, logger: logger, now: time.Now}
 	for _, opt := range opts {
@@ -176,12 +172,10 @@ func summaryOf(z WatchZone, paused bool) watchZoneSummary {
 	}
 }
 
-// listResult is the GET /v1/me/watch-zones response: { zones: [...] }.
 type listResult struct {
 	Zones []watchZoneSummary `json:"zones"`
 }
 
-// updateResult is the PATCH response: { zone: {...} }.
 type updateResult struct {
 	Zone watchZoneSummary `json:"zone"`
 }
@@ -265,9 +259,8 @@ type patchRequest struct {
 	Boundary            json.RawMessage `json:"boundary"`
 }
 
-// rangeValid reports whether the present coordinate/radius fields are in
-// range. A nil field is not checked. Name is deliberately not checked here —
-// that is enforced by the domain merge (and a blank name there is a 500, not a 400).
+// rangeValid reports whether the present coordinate/radius fields are in range.
+// Name is deliberately left to the domain merge, where a blank name is a 500.
 func (req patchRequest) rangeValid() bool {
 	if req.Latitude != nil && (math.IsNaN(*req.Latitude) || math.IsInf(*req.Latitude, 0) ||
 		*req.Latitude < -90 || *req.Latitude > 90) {
@@ -368,13 +361,12 @@ func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 		profile, perr := h.profiles.Get(r.Context(), userID)
 		if perr != nil || profile == nil {
 			// A missing profile for an authenticated caller is a server-side
-			// inconsistency (the iOS app always registers on first launch) --
-			// mirroring nearby.go's create-path quota check.
+			// inconsistency: the iOS app always registers on first launch.
 			h.serverError(w, r, "load profile for watch-zone tier gate", perr)
 			return
 		}
 		tier = profile.EffectiveTier(h.now())
-		if settingBoundary && !tier.AllowsCustomBoundary() {
+		if !tier.AllowsCustomBoundary() {
 			h.writeErrorCode(w, r, http.StatusForbidden, boundaryRequiresPaidTierCode, boundaryRequiresPaidTierMessage)
 			return
 		}
@@ -390,10 +382,8 @@ func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Gate A (hard server ceiling) and Gate B (per-tier cap) both apply only
-	// when this update actually set a new shape -- reverting to a circle or
-	// leaving the shape alone never re-checks a radius that was already
-	// accepted (or is unrelated to a boundary) on a prior write.
+	// The server ceiling and tier cap apply only when this update set a new
+	// shape, so a radius accepted on a prior write is never re-checked.
 	if settingBoundary && (updated.RadiusMetres > maxRadiusMetres || updated.RadiusMetres > tier.MaxZoneRadiusMetres()) {
 		h.writeErrorCode(w, r, http.StatusBadRequest, boundaryTooLargeCode, boundaryTooLargeMessage)
 		return

@@ -50,8 +50,7 @@ type appFinder interface {
 	FindInBoundaryZonePage(ctx context.Context, q applications.InBoundaryQuery) ([]applications.PlanningApplication, string, error)
 }
 
-// unreadReader batches the per-application latest-unread lookup (read_at IS NULL,
-// ADR 0035). *notifications.PostgresStore satisfies it.
+// unreadReader batches the per-application latest-unread lookup (read_at IS NULL).
 type unreadReader interface {
 	GetLatestUnreadByApplications(ctx context.Context, userID string, applicationUIDs []string) (map[string]notifications.LatestUnread, error)
 }
@@ -282,11 +281,6 @@ type latestUnreadEventWire struct {
 // applications implements GET /v1/me/watch-zones/{zoneId}/applications: load the
 // zone (404 if absent), find the applications in it, and augment each row with
 // its latest unread notification.
-//
-// Routing: a param-less call (no ?sort=) keeps the nearest-first path
-// (FindNearbyPage, default 500) for older clients. A ?sort= call uses the
-// server-side sort surface (FindInZonePage, default 150) with a sort-aware
-// keyset cursor; recent-activity joins the caller's own notifications.
 func (h *handler) applications(w http.ResponseWriter, r *http.Request) {
 	userID := auth.Subject(r.Context())
 	zoneID := r.PathValue("zoneId")
@@ -347,9 +341,8 @@ func (h *handler) applications(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Classify each row's latest unread notification. Unread is purely
-	// read_at IS NULL (ADR 0035), independent of any notification_state row, so
-	// this runs unconditionally.
+	// Unread is purely read_at IS NULL, independent of any notification_state
+	// row, so this runs unconditionally.
 	uids := make([]string, 0, len(apps))
 	for _, a := range apps {
 		uids = append(uids, a.UID)
@@ -386,20 +379,14 @@ func (h *handler) applications(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, r, http.StatusOK, results)
 }
 
-// findZonePage runs the bounded spatial page for the zone. A truly param-less
-// request (no ?sort=, no status filter, no unread filter) keeps the legacy
-// nearest-first finder at the 500 default (byte-identical param-less contract).
-// As soon as a sort OR a filter is requested it uses the sort-aware finder at the
-// 150 default and a sort-and-filter-aware keyset cursor. userID scopes the
-// per-user notification data the recent-activity sort joins and the unread filter
-// restricts on. rawLimit is the unparsed ?limit= value; cursor is the
-// transport-unwrapped continuation token.
-//
-// Custom-shape zones branch the same way using the boundary-scoped finders
-// (FindInBoundaryPage, FindInBoundaryZonePage).
+// findZonePage keeps the legacy nearest-first finder at the 500 default only for
+// a truly param-less request (no ?sort=, status or unread filter), preserving
+// that contract byte for byte; any sort or filter uses the sort-aware finder at
+// the 150 default. Custom-shape zones branch the same way on the boundary finders.
 func (h *handler) findZonePage(ctx context.Context, userID string, zone WatchZone, sort applications.Sort, sortPresent bool, status string, unread bool, rawLimit, cursor string) ([]applications.PlanningApplication, string, error) {
+	legacy := !sortPresent && status == "" && !unread
 	if zone.IsCustomShape() {
-		if !sortPresent && status == "" && !unread {
+		if legacy {
 			limit := parseLimit(rawLimit, defaultNearbyLimit)
 			return h.apps.FindInBoundaryPage(ctx, zone.Latitude, zone.Longitude, boundaryCoordinates(zone.Boundary), limit, cursor)
 		}
@@ -416,7 +403,7 @@ func (h *handler) findZonePage(ctx context.Context, userID string, zone WatchZon
 			Cursor:    cursor,
 		})
 	}
-	if !sortPresent && status == "" && !unread {
+	if legacy {
 		limit := parseLimit(rawLimit, defaultNearbyLimit)
 		return h.apps.FindNearbyPage(ctx, zone.Latitude, zone.Longitude, zone.RadiusMetres, limit, cursor)
 	}
@@ -435,12 +422,10 @@ func (h *handler) findZonePage(ctx context.Context, userID string, zone WatchZon
 }
 
 // clusters implements GET /v1/me/watch-zones/{zoneId}/applications/clusters:
-// load the zone (404 if not owned, like the sibling applications
-// route), parse the viewport (?bbox=) and zoom (?zoom=) and optional ?status=
-// filter (each malformed value is a clean 400 before any query), translate the
-// zoom into a PostGIS grid cell size, and return the grid-aggregated clusters for
-// the visible rect as a JSON array. The store stays a pure spatial primitive: the
-// zoom -> grid-size policy lives here so density can be tuned without a store change.
+// 404 if the zone is not owned, 400 for a malformed ?bbox=, ?zoom= or ?status=,
+// else the grid-aggregated clusters for the viewport as a JSON array. The
+// zoom -> grid-size policy lives here, not in the store, so density can be tuned
+// without a store change.
 func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 	userID := auth.Subject(r.Context())
 	zoneID := r.PathValue("zoneId")
@@ -475,10 +460,6 @@ func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Custom-shape zones branch to the boundary-scoped
-	// cluster query: ST_Covers against the polygon rather than ST_DWithin
-	// against the circle. Every other param (viewport, status, coalesce
-	// threshold) carries the same meaning as the circle path unchanged.
 	var clusters []applications.Cluster
 	if zone.IsCustomShape() {
 		clusters, err = h.apps.FindClustersInBoundary(r.Context(), applications.BoundaryClusterQuery{
@@ -535,11 +516,10 @@ func parseZoom(raw string) (grid, coalesce float64, ok bool) {
 	return grid, applications.CoalesceDegreesForZoom(z), true
 }
 
-// parseLimit resolves ?limit= to a bounded page size: absent, non-numeric, or
-// non-positive falls back to def; anything above the ceiling clamps to
-// maxNearbyLimit. It never rejects — an existing client that omits or fat-fingers
-// the parameter still gets a sane bounded page. def lets the legacy path keep its
-// 500 default while the sort-aware path defaults to 150.
+// parseLimit resolves ?limit= to a bounded page size: absent, non-numeric or
+// non-positive falls back to def, and anything above maxNearbyLimit clamps. It
+// never rejects, so a client that omits or fat-fingers the parameter still gets
+// a sane page.
 func parseLimit(raw string, def int) int {
 	if raw == "" {
 		return def
@@ -554,11 +534,8 @@ func parseLimit(raw string, def int) int {
 	return n
 }
 
-// parseSort resolves ?sort= to a supported Sort. An absent value defaults to
-// SortDistance (the legacy nearest-first behaviour). The boolean reports whether
-// the value is supported ({distance, newest, oldest, status, recent-activity});
-// an unsupported value (garbage) is a clean 400. The caller treats an absent value
-// (ok with SortDistance and present=false) as the legacy param-less path.
+// parseSort resolves ?sort= to a supported Sort, defaulting an absent value to
+// SortDistance with present=false. ok is false for an unsupported value.
 func parseSort(raw string) (sort applications.Sort, present, ok bool) {
 	if raw == "" {
 		return applications.SortDistance, false, true
@@ -619,19 +596,10 @@ func encodeCursor(token string) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(token))
 }
 
-// atomicQuotaIncrement tries to atomically claim one slot in the user's
-// watch-zone quota using a bounded CAS retry loop on the profile document.
-// Returns (true, nil) when the slot was claimed, (false, nil) when the quota
-// is already exhausted, or (false, err) on a persistent store failure.
-//
-// The algorithm:
-//  1. Read the profile with its current etag.
-//  2. If WatchZoneCount is nil (legacy profile), lazy-init from the live
-//     zone count — do NOT run a separate migration.
-//  3. Check count < limit; if at/over, return (false, nil).
-//  4. Increment the counter and ReplaceWithETag. On 412 (CAS conflict),
-//     re-read and retry. After maxCASRetries failures return (false, nil)
-//     — quota-exceeded is the safe failure mode.
+// atomicQuotaIncrement claims one slot in the user's watch-zone quota with a
+// bounded CAS retry loop on the profile. It returns (true, nil) when the slot was
+// claimed, (false, nil) when the quota is exhausted or retries run out
+// (quota-exceeded is the safe failure mode), or (false, err) on a store failure.
 func (h *handler) atomicQuotaIncrement(ctx context.Context, userID string, limit int) (bool, error) {
 	for range maxCASRetries {
 		profile, etag, err := h.profileCAS.GetWithETag(ctx, userID)
@@ -680,10 +648,8 @@ func (h *handler) atomicQuotaIncrement(ctx context.Context, userID string, limit
 	return false, nil
 }
 
-// boundaryCoordinates converts a watch zone's Boundary ring into the
-// applications package's own Coordinate slice. applications cannot import
-// watchzones (which already imports applications), so each polygon-scoped
-// store call re-encodes the ring into that package's boundary parameter type.
+// boundaryCoordinates re-encodes the ring into the applications package's
+// Coordinate type, because applications cannot import watchzones.
 func boundaryCoordinates(b Boundary) []applications.Coordinate {
 	out := make([]applications.Coordinate, len(b))
 	for i, v := range b {
@@ -692,7 +658,6 @@ func boundaryCoordinates(b Boundary) []applications.Coordinate {
 	return out
 }
 
-// boolOrTrue resolves an optional bool flag, defaulting an absent value to true.
 func boolOrTrue(p *bool) bool {
 	if p == nil {
 		return true
@@ -700,7 +665,6 @@ func boolOrTrue(p *bool) bool {
 	return *p
 }
 
-// writeCreated emits a 201 Created with a Location header and the JSON body.
 func (h *handler) writeCreated(w http.ResponseWriter, r *http.Request, location string, v any) {
 	body, err := httputil.EncodeJSON(v)
 	if err != nil {
