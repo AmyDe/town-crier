@@ -41,7 +41,7 @@ var llmVocabulary = []llmTag{
 	{Tag{"new_dwellings", "New homes"}, "any work that creates new homes: new build, replacement dwelling, conversion, change of use to homes, or subdivision into flats (set `dwellings`). Use it with `change_of_use` or `flat_conversion` when those also apply"},
 	{Tag{"flat_conversion", "Flat conversions and house shares"}, "one building split into flats, or use as an HMO"},
 	{Tag{"change_of_use", "Change of use"}, "change of use of land or a building"},
-	{Tag{"demolition", "Demolition"}, "demolition of a building or a large part of one"},
+	{Tag{"demolition", "Demolition"}, "demolition of a building"},
 	{Tag{"windows_doors", "Windows and doors"}, "replacement or new windows and doors (not shopfronts)"},
 	{Tag{"shopfront", "Shopfronts"}, "new or replacement shopfront"},
 	{Tag{"external_walls", "Render, cladding and wall insulation"}, "render, cladding, external wall insulation"},
