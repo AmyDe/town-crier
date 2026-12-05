@@ -14,10 +14,24 @@ const (
 
 func runTagging(t *testing.T, env string) *recordingMocks {
 	t.Helper()
+	return runTaggingWithNano(t, env, true)
+}
+
+func runTaggingWithNano(t *testing.T, env string, nano bool) *recordingMocks {
+	t.Helper()
 	return runWithMocks(t, func(ctx *pulumi.Context) error {
 		return createTagging(ctx, env, pulumi.String("rg").ToStringOutput(),
-			pulumi.String(testDataPrincipal).ToStringOutput(), testEvalPrincipal, pulumi.StringMap{})
+			pulumi.String(testDataPrincipal).ToStringOutput(), testEvalPrincipal, nano, pulumi.StringMap{})
 	})
+}
+
+func deploymentNames(t *testing.T, mocks *recordingMocks) []string {
+	t.Helper()
+	var names []string
+	for _, d := range mocks.byType("azure-native:cognitiveservices:Deployment") {
+		names = append(names, prop(t, d.inputs, "deploymentName").StringValue())
+	}
+	return names
 }
 
 func TestCreateTagging_DevAccountIsKeylessAIServices(t *testing.T) {
@@ -54,6 +68,26 @@ func TestCreateTagging_DevDeploymentsAreGlobalStandard(t *testing.T) {
 		if got := prop(t, sku, "name").StringValue(); got != "GlobalStandard" {
 			t.Errorf("%s sku = %q", d.name, got)
 		}
+	}
+}
+
+func TestCreateTagging_NanoGateOffDeploysOnlyGptOss(t *testing.T) {
+	t.Parallel()
+	mocks := runTaggingWithNano(t, "dev", false)
+
+	names := deploymentNames(t, mocks)
+	if len(names) != 1 || names[0] != "gpt-oss-120b" {
+		t.Errorf("deployments = %v, want [gpt-oss-120b]", names)
+	}
+}
+
+func TestCreateTagging_NanoGateOnDeploysAllThree(t *testing.T) {
+	t.Parallel()
+	mocks := runTaggingWithNano(t, "dev", true)
+
+	got := strings.Join(deploymentNames(t, mocks), ",")
+	if got != "gpt-oss-120b,gpt-5-nano,gpt-4.1-nano" {
+		t.Errorf("deployments = %s", got)
 	}
 }
 
