@@ -14,6 +14,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/planit"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 	"github.com/AmyDe/town-crier/api-go/internal/polling"
+	"github.com/AmyDe/town-crier/api-go/internal/tagging"
 	"github.com/AmyDe/town-crier/api-go/internal/webhooks"
 )
 
@@ -23,6 +24,7 @@ var version = "dev"
 
 type pollRunnerAdapter struct {
 	runner *polling.Runner
+	tagger *tagging.Tagger
 	logger *slog.Logger
 }
 
@@ -94,6 +96,14 @@ func buildPoller(cfg platform.Config, pool *pgxpool.Pool, registry *metrics.Regi
 	if cfg.NotifyPushRecoveryEnabled {
 		dispatcher = dispatcher.WithRecovery(coalescer)
 	}
+	var tagger *tagging.Tagger
+	if cfg.TaggingEnabled {
+		tagger, err = buildTagger(cfg, st, now, logger)
+		if err != nil {
+			return nil, err
+		}
+		dispatcher = dispatcher.WithTagger(tagger)
+	}
 
 	windows := polling.NewPostgresWindowStore(pool)
 	events := polling.NewPostgresPollEventStore(pool)
@@ -125,6 +135,9 @@ func buildPoller(cfg platform.Config, pool *pgxpool.Pool, registry *metrics.Regi
 		Now:    now,
 		Log:    logger,
 	}
+	if tagger != nil {
+		deps.Tagging = tagger
+	}
 	if cfg.PollingOracleEnabled {
 		deps.Oracle = polling.NewOracle(fetcher, oracleStore, oracleStore, events, now, logger)
 	}
@@ -140,8 +153,29 @@ func buildPoller(cfg platform.Config, pool *pgxpool.Pool, registry *metrics.Regi
 			RunBudget:     time.Duration(cfg.PollingRunBudgetMinutes) * time.Minute,
 			OracleEnabled: cfg.PollingOracleEnabled,
 		}, deps),
+		tagger: tagger,
 		logger: logger,
 	}, nil
+}
+
+// buildTagger is called only when TAGGING_ENABLED is set. The poll job runs one
+// polling.Runner.Run per process, so the Tagger's request cap covers exactly
+// one run.
+func buildTagger(cfg platform.Config, st *stores, now func() time.Time, logger *slog.Logger) (*tagging.Tagger, error) {
+	tagCfg := tagging.Config{
+		Endpoint:        cfg.TaggingEndpoint,
+		Deployment:      cfg.TaggingDeployment,
+		ReasoningEffort: cfg.TaggingReasoningEffort,
+	}
+	client, err := tagging.NewManagedIdentityClient(tagCfg, cfg.AzureClientID)
+	if err != nil {
+		return nil, fmt.Errorf("build tagging client: %w", err)
+	}
+	return tagging.NewTagger(st.app, client, tagging.TaggerConfig{
+		Deployment:   cfg.TaggingDeployment,
+		MaxRequests:  cfg.TaggingMaxRequestsPerRun,
+		BackfillDays: cfg.TaggingBackfillDays,
+	}, now, logger), nil
 }
 
 func parseDeltaSlots(raw string) ([]polling.CivilTime, error) {

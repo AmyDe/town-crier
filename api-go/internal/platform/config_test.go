@@ -544,3 +544,65 @@ func TestLoadConfig_EmailProvider(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadConfig_TaggingDefaults(t *testing.T) {
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if cfg.TaggingEnabled || cfg.TaggingEndpoint != "" || cfg.TaggingDeployment != "" ||
+		cfg.TaggingReasoningEffort != "" || cfg.TaggingMaxRequestsPerRun != 40 || cfg.TaggingBackfillDays != 90 {
+		t.Errorf("tagging defaults = %+v", cfg)
+	}
+}
+
+func TestLoadConfig_TaggingOverrides(t *testing.T) {
+	t.Setenv("TAGGING_ENABLED", "true")
+	t.Setenv("TAGGING_ENDPOINT", "https://oai.example.test/openai/v1/")
+	t.Setenv("TAGGING_DEPLOYMENT", "gpt-oss-120b")
+	t.Setenv("TAGGING_REASONING_EFFORT", "low")
+	t.Setenv("TAGGING_MAX_REQUESTS_PER_RUN", "7")
+	t.Setenv("TAGGING_BACKFILL_DAYS", "30")
+
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if !cfg.TaggingEnabled || cfg.TaggingEndpoint != "https://oai.example.test/openai/v1/" ||
+		cfg.TaggingDeployment != "gpt-oss-120b" || cfg.TaggingReasoningEffort != "low" ||
+		cfg.TaggingMaxRequestsPerRun != 7 || cfg.TaggingBackfillDays != 30 {
+		t.Errorf("tagging overrides = %+v", cfg)
+	}
+}
+
+func TestLoadConfig_TaggingEnabledNeedsEndpointAndDeployment(t *testing.T) {
+	tests := []struct {
+		name       string
+		endpoint   string
+		deployment string
+		wantEnv    string
+	}{
+		{"missing endpoint", "", "gpt-oss-120b", "TAGGING_ENDPOINT"},
+		{"missing deployment", "https://oai.example.test/openai/v1/", "", "TAGGING_DEPLOYMENT"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("TAGGING_ENABLED", "true")
+			t.Setenv("TAGGING_ENDPOINT", tc.endpoint)
+			t.Setenv("TAGGING_DEPLOYMENT", tc.deployment)
+
+			_, err := LoadConfig()
+
+			if err == nil || !strings.Contains(err.Error(), tc.wantEnv) {
+				t.Fatalf("err = %v, want one naming %s", err, tc.wantEnv)
+			}
+		})
+	}
+}
+
+func TestLoadConfig_TaggingDisabledIgnoresMissingEndpoint(t *testing.T) {
+	t.Setenv("TAGGING_ENABLED", "false")
+	if _, err := LoadConfig(); err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+}

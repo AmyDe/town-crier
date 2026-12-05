@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/pulumi/pulumi-azure-native-sdk/app/v3"
@@ -142,6 +143,7 @@ type envContext struct {
 	auth0M2mClientID            pulumi.StringOutput
 	auth0M2mClientSecret        pulumi.StringOutput
 	subscriptionWebhooks        *pulumi.StringOutput
+	taggingEnabled              bool
 	tags                        pulumi.StringMap
 }
 
@@ -306,6 +308,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		auth0M2mClientID:            auth0M2mClientID,
 		auth0M2mClientSecret:        auth0M2mClientSecret,
 		subscriptionWebhooks:        subscriptionWebhooks,
+		taggingEnabled:              conf.GetBool("taggingEnabled"),
 		tags:                        tags,
 	}
 
@@ -550,7 +553,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 	}
 	err = createTagging(ctx, env, resourceGroup.Name,
 		shared.GetStringOutput(pulumi.String("cosmosDataIdentityPrincipalId")), taggingEvalPrincipalID,
-		conf.GetBool("taggingNanoDeployments"), tags)
+		shared.GetStringOutput(pulumi.String("alertEmail")), tags)
 	if err != nil {
 		return err
 	}
@@ -712,6 +715,12 @@ func addGoWorkerEnv(envVars app.EnvironmentVarArray, ec envContext, workerMode s
 
 	if workerMode == "poll" {
 		envVars = append(envVars, pollJobEnv(ec.env)...)
+		envVars = append(envVars,
+			app.EnvironmentVarArgs{Name: pulumi.String("TAGGING_ENABLED"), Value: pulumi.String(strconv.FormatBool(ec.taggingEnabled))},
+			app.EnvironmentVarArgs{Name: pulumi.String("TAGGING_ENDPOINT"), Value: pulumi.String(taggingEndpoint(ec.env))},
+			app.EnvironmentVarArgs{Name: pulumi.String("TAGGING_DEPLOYMENT"), Value: pulumi.String(taggingDeploymentName)},
+			app.EnvironmentVarArgs{Name: pulumi.String("TAGGING_REASONING_EFFORT"), Value: pulumi.String("low")},
+		)
 	}
 
 	// APNs push: poll sends the instant new-application / decision alerts; digest /
