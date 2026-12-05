@@ -91,3 +91,54 @@ func TestBuildPoller_RejectsInvalidSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildPoller_TaggingDisabledWiresNoTaggerAndNoBackfill(t *testing.T) {
+	t.Parallel()
+	cfg := pollTestConfig()
+	cfg.TaggingEnabled = false
+	cfg.TaggingEndpoint = "https://oai.example.test/openai/v1/"
+	cfg.TaggingDeployment = "dep"
+
+	poller, err := buildPoller(cfg, lazyPool(t), testRegistry(), &stores{}, discardLogger())
+	if err != nil {
+		t.Fatalf("buildPoller: %v", err)
+	}
+
+	if poller.tagger != nil {
+		t.Error("tagger wired with TAGGING_ENABLED=false")
+	}
+	if poller.runner.HasTagging() {
+		t.Error("backfill step wired with TAGGING_ENABLED=false")
+	}
+}
+
+func TestBuildPoller_TaggingEnabledWiresTaggerAndBackfill(t *testing.T) {
+	t.Parallel()
+	cfg := pollTestConfig()
+	cfg.TaggingEnabled = true
+	cfg.TaggingEndpoint = "https://oai.example.test/openai/v1/"
+	cfg.TaggingDeployment = "dep"
+	cfg.TaggingMaxRequestsPerRun = 40
+	cfg.TaggingBackfillDays = 90
+
+	poller, err := buildPoller(cfg, lazyPool(t), testRegistry(), &stores{}, discardLogger())
+	if err != nil {
+		t.Fatalf("buildPoller: %v", err)
+	}
+
+	if poller.tagger == nil || !poller.runner.HasTagging() {
+		t.Errorf("tagger = %v, backfill = %v", poller.tagger, poller.runner.HasTagging())
+	}
+}
+
+func TestBuildPoller_TaggingEnabledRejectsBadEndpoint(t *testing.T) {
+	t.Parallel()
+	cfg := pollTestConfig()
+	cfg.TaggingEnabled = true
+	cfg.TaggingEndpoint = "http://oai.example.test/openai/v1/"
+	cfg.TaggingDeployment = "dep"
+
+	if _, err := buildPoller(cfg, lazyPool(t), testRegistry(), &stores{}, discardLogger()); err == nil {
+		t.Fatal("buildPoller: want error for a non-HTTPS endpoint")
+	}
+}
