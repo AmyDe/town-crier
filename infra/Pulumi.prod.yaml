@@ -20,3 +20,4 @@ config:
     secure: AAABALJkklxN8OApUtvUoD8ZB4ocBsF5OYra8f8rV9PvJcjaLR45hbSSQT+bvfZ1Eg4bYIgU9Kh13ZhOcyONGjQsCsaW4deJudMcw0jOFU7ysiqT66Y5NOADXoKnSV5KTEj0/q8xKw5KAi2/6v2w3OkpEIElWcD4TtEY3CK6J/1u8wVdpzSrd4ZBzo8PiY65K6mlWNxCKdF5TBz2MBQKClEooZNMxLAt2Qu/xmsEScOKWBU2DCVmyVJ8W9acPt48pG/b4CrMAV6HdGu5aN6w8yIYkSeCrQmtrU+KAuDYm2tgSFzzMT5j8EtHOgbCOQWCghco/UlSQ1a1fG7tTbLZ6fW/Wa++3UjlMOfZ1gMYS9OMw6+fuswyUyEnPuKgXRKT7g==
   town-crier:appStoreServerAPIKeyID: TPYXBMS9WB
   town-crier:appStoreServerAPIIssuerID: d4a5d5e3-5fea-4e59-a5cf-18a41de7fefb
+  town-crier:taggingEnabled: "true"
