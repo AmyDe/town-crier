@@ -7,8 +7,9 @@ type Table struct {
 	OrderBy string
 }
 
-// Tables lists the user-owned tables in restore load order (parents before
-// children). Adding a table here also needs a SELECT grant in
+// Tables lists the tables that cannot be rebuilt from public data (user-owned
+// rows and the address hide rules) in restore load order, parents before
+// children. Adding a table here also needs a SELECT grant in
 // cmd/pgbootstrap/grants_backup.sql.
 var Tables = []Table{
 	{Name: "users", OrderBy: "user_id"},
@@ -22,6 +23,7 @@ var Tables = []Table{
 	{Name: "subscription_reminders", OrderBy: "user_id, kind, period_end"},
 	{Name: "subscription_grants", OrderBy: "id"},
 	{Name: "subscription_events", OrderBy: "id"},
+	{Name: "address_hides", OrderBy: "id"},
 }
 
 // Excluded lists the tables deliberately left out of the backup: public data

@@ -73,6 +73,8 @@ func seed(t *testing.T, pool *pgxpool.Pool) {
 		`INSERT INTO offer_code_redemptions (code, user_id, redeemed_at) VALUES ('CODE1', 'u1', now()), ('CODE1', NULL, NULL)`,
 		`INSERT INTO subscription_reminders (user_id, kind, period_end, channel, outcome, sent_at)
 		 VALUES ('u1', 'trial_ending', now(), 'email', 'sent', now())`,
+		`INSERT INTO address_hides (authority_code, address, address_key)
+		 VALUES ('100', '12 Example Road', address_key('12 Example Road'))`,
 	}
 	for _, s := range stmts {
 		if _, err := pool.Exec(context.Background(), s); err != nil {
@@ -108,8 +110,8 @@ func TestExporter_RoundTripsAllTablesThroughCopyFrom(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
-	if res.Rows != 12 {
-		t.Errorf("total rows = %d, want 12", res.Rows)
+	if res.Rows != 13 {
+		t.Errorf("total rows = %d, want 13", res.Rows)
 	}
 
 	// Capture the original rows as text, wipe, restore from the dump, compare.
