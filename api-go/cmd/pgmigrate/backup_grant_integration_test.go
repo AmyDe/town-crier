@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -77,5 +78,56 @@ func TestGrantBackupRole_MissingRoleIsSkipped(t *testing.T) {
 
 	if err := grantBackupRole(context.Background(), pool, "tc_pgmigrate_no_such_role"); err != nil {
 		t.Fatalf("grantBackupRole with missing role: %v", err)
+	}
+}
+
+func TestGrantBackupRole_FailsWhenGrantorLacksGrantOption(t *testing.T) {
+	pool := pgtest.New(t)
+	ctx := context.Background()
+	const role = "tc_pgmigrate_backup_noopt"
+	const owner = "tc_pgmigrate_tbl_owner"
+	const grantor = "tc_pgmigrate_grantor"
+	const table = "tc_pgmigrate_foreign_tbl"
+
+	drop := func(ctx context.Context) {
+		_, _ = pool.Exec(ctx, "DROP TABLE IF EXISTS "+table)
+		for _, r := range []string{role, owner, grantor} {
+			_, _ = pool.Exec(ctx, "DROP OWNED BY "+r)
+			_, _ = pool.Exec(ctx, "DROP ROLE IF EXISTS "+r)
+		}
+	}
+	drop(ctx)
+	t.Cleanup(func() { drop(context.Background()) })
+
+	for _, q := range []string{
+		"CREATE ROLE " + role + " NOLOGIN",
+		"CREATE ROLE " + owner + " NOLOGIN",
+		"CREATE ROLE " + grantor + " NOLOGIN",
+		"CREATE TABLE " + table + " (id int)",
+		"ALTER TABLE " + table + " OWNER TO " + owner,
+		"GRANT SELECT ON " + table + " TO " + grantor,
+	} {
+		if _, err := pool.Exec(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(conn.Release)
+	if _, err := conn.Exec(ctx, "SET ROLE "+grantor); err != nil {
+		t.Fatalf("set role: %v", err)
+	}
+	if _, err := conn.Exec(ctx, "GRANT SELECT ON "+table+" TO "+role); err != nil {
+		t.Fatalf("grant: %v", err)
+	}
+	if _, err := conn.Exec(ctx, "RESET ROLE"); err != nil {
+		t.Fatalf("reset role: %v", err)
+	}
+	if err := verifyBackupGrants(ctx, pool, role, []string{table}); err == nil ||
+		!strings.Contains(err.Error(), table) {
+		t.Fatalf("verifyBackupGrants error = %v, want it to name %s", err, table)
 	}
 }

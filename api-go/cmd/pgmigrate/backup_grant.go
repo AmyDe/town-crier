@@ -29,6 +29,40 @@ func buildBackupGrantSQL(role string) string {
 	return b.String()
 }
 
+func backupGrantTables() []string {
+	names := make([]string, 0, len(pgbackup.Tables)+1)
+	for _, tb := range pgbackup.Tables {
+		names = append(names, tb.Name)
+	}
+	return append(names, "goose_db_version")
+}
+
+// verifyBackupGrants fails unless role holds USAGE on schema public and SELECT
+// on every table. GRANT only warns, and returns success, when the grantor
+// lacks grant option on a table, so the grants cannot be trusted unchecked.
+func verifyBackupGrants(ctx context.Context, db backupGrantDB, role string, tables []string) error {
+	const q = `SELECT has_schema_privilege($1, 'public', 'USAGE'),
+  COALESCE(array_agg(t ORDER BY t) FILTER (WHERE NOT has_table_privilege($1, format('public.%I', t), 'SELECT')), '{}')
+FROM unnest($2::text[]) AS t`
+	var usage bool
+	var missing []string
+	if err := db.QueryRow(ctx, q, role, tables).Scan(&usage, &missing); err != nil {
+		return fmt.Errorf("verify backup grants for %q: %w", role, err)
+	}
+	if usage && len(missing) == 0 {
+		return nil
+	}
+	var problems []string
+	if !usage {
+		problems = append(problems, "USAGE on schema public")
+	}
+	if len(missing) > 0 {
+		problems = append(problems, "SELECT on table(s) "+strings.Join(missing, ", "))
+	}
+	return fmt.Errorf("backup role %q still lacks %s after GRANT: the grantor needs grant option on those objects; run pgbootstrap -backup as the table owner",
+		role, strings.Join(problems, " and "))
+}
+
 // grantBackupRole gives the backup reader role SELECT on the backup tables so a
 // new pgbackup.Tables entry needs no manual pgbootstrap run. An empty role, or
 // a role that does not exist on the server, is skipped rather than failed.
@@ -49,6 +83,9 @@ func grantBackupRole(ctx context.Context, db backupGrantDB, role string) error {
 
 	if _, err := db.Exec(ctx, buildBackupGrantSQL(role)); err != nil {
 		return fmt.Errorf("grant backup role %q: %w", role, err)
+	}
+	if err := verifyBackupGrants(ctx, db, role, backupGrantTables()); err != nil {
+		return err
 	}
 	fmt.Printf("pgmigrate: backup grants applied — SELECT granted to %q\n", role)
 	return nil

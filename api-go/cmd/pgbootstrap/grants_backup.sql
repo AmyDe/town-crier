@@ -1,8 +1,8 @@
 -- Phase 2 (backup variant): idempotent SELECT-only grant for the nightly
--- pg-backup job's reader role. CD now applies these grants after every
--- migration (cmd/pgmigrate, from pgbackup.Tables), so `pgbootstrap -backup` is
--- only needed to create the role's first grants. Run against the APP database AFTER principal.sql
--- has been executed against the admin database. Selected with `-backup`.
+-- pg-backup job's reader role. pgmigrate applies these grants after every
+-- migration (from pgbackup.Tables); run `pgbootstrap -backup` only to create
+-- the role. Run against the APP database AFTER principal.sql has been
+-- executed against the admin database. Selected with `-backup`.
 --
 -- Covers the tables in internal/pgbackup.Tables and
 -- goose_db_version, which the manifest reads for the schema version. A guard

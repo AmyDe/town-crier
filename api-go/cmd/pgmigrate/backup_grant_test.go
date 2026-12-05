@@ -55,9 +55,15 @@ type fakeBackupDB struct {
 	existsErr  error
 	execErr    error
 	execs      []string
+	missing    []string
+	noUsage    bool
+	verifyErr  error
 }
 
-func (f *fakeBackupDB) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
+func (f *fakeBackupDB) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
+	if strings.Contains(sql, "has_table_privilege") {
+		return fakeRow{err: f.verifyErr, usage: !f.noUsage, missing: f.missing}
+	}
 	return fakeRow{exists: f.roleExists, err: f.existsErr}
 }
 
@@ -67,13 +73,20 @@ func (f *fakeBackupDB) Exec(_ context.Context, sql string, _ ...any) (pgconn.Com
 }
 
 type fakeRow struct {
-	exists bool
-	err    error
+	exists  bool
+	err     error
+	usage   bool
+	missing []string
 }
 
 func (r fakeRow) Scan(dest ...any) error {
 	if r.err != nil {
 		return r.err
+	}
+	if len(dest) == 2 {
+		*(dest[0].(*bool)) = r.usage
+		*(dest[1].(*[]string)) = r.missing
+		return nil
 	}
 	*(dest[0].(*bool)) = r.exists
 	return nil
@@ -130,5 +143,40 @@ func TestGrantBackupRole_WrapsErrors(t *testing.T) {
 				t.Errorf("error = %v, want wrapping boom", err)
 			}
 		})
+	}
+}
+
+func TestGrantBackupRole_FailsNamingEveryTableLackingSelect(t *testing.T) {
+	t.Parallel()
+
+	db := &fakeBackupDB{roleExists: true, missing: []string{"users", "watch_zones"}}
+	err := grantBackupRole(context.Background(), db, "r")
+	if err == nil {
+		t.Fatal("error = nil, want missing-privilege error")
+	}
+	for _, want := range []string{"users", "watch_zones", "grant option", "pgbootstrap -backup"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q missing %q", err, want)
+		}
+	}
+}
+
+func TestGrantBackupRole_FailsWhenSchemaUsageMissing(t *testing.T) {
+	t.Parallel()
+
+	db := &fakeBackupDB{roleExists: true, noUsage: true}
+	err := grantBackupRole(context.Background(), db, "r")
+	if err == nil || !strings.Contains(err.Error(), "schema public") {
+		t.Errorf("error = %v, want schema public USAGE error", err)
+	}
+}
+
+func TestGrantBackupRole_WrapsVerifyError(t *testing.T) {
+	t.Parallel()
+
+	boom := errors.New("boom")
+	db := &fakeBackupDB{roleExists: true, verifyErr: boom}
+	if err := grantBackupRole(context.Background(), db, "r"); !errors.Is(err, boom) {
+		t.Errorf("error = %v, want wrapping boom", err)
 	}
 }
