@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Camera-idle debounce (GH#776): a pan/zoom flurry coalesces into a single
+ * Camera-idle debounce: a pan/zoom flurry coalesces into a single
  * fetch ~250ms after it settles. Needs real virtual-time control over
  * `delay()` (not the shared [uk.towncrierapp.presentation.MainDispatcherExtension]'s
  * eager [kotlinx.coroutines.test.UnconfinedTestDispatcher] — testing.md's

@@ -11,7 +11,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * The shared vertex-add/move/close/undo rules (GH#1072 Phase 5, tc-v6fo0.5)
+ * The shared vertex-add/move/close/undo rules
  * both [WatchZoneEditorViewModel.onShapeEvent] and
  * [uk.towncrierapp.presentation.features.onboarding.OnboardingViewModel.onShapeEvent]
  * delegate to via [applyShapeEvent]/[resolveShapeForSave] - pure functions,

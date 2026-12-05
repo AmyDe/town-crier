@@ -14,11 +14,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * tc-cnme: closes #774's cache-invalidation loop now that #775 introduces the
- * cache seam ([uk.towncrierapp.domain.applications.ApplicationCacheStore]).
- * Only the EDIT path (`isEditing == true`) invalidates — mirrors iOS
- * `AppCoordinator+WatchZones.swift`'s `onSave` callback, which has no
- * equivalent zone identity to invalidate on a brand-new create.
+ * Only the EDIT path (`isEditing == true`) invalidates the
+ * [uk.towncrierapp.domain.applications.ApplicationCacheStore]; a brand-new
+ * zone has no cached entry to invalidate.
  */
 @ExtendWith(MainDispatcherExtension::class)
 class WatchZoneEditorViewModelCacheInvalidationTest {

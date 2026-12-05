@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Port of iOS `WatchZoneLimitsTests` — full tier matrix (tc-z95t, epic #770). */
+/** Full tier matrix. */
 class WatchZoneLimitsTest {
     @Test
     fun `free tier max zones is 1`() {

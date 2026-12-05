@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/** Port of iOS `CoordinateTests` — latitude/longitude range validation (tc-z95t). */
+/** Latitude/longitude range validation. */
 class CoordinateTest {
     @Test
     fun `valid latitude and longitude construct a coordinate`() {

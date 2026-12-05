@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
-/** The `lastSelectedZone.map` DataStore latch (GH#776) — port of the DataStore latch pattern established by `DataStoreApplicationListPreferencesStoreTest`. */
+/** The `lastSelectedZone.map` DataStore latch. */
 class DataStoreMapPreferencesStoreTest {
     private fun aDataStore(directory: File) =
         PreferenceDataStoreFactory.create { File(directory, "test.preferences_pb") }
@@ -58,7 +58,7 @@ class DataStoreMapPreferencesStoreTest {
         }
 }
 
-/** A [DataStore] whose `updateData` (and so `edit { }`) always throws [exception] — proves write methods guard against it (tc-l31ve). */
+/** A [DataStore] whose `updateData` (and so `edit { }`) always throws [exception]. */
 private class ThrowingDataStore(
     private val exception: Throwable,
 ) : DataStore<Preferences> {

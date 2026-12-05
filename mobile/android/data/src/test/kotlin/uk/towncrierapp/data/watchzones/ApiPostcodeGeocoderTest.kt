@@ -9,7 +9,7 @@ import uk.towncrierapp.domain.auth.FakeAuthenticationService
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** `GET /v1/geocode/{postcode}` — port of iOS `APIPostcodeGeocoder` behaviour (tc-z95t). */
+/** `GET /v1/geocode/{postcode}`. */
 class ApiPostcodeGeocoderTest {
     private fun makeSut(transport: FakeHttpTransport = FakeHttpTransport()): ApiPostcodeGeocoder {
         val apiClient = ApiClient("https://api-dev.towncrierapp.uk", transport, FakeAuthenticationService())

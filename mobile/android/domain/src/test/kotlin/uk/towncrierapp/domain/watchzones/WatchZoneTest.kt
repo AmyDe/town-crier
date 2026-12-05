@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** Port of iOS `WatchZoneTests` — construction invariants and defaults (tc-z95t). */
+/** Construction invariants and defaults. */
 class WatchZoneTest {
     @Test
     fun `a blank name is rejected`() {
