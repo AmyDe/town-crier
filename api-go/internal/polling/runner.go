@@ -22,14 +22,15 @@ const (
 	// A stop signal leaves the container about 30 s before it is killed, so the
 	// work after a cancelled run is bounded to fit inside that grace period.
 	cancelledFlushTimeout = 10 * time.Second
-	// The 55-minute run budget plus endOfRunTimeout and webhookDrainTimeout must
-	// stay under the 3600 s replica timeout, leaving headroom for health and
+	// The 55-minute run budget plus endOfRunTimeout, webhookDrainTimeout and
+	// taggingBackfillTimeout must stay under the 3600 s replica timeout, leaving headroom for health and
 	// lease release.
-	endOfRunTimeout     = 2 * time.Minute
-	webhookDrainTimeout = 2 * time.Minute
-	leaseReleaseTimeout = 5 * time.Second
-	runSpanName         = "PlanIt poll run"
-	tracerName          = "github.com/AmyDe/town-crier/api-go/internal/polling"
+	endOfRunTimeout        = 2 * time.Minute
+	webhookDrainTimeout    = 2 * time.Minute
+	taggingBackfillTimeout = 5 * time.Minute
+	leaseReleaseTimeout    = 5 * time.Second
+	runSpanName            = "PlanIt poll run"
+	tracerName             = "github.com/AmyDe/town-crier/api-go/internal/polling"
 )
 
 // OracleOutcome is what one oracle pass reports: Stop is set when a PlanIt
@@ -81,6 +82,10 @@ type webhookDrainer interface {
 	Drain(ctx context.Context) webhooks.DrainResult
 }
 
+type taggingBackfiller interface {
+	Backfill(ctx context.Context)
+}
+
 type healthSource interface {
 	Inputs(ctx context.Context, now time.Time) (HealthInputs, error)
 }
@@ -105,10 +110,13 @@ type RunnerConfig struct {
 	// WebhookDrainTimeout bounds the webhook drain that follows the flush; zero
 	// means the default of two minutes.
 	WebhookDrainTimeout time.Duration
+	// TaggingBackfillTimeout bounds the tagging backfill that follows the
+	// webhook drain; zero means the default of five minutes.
+	TaggingBackfillTimeout time.Duration
 }
 
-// RunnerDeps are the collaborators of a Runner. Push, Webhooks and Oracle may
-// be nil.
+// RunnerDeps are the collaborators of a Runner. Push, Webhooks, Tagging and
+// Oracle may be nil.
 type RunnerDeps struct {
 	Switch   pollSwitch
 	Lease    runLease
@@ -120,6 +128,7 @@ type RunnerDeps struct {
 	Dispatch runDispatcher
 	Flusher  runFlusher
 	Webhooks webhookDrainer
+	Tagging  taggingBackfiller
 	Health   healthSource
 	Oracle   oracleRunner
 	Now      func() time.Time
@@ -210,6 +219,9 @@ func (r *Runner) Run(ctx context.Context) (RunResult, error) {
 	if !cancelled && ctx.Err() == nil {
 		r.drainWebhooks(ctx)
 	}
+	if !cancelled && ctx.Err() == nil {
+		r.backfillTags(ctx)
+	}
 	if res.Stop != StopDisabled && !cancelled {
 		res.Health = r.health(baseCtx, res.Counts)
 	}
@@ -231,6 +243,20 @@ func (r *Runner) drainWebhooks(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
 	r.d.Webhooks.Drain(ctx)
+}
+
+// backfillTags has its own time limit and stays cancellable, like drainWebhooks.
+func (r *Runner) backfillTags(ctx context.Context) {
+	if r.d.Tagging == nil {
+		return
+	}
+	bound := r.cfg.TaggingBackfillTimeout
+	if bound <= 0 {
+		bound = taggingBackfillTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, bound)
+	defer cancel()
+	r.d.Tagging.Backfill(ctx)
 }
 
 func (r *Runner) loop(ctx context.Context) (RunResult, error) {
