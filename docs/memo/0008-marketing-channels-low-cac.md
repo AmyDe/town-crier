@@ -6,6 +6,8 @@ Date: 2026-06-21
 
 Open
 
+Superseded in part by [ADR 0051](../adr/0051-azure-openai-work-tagging.md) (property professionals).
+
 ## Question
 
 Town Crier is live on the App Store as a solo, bootstrapped, pre-revenue operation. The paid tier is £1.99/mo (max £4.99), so cost of customer acquisition (CAC) must be very low, ideally well under £1-2 per paying user, with a strong preference for zero-marginal-cost organic channels.
