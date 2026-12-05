@@ -45,6 +45,9 @@ tc delete-user          --email <email> | --user-id <id> --yes
 tc polling-status
 tc polling-switch       --to <dev|prod|off> [--reason <text>] [--allow-missing true]
 tc read-path-switch     --env <dev|prod> [--thin-sync <on|off>] [--thin-list <on|off>] [--thin-map <on|off>] [--reason <text>]
+tc hide-address         --authority <slug> --address <text> [--note <text>] [--yes]
+tc list-hidden-addresses
+tc unhide-address       --id <id> [--yes]
 tc help
 tc version
 ```
@@ -71,9 +74,16 @@ If a step fails, it prints what it erased and the user id that did not finish.
 the profile is already gone, so it still removes the Auth0 user. Repeating it is
 safe.
 
-`grant-subscription`, `generate-offer-codes` and `delete-user` print
-`Target: <host>` to stderr before they send a request, so you can see which API
-they will change. The target is the `url` in `~/.config/tc/config.json` unless
+`hide-address` takes the applications at one address in one authority off the
+public web pages; the apps still show them. Without `--yes` it only prints the
+matching applications and their share URLs. An address that matches nothing
+stores no rule and exits 1. `list-hidden-addresses` lists the rules, and
+`unhide-address --id <id> --yes` removes one; without `--yes` it only shows the
+rule.
+
+`grant-subscription`, `generate-offer-codes`, `delete-user`, `hide-address` and
+`unhide-address` print `Target: <host>` to stderr before they send a request, so
+you can see which API they will change. The target is the `url` in `~/.config/tc/config.json` unless
 `--url` is passed.
 
 Erasing the account does not cancel an App Store subscription; only the

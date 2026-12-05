@@ -22,6 +22,9 @@ Commands:
   polling-status              Show whether dev and prod poll PlanIt
   polling-switch              Move PlanIt polling to dev, to prod, or off
   read-path-switch            Show or set the thin-table switches of one environment
+  hide-address                Hide an address's applications from the public pages
+  list-hidden-addresses       List the hidden addresses
+  unhide-address              Remove a hidden address rule
   help                        Show this help message
   version                     Print version
 
@@ -44,6 +47,16 @@ delete-user options:
   --user-id <id>       Erase this user id; finishes an erasure that failed
   --yes                Required; without it nothing is sent
   Pass exactly one. Asks you to type it again before it erases anything.
+
+hide-address options:
+  --authority <slug>   Authority slug from the public page URL (required)
+  --address <text>     Address exactly as the public page shows it (required)
+  --note <text>        Note stored with the rule
+  --yes                Store the rule; without it only the matches are shown
+
+unhide-address options:
+  --id <id>            Rule ID from list-hidden-addresses (required)
+  --yes                Remove the rule; without it the rule is only shown
 
 polling-switch options:
   --to <dev|prod|off>    Environment that polls afterwards (required)
@@ -124,6 +137,12 @@ func Run(ctx context.Context, env Env, rawArgs []string) int {
 		return runDeleteUser(ctx, client, env, args)
 	case "stats":
 		return runStats(ctx, client, env, args)
+	case "hide-address":
+		return runHideAddress(ctx, client, env, args)
+	case "list-hidden-addresses":
+		return runListHiddenAddresses(ctx, client, env, args)
+	case "unhide-address":
+		return runUnhideAddress(ctx, client, env, args)
 	default:
 		fmt.Fprintf(env.Err, "Unknown command: %s\n", args.Command)
 		fmt.Fprintln(env.Err, "Run 'tc help' for a list of commands.")
