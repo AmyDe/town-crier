@@ -11,10 +11,11 @@ var wantLLMTags = []string{
 	"garage_conversion", "outbuilding", "basement", "new_dwellings", "flat_conversion",
 	"change_of_use", "demolition", "windows_doors", "shopfront", "external_walls", "solar_pv",
 	"heat_pump", "ev_charging", "battery_storage", "driveway_access", "boundary",
-	"garden_landscaping", "internal_alterations", "commercial", "agricultural", "other",
+	"garden_landscaping", "internal_alterations", "commercial", "agricultural", "trees", "telecoms",
+	"advertising", "other",
 }
 
-var wantGateTags = []string{"trees", "conditions", "amendment", "advertising", "telecoms", "listed_building"}
+var wantGateOnlyTags = []string{"conditions", "amendment", "listed_building"}
 
 func TestVocabulary_LLMTagsInOrder(t *testing.T) {
 	t.Parallel()
@@ -35,9 +36,24 @@ func TestVocabulary_AllTagsAreLLMTagsThenGateTags(t *testing.T) {
 			t.Errorf("tag %q has unsuitable label %q", tag.Key, tag.Label)
 		}
 	}
-	want := slices.Concat(wantLLMTags, wantGateTags)
+	want := slices.Concat(wantLLMTags, wantGateOnlyTags)
 	if !slices.Equal(keys, want) {
 		t.Errorf("Tags() keys = %v, want %v", keys, want)
+	}
+}
+
+func TestVocabulary_ListsEveryKeyOnce(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]bool{}
+	for _, tag := range Tags() {
+		if seen[tag.Key] {
+			t.Errorf("tag %q is listed twice", tag.Key)
+		}
+		seen[tag.Key] = true
+	}
+	if len(LLMTags()) != 29 || len(seen) != 32 {
+		t.Errorf("LLM tags = %d, all tags = %d, want 29 and 32", len(LLMTags()), len(seen))
 	}
 }
 
@@ -48,8 +64,15 @@ func TestVocabulary_Labels(t *testing.T) {
 	for _, tag := range Tags() {
 		labels[tag.Key] = tag.Label
 	}
-	if got := labels["rear_extension"]; got != "Rear and side extensions" {
-		t.Errorf("rear_extension label = %q", got)
+	for key, want := range map[string]string{
+		"rear_extension": "Rear and side extensions",
+		"trees":          "Tree works",
+		"telecoms":       "Telecoms",
+		"advertising":    "Advertising and signs",
+	} {
+		if got := labels[key]; got != want {
+			t.Errorf("%s label = %q, want %q", key, got, want)
+		}
 	}
 }
 
@@ -66,7 +89,7 @@ func TestVocabulary_ReturnsCopies(t *testing.T) {
 func TestIsTag(t *testing.T) {
 	t.Parallel()
 
-	for _, key := range slices.Concat(wantLLMTags, wantGateTags) {
+	for _, key := range slices.Concat(wantLLMTags, wantGateOnlyTags) {
 		if !IsTag(key) {
 			t.Errorf("IsTag(%q) = false, want true", key)
 		}

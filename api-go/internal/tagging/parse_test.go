@@ -28,7 +28,7 @@ func TestParseItems(t *testing.T) {
 		},
 		{
 			name:    "drops unknown and gate tags",
-			content: `{"items":[{"n":1,"tags":["kitchen","solar_pv","trees"],"dwellings":0}]}`,
+			content: `{"items":[{"n":1,"tags":["kitchen","solar_pv","conditions"],"dwellings":0}]}`,
 			size:    1,
 			want:    []ItemResult{ok(0, "solar_pv")},
 		},

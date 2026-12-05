@@ -181,7 +181,7 @@ func TestClient_RequestBody_Shape(t *testing.T) {
 		t.Errorf("messages = %v", messages)
 	}
 
-	tags, err := json.Marshal(LLMTags())
+	tags, err := json.Marshal(wantLLMTags)
 	if err != nil {
 		t.Fatalf("marshal tags: %v", err)
 	}
