@@ -63,8 +63,13 @@ func (f *fakeModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func completion(t *testing.T, content string) reply {
 	t.Helper()
+	return finishedCompletion(t, content, "stop")
+}
+
+func finishedCompletion(t *testing.T, content, finishReason string) reply {
+	t.Helper()
 	body, err := json.Marshal(map[string]any{
-		"choices": []any{map[string]any{"message": map[string]any{"content": content}}},
+		"choices": []any{map[string]any{"message": map[string]any{"content": content}, "finish_reason": finishReason}},
 		"usage": map[string]any{
 			"prompt_tokens":             120,
 			"completion_tokens":         45,
@@ -354,6 +359,32 @@ func TestClient_UnreadableResponses(t *testing.T) {
 			}
 			if got.Usage != tt.wantUsage {
 				t.Errorf("usage = %+v, want %+v", got.Usage, tt.wantUsage)
+			}
+		})
+	}
+}
+
+func TestClient_TruncatedResponse(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"no content":       "",
+		"partial content":  `{"items":[{"n":1,"tags":["SECRET`,
+		"readable content": oneItem,
+	}
+	for name, content := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tc := newTestClient(t, "", finishedCompletion(t, content, "length"))
+
+			got, err := tc.Classify(t.Context(), NewBatch([]string{"Solar panels"}))
+
+			if !errors.Is(err, ErrTruncated) || errors.Is(err, ErrBadResponse) || strings.Contains(err.Error(), "SECRET") {
+				t.Fatalf("error = %v, want a bare ErrTruncated", err)
+			}
+			want := Usage{InputTokens: 120, OutputTokens: 45, ReasoningTokens: 30}
+			if got.Usage != want || len(got.Items) != 0 || len(tc.model.requests) != 1 {
+				t.Errorf("response = %+v after %d requests", got, len(tc.model.requests))
 			}
 		})
 	}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"math"
@@ -194,14 +195,18 @@ func TestCostPer1000(t *testing.T) {
 }
 
 type fakeClassifier struct {
-	sizes  []int
-	failOn int
+	sizes      []int
+	failOn     int
+	truncateOn int
 }
 
 func (f *fakeClassifier) Classify(_ context.Context, batch tagging.Batch) (tagging.Response, error) {
 	f.sizes = append(f.sizes, batch.Len())
 	if len(f.sizes) == f.failOn {
 		return tagging.Response{}, errors.New("status 500")
+	}
+	if len(f.sizes) == f.truncateOn {
+		return tagging.Response{Usage: tagging.Usage{OutputTokens: 4000}}, fmt.Errorf("classify: %w", tagging.ErrTruncated)
 	}
 	items := make([]tagging.ItemResult, batch.Len())
 	for i := range items {
@@ -233,6 +238,18 @@ func TestEvaluate_BatchesAndContinuesAfterFailure(t *testing.T) {
 	}
 	if !strings.Contains(errOut.String(), "status 500") {
 		t.Errorf("stderr = %q", errOut.String())
+	}
+}
+
+func TestEvaluate_CountsTruncatedBatchesApart(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeClassifier{failOn: 2, truncateOn: 3}
+
+	got := evaluate(t.Context(), fake, make([]evalRow, 60), slog.New(slog.DiscardHandler))
+
+	if got.truncatedBatches != 1 || got.failedBatches != 1 || got.billedRows != 35 || got.preds[50].OK {
+		t.Errorf("truncated = %d, failed = %d, billed rows = %d", got.truncatedBatches, got.failedBatches, got.billedRows)
 	}
 }
 
@@ -282,6 +299,7 @@ func TestRun_PrintsEveryDeploymentAndTheBaseline(t *testing.T) {
 		"| Dwelling count exact match | 1.000 (1/1) |",
 		"| Failed items | 0 |",
 		"| Failed batches | 0 |",
+		"| Truncated batches | 0 |",
 		"| Input tokens | 1000 |",
 		"| Output tokens (including reasoning) | 100 |",
 		"| Reasoning tokens | 10 |",
