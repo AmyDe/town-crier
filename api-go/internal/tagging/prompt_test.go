@@ -49,6 +49,7 @@ func TestSystemPrompt_UsesTheOwnerDefinitions(t *testing.T) {
 		"new_dwellings: any work that creates new homes: new build, replacement dwelling, conversion, " +
 			"change of use to homes, or subdivision into flats (set `dwellings`). " +
 			"Use it with `change_of_use` or `flat_conversion` when those also apply",
+		"demolition: demolition of a building",
 		"trees: works to trees: felling, pruning, crown reduction",
 		"telecoms: masts, antennas and other telecoms equipment",
 		"advertising: advertisement signs, hoardings and illuminated signs",
