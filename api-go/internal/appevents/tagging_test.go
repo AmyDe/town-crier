@@ -234,7 +234,6 @@ func TestDispatch_SlowTaggerIsBoundedAndFanOutStillRuns(t *testing.T) {
 	parentDeadline := time.Now().Add(400 * time.Millisecond)
 	ctx, cancel := context.WithDeadline(context.Background(), parentDeadline)
 	defer cancel()
-	h.fan.onCall = func() {}
 
 	if _, err := h.d.Dispatch(ctx); err != nil {
 		t.Fatal(err)

@@ -42,6 +42,9 @@ type Config struct {
 	QuietEnd       time.Duration
 	SurgeThreshold int
 	MaxAgeDays     int
+	// TagTimeout bounds in-Dispatch tagging (zero means 60s), capped at half the
+	// time left on the caller's deadline so fan-out and the push flush keep the rest.
+	TagTimeout time.Duration
 }
 
 // DefaultConfig returns quiet hours 22:00-07:00, a surge threshold of 10,000
