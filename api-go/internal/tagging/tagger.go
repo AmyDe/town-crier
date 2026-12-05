@@ -15,8 +15,11 @@ import (
 )
 
 const (
-	batchSize  = 25
-	tracerName = "github.com/AmyDe/town-crier/api-go/internal/tagging"
+	batchSize = 25
+	// maxConsecutiveErrors batch errors in a row stop all further requests for
+	// the run, so a hanging endpoint cannot use up the poll run's time.
+	maxConsecutiveErrors = 2
+	tracerName           = "github.com/AmyDe/town-crier/api-go/internal/tagging"
 )
 
 type tagStore interface {
@@ -51,6 +54,7 @@ type Tagger struct {
 
 	requests  int
 	capLogged bool
+	errStreak int
 	tagged    int
 	gated     int
 	failed    int
@@ -121,6 +125,9 @@ func (t *Tagger) tag(ctx context.Context, candidates []applications.TagCandidate
 }
 
 func (t *Tagger) allowRequest(ctx context.Context) bool {
+	if t.errStreak >= maxConsecutiveErrors {
+		return false
+	}
 	if t.requests >= t.cfg.MaxRequests {
 		t.logCapReached(ctx)
 		return false
@@ -162,11 +169,13 @@ func (t *Tagger) classify(ctx context.Context, items []pendingItem) {
 		if ctx.Err() != nil {
 			return
 		}
+		t.errStreak++
 		t.logger.WarnContext(ctx, "tagging.batch_failed", slog.Int("size", len(items)), slog.Any("error", err))
 		t.recordFailures(ctx, items)
 		return
 	}
 
+	t.errStreak = 0
 	var results []applications.TagResult
 	var failedItems []pendingItem
 	for i, it := range items {
