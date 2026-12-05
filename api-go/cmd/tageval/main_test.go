@@ -82,15 +82,15 @@ func TestLoadRows(t *testing.T) {
 
 	got, err := loadRows(strings.NewReader(`{"text":"New porch","app_type":"Full","tags":["front_extension_porch"],"dwellings":0}
 
-{"text":"Two houses","app_type":"","tags":["new_dwellings"],"dwellings":2}
+{"text":"Two houses","app_type":"","tags":["new_dwellings"],"dwellings":2,"source":"keyword"}
 `))
 	if err != nil {
 		t.Fatalf("loadRows: %v", err)
 	}
 
 	want := []evalRow{
-		{Text: "New porch", AppType: "Full", Tags: []string{"front_extension_porch"}},
-		{Text: "Two houses", Tags: []string{"new_dwellings"}, Dwellings: 2},
+		{Text: "New porch", AppType: "Full", Tags: []string{"front_extension_porch"}, Source: "random"},
+		{Text: "Two houses", Tags: []string{"new_dwellings"}, Dwellings: 2, Source: "keyword"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("loadRows = %+v", got)
@@ -310,7 +310,19 @@ func TestRun_PrintsEveryDeploymentAndTheBaseline(t *testing.T) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
 		}
 	}
-	_, baseline, _ := strings.Cut(out.String(), "### Keyword baseline")
+	deployments, rest, _ := strings.Cut(out.String(), "### Keyword baseline")
+	for heading, want := range map[string]int{"#### Random rows only": 2, "#### Rule check": 2} {
+		if got := strings.Count(deployments, heading); got != want {
+			t.Errorf("deployment sections hold %q %d times, want %d", heading, got, want)
+		}
+	}
+	baseline, choice, found := strings.Cut(rest, "### Model choice")
+	if !found || !strings.Contains(choice, "| mystery | fail |") || !strings.Contains(choice, "Chosen deployment: **gpt-5-nano**") {
+		t.Errorf("model choice section = %q", choice)
+	}
+	if !strings.Contains(baseline, "#### Random rows only") || strings.Contains(baseline, "Rule check") {
+		t.Errorf("baseline section = %q", baseline)
+	}
 	for _, unwanted := range []string{"tokens", "Cost", "Dwelling", "Failed"} {
 		if strings.Contains(baseline, unwanted) {
 			t.Errorf("baseline section mentions %q", unwanted)
