@@ -7,7 +7,7 @@ import (
 )
 
 var wantLLMTags = []string{
-	"rear_extension", "conservatory", "front_extension_porch", "loft_dormer", "roof_works",
+	"rear_side_extension", "conservatory", "front_extension_porch", "loft_dormer", "roof_works",
 	"garage_conversion", "outbuilding", "basement", "new_dwellings", "flat_conversion",
 	"change_of_use", "demolition", "windows_doors", "shopfront", "external_walls", "solar_pv",
 	"heat_pump", "ev_charging", "battery_storage", "driveway_access", "boundary",
@@ -65,10 +65,10 @@ func TestVocabulary_Labels(t *testing.T) {
 		labels[tag.Key] = tag.Label
 	}
 	for key, want := range map[string]string{
-		"rear_extension": "Rear and side extensions",
-		"trees":          "Tree works",
-		"telecoms":       "Telecoms",
-		"advertising":    "Advertising and signs",
+		"rear_side_extension": "Rear and side extensions",
+		"trees":               "Tree works",
+		"telecoms":            "Telecoms",
+		"advertising":         "Advertising and signs",
 	} {
 		if got := labels[key]; got != want {
 			t.Errorf("%s label = %q, want %q", key, got, want)
@@ -81,7 +81,7 @@ func TestVocabulary_ReturnsCopies(t *testing.T) {
 
 	LLMTags()[0] = "mutated"
 	Tags()[0].Key = "mutated"
-	if LLMTags()[0] != "rear_extension" || Tags()[0].Key != "rear_extension" {
+	if LLMTags()[0] != "rear_side_extension" || Tags()[0].Key != "rear_side_extension" {
 		t.Error("a caller mutated the vocabulary")
 	}
 }

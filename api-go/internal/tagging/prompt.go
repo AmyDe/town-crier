@@ -15,7 +15,7 @@ var labellingRules = []string{
 	"Tree works, telecoms equipment and advertisement signs get `trees`, `telecoms` or `advertising`, never `other`.",
 	"A replacement dwelling is `new_dwellings` with dwellings 1.",
 	"A conversion or change of use that creates homes is `new_dwellings` plus `change_of_use` or `flat_conversion`; dwellings is the number of new homes stated.",
-	"An extension with no stated position on a house is `rear_extension`. Not for non-domestic buildings.",
+	"An extension with no stated position on a house is `rear_side_extension`. Not for non-domestic buildings.",
 	"`demolition` is for a whole building, including a detached garage or outbuilding, not for a conservatory, porch or extension.",
 	"A porch at the side or rear is `front_extension_porch`. Chimney work is `roof_works`.",
 	"Rooflights for a loft room are `loft_dormer`. Rooflights alone in an existing roof are `windows_doors`. Rooflights in a new extension add no tag.",

@@ -14,8 +14,8 @@ func TestBaselineTags(t *testing.T) {
 		text string
 		want []string
 	}{
-		{"Single storey rear extension", []string{"rear_extension"}},
-		{"Single-storey side extensions", []string{"rear_extension"}},
+		{"Single storey rear extension", []string{"rear_side_extension"}},
+		{"Single-storey side extensions", []string{"rear_side_extension"}},
 		{"Two storey front extension", []string{"other"}},
 		{"Loft conversion with rear dormers", []string{"loft_dormer"}},
 		{"Hip-to-gable enlargement", []string{"loft_dormer"}},

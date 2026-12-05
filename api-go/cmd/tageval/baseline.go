@@ -28,7 +28,7 @@ func rule(filter, tag string, patterns ...string) baselineRule {
 // "extension", "conversion", "alteration" or "erection" on their own, and the
 // fewer_notifications filter, have none.
 var baselineRules = []baselineRule{
-	rule("kitchen_extension", "rear_extension", `\bextensions?\b`, `\brear(?:s|ed|ing)?\b|\bsingle[\s-]+storey(?:s|ed)?\b`),
+	rule("kitchen_extension", "rear_side_extension", `\bextensions?\b`, `\brear(?:s|ed|ing)?\b|\bsingle[\s-]+storey(?:s|ed)?\b`),
 	rule("extensions_alterations", "conservatory", `\bconservator(?:y|ies)\b`),
 	rule("extensions_alterations", "front_extension_porch", `\bporch(?:es)?\b`),
 	rule("loft_extension", "loft_dormer", `\blofts?\b|\bdormers?\b|\bhips?[\s-]+\w+[\s-]+gables?\b|\broofs?[\s-]*spaces?\b`),

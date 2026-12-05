@@ -30,7 +30,7 @@ const (
 )
 
 var llmVocabulary = []llmTag{
-	{Tag{"rear_extension", "Rear and side extensions"}, "rear or side extension, any storeys, wrap-around (not a conservatory or orangery)"},
+	{Tag{"rear_side_extension", "Rear and side extensions"}, "rear or side extension, any storeys, wrap-around (not a conservatory or orangery)"},
 	{Tag{"conservatory", "Conservatories and orangeries"}, "conservatory or orangery"},
 	{Tag{"front_extension_porch", "Front extensions and porches"}, "front extension or porch"},
 	{Tag{"loft_dormer", "Loft conversions and dormers"}, "loft conversion, dormer, hip-to-gable, rooflights for a loft room"},
