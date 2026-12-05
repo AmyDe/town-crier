@@ -48,6 +48,19 @@ export function WatchZoneCreatePage({ repository, geocodingPort, navigate, tier 
     ? isLargeVertices(drawing.vertices)
     : isLargeCircle(radiusMetres);
 
+  const boundaryMap = coordinates && (
+    <BoundaryMap
+      centre={coordinates}
+      vertices={drawing.vertices}
+      isClosed={drawing.isClosed}
+      onAddVertex={drawing.addVertex}
+      onMoveVertex={drawing.moveVertex}
+      onCloseRing={drawing.closeRing}
+      onUndo={drawing.undo}
+      onReset={drawing.reset}
+    />
+  );
+
   return (
     <div className={styles.container}>
       <div className={styles.header}>
@@ -85,18 +98,7 @@ export function WatchZoneCreatePage({ repository, geocodingPort, navigate, tier 
           {canDrawCustomShape && <ShapeModeToggle mode={shapeMode} onSelect={setShapeMode} />}
 
           {isCustomShape ? (
-            coordinates && (
-              <BoundaryMap
-                centre={coordinates}
-                vertices={drawing.vertices}
-                isClosed={drawing.isClosed}
-                onAddVertex={drawing.addVertex}
-                onMoveVertex={drawing.moveVertex}
-                onCloseRing={drawing.closeRing}
-                onUndo={drawing.undo}
-                onReset={drawing.reset}
-              />
-            )
+            boundaryMap
           ) : (
             <RadiusPicker selectedMetres={radiusMetres} onSelect={setRadiusMetres} />
           )}
@@ -131,16 +133,7 @@ export function WatchZoneCreatePage({ repository, geocodingPort, navigate, tier 
         <section className={styles.section}>
           {coordinates &&
             (isCustomShape ? (
-              <BoundaryMap
-                centre={coordinates}
-                vertices={drawing.vertices}
-                isClosed={drawing.isClosed}
-                onAddVertex={drawing.addVertex}
-                onMoveVertex={drawing.moveVertex}
-                onCloseRing={drawing.closeRing}
-                onUndo={drawing.undo}
-                onReset={drawing.reset}
-              />
+              boundaryMap
             ) : (
               <ConfirmMap
                 latitude={coordinates.latitude}
