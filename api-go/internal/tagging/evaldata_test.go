@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-const minEvalRows = 300
+const minRandomEvalRows = 300
 
 // The eval data is committed to a public repository and defines the model
 // choice, so a missing file fails rather than skips.
@@ -23,7 +23,7 @@ func TestEvalData(t *testing.T) {
 	t.Cleanup(func() { _ = file.Close() })
 
 	llmTags := LLMTags()
-	rows := 0
+	randomRows := 0
 	scanner := bufio.NewScanner(file)
 	for line := 1; scanner.Scan(); line++ {
 		if strings.TrimSpace(scanner.Text()) == "" {
@@ -34,11 +34,18 @@ func TestEvalData(t *testing.T) {
 			AppType   string   `json:"app_type"`
 			Tags      []string `json:"tags"`
 			Dwellings int      `json:"dwellings"`
+			Source    string   `json:"source"`
 		}
 		if err := json.Unmarshal(scanner.Bytes(), &row); err != nil {
 			t.Fatalf("line %d: %v", line, err)
 		}
-		rows++
+		switch row.Source {
+		case "random":
+			randomRows++
+		case "keyword":
+		default:
+			t.Errorf("line %d: source = %q, want random or keyword", line, row.Source)
+		}
 		if Redact(row.Text) != row.Text {
 			t.Errorf("line %d: text is not redacted", line)
 		}
@@ -57,7 +64,7 @@ func TestEvalData(t *testing.T) {
 	if err := scanner.Err(); err != nil {
 		t.Fatalf("read eval data: %v", err)
 	}
-	if rows < minEvalRows {
-		t.Errorf("rows = %d, want at least %d", rows, minEvalRows)
+	if randomRows < minRandomEvalRows {
+		t.Errorf("random rows = %d, want at least %d", randomRows, minRandomEvalRows)
 	}
 }
