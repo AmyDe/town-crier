@@ -9,8 +9,8 @@ type Table struct {
 
 // Tables lists the tables that cannot be rebuilt from public data (user-owned
 // rows and the address hide rules) in restore load order, parents before
-// children. Adding a table here also needs a SELECT grant in
-// cmd/pgbootstrap/grants_backup.sql.
+// children. Adding a table here also needs a SELECT line in
+// cmd/pgbootstrap/grants_backup.sql; cmd/pgmigrate grants it from this list.
 var Tables = []Table{
 	{Name: "users", OrderBy: "user_id"},
 	{Name: "watch_zones", OrderBy: "id"},

@@ -24,10 +24,17 @@
 // migrations regardless of which identity owns them, closing the
 // table-ownership hazard in ADR 0036. An empty -grant-role skips the sweep.
 //
+// It then grants the nightly backup reader role (-backup-role, default
+// towncrier_backup_reader; env POSTGRES_BACKUP_ROLE) SELECT on every table in
+// pgbackup.Tables plus goose_db_version, so adding a backed-up table needs no
+// manual pgbootstrap run. An empty -backup-role, or a role missing from the
+// server, skips the grants.
+//
 // Usage:
 //
 //	pgmigrate -host <fqdn> -admin-user <aad-admin-upn> [-db town_crier_dev] \
-//	    [-sslmode require] [-timeout 60s] [-grant-role towncrier_api]
+//	    [-sslmode require] [-timeout 60s] [-grant-role towncrier_api] \
+//	    [-backup-role towncrier_backup_reader]
 package main
 
 import (
@@ -61,12 +68,13 @@ func main() {
 func run(args []string) int {
 	fs := flag.NewFlagSet("pgmigrate", flag.ContinueOnError)
 	var (
-		host      = fs.String("host", os.Getenv("POSTGRES_HOST"), "Postgres server FQDN")
-		adminUser = fs.String("admin-user", os.Getenv("POSTGRES_ADMIN_USER"), "Entra admin principal name (UPN) to connect as")
-		db        = fs.String("db", envOr("POSTGRES_DB", "town_crier_dev"), "app database to migrate")
-		grantRole = fs.String("grant-role", envOr("POSTGRES_APP_ROLE", "towncrier_api"), "app role to re-grant DML/sequence access after migrating; empty skips the grant sweep")
-		sslMode   = fs.String("sslmode", envOr("POSTGRES_SSLMODE", defaultSSLMode), "sslmode")
-		timeout   = fs.Duration("timeout", 60*time.Second, "overall timeout")
+		host       = fs.String("host", os.Getenv("POSTGRES_HOST"), "Postgres server FQDN")
+		adminUser  = fs.String("admin-user", os.Getenv("POSTGRES_ADMIN_USER"), "Entra admin principal name (UPN) to connect as")
+		db         = fs.String("db", envOr("POSTGRES_DB", "town_crier_dev"), "app database to migrate")
+		grantRole  = fs.String("grant-role", envOr("POSTGRES_APP_ROLE", "towncrier_api"), "app role to re-grant DML/sequence access after migrating; empty skips the grant sweep")
+		backupRole = fs.String("backup-role", envOr("POSTGRES_BACKUP_ROLE", "towncrier_backup_reader"), "backup reader role to grant SELECT on the backup tables after migrating; empty skips")
+		sslMode    = fs.String("sslmode", envOr("POSTGRES_SSLMODE", defaultSSLMode), "sslmode")
+		timeout    = fs.Duration("timeout", 60*time.Second, "overall timeout")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -119,6 +127,11 @@ func run(args []string) int {
 	// drift class this whole change closes, one layer down. See ADR 0036.
 	if err := grantAppRole(ctx, dsn, *grantRole); err != nil {
 		fmt.Fprintf(os.Stderr, "pgmigrate: grant sweep on %q: %v\n", *db, err)
+		return 1
+	}
+
+	if err := grantBackupRoleOnDSN(ctx, dsn, *backupRole); err != nil {
+		fmt.Fprintf(os.Stderr, "pgmigrate: backup grants on %q: %v\n", *db, err)
 		return 1
 	}
 
