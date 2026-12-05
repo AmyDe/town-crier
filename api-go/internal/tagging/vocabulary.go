@@ -53,8 +53,6 @@ var llmVocabulary = []llmTag{
 	{Tag{otherTag, "Other work"}, "none of the above"},
 }
 
-// gateVocabulary holds the tags that come from the application type, never
-// from the model.
 var gateVocabulary = []Tag{
 	{"trees", "Tree works"},
 	{"conditions", "Planning conditions"},

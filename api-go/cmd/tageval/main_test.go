@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
@@ -216,7 +217,7 @@ func TestEvaluate_BatchesAndContinuesAfterFailure(t *testing.T) {
 	fake := &fakeClassifier{failOn: 2}
 	var errOut bytes.Buffer
 
-	got := evaluate(t.Context(), fake, rows, &errOut)
+	got := evaluate(t.Context(), fake, rows, slog.New(slog.NewTextHandler(&errOut, nil)))
 
 	if !slices.Equal(fake.sizes, []int{25, 25, 10}) {
 		t.Errorf("batch sizes = %v", fake.sizes)
