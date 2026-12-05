@@ -9,8 +9,9 @@ import (
 func TestPromptItem_HasOnlyTwoFields(t *testing.T) {
 	t.Parallel()
 
-	var fields []string
-	for _, f := range reflect.VisibleFields(reflect.TypeFor[promptItem]()) {
+	visible := reflect.VisibleFields(reflect.TypeFor[promptItem]())
+	fields := make([]string, 0, len(visible))
+	for _, f := range visible {
 		fields = append(fields, f.Name)
 	}
 	if want := []string{"N", "Text"}; !slices.Equal(fields, want) {

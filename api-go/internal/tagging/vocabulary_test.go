@@ -27,8 +27,9 @@ func TestVocabulary_LLMTagsInOrder(t *testing.T) {
 func TestVocabulary_AllTagsAreLLMTagsThenGateTags(t *testing.T) {
 	t.Parallel()
 
-	var keys []string
-	for _, tag := range Tags() {
+	tags := Tags()
+	keys := make([]string, 0, len(tags))
+	for _, tag := range tags {
 		keys = append(keys, tag.Key)
 		if tag.Label == "" || strings.ContainsAny(tag.Label, "—–_") {
 			t.Errorf("tag %q has unsuitable label %q", tag.Key, tag.Label)

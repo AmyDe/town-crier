@@ -189,6 +189,9 @@ func TestClient_RequestBody_Shape(t *testing.T) {
 	if err := json.Unmarshal([]byte(wantFormat), &want); err != nil {
 		t.Fatalf("expected format: %v", err)
 	}
+	if !strings.Contains(string(tc.model.bodies[0]), `"properties":{"n":{"type":"integer"},"tags":`) {
+		t.Error("item properties are not in the order n, tags, dwellings")
+	}
 	if !reflect.DeepEqual(body["response_format"], want) {
 		got, _ := json.Marshal(body["response_format"])
 		t.Errorf("response_format = %s", got)
