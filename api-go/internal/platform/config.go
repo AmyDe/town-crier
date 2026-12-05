@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -214,6 +215,19 @@ type Config struct {
 	// environment polls PlanIt while no polling switch is stored (unset = off).
 	PollingEnabledDefault bool
 
+	// TaggingEnabled is TAGGING_ENABLED, default false. When it is true,
+	// TaggingEndpoint (TAGGING_ENDPOINT) and TaggingDeployment
+	// (TAGGING_DEPLOYMENT) are required. TaggingReasoningEffort is
+	// TAGGING_REASONING_EFFORT (empty sends none), TaggingMaxRequestsPerRun is
+	// TAGGING_MAX_REQUESTS_PER_RUN (default 40) and TaggingBackfillDays is
+	// TAGGING_BACKFILL_DAYS (default 90).
+	TaggingEnabled           bool
+	TaggingEndpoint          string
+	TaggingDeployment        string
+	TaggingReasoningEffort   string
+	TaggingMaxRequestsPerRun int
+	TaggingBackfillDays      int
+
 	// NotifyQuietStart and NotifyQuietEnd are the Europe/London HH:MM quiet
 	// hours; NotifyEventSurgeThreshold is the 24h event count above which the
 	// dispatcher treats pending events as a surge.
@@ -321,6 +335,13 @@ func LoadConfig() (Config, error) {
 		PollingOracleEnabled:            getenvBool("POLLING_ORACLE_ENABLED"),
 		PollingEnabledDefault:           getenvBool("POLLING_ENABLED_DEFAULT"),
 
+		TaggingEnabled:           getenvBool("TAGGING_ENABLED"),
+		TaggingEndpoint:          strings.TrimSpace(os.Getenv("TAGGING_ENDPOINT")),
+		TaggingDeployment:        strings.TrimSpace(os.Getenv("TAGGING_DEPLOYMENT")),
+		TaggingReasoningEffort:   strings.TrimSpace(os.Getenv("TAGGING_REASONING_EFFORT")),
+		TaggingMaxRequestsPerRun: getenvInt("TAGGING_MAX_REQUESTS_PER_RUN", 40),
+		TaggingBackfillDays:      getenvInt("TAGGING_BACKFILL_DAYS", 90),
+
 		NotifyQuietStart:          getenv("NOTIFY_QUIET_START", "22:00"),
 		NotifyQuietEnd:            getenv("NOTIFY_QUIET_END", "07:00"),
 		NotifyEventSurgeThreshold: getenvInt("NOTIFY_EVENT_SURGE_THRESHOLD", 10000),
@@ -333,6 +354,15 @@ func LoadConfig() (Config, error) {
 			return Config{}, fmt.Errorf("parse POLLING_AREA_ID %q: want a non-negative integer", raw)
 		}
 		cfg.PollingAreaID = areaID
+	}
+
+	if cfg.TaggingEnabled {
+		if cfg.TaggingEndpoint == "" {
+			return Config{}, errors.New("TAGGING_ENDPOINT is required when TAGGING_ENABLED is true")
+		}
+		if cfg.TaggingDeployment == "" {
+			return Config{}, errors.New("TAGGING_DEPLOYMENT is required when TAGGING_ENABLED is true")
+		}
 	}
 
 	if raw := os.Getenv("LOG_LEVEL"); raw != "" {
