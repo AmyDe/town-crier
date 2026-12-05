@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -49,7 +50,10 @@ type evalRow struct {
 	AppType   string   `json:"app_type"`
 	Tags      []string `json:"tags"`
 	Dwellings int      `json:"dwellings"`
+	Source    string   `json:"source"`
 }
+
+const randomSource = "random"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -77,8 +81,15 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, newClassifie
 		return err
 	}
 
+	baseline := make([]tagging.ItemResult, len(rows))
+	for i, row := range rows {
+		baseline[i] = tagging.ItemResult{OK: true, Tags: baselineTags(row.Text)}
+	}
+	baselineRandom := score(randomOnly(rows, baseline))
+
 	logger := slog.New(slog.NewTextHandler(errOut, nil))
 	var report strings.Builder
+	var verdicts []verdict
 	for _, deployment := range opts.deployments {
 		effort := opts.reasoning[deployment]
 		c, err := newClassifier(tagging.Config{Endpoint: opts.endpoint, Deployment: deployment, ReasoningEffort: effort})
@@ -90,14 +101,18 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, newClassifie
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		writeDeployment(&report, deployment, effort, score(rows, result.preds), result)
+		all, random := score(rows, result.preds), score(randomOnly(rows, result.preds))
+		writeDeployment(&report, deployment, effort, all, result)
+		writeRandomTable(&report, random)
+		v := judge(newMetrics(deployment, all, random, result), baselineRandom.tags)
+		writeRuleCheck(&report, v)
+		verdicts = append(verdicts, v)
 	}
 
-	baseline := make([]tagging.ItemResult, len(rows))
-	for i, row := range rows {
-		baseline[i] = tagging.ItemResult{OK: true, Tags: baselineTags(row.Text)}
-	}
 	writeBaseline(&report, score(rows, baseline))
+	report.WriteString("\n")
+	writeRandomTable(&report, baselineRandom)
+	writeModelChoice(&report, verdicts)
 
 	if _, err := io.WriteString(out, report.String()); err != nil {
 		return fmt.Errorf("write report: %w", err)
@@ -157,6 +172,7 @@ func loadRows(r io.Reader) ([]evalRow, error) {
 		if err := json.Unmarshal(scanner.Bytes(), &row); err != nil {
 			return nil, fmt.Errorf("eval data line %d: %w", line, err)
 		}
+		row.Source = cmp.Or(row.Source, randomSource)
 		rows = append(rows, row)
 	}
 	if err := scanner.Err(); err != nil {
@@ -241,6 +257,18 @@ func (s scores) total() counts {
 	return total
 }
 
+func randomOnly(rows []evalRow, preds []tagging.ItemResult) ([]evalRow, []tagging.ItemResult) {
+	var keptRows []evalRow
+	var keptPreds []tagging.ItemResult
+	for i, row := range rows {
+		if row.Source == randomSource {
+			keptRows = append(keptRows, row)
+			keptPreds = append(keptPreds, preds[i])
+		}
+	}
+	return keptRows, keptPreds
+}
+
 // score compares predictions with labels. A failed item predicts no tags and
 // never matches the dwelling count.
 func score(rows []evalRow, preds []tagging.ItemResult) scores {
@@ -293,6 +321,12 @@ func writeTagTable(w *strings.Builder, s scores) {
 		c := s.tags[tag]
 		fmt.Fprintf(w, "| %s | %d | %s | %s | %s |\n", tag, c.tp+c.fn, format(c.precision()), format(c.recall()), format(c.f1()))
 	}
+}
+
+func writeRandomTable(w *strings.Builder, s scores) {
+	fmt.Fprintf(w, "#### Random rows only\n\n%d rows.\n\n", s.rows)
+	writeTagTable(w, s)
+	w.WriteString("\n")
 }
 
 func writeDeployment(w *strings.Builder, deployment, effort string, s scores, r runResult) {
