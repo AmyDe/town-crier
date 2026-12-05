@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/aasa"
+	"github.com/AmyDe/town-crier/api-go/internal/addresshides"
 	"github.com/AmyDe/town-crier/api-go/internal/admin"
 	"github.com/AmyDe/town-crier/api-go/internal/api"
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
@@ -70,6 +71,11 @@ var anonymousPatterns = map[string]struct{}{
 	"GET /v1/admin/read-path":     {},
 	"PUT /v1/admin/read-path":     {},
 	"POST /v1/admin/users/erase":  {},
+
+	"GET /v1/admin/address-hides/preview": {},
+	"POST /v1/admin/address-hides":        {},
+	"GET /v1/admin/address-hides":         {},
+	"DELETE /v1/admin/address-hides/{id}": {},
 	// The App Store Server Notifications webhook is Apple -> API, not user-facing,
 	// so it is anonymous to Auth0; the signed JWS is its authentication. (The
 	// sibling POST /v1/subscriptions/verify is authed and absent here.)
@@ -209,6 +215,16 @@ type webhookDeps struct {
 	sender webhookSender
 }
 
+// addressHideStore holds the addresses left off the public web pages.
+// *addresshides.PostgresStore satisfies it.
+type addressHideStore interface {
+	Preview(ctx context.Context, authorityCode, address string) ([]addresshides.Match, error)
+	Add(ctx context.Context, authorityCode, address, note string) (addresshides.Hide, bool, error)
+	List(ctx context.Context) ([]addresshides.Hide, error)
+	Remove(ctx context.Context, id int64) (bool, error)
+	Hidden(ctx context.Context, authorityCode, address string) (bool, error)
+}
+
 // adminUserStore is the admin profile store the router wires into admin.Routes:
 // the full AdminProfileStore plus the two stats aggregates (paid-tier candidates
 // and the whole-base UserStats). *profiles.PostgresAdminStore satisfies it.
@@ -285,6 +301,7 @@ func newRouter(
 	seoStore seopage.Store,
 	shareEventStore shareevents.Store,
 	hooks webhookDeps,
+	hides addressHideStore,
 	logger *slog.Logger,
 ) http.Handler {
 	mux := http.NewServeMux()
@@ -342,18 +359,21 @@ func newRouter(
 		applications.SearchRoutes(mux, appStore, authorities.NewLookup(), logger)
 		applications.NearPointRoutes(mux, appStore, authorities.NewLookup(), logger)
 		applications.ClustersRoutes(mux, appStore, authorities.NewLookup(), logger)
+	}
+	// The share page and card are never served without the hide check.
+	if appStore != nil && hides != nil {
 		// A nil shareClicks must reach Routes as a nil interface, not a typed nil.
 		if shareClicks != nil {
-			sharepage.Routes(mux, appStore, authorities.NewLookup(), shareClicks, logger)
+			sharepage.Routes(mux, appStore, authorities.NewLookup(), hides, shareClicks, logger)
 		} else {
-			sharepage.Routes(mux, appStore, authorities.NewLookup(), nil, logger)
+			sharepage.Routes(mux, appStore, authorities.NewLookup(), hides, nil, logger)
 		}
 		// shareCardCache is nil when SHARE_CARDS_BLOB_URL is unset; pass a genuine nil
 		// interface so the handler's cache==nil check disables caching.
 		if shareCardCache != nil {
-			sharepage.ImageRoutes(mux, appStore, authorities.NewLookup(), sharepage.NewOSMTileClient(), shareCardCache, logger)
+			sharepage.ImageRoutes(mux, appStore, authorities.NewLookup(), hides, sharepage.NewOSMTileClient(), shareCardCache, logger)
 		} else {
-			sharepage.ImageRoutes(mux, appStore, authorities.NewLookup(), sharepage.NewOSMTileClient(), nil, logger)
+			sharepage.ImageRoutes(mux, appStore, authorities.NewLookup(), hides, sharepage.NewOSMTileClient(), nil, logger)
 		}
 	}
 	if shareEventStore != nil {
@@ -392,6 +412,9 @@ func newRouter(
 			Auth0:               auth0,
 			ProfileAbsent:       func(e error) bool { return errors.Is(e, profiles.ErrNotFound) },
 		}, logger)
+	}
+	if hides != nil {
+		admin.AddressHideRoutes(mux, adminKey, hides, authorities.NewLookup(), logger)
 	}
 	if pollingAdmin.Switch != nil && pollingAdmin.Calls != nil {
 		admin.PollingRoutes(mux, adminKey, pollingAdmin.Switch, pollingAdmin.Calls, time.Now, logger)

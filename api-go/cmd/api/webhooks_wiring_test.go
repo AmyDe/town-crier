@@ -84,7 +84,7 @@ func recordingCascadeDeleters(calls *[]string) profiles.CascadeDeleters {
 func webhookRouter(t *testing.T, cascade profiles.CascadeDeleters, readers profiles.ExportReaders, hooks webhookDeps) http.Handler {
 	t.Helper()
 	validator := staticValidator{claims: auth.Claims{Subject: "auth0|wiretest", Email: "wire@example.com", EmailVerified: true}}
-	return newRouter(validator, []string{"https://towncrierapp.uk"}, newFakeProfileStore(), profiles.NoOpAuth0Client{}, cascade, readers, nil, nil, nil, nil, nil, nil, testGeocodeClient(t), testDesignationClient(t), nil, fakeAdminStore{}, "s3cret", "", nil, nil, "", nil, nil, nil, 60, 60, pollingAdminDeps{}, nil, nil, nil, nil, hooks, slog.New(slog.DiscardHandler))
+	return newRouter(validator, []string{"https://towncrierapp.uk"}, newFakeProfileStore(), profiles.NoOpAuth0Client{}, cascade, readers, nil, nil, nil, nil, nil, nil, testGeocodeClient(t), testDesignationClient(t), nil, fakeAdminStore{}, "s3cret", "", nil, nil, "", nil, nil, nil, 60, 60, pollingAdminDeps{}, nil, nil, nil, nil, hooks, nil, slog.New(slog.DiscardHandler))
 }
 
 func serveBody(t *testing.T, h http.Handler, method, path, body string, headers map[string]string) *httptest.ResponseRecorder {
