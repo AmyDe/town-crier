@@ -76,6 +76,7 @@ var anonymousPatterns = map[string]struct{}{
 	"POST /v1/admin/address-hides":        {},
 	"GET /v1/admin/address-hides":         {},
 	"DELETE /v1/admin/address-hides/{id}": {},
+
 	// The App Store Server Notifications webhook is Apple -> API, not user-facing,
 	// so it is anonymous to Auth0; the signed JWS is its authentication. (The
 	// sibling POST /v1/subscriptions/verify is authed and absent here.)

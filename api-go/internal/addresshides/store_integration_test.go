@@ -88,7 +88,7 @@ func TestPostgresStore_AddressKeyNormalises(t *testing.T) {
 func TestPostgresStore_Preview(t *testing.T) {
 	store, pool := newStore(t)
 	ctx := context.Background()
-	seed(t, pool, 100, "OLDER", "the old mill 3 high st", day(2024, 1, 1), nil)
+	seed(t, pool, 100, "OLDER", "the old mill 3 high st", day(2024, 1, 15), nil)
 	seed(t, pool, 100, "DECIDED", millAddress, day(2023, 1, 1), day(2026, 2, 1))
 	seed(t, pool, 100, "NEIGHBOUR", "The Old Mill, 4 High St.", day(2026, 3, 1), nil)
 	seed(t, pool, 200, "ELSEWHERE", millAddress, day(2026, 3, 1), nil)
