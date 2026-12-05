@@ -22,15 +22,18 @@ const (
 	// A stop signal leaves the container about 30 s before it is killed, so the
 	// work after a cancelled run is bounded to fit inside that grace period.
 	cancelledFlushTimeout = 10 * time.Second
-	// The 55-minute run budget plus endOfRunTimeout, webhookDrainTimeout and
-	// taggingBackfillTimeout must stay under the 3600 s replica timeout, leaving headroom for health and
-	// lease release.
-	endOfRunTimeout        = 2 * time.Minute
-	webhookDrainTimeout    = 2 * time.Minute
-	taggingBackfillTimeout = 5 * time.Minute
-	leaseReleaseTimeout    = 5 * time.Second
-	runSpanName            = "PlanIt poll run"
-	tracerName             = "github.com/AmyDe/town-crier/api-go/internal/polling"
+	// The 55-minute run budget plus endOfRunTimeout and webhookDrainTimeout must
+	// stay under the 3600 s replica timeout, leaving headroom for health and
+	// lease release. The tagging backfill is optional, so it is cut off at
+	// taggingEndOfRunDeadline after the run starts instead of adding to that sum.
+	endOfRunTimeout         = 2 * time.Minute
+	webhookDrainTimeout     = 2 * time.Minute
+	taggingBackfillTimeout  = 5 * time.Minute
+	taggingEndOfRunDeadline = 58 * time.Minute
+	taggingMinBackfillTime  = 30 * time.Second
+	leaseReleaseTimeout     = 5 * time.Second
+	runSpanName             = "PlanIt poll run"
+	tracerName              = "github.com/AmyDe/town-crier/api-go/internal/polling"
 )
 
 // OracleOutcome is what one oracle pass reports: Stop is set when a PlanIt
@@ -113,6 +116,10 @@ type RunnerConfig struct {
 	// TaggingBackfillTimeout bounds the tagging backfill that follows the
 	// webhook drain; zero means the default of five minutes.
 	TaggingBackfillTimeout time.Duration
+	// TaggingEndOfRunDeadline is the time after the run starts by which the
+	// tagging backfill must end; zero means 58 minutes. The backfill is skipped
+	// when less than 30 seconds remain.
+	TaggingEndOfRunDeadline time.Duration
 }
 
 // RunnerDeps are the collaborators of a Runner. Push, Webhooks, Tagging and
@@ -189,6 +196,7 @@ func (r *Runner) Run(ctx context.Context) (RunResult, error) {
 		return RunResult{}, nil
 	}
 	defer r.releaseLease(ctx, acq.Handle)
+	runStart := r.d.Now()
 
 	ctx, span := otel.Tracer(tracerName).Start(ctx, runSpanName)
 	defer span.End()
@@ -225,7 +233,7 @@ func (r *Runner) Run(ctx context.Context) (RunResult, error) {
 		r.drainWebhooks(ctx)
 	}
 	if !cancelled && ctx.Err() == nil {
-		r.backfillTags(ctx)
+		r.backfillTags(ctx, runStart)
 	}
 	if res.Stop != StopDisabled && !cancelled {
 		res.Health = r.health(baseCtx, res.Counts)
@@ -251,7 +259,7 @@ func (r *Runner) drainWebhooks(ctx context.Context) {
 }
 
 // backfillTags has its own time limit and stays cancellable, like drainWebhooks.
-func (r *Runner) backfillTags(ctx context.Context) {
+func (r *Runner) backfillTags(ctx context.Context, runStart time.Time) {
 	if r.d.Tagging == nil {
 		return
 	}
@@ -259,6 +267,15 @@ func (r *Runner) backfillTags(ctx context.Context) {
 	if bound <= 0 {
 		bound = taggingBackfillTimeout
 	}
+	deadline := r.cfg.TaggingEndOfRunDeadline
+	if deadline <= 0 {
+		deadline = taggingEndOfRunDeadline
+	}
+	left := runStart.Add(deadline).Sub(r.d.Now())
+	if left < taggingMinBackfillTime {
+		return
+	}
+	bound = min(bound, left)
 	ctx, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
 	r.d.Tagging.Backfill(ctx)
