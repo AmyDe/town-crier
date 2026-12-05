@@ -25,7 +25,8 @@
 // (docs/adr/0038-dev-seed-least-privilege-prod-read.md).
 //
 // -backup selects grants_backup.sql: SELECT on the tables the pg-backup worker
-// exports and nothing else.
+// exports and nothing else. CD re-applies these grants after every migration
+// (cmd/pgmigrate), so -backup is only needed for first-time role creation.
 //
 // Usage:
 //

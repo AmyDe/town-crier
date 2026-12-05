@@ -17,7 +17,8 @@ func TestBuildBackupGrantSQL_SelectsEveryBackupTableAndVersion(t *testing.T) {
 
 	sql := buildBackupGrantSQL("towncrier_backup_reader")
 
-	want := []string{`GRANT USAGE ON SCHEMA public TO "towncrier_backup_reader";`}
+	want := make([]string, 0, len(pgbackup.Tables)+2)
+	want = append(want, `GRANT USAGE ON SCHEMA public TO "towncrier_backup_reader";`)
 	for _, tb := range pgbackup.Tables {
 		want = append(want, `GRANT SELECT ON "`+tb.Name+`" TO "towncrier_backup_reader";`)
 	}
