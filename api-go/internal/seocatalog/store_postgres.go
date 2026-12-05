@@ -55,7 +55,8 @@ CROSS JOIN LATERAL (
   OFFSET 0) t
 GROUP BY t.authority_code, t.slug, a.app_state`
 
-// townListQuery returns each published town's newest TownListSize applications.
+// townListQuery returns each published town's newest TownListSize applications,
+// leaving out hidden addresses.
 // It tests ST_Distance, not ST_DWithin: with ST_DWithin the planner fetches
 // every in-radius row through the GiST index (seconds per town on a cold
 // cache), whereas ST_Distance lets it walk applications_authority_real_date
@@ -70,6 +71,7 @@ CROSS JOIN LATERAL (
     SELECT a.authority_code, a.planit_name, a.decided_date, a.start_date
     FROM applications a
     WHERE a.authority_code = t.authority_code AND ST_Distance(a.location, t.location) <= $4
+      AND ` + applications.NotHiddenPredicate + `
     ORDER BY ` + applications.RecentRealDateOrder + `
     LIMIT $5) n
 ) l`

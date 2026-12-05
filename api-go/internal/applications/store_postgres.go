@@ -335,11 +335,20 @@ func (s *PostgresStore) GetByUID(ctx context.Context, uid, authorityCode string)
 // ignores NULL arguments; an application with neither date sorts last.
 const RecentRealDateOrder = "GREATEST(decided_date, start_date) DESC NULLS LAST, start_date DESC NULLS LAST, planit_name"
 
+// NotHiddenPredicate rejects rows of the applications table, aliased "a", whose
+// address has a rule in address_hides. It is a correlated NOT EXISTS so that a
+// query ordered by RecentRealDateOrder can still walk its index and stop at the
+// limit.
+const NotHiddenPredicate = "NOT EXISTS (SELECT 1 FROM address_hides h" +
+	" WHERE h.authority_code = a.authority_code AND h.address_key = address_key(a.address))"
+
 const pgRecentByAuthorityQuery = "SELECT " + appColumns +
-	" FROM applications WHERE authority_code = $1 ORDER BY " + RecentRealDateOrder + " LIMIT $2"
+	" FROM applications a WHERE authority_code = $1 AND " + NotHiddenPredicate +
+	" ORDER BY " + RecentRealDateOrder + " LIMIT $2"
 
 // RecentByAuthority returns up to cap most-recently-active applications in the
-// authority, ordered by RecentRealDateOrder. It backs the live SEO authority page.
+// authority, ordered by RecentRealDateOrder. It backs the live SEO authority page,
+// so it leaves out hidden addresses (see NotHiddenPredicate).
 func (s *PostgresStore) RecentByAuthority(ctx context.Context, authorityCode string, cap int) ([]PlanningApplication, error) {
 	apps, err := s.queryApps(ctx, pgRecentByAuthorityQuery, authorityCode, cap)
 	if err != nil {

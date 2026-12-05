@@ -35,7 +35,7 @@ func (d fakeDirectory) All() []authorities.Authority { return d }
 func newPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	pool := pgtest.New(t)
-	pgtest.Truncate(t, pool, "applications", "seo_towns", "seo_town_applications", "seo_pages", "seo_redirects")
+	pgtest.Truncate(t, pool, "applications", "seo_towns", "seo_town_applications", "seo_pages", "seo_redirects", "address_hides")
 	return pool
 }
 
@@ -444,6 +444,40 @@ func TestCatalog_TownListNewestThirtyWithinRadius(t *testing.T) {
 	}
 	if got[0] != "IN-00" || got[29] != "IN-29" {
 		t.Errorf("list runs %s..%s, want IN-00..IN-29 newest first", got[0], got[29])
+	}
+}
+
+func TestCatalog_TownListRefillsPastHiddenAddress(t *testing.T) {
+	pool := newPool(t)
+	ctx := context.Background()
+	s := newStore(t, pool, fakeDirectory{district(1, "Shire"), district(2, "Other")},
+		town(1, "alpha", 0), town(2, "beta", 0))
+	for i := range seocatalog.TownListSize + 1 {
+		seedDated(t, pool, 1, fmt.Sprintf("IN-%02d", i), 100, baseTime.AddDate(0, 0, -i), baseTime)
+	}
+	for i := range 12 {
+		seedDated(t, pool, 2, fmt.Sprintf("OTHER-%02d", i), 100, baseTime.AddDate(0, 0, -i), baseTime)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE applications SET address = '12 Example Road' WHERE planit_name IN ('IN-00', 'OTHER-00')"); err != nil {
+		t.Fatalf("set address: %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO address_hides (authority_code, address, address_key) VALUES ('1', $1, address_key($1))",
+		"12 example road."); err != nil {
+		t.Fatalf("seed hide: %v", err)
+	}
+
+	mustRebuild(t, s)
+
+	got := townList(t, pool, "shire/alpha")
+	if len(got) != seocatalog.TownListSize {
+		t.Fatalf("list length = %d, want %d", len(got), seocatalog.TownListSize)
+	}
+	if got[0] != "IN-01" || got[len(got)-1] != fmt.Sprintf("IN-%02d", seocatalog.TownListSize) {
+		t.Errorf("list runs %s..%s, want the hidden IN-00 replaced by the next application", got[0], got[len(got)-1])
+	}
+	if other := townList(t, pool, "other/beta"); len(other) != 12 || other[0] != "OTHER-00" {
+		t.Errorf("other authority list = %v, want all 12 with OTHER-00 first", other)
 	}
 }
 
