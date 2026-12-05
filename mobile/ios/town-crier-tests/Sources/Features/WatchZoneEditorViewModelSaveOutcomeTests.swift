@@ -4,7 +4,7 @@ import Testing
 @testable import TownCrierDomain
 @testable import TownCrierPresentation
 
-/// Save outcome + quota routing (tc-gpjk). `save()` reports success so the View
+/// Save outcome + quota routing. `save()` reports success so the View
 /// can dismiss only on success. When the repository reports the watch-zone
 /// quota is exceeded (`.insufficientEntitlement`), the editor routes to the
 /// upgrade paywall via `onUpgradeRequired` and leaves `error` unset (the inline

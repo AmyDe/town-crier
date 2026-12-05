@@ -43,9 +43,7 @@ private fun aBoundary(): WatchZoneBoundary {
 }
 
 /**
- * `GET/POST/PATCH/DELETE /v1/me/watch-zones` — port of the iOS
- * `APIWatchZoneRepositoryTests`/`APIWatchZoneRepositoryQuotaTests`/
- * `APIWatchZoneRepositoryNotificationFlagsTests` suites (tc-z95t).
+ * `GET/POST/PATCH/DELETE /v1/me/watch-zones`.
  */
 class ApiWatchZoneRepositoryTest {
     private fun makeSut(transport: FakeHttpTransport = FakeHttpTransport()): ApiWatchZoneRepository {
@@ -134,9 +132,8 @@ class ApiWatchZoneRepositoryTest {
     @Test
     fun `create with an entitlement-shaped 403 still maps to InsufficientEntitlement personal`() =
         runTest {
-            // Deliberate Android divergence from iOS (tc-z95t bead brief): create-403
-            // ALWAYS normalises to "personal" regardless of body shape, since the
-            // create endpoint's only 403 is quota-exceeded in practice.
+            // Create-403 always normalises to "personal" regardless of body shape:
+            // the create endpoint's only 403 is quota-exceeded in practice.
             val transport = FakeHttpTransport()
             transport.enqueueResponse(403, """{"error":"insufficient_entitlement","required":"pro"}""")
             val sut = makeSut(transport)
@@ -324,13 +321,9 @@ class ApiWatchZoneRepositoryTest {
     @Test
     fun `update PATCHes an explicit null boundary for a circle zone — revert, not omitted`() =
         runTest {
-            // Load-bearing (tc-v6fo0.2 brief): the update DTO must always emit the
-            // "boundary" key, including an explicit JSON null, because the server's
-            // PATCH handler treats an absent key as "leave untouched" and an
-            // explicit null as "revert to circle" — different instructions. Asserts
-            // on the raw JSON, not DTO equality, so an accidental `= null` default
-            // added to the field later (which would make kotlinx.serialization omit
-            // it) fails this test.
+            // The server's PATCH treats an absent "boundary" key as "leave untouched"
+            // and an explicit null as "revert to circle". Asserts on the raw JSON so an
+            // accidental `= null` default (which kotlinx.serialization omits) fails here.
             val transport = FakeHttpTransport()
             transport.enqueueResponse(200, """{"zone":{}}""")
             val sut = makeSut(transport)

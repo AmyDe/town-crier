@@ -11,8 +11,7 @@ import kotlin.test.assertTrue
 
 /**
  * Mirrors `api-go/internal/watchzones/zone.go`'s `NewBoundary`/`Boundary`
- * validation and geometry, and iOS `WatchZoneBoundaryTests` (GH#1072 Phase 1,
- * tc-v6fo0.1).
+ * validation and geometry.
  */
 class WatchZoneBoundaryTest {
     @Test

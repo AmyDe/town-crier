@@ -22,11 +22,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * [MapViewModel] load/zone-selection/status-filter/error behaviour. Port of
- * the iOS `MapViewModelTests`/`MapViewModelStatusFilterTests`/
- * `MapViewModelStaleZoneTests` suites (GH#776). Debounced camera-idle
- * coalescing and tap routing live in their own files (StandardTestDispatcher
- * / concurrency needs, see those files' docs).
+ * [MapViewModel] load/zone-selection/status-filter/error behaviour. Debounced
+ * camera-idle coalescing and tap routing live in their own files.
  */
 @ExtendWith(MainDispatcherExtension::class)
 class MapViewModelTest {

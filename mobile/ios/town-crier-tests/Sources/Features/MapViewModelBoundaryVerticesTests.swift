@@ -5,8 +5,8 @@ import TownCrierDomain
 @testable import TownCrierPresentation
 
 /// `MapViewModel.boundaryVertices` — threads the selected zone's custom-shape
-/// polygon (GH#1031) through to `ClusteredMapView` so it can draw an
-/// `MKPolygon` overlay instead of always drawing an `MKCircle` (tc-7se1w.3).
+/// polygon through to `ClusteredMapView` so it can draw an `MKPolygon`
+/// overlay instead of always drawing an `MKCircle`.
 /// `nil` means "this zone is a circle" — the map view's existing circle path
 /// stays untouched for that case.
 @Suite("MapViewModel boundary vertices")
@@ -81,12 +81,8 @@ struct MapViewModelBoundaryVerticesTests {
     #expect(sut.boundaryVertices == boundary.vertices)
   }
 
-  /// The reverse of `boundaryVertices_updatesOnSelectZone`: starting on a
-  /// custom-shape zone and switching to a plain radius/circle zone must
-  /// resolve `boundaryVertices` back to `nil` — regression coverage for a
-  /// bug found in live simulator verification of tc-7se1w.3, where
-  /// switching from a custom-shape zone to a circle zone on the Map tab
-  /// drew a polygon instead of the expected circle.
+  /// Switching from a custom-shape zone to a circle zone must resolve
+  /// `boundaryVertices` back to `nil`.
   @Test func boundaryVertices_updatesOnSelectZone_fromCustomShapeToCircle() async throws {
     let boundary = try WatchZoneBoundary(vertices: [
       Coordinate(latitude: 51.50, longitude: -0.10),

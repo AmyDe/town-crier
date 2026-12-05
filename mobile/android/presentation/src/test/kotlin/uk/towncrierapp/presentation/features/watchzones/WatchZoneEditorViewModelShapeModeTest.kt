@@ -36,11 +36,10 @@ private fun WatchZoneEditorViewModel.closePolygon() = onShapeEvent(WatchZoneShap
 private fun WatchZoneEditorViewModel.undoLastPolygonAction() = onShapeEvent(WatchZoneShapeEvent.UndoRequested)
 
 /**
- * Shape-mode toggle + polygon-drawing state machine (GH#1072 Phase 3,
- * tc-v6fo0.3): Circle/Custom shape selection gated on
- * [WatchZoneEditorUiState.allowsCustomBoundary], vertex add/drag/undo, the
- * minimum-3-vertex gate on closing, and the boundary that reaches
- * `save()`. Port of iOS `WatchZoneEditorViewModelShapeModeTests`.
+ * Shape-mode toggle + polygon-drawing state machine: Circle/Custom shape
+ * selection gated on [WatchZoneEditorUiState.allowsCustomBoundary], vertex
+ * add/drag/undo, the minimum-3-vertex gate on closing, and the boundary that
+ * reaches `save()`.
  */
 @ExtendWith(MainDispatcherExtension::class)
 class WatchZoneEditorViewModelShapeModeTest {

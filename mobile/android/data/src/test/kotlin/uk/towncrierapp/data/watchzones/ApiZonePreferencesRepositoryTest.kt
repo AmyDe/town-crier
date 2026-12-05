@@ -10,7 +10,7 @@ import uk.towncrierapp.domain.watchzones.aZoneNotificationPreferences
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** `GET/PUT /v1/me/watch-zones/{zoneId}/preferences` — port of iOS `APIZonePreferencesRepositoryTests` (tc-z95t). */
+/** `GET/PUT /v1/me/watch-zones/{zoneId}/preferences`. */
 class ApiZonePreferencesRepositoryTest {
     private fun makeSut(transport: FakeHttpTransport = FakeHttpTransport()): ApiZonePreferencesRepository {
         val apiClient = ApiClient("https://api-dev.towncrierapp.uk", transport, FakeAuthenticationService())

@@ -34,7 +34,6 @@ export class SpyMapPort implements MapPort {
   fetchClustersResult: readonly MapCluster[] = [];
   /** Per-zone overrides; falls back to `fetchClustersResult` when absent. */
   fetchClustersResultsByZone: Map<string, readonly MapCluster[]> = new Map();
-  fetchClustersError: Error | null = null;
   holdClusterRequests = false;
   private pendingClusterRequests: {
     resolve: (clusters: readonly MapCluster[]) => void;
@@ -68,9 +67,6 @@ export class SpyMapPort implements MapPort {
           reject(new DOMException('The operation was aborted.', 'AbortError'));
         });
       });
-    }
-    if (this.fetchClustersError) {
-      throw this.fetchClustersError;
     }
     return this.fetchClustersResultsByZone.get(zoneId as string) ?? this.fetchClustersResult;
   }

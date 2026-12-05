@@ -15,11 +15,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * `save()` outcome routing (tc-gpjk / tc-z95t): success completes the save;
- * a quota 403 (`InsufficientEntitlement`) routes to the paywall placeholder
- * and leaves `error` unset; any other failure sets the inline error and
- * leaves the editor open. Port of iOS
- * `WatchZoneEditorSaveOutcomeTests`.
+ * `save()` outcome routing: success completes the save; a quota 403
+ * (`InsufficientEntitlement`) routes to the paywall placeholder and leaves
+ * `error` unset; any other failure sets the inline error and leaves the
+ * editor open.
  */
 @ExtendWith(MainDispatcherExtension::class)
 class WatchZoneEditorViewModelSaveOutcomeTest {

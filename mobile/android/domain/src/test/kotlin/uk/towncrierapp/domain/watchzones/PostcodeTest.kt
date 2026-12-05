@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 /**
  * `Postcode.parse` validates against
  * `^[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}$` after uppercasing and trimming the
- * raw input (tc-7ttz, port of iOS `Postcode`).
+ * raw input.
  */
 class PostcodeTest {
     @Test

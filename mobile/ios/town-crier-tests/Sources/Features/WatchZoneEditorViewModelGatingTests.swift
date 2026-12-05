@@ -4,7 +4,7 @@ import Testing
 @testable import TownCrierDomain
 @testable import TownCrierPresentation
 
-/// The instant push/email toggles in the watch-zone editor are paid-only (tc-bd6i).
+/// The instant push/email toggles in the watch-zone editor are paid-only.
 /// Free-tier users see them locked with an upsell rather than as functioning controls,
 /// because the server never delivers instant alerts to free accounts.
 @MainActor

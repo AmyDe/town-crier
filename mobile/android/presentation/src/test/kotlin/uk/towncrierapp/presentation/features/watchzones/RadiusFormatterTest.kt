@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 /**
- * Byte-exact port of iOS `RadiusFormatter` — metric only, no locale
- * `NumberFormat` grouping (tc-z95t). The branching, not the presentation
+ * Metric only, no locale `NumberFormat` grouping. The branching, not the presentation
  * layer's usual locale-aware formatting, is the contract under test.
  */
 class RadiusFormatterTest {

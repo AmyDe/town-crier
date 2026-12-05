@@ -4,12 +4,9 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// tc-edyvn: a zero-cluster viewport (or a zone with genuinely zero
-/// applications) used to unmount the map behind a full-screen
-/// `EmptyStateView`, trapping the user with no way to zoom back out.
-/// `showMap` is what `MapView.mapBody` now branches on instead of `isEmpty`,
-/// so these cover it across load/error/empty/populated states plus the
-/// region-change-after-empty-viewport regression.
+/// A zero-cluster viewport (or a zone with zero applications) must keep the map
+/// mounted so the user can zoom back out. `showMap` is what `MapView.mapBody`
+/// branches on.
 @Suite("MapViewModel — map mounting (tc-edyvn)")
 @MainActor
 struct MapViewModelMapMountingTests {

@@ -99,14 +99,7 @@ export function useCreateWatchZone(
   );
 
   return {
-    step: state.step,
-    name: state.name,
-    postcode: state.postcode,
-    coordinates: state.coordinates,
-    radiusMetres: state.radiusMetres,
-    shapeMode: state.shapeMode,
-    isSaving: state.isSaving,
-    error: state.error,
+    ...state,
     setGeocode,
     setName,
     setRadiusMetres,

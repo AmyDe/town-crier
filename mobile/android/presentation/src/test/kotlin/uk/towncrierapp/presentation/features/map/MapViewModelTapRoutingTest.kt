@@ -22,11 +22,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * [MapViewModel.onClusterTapped] routing (GH#776, GH#722): a single-member
- * cell point-reads and opens the summary sheet; a splittable bubble computes
- * a client-side zoom-in target with no network call; a stacked cell
- * point-reads every member concurrently, all-or-nothing. Port of iOS
- * `MapViewModelDetailTests`/`MapViewModelStackTests`.
+ * [MapViewModel.onClusterTapped] routing: a single-member cell point-reads
+ * and opens the summary sheet; a splittable bubble computes a client-side
+ * zoom-in target with no network call; a stacked cell point-reads every
+ * member concurrently, all-or-nothing.
  */
 @ExtendWith(MainDispatcherExtension::class)
 class MapViewModelTapRoutingTest {

@@ -12,10 +12,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The instant push/email toggles are paid-only (tc-bd6i) — free-tier users
- * see them locked with an upsell, matching the server never delivering
- * instant alerts to free accounts. Port of iOS
- * `WatchZoneEditorViewModelGatingTests`.
+ * The instant push/email toggles are paid-only: free-tier users see them
+ * locked with an upsell, matching the server never delivering instant alerts
+ * to free accounts.
  */
 @ExtendWith(MainDispatcherExtension::class)
 class WatchZoneEditorViewModelGatingTest {
