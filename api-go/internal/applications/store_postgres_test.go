@@ -37,7 +37,7 @@ func pgPtr[T any](v T) *T { return &v }
 func newAppPGStore(t *testing.T) *PostgresStore {
 	t.Helper()
 	pool := pgtest.New(t)
-	pgtest.Truncate(t, pool, "applications", "watch_zones")
+	pgtest.Truncate(t, pool, "applications", "watch_zones", "address_hides")
 	return NewPostgresStore(pool)
 }
 

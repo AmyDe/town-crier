@@ -20,7 +20,7 @@ func serveTraced(t *testing.T, path string, configure func(*http.Request)) (*htt
 	t.Helper()
 	mux := http.NewServeMux()
 	store := &fakeStore{app: fullApp(t), found: true}
-	Routes(mux, store, &fakeResolver{slugs: map[string]int{"croydon": 165}}, nil, slog.New(slog.DiscardHandler))
+	Routes(mux, store, &fakeResolver{slugs: map[string]int{"croydon": 165}}, &fakeHides{}, nil, slog.New(slog.DiscardHandler))
 
 	recorder := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))

@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AmyDe/town-crier/api-go/internal/addresshides"
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
 	"github.com/AmyDe/town-crier/api-go/internal/blobstore"
@@ -176,7 +177,7 @@ func main() {
 		Switch:   polling.NewSwitch(polling.NewPostgresPollControlStore(pool), cfg.PollingEnabledDefault),
 		Calls:    polling.NewPostgresPlanItCallStore(pool),
 		ReadPath: applications.NewReadPathSwitch(applications.NewPostgresReadPathStore(pool)),
-	}, shareClicks, subscriptionNotifier, seopage.NewPostgresStore(pool, appStore), shareevents.NewPostgresStore(pool), webhookDeps{store: webhookEndpoints, sender: webhooks.NewClient(time.Now)}, logger))
+	}, shareClicks, subscriptionNotifier, seopage.NewPostgresStore(pool, appStore), shareevents.NewPostgresStore(pool), webhookDeps{store: webhookEndpoints, sender: webhooks.NewClient(time.Now)}, addresshides.NewPostgresStore(pool), logger))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

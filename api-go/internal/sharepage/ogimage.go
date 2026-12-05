@@ -28,6 +28,7 @@ type imageStore interface {
 type imageHandler struct {
 	store    appStore
 	resolver slugResolver
+	hides    hideChecker
 	tiles    tileClient
 	cache    imageStore // may be nil: degrade to regenerate-on-every-request
 	logger   *slog.Logger
@@ -42,23 +43,24 @@ type imageHandler struct {
 // strips it instead. The public URL shape stays /og/{slug}/{ref}.png. Keep the
 // pattern in lockstep with the anonymousPatterns entry in cmd/api/wiring.go.
 //
-// cache may be nil to disable caching; pass an untyped nil interface, not a
-// typed-nil pointer.
-func ImageRoutes(mux *http.ServeMux, store appStore, resolver slugResolver, tiles tileClient, cache imageStore, logger *slog.Logger) {
-	h := newImageHandler(store, resolver, tiles, cache, logger, renderWait)
+// An application at an address hides reports as hidden has no image. cache may
+// be nil to disable caching; pass an untyped nil interface, not a typed-nil
+// pointer.
+func ImageRoutes(mux *http.ServeMux, store appStore, resolver slugResolver, hides hideChecker, tiles tileClient, cache imageStore, logger *slog.Logger) {
+	h := newImageHandler(store, resolver, hides, tiles, cache, logger, renderWait)
 	mux.HandleFunc("GET /og/{authoritySlug}/{ref...}", h.serve)
 }
 
-func newImageHandler(store appStore, resolver slugResolver, tiles tileClient, cache imageStore, logger *slog.Logger, wait time.Duration) *imageHandler {
+func newImageHandler(store appStore, resolver slugResolver, hides hideChecker, tiles tileClient, cache imageStore, logger *slog.Logger, wait time.Duration) *imageHandler {
 	return &imageHandler{
-		store: store, resolver: resolver, tiles: tiles, cache: cache, logger: logger,
+		store: store, resolver: resolver, hides: hides, tiles: tiles, cache: cache, logger: logger,
 		renderSlot: make(chan struct{}, 1),
 		renderWait: wait,
 	}
 }
 
-// serve answers a no-store 404 (never a 500) for an unknown slug or ref or a
-// non-.png request. Cache hits never wait; a miss renders under a one-per-replica
+// serve answers a no-store 404 (never a 500) for an unknown slug or ref, a hidden
+// address or a non-.png request. Cache hits never wait; a miss renders under a one-per-replica
 // slot (OSM tile policy) and answers 429 + Retry-After when the slot is not free
 // within renderWait.
 func (h *imageHandler) serve(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +79,8 @@ func (h *imageHandler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	app, found, err := h.store.GetByAuthorityAndName(r.Context(), strconv.Itoa(areaID), ref)
+	authorityCode := strconv.Itoa(areaID)
+	app, found, err := h.store.GetByAuthorityAndName(r.Context(), authorityCode, ref)
 	if err != nil {
 		platform.RespondRequestError(w, r, h.logger, "share card read failed", err, "op", "read application by slug", "slug", slug, "ref", ref)
 		return
@@ -87,9 +90,21 @@ func (h *imageHandler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// This must stay ahead of every cache read: a card baked before the address
+	// was hidden is still in the cache.
+	hidden, err := h.hides.Hidden(r.Context(), authorityCode, app.Address)
+	if err != nil {
+		platform.RespondRequestError(w, r, h.logger, "share card hide check failed", err, "slug", slug)
+		return
+	}
+	if hidden {
+		h.notFound(w)
+		return
+	}
+
 	// The cache key is area-id scoped and slug-agnostic: two slugs resolving to the
 	// same area share one baked card, and a slug rename never orphans it.
-	key := strconv.Itoa(areaID) + "/" + ref + ".png"
+	key := authorityCode + "/" + ref + ".png"
 
 	span := trace.SpanFromContext(r.Context())
 

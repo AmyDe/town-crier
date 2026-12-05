@@ -2,7 +2,7 @@
 -- pg-backup job's reader role. Run against the APP database AFTER principal.sql
 -- has been executed against the admin database. Selected with `-backup`.
 --
--- Covers the user-owned tables in internal/pgbackup.Tables and
+-- Covers the tables in internal/pgbackup.Tables and
 -- goose_db_version, which the manifest reads for the schema version. A guard
 -- test keeps this file in step with that list.
 --
@@ -24,4 +24,5 @@ GRANT SELECT ON offer_code_redemptions TO {{.Role}};
 GRANT SELECT ON subscription_reminders TO {{.Role}};
 GRANT SELECT ON subscription_grants TO {{.Role}};
 GRANT SELECT ON subscription_events TO {{.Role}};
+GRANT SELECT ON address_hides TO {{.Role}};
 GRANT SELECT ON goose_db_version TO {{.Role}};

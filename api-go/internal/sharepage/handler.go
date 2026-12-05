@@ -31,6 +31,12 @@ type slugResolver interface {
 	SlugToAreaID(slug string) (int, bool)
 }
 
+// hideChecker reports whether an address is left off the public web pages.
+// *addresshides.PostgresStore satisfies it.
+type hideChecker interface {
+	Hidden(ctx context.Context, authorityCode, address string) (bool, error)
+}
+
 // clickRecorder counts a likely-human visit without doing I/O.
 type clickRecorder interface {
 	Add(slug, ref string, source SourceGroup)
@@ -39,6 +45,7 @@ type clickRecorder interface {
 type handler struct {
 	store    appStore
 	resolver slugResolver
+	hides    hideChecker
 	clicks   clickRecorder
 	logger   *slog.Logger
 }
@@ -47,9 +54,11 @@ type handler struct {
 // The {ref...} wildcard captures the remainder of the path so a PlanIt reference
 // containing slashes is matched whole. Keep the patterns in lockstep with the
 // anonymousPatterns entries in cmd/api/wiring.go — the auth middleware keys on
-// the exact pattern string. clicks may be nil, which turns visit counting off.
-func Routes(mux *http.ServeMux, store appStore, resolver slugResolver, clicks clickRecorder, logger *slog.Logger) {
-	h := &handler{store: store, resolver: resolver, clicks: clicks, logger: logger}
+// the exact pattern string. An application at an address hides reports as
+// hidden gets a neutral page with none of its details. clicks may be nil, which
+// turns visit counting off.
+func Routes(mux *http.ServeMux, store appStore, resolver slugResolver, hides hideChecker, clicks clickRecorder, logger *slog.Logger) {
+	h := &handler{store: store, resolver: resolver, hides: hides, clicks: clicks, logger: logger}
 	mux.HandleFunc("GET /a/{authoritySlug}/{ref...}", h.serve)
 	mux.HandleFunc("GET "+appStoreRedirectPath, appStoreRedirect)
 }
@@ -63,7 +72,9 @@ func appStoreRedirect(w http.ResponseWriter, r *http.Request) {
 }
 
 // serve renders the branded 404 (never a 500) for an unknown slug or ref; a store
-// error is a bodyless 500 (the envelope is backfilled by middleware).
+// error is a bodyless 500 (the envelope is backfilled by middleware). A failed
+// hide check is an error too, so a database fault never publishes a hidden
+// address.
 func (h *handler) serve(w http.ResponseWriter, r *http.Request) {
 	code := sharelink.Record(r)
 	slug := r.PathValue("authoritySlug")
@@ -74,14 +85,25 @@ func (h *handler) serve(w http.ResponseWriter, r *http.Request) {
 		h.renderNotFound(w, r)
 		return
 	}
+	authorityCode := strconv.Itoa(areaID)
 
-	app, found, err := h.store.GetByAuthorityAndName(r.Context(), strconv.Itoa(areaID), ref)
+	app, found, err := h.store.GetByAuthorityAndName(r.Context(), authorityCode, ref)
 	if err != nil {
 		platform.RespondRequestError(w, r, h.logger, "share page read failed", err, "op", "read application by slug", "slug", slug, "ref", ref)
 		return
 	}
 	if !found {
 		h.renderNotFound(w, r)
+		return
+	}
+
+	hidden, err := h.hides.Hidden(r.Context(), authorityCode, app.Address)
+	if err != nil {
+		platform.RespondRequestError(w, r, h.logger, "share page hide check failed", err, "slug", slug)
+		return
+	}
+	if hidden {
+		h.render(w, r, http.StatusOK, "public, max-age=3600", "hidden", appStoreRedirectPath)
 		return
 	}
 
