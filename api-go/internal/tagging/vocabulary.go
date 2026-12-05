@@ -20,7 +20,12 @@ type llmTag struct {
 }
 
 const (
+	treesTag          = "trees"
+	telecomsTag       = "telecoms"
+	advertisingTag    = "advertising"
 	otherTag          = "other"
+	conditionsTag     = "conditions"
+	amendmentTag      = "amendment"
 	listedBuildingTag = "listed_building"
 )
 
@@ -33,7 +38,7 @@ var llmVocabulary = []llmTag{
 	{Tag{"garage_conversion", "Garage conversions"}, "garage converted to living space"},
 	{Tag{"outbuilding", "Outbuildings and garden rooms"}, "garden room, annexe, detached garage, shed, studio, summerhouse"},
 	{Tag{"basement", "Basements and cellars"}, "basement or cellar excavation or conversion"},
-	{Tag{"new_dwellings", "New homes"}, "new houses or flats by new build (set `dwellings`)"},
+	{Tag{"new_dwellings", "New homes"}, "any work that creates new homes: new build, replacement dwelling, conversion, change of use to homes, or subdivision into flats (set `dwellings`). Use it with `change_of_use` or `flat_conversion` when those also apply"},
 	{Tag{"flat_conversion", "Flat conversions and house shares"}, "one building split into flats, or use as an HMO"},
 	{Tag{"change_of_use", "Change of use"}, "change of use of land or a building"},
 	{Tag{"demolition", "Demolition"}, "demolition of a building or a large part of one"},
@@ -50,26 +55,26 @@ var llmVocabulary = []llmTag{
 	{Tag{"internal_alterations", "Internal alterations"}, "internal works and layout changes, including internal works to a listed building"},
 	{Tag{"commercial", "Commercial buildings"}, "new, extended or fitted-out shop, office, industrial or leisure building"},
 	{Tag{"agricultural", "Farm buildings and agriculture"}, "farm buildings and agricultural works"},
+	{Tag{treesTag, "Tree works"}, "works to trees: felling, pruning, crown reduction"},
+	{Tag{telecomsTag, "Telecoms"}, "masts, antennas and other telecoms equipment"},
+	{Tag{advertisingTag, "Advertising and signs"}, "advertisement signs, hoardings and illuminated signs"},
 	{Tag{otherTag, "Other work"}, "none of the above"},
 }
 
-var gateVocabulary = []Tag{
-	{"trees", "Tree works"},
-	{"conditions", "Planning conditions"},
-	{"amendment", "Amendments"},
-	{"advertising", "Advertising and signs"},
-	{"telecoms", "Telecoms"},
+var gateOnlyVocabulary = []Tag{
+	{conditionsTag, "Planning conditions"},
+	{amendmentTag, "Amendments"},
 	{listedBuildingTag, "Listed buildings"},
 }
 
 // Tags returns the whole vocabulary in display order: the LLM tags, then the
 // tags that only the application type can give.
 func Tags() []Tag {
-	tags := make([]Tag, 0, len(llmVocabulary)+len(gateVocabulary))
+	tags := make([]Tag, 0, len(llmVocabulary)+len(gateOnlyVocabulary))
 	for _, t := range llmVocabulary {
 		tags = append(tags, t.Tag)
 	}
-	return append(tags, gateVocabulary...)
+	return append(tags, gateOnlyVocabulary...)
 }
 
 // LLMTags returns the keys the model may answer with, in vocabulary order.
@@ -91,15 +96,15 @@ func IsTag(key string) bool {
 func Gate(appType string) (tags []string, callLLM bool) {
 	switch appType {
 	case "Trees":
-		return []string{"trees"}, false
+		return []string{treesTag}, false
 	case "Conditions":
-		return []string{"conditions"}, false
+		return []string{conditionsTag}, false
 	case "Amendment":
-		return []string{"amendment"}, false
+		return []string{amendmentTag}, false
 	case "Advertising":
-		return []string{"advertising"}, false
+		return []string{advertisingTag}, false
 	case "Telecoms":
-		return []string{"telecoms"}, false
+		return []string{telecomsTag}, false
 	case "Heritage":
 		return []string{listedBuildingTag}, true
 	default:
