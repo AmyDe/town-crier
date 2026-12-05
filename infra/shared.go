@@ -1123,6 +1123,7 @@ expected
 	// Action group: consumed by the prod env stack's poll-queue-depth
 	// metric alert (infra/environment.go) so both alerts notify the same email receiver.
 	ctx.Export("actionGroupId", actionGroup.ID())
+	ctx.Export("alertEmail", pulumi.String(alertEmail))
 	ctx.Export("acsConnectionString", pulumi.ToSecret(communication.ListCommunicationServiceKeysOutput(ctx, communication.ListCommunicationServiceKeysOutputArgs{
 		ResourceGroupName:        resourceGroup.Name,
 		CommunicationServiceName: communicationServiceUk.Name,
