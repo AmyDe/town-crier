@@ -53,7 +53,7 @@ Retirement dates are from `az cognitiveservices model list -l uksouth` on 2026-1
 - 300 random LLM-eligible descriptions with a `start_date` in the last 90 days.
 - 145 keyword-selected rows, so that every tag has at least 10 examples.
 
-The labels were made by a Claude Opus 5.5 subagent that followed the vocabulary and the owner-approved labelling rules. No person labelled rows. The owner reviewed 50 random rows and every row the labeller marked unsure, and that review was the only human check. The scores therefore measure agreement with Opus 5.5 labels, not with a person.
+The labels were made by a Claude Opus 5.5 subagent that followed the vocabulary and the owner-approved labelling rules. No person labelled rows. PR #1484 listed 50 random rows and every row the labeller marked unsure for owner review. The owner approved the labelling rules and accepted the tested quality without label corrections. The scores therefore measure agreement with Opus 5.5 labels, not with a person.
 
 Run 2 is the run this decision rests on:
 
