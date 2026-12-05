@@ -31,6 +31,8 @@ func TestRedact_NumberedAddresses(t *testing.T) {
 		{"3-5 Mill Lane", "[address]"},
 		{"3 - 5 Mill Lane", "[address]"},
 		{"14A Church Road", "[address]"},
+		{"12A, High Street", "[address]"},
+		{"12 St. John's Road", "[address]"},
 		{"Extension at 12 high street.", "Extension at [address]."},
 		{"7 St Mary's Church Close", "[address]"},
 		{"12 High Street, M1 1AE", "[address], [address]"},
@@ -74,6 +76,7 @@ func TestRedact_IsIdempotent(t *testing.T) {
 		"1 2 Mill Lane 3 Park Road",
 		"Erection of 2 dwellings and new drive at 3-5 Mill Lane M1 1AE",
 		"[address] 4 Church Road",
+		"12A, High Street and 12 St. John's Road",
 	} {
 		t.Run(in, func(t *testing.T) {
 			t.Parallel()
