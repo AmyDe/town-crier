@@ -158,6 +158,11 @@ func NewRunner(cfg RunnerConfig, deps RunnerDeps) *Runner {
 	return &Runner{cfg: cfg, d: deps}
 }
 
+// HasTagging reports whether the Runner has a tagging backfill step.
+func (r *Runner) HasTagging() bool {
+	return r.d.Tagging != nil
+}
+
 // Run takes the "polling" lease and, until the run budget is spent or the
 // polling switch is off, plans and reads windows and deltas through the
 // WindowReader. It then dispatches pending events, flushes pushes, drains
