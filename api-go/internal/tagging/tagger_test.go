@@ -93,6 +93,7 @@ func (s *fakeTagStore) RecordTagFailure(_ context.Context, keys []applications.A
 type fakeClassifier struct {
 	batches []Batch
 	err     error
+	errs    []error
 	notOK   map[int]bool
 	tags    []string
 	usage   Usage
@@ -100,6 +101,9 @@ type fakeClassifier struct {
 
 func (c *fakeClassifier) Classify(_ context.Context, b Batch) (Response, error) {
 	c.batches = append(c.batches, b)
+	if n := len(c.batches); n <= len(c.errs) && c.errs[n-1] != nil {
+		return Response{}, c.errs[n-1]
+	}
 	if c.err != nil {
 		return Response{}, c.err
 	}
@@ -381,5 +385,67 @@ func TestTagger_NeverLogsDescriptions(t *testing.T) {
 
 	if strings.Contains(h.logs.String(), "secret description") {
 		t.Errorf("log leaked a description: %s", h.logs)
+	}
+}
+
+func manyCandidates(n int) []applications.TagCandidate {
+	cs := make([]applications.TagCandidate, n)
+	for i := range cs {
+		cs[i] = cand(i, "Full", "rear extension")
+	}
+	return cs
+}
+
+func TestTagger_TwoConsecutiveBatchErrorsStopFurtherRequests(t *testing.T) {
+	t.Parallel()
+	cs := manyCandidates(100)
+	gate := cand(1000, "Trees", "fell an oak")
+	h := newHarness(t, 40, append(cs, gate)...)
+	h.client.err = errors.New("endpoint down")
+
+	h.tagger.TagKeys(context.Background(), keysOf(cs...))
+	h.tagger.TagKeys(context.Background(), keysOf(cs...))
+	h.tagger.TagKeys(context.Background(), []applications.AppKey{gate.Key})
+	h.tagger.Backfill(context.Background())
+
+	if len(h.client.batches) != 2 {
+		t.Errorf("client requests = %d, want 2", len(h.client.batches))
+	}
+	if _, ok := h.store.saved[gate.Key]; !ok {
+		t.Error("gate row not tagged while the breaker is open")
+	}
+	if got := len(h.store.failures); got != 50 {
+		t.Errorf("failures recorded for %d items, want only the 2 sent batches (50)", got)
+	}
+}
+
+func TestTagger_SuccessResetsTheConsecutiveErrorCount(t *testing.T) {
+	t.Parallel()
+	cs := manyCandidates(100)
+	h := newHarness(t, 40, cs...)
+	boom := errors.New("boom")
+	h.client.errs = []error{boom, nil, boom}
+
+	h.tagger.TagKeys(context.Background(), keysOf(cs...))
+
+	if len(h.client.batches) != 4 {
+		t.Errorf("client requests = %d, want 4 (error, ok, error, ok)", len(h.client.batches))
+	}
+}
+
+func TestTagger_CancelledContextDoesNotCountTowardTheBreaker(t *testing.T) {
+	t.Parallel()
+	cs := manyCandidates(100)
+	h := newHarness(t, 40, cs...)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	h.client.err = context.Canceled
+
+	h.tagger.TagKeys(ctx, keysOf(cs...))
+	h.client.err = nil
+	h.tagger.TagKeys(context.Background(), keysOf(cs...))
+
+	if len(h.store.saved) != 100 {
+		t.Errorf("saved %d, want 100", len(h.store.saved))
 	}
 }
