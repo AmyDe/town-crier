@@ -365,7 +365,7 @@ func TestTagger_Backfill_LimitsToRemainingRequestsTimesBatchSizeWithinWindow(t *
 		t.Fatalf("UntaggedRecent calls = %d", len(h.store.recentArgs))
 	}
 	got := h.store.recentArgs[0]
-	if got.limit != 100 || !got.since.Equal(time.Date(2025, 12, 6, 0, 0, 0, 0, time.UTC)) {
+	if got.limit != 100 || !got.since.Equal(time.Date(2026, 9, 6, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("args = %+v", got)
 	}
 }
