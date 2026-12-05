@@ -207,7 +207,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context) (Result, error) {
 	}
 
 	if d.tagger != nil && len(live) > 0 {
-		d.tagger.TagKeys(ctx, keysOf(live))
+		d.tag(ctx, live)
 	}
 
 	attempted := 0
@@ -243,6 +243,24 @@ func (d *Dispatcher) Dispatch(ctx context.Context) (Result, error) {
 		return res, fmt.Errorf("all %d attempted events failed: %w", attempted, lastErr)
 	}
 	return res, nil
+}
+
+const defaultTagTimeout = 60 * time.Second
+
+func (d *Dispatcher) tag(ctx context.Context, live []Event) {
+	bound := d.cfg.TagTimeout
+	if bound <= 0 {
+		bound = defaultTagTimeout
+	}
+	if dl, ok := ctx.Deadline(); ok {
+		bound = min(bound, time.Until(dl)/2)
+	}
+	if bound <= 0 {
+		return
+	}
+	tctx, cancel := context.WithTimeout(ctx, bound)
+	defer cancel()
+	d.tagger.TagKeys(tctx, keysOf(live))
 }
 
 func keysOf(events []Event) []applications.AppKey {
