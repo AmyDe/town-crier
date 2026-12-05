@@ -4,7 +4,7 @@ import Testing
 @testable import TownCrierDomain
 
 /// Mirrors `api-go/internal/watchzones/zone.go`'s `NewBoundary`/`Boundary`
-/// validation and geometry (GH#1031, bead tc-6he3x.7).
+/// validation and geometry.
 @Suite("WatchZoneBoundary value object")
 struct WatchZoneBoundaryTests {
 

@@ -105,7 +105,7 @@ struct WatchZoneListViewTests {
     _ = sut.body
   }
 
-  // tc-luq4u: the row's "x" opens a delete-confirmation dialog rather than
+  // The row's "x" opens a delete-confirmation dialog rather than
   // dismissing directly.
   @Test func body_renders_whenDiscardConfirmationPresented() async throws {
     let spy = SpyWatchZoneRepository()

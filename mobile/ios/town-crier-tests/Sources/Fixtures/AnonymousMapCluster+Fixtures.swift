@@ -19,12 +19,8 @@ extension AnonymousClusterMember {
 }
 
 extension AnonymousMapCluster {
-  /// The fixed coordinate every factory below places its cell at — no test
-  /// call site varies it, so it's a constant rather than a defaulted
-  /// parameter (`discouraged_default_parameter`; CI's older SwiftLint
-  /// doesn't recognise that rule at all, so disabling it locally is itself
-  /// an error there — see tc-2wu29 PR review. Dropping the parameter avoids
-  /// the drift entirely rather than fighting over a disable comment).
+  /// A constant rather than a defaulted parameter: CI's older SwiftLint does not
+  /// recognise `discouraged_default_parameter`, so a local disable fails there.
   private static let testCoordinate = try! Coordinate(latitude: 51.5, longitude: -0.12)
 
   /// A multi-member amber bubble cell (no carried member; a tap zooms in).

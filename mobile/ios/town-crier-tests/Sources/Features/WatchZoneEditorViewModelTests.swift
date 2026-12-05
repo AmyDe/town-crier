@@ -191,8 +191,8 @@ struct WatchZoneEditorCreateTests {
   }
 
   @Test func areNotificationTogglesVisible_freeTier_isTrue() {
-    // The notifications section is now always shown; for free tier the instant
-    // toggles render locked with an upsell rather than being hidden (tc-bd6i).
+    // For free tier the instant toggles render locked with an upsell rather
+    // than being hidden.
     let freeSut = WatchZoneEditorViewModel(
       geocoder: spyGeocoder,
       repository: spyRepository,

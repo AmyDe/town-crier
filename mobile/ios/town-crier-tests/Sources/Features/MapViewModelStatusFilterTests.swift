@@ -4,10 +4,9 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// Status filtering on MapViewModel. Free for all subscription tiers as of
-/// tc-acf0. With server-side clustering (GH#698) a chip change refetches the
-/// clusters for the current viewport with `status=` rather than filtering an
-/// in-memory set client-side.
+/// Status filtering on MapViewModel, free for all subscription tiers. A chip
+/// change refetches the clusters for the current viewport with `status=`
+/// rather than filtering an in-memory set client-side.
 @Suite("MapViewModel — Status Filtering")
 @MainActor
 struct MapViewModelStatusFilterTests {

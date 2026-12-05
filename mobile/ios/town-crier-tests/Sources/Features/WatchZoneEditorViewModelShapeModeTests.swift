@@ -5,7 +5,7 @@ import Testing
 @testable import TownCrierPresentation
 
 /// Circle/Custom shape mode, vertex editing, and the custom-shape entitlement
-/// gate on `WatchZoneEditorViewModel` (GH#1031, bead tc-6he3x.8).
+/// gate on `WatchZoneEditorViewModel`.
 @MainActor
 @Suite("WatchZoneEditorViewModel — shape mode")
 struct WatchZoneEditorViewModelShapeModeTests {
