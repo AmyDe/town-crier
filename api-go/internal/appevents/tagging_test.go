@@ -209,3 +209,67 @@ func TestDispatch_ClientErrorRecordsFailuresAndStillFansOutEveryEvent(t *testing
 		t.Errorf("failures = %d, want 3", store.failures)
 	}
 }
+
+type ctxTagger struct {
+	deadline time.Time
+	ok       bool
+	started  time.Time
+}
+
+func (f *ctxTagger) TagKeys(ctx context.Context, _ []applications.AppKey) {
+	f.started = time.Now()
+	f.deadline, f.ok = ctx.Deadline()
+	<-ctx.Done()
+}
+
+func TestDispatch_SlowTaggerIsBoundedAndFanOutStillRuns(t *testing.T) {
+	t.Parallel()
+	now := at(12, 0)
+	h := newHarness(now, DefaultConfig(),
+		Event{ID: 1, UID: "a", Kind: KindNewApplication, EventDate: date(6, 15), DetectedAt: now},
+		Event{ID: 2, UID: "b", Kind: KindNewApplication, EventDate: date(6, 15), DetectedAt: now},
+	)
+	tg := &ctxTagger{}
+	h.d.WithTagger(tg)
+	parentDeadline := time.Now().Add(400 * time.Millisecond)
+	ctx, cancel := context.WithDeadline(context.Background(), parentDeadline)
+	defer cancel()
+	h.fan.onCall = func() {}
+
+	if _, err := h.d.Dispatch(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(h.fan.calls, []string{"enqueue:a", "enqueue:b"}) {
+		t.Errorf("calls = %v, want both events fanned out", h.fan.calls)
+	}
+	if !tg.ok {
+		t.Fatal("TagKeys ctx has no deadline")
+	}
+	half := tg.started.Add(parentDeadline.Sub(tg.started) / 2)
+	if tg.deadline.After(half.Add(5 * time.Millisecond)) {
+		t.Errorf("tag deadline %v later than half of remaining %v", tg.deadline, half)
+	}
+}
+
+func TestDispatch_TagDeadlineIsTagTimeoutWithoutParentDeadline(t *testing.T) {
+	t.Parallel()
+	now := at(12, 0)
+	cfg := DefaultConfig()
+	cfg.TagTimeout = 50 * time.Millisecond
+	h := newHarness(now, cfg,
+		Event{ID: 1, UID: "a", Kind: KindNewApplication, EventDate: date(6, 15), DetectedAt: now})
+	tg := &ctxTagger{}
+	h.d.WithTagger(tg)
+
+	if _, err := h.d.Dispatch(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if !tg.ok {
+		t.Fatal("TagKeys ctx has no deadline")
+	}
+	if got := tg.deadline.Sub(tg.started); got > cfg.TagTimeout+5*time.Millisecond || got <= 0 {
+		t.Errorf("tag deadline after start = %v, want about %v", got, cfg.TagTimeout)
+	}
+}
