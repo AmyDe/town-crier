@@ -20,10 +20,13 @@ final class SpyWatchZoneRepository: WatchZoneRepository, @unchecked Sendable {
   }
 
   private(set) var updateCalls: [WatchZone] = []
+  private(set) var updateWorkFilters: [WorkFilterUpdate] = []
+  var lastWorkFilter: WorkFilterUpdate? { updateWorkFilters.last }
   var updateResult: Result<Void, Error> = .success(())
 
-  func update(_ zone: WatchZone) async throws {
+  func update(_ zone: WatchZone, workFilter: WorkFilterUpdate) async throws {
     updateCalls.append(zone)
+    updateWorkFilters.append(workFilter)
     try updateResult.get()
   }
 

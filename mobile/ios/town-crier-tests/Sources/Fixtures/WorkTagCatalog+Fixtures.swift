@@ -1,6 +1,7 @@
 import Foundation
-import TownCrierData
 import TownCrierDomain
+
+@testable import TownCrierData
 
 extension WorkTagCatalog {
   static let fixtureJSON = """

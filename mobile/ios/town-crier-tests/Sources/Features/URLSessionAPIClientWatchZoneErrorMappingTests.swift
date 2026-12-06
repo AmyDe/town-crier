@@ -40,6 +40,28 @@ struct URLSessionAPIClientWatchZoneErrorMappingTests {
     }
   }
 
+  @Test("403 with work_tags_require_pro body throws insufficientEntitlement(required: pro)")
+  func workTagsRequireProResponse() async throws {
+    let body = #"{"error":"work_tags_require_pro","message":"Work tags need Pro."}"#
+    let sut = makeSUT(responses: [(Data(body.utf8), httpResponse(url: baseURL, statusCode: 403))])
+
+    await #expect(throws: DomainError.insufficientEntitlement(required: "pro")) {
+      let _: TestResponse = try await sut.request(.patch("/watch-zones/z", body: TestBody(title: "x")))
+    }
+  }
+
+  @Test("400 with work_tag_invalid or work_tag_group_invalid throws workTagsOutOfDate")
+  func workTagInvalidResponses() async throws {
+    for code in ["work_tag_invalid", "work_tag_group_invalid"] {
+      let body = #"{"error":"\#(code)","message":"Unknown."}"#
+      let sut = makeSUT(responses: [(Data(body.utf8), httpResponse(url: baseURL, statusCode: 400))])
+
+      await #expect(throws: DomainError.workTagsOutOfDate) {
+        let _: TestResponse = try await sut.request(.patch("/watch-zones/z", body: TestBody(title: "x")))
+      }
+    }
+  }
+
   @Test("409 with zone_name_taken body throws DomainError.watchZoneNameTaken")
   func zoneNameTakenResponse() async throws {
     let body =
