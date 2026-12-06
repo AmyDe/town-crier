@@ -168,20 +168,9 @@ func (s *PostgresStore) FindInBoundaryZonePage(ctx context.Context, q InBoundary
 	if !q.Sort.Supported() {
 		return nil, "", fmt.Errorf("sort %q: %w", q.Sort, ErrUnsupportedSort)
 	}
-	var c *pageCursor
-	if q.Cursor != "" {
-		decoded, err := decodePageCursor(q.Cursor)
-		if err != nil {
-			return nil, "", err
-		}
-		if decoded.M != q.Sort {
-			return nil, "", fmt.Errorf("cursor sort %q, request sort %q: %w", decoded.M, q.Sort, ErrCursorSortMismatch)
-		}
-		if decoded.F != q.Status || decoded.U != q.Unread {
-			return nil, "", fmt.Errorf("cursor filter {status:%q unread:%t}, request filter {status:%q unread:%t}: %w",
-				decoded.F, decoded.U, q.Status, q.Unread, ErrCursorFilterMismatch)
-		}
-		c = &decoded
+	c, err := decodeZoneCursor(q.Cursor, q.Sort, q.Status, q.Unread)
+	if err != nil {
+		return nil, "", err
 	}
 
 	boundaryJSON, err := encodeBoundaryGeoJSON(q.Boundary)
