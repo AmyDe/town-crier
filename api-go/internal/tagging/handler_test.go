@@ -2,6 +2,7 @@ package tagging
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -24,9 +25,9 @@ type workTagsBody struct {
 func serveWorkTags(t *testing.T) *httptest.ResponseRecorder {
 	t.Helper()
 	mux := http.NewServeMux()
-	Routes(mux)
+	Routes(mux, slog.New(slog.DiscardHandler))
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/work-tags", nil))
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/work-tags", nil))
 	return rec
 }
 
@@ -44,14 +45,14 @@ func TestWorkTagsHandler_ReturnsVocabularyAndGroupsInOrder(t *testing.T) {
 	if body.Version != CurrentVersion {
 		t.Errorf("version = %d, want %d", body.Version, CurrentVersion)
 	}
-	var gotTags []string
+	gotTags := make([]string, 0, len(body.Tags))
 	for _, tag := range body.Tags {
 		gotTags = append(gotTags, tag.Key)
 		if tag.Label == "" {
 			t.Errorf("tag %q has no label", tag.Key)
 		}
 	}
-	var wantTags []string
+	wantTags := make([]string, 0, len(Tags()))
 	for _, tag := range Tags() {
 		wantTags = append(wantTags, tag.Key)
 	}

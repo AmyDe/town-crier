@@ -1,6 +1,7 @@
 package tagging
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/AmyDe/town-crier/api-go/internal/httputil"
@@ -26,16 +27,18 @@ type workTagsWire struct {
 // Routes registers GET /v1/work-tags, which lists the tag vocabulary and the
 // tag groups for clients. The response is public and static, so it carries a
 // one-day cache lifetime.
-func Routes(mux *http.ServeMux) {
+func Routes(mux *http.ServeMux, logger *slog.Logger) {
 	body, err := httputil.EncodeJSON(vocabularyWire())
-	mux.HandleFunc("GET /v1/work-tags", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /v1/work-tags", func(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "public, max-age=86400")
-		_, _ = w.Write(body)
+		if _, werr := w.Write(body); werr != nil {
+			logger.ErrorContext(r.Context(), "write work tags response", "error", werr)
+		}
 	})
 }
 

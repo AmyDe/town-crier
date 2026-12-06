@@ -144,7 +144,7 @@ func TestCurrentVersion(t *testing.T) {
 func TestGroups_InDisplayOrder(t *testing.T) {
 	t.Parallel()
 
-	var keys []string
+	keys := make([]string, 0, len(Groups()))
 	for _, g := range Groups() {
 		keys = append(keys, g.Key)
 		if g.Label == "" || strings.ContainsAny(g.Label, "—–_") {

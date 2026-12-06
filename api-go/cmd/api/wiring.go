@@ -313,7 +313,7 @@ func newRouter(
 	health.Routes(mux, logger)
 	versionconfig.Routes(mux, logger)
 	legal.Routes(mux, logger)
-	tagging.Routes(mux)
+	tagging.Routes(mux, logger)
 	authorities.Routes(mux, logger)
 	api.Routes(mux, logger)
 	aasa.Routes(mux, platform.AppleUniversalLinkAppID(), logger)

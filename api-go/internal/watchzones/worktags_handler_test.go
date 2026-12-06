@@ -19,7 +19,7 @@ type zoneTagsWire struct {
 }
 
 func allTagKeys() []string {
-	var keys []string
+	keys := make([]string, 0, len(tagging.Tags()))
 	for _, tag := range tagging.Tags() {
 		keys = append(keys, tag.Key)
 	}
@@ -27,7 +27,7 @@ func allTagKeys() []string {
 }
 
 func allGroupKeys() []string {
-	var keys []string
+	keys := make([]string, 0, len(tagging.Groups()))
 	for _, g := range tagging.Groups() {
 		keys = append(keys, g.Key)
 	}
