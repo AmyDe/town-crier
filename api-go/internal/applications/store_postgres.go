@@ -335,14 +335,36 @@ func (s *PostgresStore) GetByUID(ctx context.Context, uid, authorityCode string)
 // ignores NULL arguments; an application with neither date sorts last.
 const RecentRealDateOrder = "GREATEST(decided_date, start_date) DESC NULLS LAST, start_date DESC NULLS LAST, planit_name"
 
-// NotHiddenPredicate rejects rows of the applications table, aliased "a", whose
-// address has a rule in address_hides. It is a correlated NOT EXISTS so that a
-// query ordered by RecentRealDateOrder can still walk its index and stop at the
-// limit.
-const NotHiddenPredicate = "NOT EXISTS (SELECT 1 FROM address_hides h" +
-	" WHERE h.authority_code = a.authority_code AND h.address_key = address_key(a.address))"
+// PostcodeRuleCovers returns the SQL condition that the postcode rule with key
+// expressions postcodeKey and numberKey covers an application with address and
+// postcode expressions. The postcode must equal the postcode column or appear in
+// the address text, with any case and spacing. The number must be a whole token
+// of the address, so 22 does not cover 22a or 122, while 22a covers "22a" and
+// "22 a". A range such as "20-24" covers only its first number.
+func PostcodeRuleCovers(postcodeKey, numberKey, address, postcode string) string {
+	flat := func(expr string) string { return "replace(address_key(coalesce(" + expr + ", '')), ' ', '')" }
+	pc := "replace(" + postcodeKey + ", ' ', '')"
+	return "((" + flat(postcode) + " = " + pc + " OR strpos(" + flat(address) + ", " + pc + ") > 0)" +
+		" AND address_key(coalesce(" + address + ", '')) ~ ('(^| )' || regexp_replace(" + numberKey +
+		", '^([0-9]+)([a-z])$', '\\1 ?\\2') || '( |$)'))"
+}
 
-const pgRecentByAuthorityQuery = "SELECT " + appColumns +
+// HideCovers returns the SQL condition that the address_hides row aliased "h"
+// covers an application with authority, address and postcode expressions,
+// whichever kind of rule the row is.
+func HideCovers(authority, address, postcode string) string {
+	return "((h.authority_code = " + authority + " AND h.address_key = address_key(" + address + "))" +
+		" OR (h.postcode_key IS NOT NULL AND " + PostcodeRuleCovers("h.postcode_key", "h.number_key", address, postcode) + "))"
+}
+
+// NotHiddenPredicate rejects rows of the applications table, aliased "a", that
+// a rule in address_hides covers (see HideCovers). It is a correlated NOT EXISTS
+// so that a query ordered by RecentRealDateOrder can still walk its index and
+// stop at the limit.
+var NotHiddenPredicate = "NOT EXISTS (SELECT 1 FROM address_hides h WHERE " +
+	HideCovers("a.authority_code", "a.address", "a.postcode") + ")"
+
+var pgRecentByAuthorityQuery = "SELECT " + appColumns +
 	" FROM applications a WHERE authority_code = $1 AND " + NotHiddenPredicate +
 	" ORDER BY " + RecentRealDateOrder + " LIMIT $2"
 

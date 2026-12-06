@@ -34,7 +34,7 @@ type slugResolver interface {
 // hideChecker reports whether an address is left off the public web pages.
 // *addresshides.PostgresStore satisfies it.
 type hideChecker interface {
-	Hidden(ctx context.Context, authorityCode, address string) (bool, error)
+	Hidden(ctx context.Context, authorityCode, address, postcode string) (bool, error)
 }
 
 // clickRecorder counts a likely-human visit without doing I/O.
@@ -97,7 +97,7 @@ func (h *handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hidden, err := h.hides.Hidden(r.Context(), authorityCode, app.Address)
+	hidden, err := h.hides.Hidden(r.Context(), authorityCode, app.Address, deref(app.Postcode))
 	if err != nil {
 		platform.RespondRequestError(w, r, h.logger, "share page hide check failed", err, "slug", slug)
 		return
@@ -135,4 +135,11 @@ func (h *handler) render(w http.ResponseWriter, r *http.Request, status int, cac
 		h.logger.ErrorContext(r.Context(), "share page write failed", "template", name, "error", err)
 	}
 	return true
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

@@ -27,7 +27,9 @@ func (fakeHideStore) List(context.Context) ([]addresshides.Hide, error) { return
 
 func (fakeHideStore) Remove(context.Context, int64) (bool, error) { return true, nil }
 
-func (f fakeHideStore) Hidden(context.Context, string, string) (bool, error) { return f.hidden, nil }
+func (f fakeHideStore) Hidden(context.Context, string, string, string) (bool, error) {
+	return f.hidden, nil
+}
 
 func newAddressHideRouter(t *testing.T, hides addressHideStore) http.Handler {
 	t.Helper()

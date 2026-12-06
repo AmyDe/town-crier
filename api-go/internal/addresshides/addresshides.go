@@ -4,13 +4,18 @@ package addresshides
 
 import "time"
 
-// Hide is one rule: every application at Address in the authority is hidden.
-// Addresses are compared by the SQL function address_key. MatchCount is the
-// number of applications the rule covers now; only PostgresStore.List fills it.
+// Hide is one rule. An address rule (AuthorityCode and Address set) hides every
+// application at Address in the authority, comparing addresses by the SQL
+// function address_key. A postcode rule (PostcodeKey and NumberKey set) hides
+// every application whose postcode and house number match, in any authority.
+// The fields of the other kind are empty. MatchCount is the number of
+// applications the rule covers now; only PostgresStore.List fills it.
 type Hide struct {
 	ID            int64
 	AuthorityCode string
 	Address       string
+	PostcodeKey   string
+	NumberKey     string
 	Note          string
 	CreatedAt     time.Time
 	MatchCount    int

@@ -61,7 +61,7 @@ GROUP BY t.authority_code, t.slug, a.app_state`
 // every in-radius row through the GiST index (seconds per town on a cold
 // cache), whereas ST_Distance lets it walk applications_authority_real_date
 // and stop at the limit.
-const townListQuery = `SELECT p.path, l.rank, l.authority_code, l.planit_name
+var townListQuery = `SELECT p.path, l.rank, l.authority_code, l.planit_name
 FROM unnest($1::text[], $2::text[], $3::text[]) AS p(path, authority_code, slug)
 JOIN seo_towns t ON t.authority_code = p.authority_code AND t.slug = p.slug
 CROSS JOIN LATERAL (

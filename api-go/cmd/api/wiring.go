@@ -223,7 +223,7 @@ type addressHideStore interface {
 	Add(ctx context.Context, authorityCode, address, note string) (addresshides.Hide, bool, error)
 	List(ctx context.Context) ([]addresshides.Hide, error)
 	Remove(ctx context.Context, id int64) (bool, error)
-	Hidden(ctx context.Context, authorityCode, address string) (bool, error)
+	Hidden(ctx context.Context, authorityCode, address, postcode string) (bool, error)
 }
 
 // adminUserStore is the admin profile store the router wires into admin.Routes:

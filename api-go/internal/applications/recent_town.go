@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-const pgCatalogTownQuery = "SELECT " + appColumns +
+var pgCatalogTownQuery = "SELECT " + appColumns +
 	" FROM seo_town_applications s JOIN applications a USING (authority_code, planit_name)" +
 	" WHERE s.path = $1 AND " + NotHiddenPredicate + " ORDER BY s.rank"
 
