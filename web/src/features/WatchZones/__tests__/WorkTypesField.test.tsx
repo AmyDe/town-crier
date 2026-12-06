@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect } from 'vitest';
 import { useState } from 'react';
@@ -19,14 +19,21 @@ interface HarnessProps {
 
 function Harness({ tier, initial, status = 'loaded', catalog, retry, onChangeSpy }: HarnessProps) {
   const [selection, setSelection] = useState<WorkSelection>(initial ?? { tags: [], groups: [] });
-  const resolved = catalog === undefined ? (status === 'loaded' ? aWorkTagCatalog() : null) : catalog;
+  const [live, setLive] = useState<{ status: HarnessProps['status']; catalog: WorkTagCatalog | null }>({
+    status,
+    catalog: catalog === undefined ? (status === 'loaded' ? aWorkTagCatalog() : null) : catalog,
+  });
   return (
     <WorkTypesField
       tier={tier}
       selection={selection}
-      catalogStatus={status}
-      catalog={resolved}
-      retry={retry ?? (async () => null)}
+      catalogStatus={live.status ?? 'loaded'}
+      catalog={live.catalog}
+      retry={async () => {
+        const loaded = await (retry ?? (async () => null))();
+        setLive(loaded ? { status: 'loaded', catalog: loaded } : { status: 'failed', catalog: null });
+        return loaded;
+      }}
       onChange={(s) => {
         setSelection(s);
         onChangeSpy?.(s);
@@ -142,7 +149,7 @@ describe('WorkTypesField', () => {
       await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
       await userEvent.click(screen.getByRole('checkbox', { name: 'Tree surgeons' }));
 
-      await userEvent.keyboard('{Escape}');
+      fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /types of work/i })).toHaveTextContent(
