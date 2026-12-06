@@ -6,6 +6,7 @@ extension AppCoordinator {
   /// both the push-notification delegate and the Universal Links handler.
   public func handleDeepLink(_ deepLink: DeepLink) {
     deepLinkError = nil
+    // swift-format-ignore: UseLetInEveryBoundCaseVariable
     switch deepLink {
     case .applicationDetail(let id):
       // Switch tabs first: the hoisted detail sheet modifier must be in scope
