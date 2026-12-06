@@ -7,7 +7,6 @@ import type {
   PlanningApplicationSummary,
 } from '../domain/types';
 
-/** Wire shape for one cell of the map clusters endpoint. */
 interface MapClusterDto {
   readonly latitude: number;
   readonly longitude: number;
@@ -17,11 +16,8 @@ interface MapClusterDto {
 }
 
 /**
- * Query for one page of the server-driven watch-zone applications list.
- * The server owns sort and status/unread filtering; the client follows
- * the opaque `X-Next-Cursor` header to exhaustion. `status` and `unread` are
- * mutually exclusive — sending both is a 400, so `unread` wins here defensively
- * (the calling hook already enforces single-select).
+ * Query for one page of the watch-zone applications list. `status` and `unread`
+ * are mutually exclusive (the API 400s on both), so `unread` wins.
  */
 export interface GetByZonePageOptions {
   readonly sort: ApplicationsSort;
@@ -115,7 +111,6 @@ export function applicationsApi(client: ApiClient) {
     /**
      * Point-read of one application by `{authority, name}`. `name` may contain slashes
      * (e.g. "22/1234/FUL"), so it is interpolated raw to match the server's greedy `{name...}` route.
-     * The returned record carries `uid` for the `/applications/{uid}` detail route.
      */
     getByAuthorityAndName: (authority: string, name: string) =>
       client.get<PlanningApplication>(`/v1/applications/${authority}/${name}`),
