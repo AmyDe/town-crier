@@ -100,7 +100,8 @@ struct AppCoordinatorDeviceLocalZoneConversionTests {
 
   // MARK: - Quota-breach routes to the paywall
 
-  @Test func conversionViewModel_onInsufficientEntitlement_dismissesSheetAndPresentsPaywall() async throws {
+  @Test
+  func conversionViewModel_onInsufficientEntitlement_dismissesSheetAndShowsPaywall() async throws {
     let localRepo = SpyDeviceLocalZoneRepository()
     let zone = try makeZone(id: "b", name: "Work")
     localRepo.loadAllResult = [zone]

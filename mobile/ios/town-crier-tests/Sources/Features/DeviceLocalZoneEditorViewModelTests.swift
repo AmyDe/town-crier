@@ -57,7 +57,8 @@ struct DeviceLocalZoneEditorViewModelTests {
   /// anonymous user's single (already-geocoded) zone must actually update
   /// `geocodedCoordinate` — proving nothing gates `submitPostcode()` or its
   /// effect away just because the zone already has a coordinate.
-  @Test func submitPostcode_whileEditingAnExistingZone_updatesGeocodedCoordinateToTheNewPostcode() async throws {
+  @Test
+  func submitPostcode_editingExistingZone_updatesGeocodedCoordinateToNewPostcode() async throws {
     let existingZone = try makeZone()
     let (sut, geocoder, _) = makeSUT(editing: existingZone)
     let newCoordinate = try Coordinate(latitude: 51.5074, longitude: -0.1278)

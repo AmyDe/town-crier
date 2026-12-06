@@ -34,9 +34,9 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
   @Published private(set) var isLoading = false
   @Published private(set) var loadHasBeenSlow = false
   private let slowLoadDelay: Duration
-  private lazy var loadTracker = SlowLoadTracker(delay: slowLoadDelay) { [weak self] isLoading, isSlow in
-    self?.isLoading = isLoading
-    self?.loadHasBeenSlow = isSlow
+  private lazy var loadTracker = SlowLoadTracker(delay: slowLoadDelay) { [weak self] busy, slow in
+    self?.isLoading = busy
+    self?.loadHasBeenSlow = slow
   }
   @Published var error: DomainError?
   @Published private(set) var zones: [WatchZone] = []
