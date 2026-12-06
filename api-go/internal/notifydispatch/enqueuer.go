@@ -189,6 +189,12 @@ func (e *Enqueuer) Enqueue(ctx context.Context, app applications.PlanningApplica
 		}
 	}
 
+	if skipForWorkTags(zone, profile.EffectiveTier(e.now()), app) {
+		e.logger.DebugContext(ctx, "enqueue: zone tag filter, skipping",
+			"user", zone.UserID, "zone", zone.ID, "uid", app.UID)
+		return nil
+	}
+
 	zoneID := zone.ID
 	n := newRecord(recordInput{
 		id:          e.newID(),
@@ -216,6 +222,20 @@ func (e *Enqueuer) Enqueue(ctx context.Context, app applications.PlanningApplica
 		e.metrics.NotificationCreated(ctx, string(n.EventType), n.Sources)
 	}
 	return nil
+}
+
+// skipForWorkTags reports whether the zone's work tag filter excludes app. The
+// filter applies only to Pro, and an untagged application (WorkTags nil) fails
+// open because a missed lead cannot be recovered and an extra alert can.
+func skipForWorkTags(zone watchzones.WatchZone, tier profiles.SubscriptionTier, app applications.PlanningApplication) bool {
+	if !tier.IsPaidPro() || app.WorkTags == nil {
+		return false
+	}
+	wanted := zone.EffectiveWorkTags()
+	if len(wanted) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(app.WorkTags, func(t string) bool { return slices.Contains(wanted, t) })
 }
 
 // isPaused reports whether the zone identified by zoneID is paused:
