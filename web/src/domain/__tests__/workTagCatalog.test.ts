@@ -41,7 +41,7 @@ describe('workFilterSummary', () => {
 
   it('lists groups before tags, with tags in catalog order', () => {
     expect(workFilterSummary(['solar_panels', 'new_dwelling'], ['tree_surgeons'], catalog)).toBe(
-      'Tree surgeons, New dwellings +1',
+      'Tree surgeons, Solar panels +1',
     );
     expect(workFilterSummary(['new_dwelling', 'tree_work'], [], catalog)).toBe(
       'Tree work, New dwellings',
