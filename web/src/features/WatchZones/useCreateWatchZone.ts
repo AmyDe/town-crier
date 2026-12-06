@@ -1,8 +1,10 @@
 import { useState, useCallback } from 'react';
-import type { GeocodeResult, WatchZoneBoundary } from '../../domain/types';
+import type { GeocodeResult, SubscriptionTier, WatchZoneBoundary } from '../../domain/types';
 import type { WatchZoneRepository } from '../../domain/ports/watch-zone-repository';
 import type { ShapeMode } from './ShapeModeToggle';
 import { MISSING_BOUNDARY_ERROR, watchZoneErrorMessage } from './watchZoneErrorMessage';
+import { clearSelection, workKeysForRequest, type WorkSelection } from './workTagSelection';
+import { handleWorkTagSaveError, type WorkTagEditOptions } from './workTagSaveError';
 
 type CreateStep = 'postcode' | 'details' | 'confirm';
 
@@ -13,13 +15,19 @@ interface CreateWatchZoneState {
   coordinates: GeocodeResult | null;
   radiusMetres: number;
   shapeMode: ShapeMode;
+  workSelection: WorkSelection;
   isSaving: boolean;
   error: string | null;
+}
+
+export interface CreateWorkTagOptions extends WorkTagEditOptions {
+  readonly tier: SubscriptionTier;
 }
 
 export function useCreateWatchZone(
   repository: WatchZoneRepository,
   navigate: (path: string) => void,
+  workTags?: CreateWorkTagOptions,
 ) {
   const [state, setState] = useState<CreateWatchZoneState>({
     step: 'postcode',
@@ -28,6 +36,7 @@ export function useCreateWatchZone(
     coordinates: null,
     radiusMetres: 2000,
     shapeMode: 'circle',
+    workSelection: clearSelection(),
     isSaving: false,
     error: null,
   });
@@ -52,6 +61,10 @@ export function useCreateWatchZone(
 
   const setShapeMode = useCallback((shapeMode: ShapeMode) => {
     setState(prev => ({ ...prev, shapeMode, error: null }));
+  }, []);
+
+  const setWorkSelection = useCallback((workSelection: WorkSelection) => {
+    setState(prev => ({ ...prev, workSelection, error: null }));
   }, []);
 
   const confirmDetails = useCallback(
@@ -80,6 +93,10 @@ export function useCreateWatchZone(
         return;
       }
 
+      const { workSelection } = state;
+      const sendWorkKeys =
+        workTags?.tier === 'Pro' && (workSelection.tags.length > 0 || workSelection.groups.length > 0);
+
       setState(prev => ({ ...prev, isSaving: true, error: null }));
       try {
         await repository.create({
@@ -88,14 +105,19 @@ export function useCreateWatchZone(
           longitude: state.coordinates.longitude,
           radiusMetres: state.radiusMetres,
           ...(state.shapeMode === 'custom' && boundary ? { boundary } : {}),
+          ...(sendWorkKeys ? workKeysForRequest(workSelection, workTags.catalog) : {}),
         });
         navigate('/watch-zones');
       } catch (err: unknown) {
+        if (handleWorkTagSaveError(err, workTags)) {
+          setState(prev => ({ ...prev, isSaving: false }));
+          return;
+        }
         const message = watchZoneErrorMessage(err);
         setState(prev => ({ ...prev, isSaving: false, error: message }));
       }
     },
-    [state.coordinates, state.name, state.radiusMetres, state.shapeMode, repository, navigate],
+    [state, workTags, repository, navigate],
   );
 
   return {
@@ -104,6 +126,7 @@ export function useCreateWatchZone(
     setName,
     setRadiusMetres,
     setShapeMode,
+    setWorkSelection,
     confirmDetails,
     save,
   };

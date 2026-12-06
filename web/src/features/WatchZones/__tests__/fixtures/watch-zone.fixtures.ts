@@ -16,6 +16,8 @@ export function aWatchZone(overrides?: Partial<WatchZoneSummary>): WatchZoneSumm
     emailInstantEnabled: true,
     paused: false,
     boundary: null,
+    workTags: [],
+    workTagGroups: [],
     ...overrides,
   };
 }
@@ -31,6 +33,8 @@ export function aSecondWatchZone(overrides?: Partial<WatchZoneSummary>): WatchZo
     emailInstantEnabled: true,
     paused: false,
     boundary: null,
+    workTags: [],
+    workTagGroups: [],
     ...overrides,
   };
 }

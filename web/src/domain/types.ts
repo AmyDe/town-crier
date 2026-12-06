@@ -137,6 +137,28 @@ export interface WatchZoneSummary {
    * enclosing radius either way.
    */
   readonly boundary: WatchZoneBoundary | null;
+  /** Keys of the single work tags the zone alerts about; `[]` means every application. */
+  readonly workTags: readonly string[];
+  /** Keys of the work tag groups the zone alerts about; `[]` means none selected. */
+  readonly workTagGroups: readonly string[];
+}
+
+export interface WorkTag {
+  readonly key: string;
+  readonly label: string;
+}
+
+export interface WorkTagGroup {
+  readonly key: string;
+  readonly label: string;
+  readonly tags: readonly string[];
+}
+
+/** Server-owned vocabulary from `GET /v1/work-tags`: tags in vocabulary order, groups in display order. */
+export interface WorkTagCatalog {
+  readonly version: number;
+  readonly tags: readonly WorkTag[];
+  readonly groups: readonly WorkTagGroup[];
 }
 
 export interface PlanningApplication {
@@ -312,6 +334,10 @@ export interface CreateWatchZoneRequest {
    * boundary's centroid/enclosing radius.
    */
   readonly boundary?: WatchZoneBoundary;
+  /** Omit the key entirely when empty; never set it to `undefined` explicitly. */
+  readonly workTags?: readonly string[];
+  /** Omit the key entirely when empty; never set it to `undefined` explicitly. */
+  readonly workTagGroups?: readonly string[];
 }
 
 export interface UpdateProfileRequest {
@@ -337,6 +363,13 @@ export interface UpdateWatchZoneRequest {
    * replace the shape".
    */
   readonly boundary?: WatchZoneBoundary | null;
+  /**
+   * Absent key leaves the filter unchanged (never set to `undefined`
+   * explicitly), `[]` clears it, an array replaces it. Always sent together
+   * with `workTagGroups`.
+   */
+  readonly workTags?: readonly string[];
+  readonly workTagGroups?: readonly string[];
 }
 
 export interface UpdateZonePreferencesRequest {

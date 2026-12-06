@@ -50,9 +50,41 @@ describe('ApiWatchZoneRepository', () => {
     repository = new ApiWatchZoneRepository(stub);
   });
 
+  it('maps a zone response without work tag fields to empty lists', async () => {
+    const legacy: Record<string, unknown> = { ...aWatchZone() };
+    delete legacy.workTags;
+    delete legacy.workTagGroups;
+    stub.getResult = { zones: [legacy] };
+    stub.patchResult = { zone: legacy };
+    stub.postResult = legacy;
+
+    const [listed] = await repository.list();
+    const updated = await repository.updateZone('zone-1', { name: 'x' });
+    const created = await repository.create({
+      name: 'x',
+      latitude: 1,
+      longitude: 1,
+      radiusMetres: 1000,
+    });
+
+    for (const zone of [listed!, updated, created]) {
+      expect(zone.workTags).toEqual([]);
+      expect(zone.workTagGroups).toEqual([]);
+    }
+  });
+
+  it('keeps work tag fields the server sends', async () => {
+    stub.patchResult = { zone: { ...aWatchZone(), workTags: ['a'], workTagGroups: ['g'] } };
+
+    const updated = await repository.updateZone('zone-1', { name: 'x' });
+
+    expect(updated.workTags).toEqual(['a']);
+    expect(updated.workTagGroups).toEqual(['g']);
+  });
+
   it('calls PATCH /v1/me/watch-zones/{zoneId} with the update data', async () => {
     const updated = aWatchZone({ name: 'Office' });
-    stub.patchResult = updated;
+    stub.patchResult = { zone: updated };
 
     const result = await repository.updateZone('zone-1', { name: 'Office' });
 
@@ -109,7 +141,7 @@ describe('ApiWatchZoneRepository', () => {
     });
 
     it('updateZone() forwards the update data without adding a boundary key when the caller omits it', async () => {
-      stub.patchResult = aWatchZone({ name: 'Office' });
+      stub.patchResult = { zone: aWatchZone({ name: 'Office' }) };
 
       await repository.updateZone('zone-1', { name: 'Office' });
 
@@ -118,7 +150,7 @@ describe('ApiWatchZoneRepository', () => {
     });
 
     it('updateZone() passes an explicit null boundary through unchanged (revert to circle)', async () => {
-      stub.patchResult = aWatchZone({ boundary: null });
+      stub.patchResult = { zone: aWatchZone({ boundary: null }) };
 
       await repository.updateZone('zone-1', { boundary: null });
 
@@ -127,7 +159,7 @@ describe('ApiWatchZoneRepository', () => {
 
     it('updateZone() passes a new boundary value through unchanged (set/replace shape)', async () => {
       const boundary = aWatchZoneBoundary();
-      stub.patchResult = aWatchZone({ boundary });
+      stub.patchResult = { zone: aWatchZone({ boundary }) };
 
       await repository.updateZone('zone-1', { boundary });
 

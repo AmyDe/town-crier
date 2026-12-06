@@ -1,6 +1,9 @@
 import { Link } from 'react-router';
 import type { WatchZoneSummary, SubscriptionTier } from '../../domain/types';
 import type { WatchZoneRepository } from '../../domain/ports/watch-zone-repository';
+import type { WorkTagCatalogPort } from '../../domain/ports/work-tag-catalog-port';
+import { useWorkTagCatalog } from './useWorkTagCatalog';
+import { WorkTypesField } from './WorkTypesField';
 import { useZonePreferences } from './useZonePreferences';
 import { useZoneEdit } from './useZoneEdit';
 import { useBoundaryDrawing } from '../../hooks/useBoundaryDrawing';
@@ -16,19 +19,24 @@ import styles from './WatchZoneEditPage.module.css';
 
 interface Props {
   repository: WatchZoneRepository;
+  workTagCatalog: WorkTagCatalogPort;
   zone: WatchZoneSummary;
   /** Per-zone push and instant-email toggles render only for Personal/Pro. Defaults to Free. */
   tier?: SubscriptionTier;
 }
 
-export function WatchZoneEditPage({ repository, zone, tier = 'Free' }: Props) {
+export function WatchZoneEditPage({ repository, workTagCatalog, zone, tier = 'Free' }: Props) {
   const { preferences, isLoading, error, updatePreferences } = useZonePreferences(
     repository,
     zone.id,
   );
 
   const drawing = useBoundaryDrawing(zone.boundary);
-  const zoneEdit = useZoneEdit(repository, zone, drawing.boundary);
+  const workTags = useWorkTagCatalog(workTagCatalog);
+  const zoneEdit = useZoneEdit(repository, zone, drawing.boundary, {
+    catalog: workTags.catalog,
+    reloadCatalog: workTags.reload,
+  });
   const showZoneNotificationToggles = tier !== 'Free';
   const canDrawCustomShape = tier !== 'Free';
   // A zone drawn while paid keeps its custom shape after a downgrade (paused, never converted).
@@ -129,6 +137,15 @@ export function WatchZoneEditPage({ repository, zone, tier = 'Free' }: Props) {
         {zoneEdit.boundaryError && (
           <p className={styles.fieldError}>{zoneEdit.boundaryError}</p>
         )}
+
+        <WorkTypesField
+          tier={tier}
+          selection={zoneEdit.workSelection}
+          catalogStatus={workTags.status}
+          catalog={workTags.catalog}
+          retry={workTags.retry}
+          onChange={zoneEdit.setWorkSelection}
+        />
 
         {showZoneNotificationToggles && (
           <div className={styles.zoneNotifications}>

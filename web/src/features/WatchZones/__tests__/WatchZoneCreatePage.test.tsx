@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { WatchZoneCreatePage } from '../WatchZoneCreatePage';
+import { SpyWorkTagCatalog } from './spies/spy-work-tag-catalog';
+import { resetWorkTagCatalogCache } from '../useWorkTagCatalog';
 import { SpyWatchZoneRepository } from './spies/spy-watch-zone-repository';
 import { aWatchZone } from './fixtures/watch-zone.fixtures';
 import type { GeocodingPort } from '../../../domain/ports/geocoding-port';
@@ -93,6 +95,7 @@ function renderWithRouter(ui: React.ReactElement) {
 
 describe('WatchZoneCreatePage', () => {
   let repoSpy: SpyWatchZoneRepository;
+  let workTagSpy: SpyWorkTagCatalog;
   let geocodingSpy: SpyGeocodingPort;
   let navigatedTo: string | null;
 
@@ -101,6 +104,8 @@ describe('WatchZoneCreatePage', () => {
   }
 
   beforeEach(() => {
+    resetWorkTagCatalogCache();
+    workTagSpy = new SpyWorkTagCatalog();
     repoSpy = new SpyWatchZoneRepository();
     geocodingSpy = new SpyGeocodingPort();
     navigatedTo = null;
@@ -109,7 +114,7 @@ describe('WatchZoneCreatePage', () => {
   it('renders the postcode step initially', () => {
     renderWithRouter(
       <WatchZoneCreatePage
-        repository={repoSpy}
+        repository={repoSpy} workTagCatalog={workTagSpy}
         geocodingPort={geocodingSpy}
         navigate={navigate}
       />,
@@ -124,7 +129,7 @@ describe('WatchZoneCreatePage', () => {
 
     renderWithRouter(
       <WatchZoneCreatePage
-        repository={repoSpy}
+        repository={repoSpy} workTagCatalog={workTagSpy}
         geocodingPort={geocodingSpy}
         navigate={navigate}
       />,
@@ -144,7 +149,7 @@ describe('WatchZoneCreatePage', () => {
 
     renderWithRouter(
       <WatchZoneCreatePage
-        repository={repoSpy}
+        repository={repoSpy} workTagCatalog={workTagSpy}
         geocodingPort={geocodingSpy}
         navigate={navigate}
       />,
@@ -176,7 +181,7 @@ describe('WatchZoneCreatePage', () => {
 
     renderWithRouter(
       <WatchZoneCreatePage
-        repository={repoSpy}
+        repository={repoSpy} workTagCatalog={workTagSpy}
         geocodingPort={geocodingSpy}
         navigate={navigate}
       />,
@@ -200,7 +205,7 @@ describe('WatchZoneCreatePage', () => {
 
     renderWithRouter(
       <WatchZoneCreatePage
-        repository={repoSpy}
+        repository={repoSpy} workTagCatalog={workTagSpy}
         geocodingPort={geocodingSpy}
         navigate={navigate}
       />,
@@ -219,7 +224,7 @@ describe('WatchZoneCreatePage', () => {
 
     renderWithRouter(
       <WatchZoneCreatePage
-        repository={repoSpy}
+        repository={repoSpy} workTagCatalog={workTagSpy}
         geocodingPort={geocodingSpy}
         navigate={navigate}
       />,
@@ -241,7 +246,7 @@ describe('WatchZoneCreatePage', () => {
 
     renderWithRouter(
       <WatchZoneCreatePage
-        repository={repoSpy}
+        repository={repoSpy} workTagCatalog={workTagSpy}
         geocodingPort={geocodingSpy}
         navigate={navigate}
         tier="Personal"
@@ -272,7 +277,7 @@ describe('WatchZoneCreatePage', () => {
   it('has a cancel link back to the list', () => {
     renderWithRouter(
       <WatchZoneCreatePage
-        repository={repoSpy}
+        repository={repoSpy} workTagCatalog={workTagSpy}
         geocodingPort={geocodingSpy}
         navigate={navigate}
       />,
@@ -287,7 +292,7 @@ describe('WatchZoneCreatePage', () => {
       const user = userEvent.setup();
       renderWithRouter(
         <WatchZoneCreatePage
-          repository={repoSpy}
+          repository={repoSpy} workTagCatalog={workTagSpy}
           geocodingPort={geocodingSpy}
           navigate={navigate}
           tier={tier}
@@ -395,6 +400,48 @@ describe('WatchZoneCreatePage', () => {
         ],
       });
       expect(navigatedTo).toBe('/watch-zones');
+    });
+  });
+  describe('work types', () => {
+    async function reachDetails(tier: 'Free' | 'Personal' | 'Pro') {
+      const user = userEvent.setup();
+      renderWithRouter(
+        <WatchZoneCreatePage
+          repository={repoSpy}
+          workTagCatalog={workTagSpy}
+          geocodingPort={geocodingSpy}
+          navigate={navigate}
+          tier={tier}
+        />,
+      );
+      await user.type(screen.getByRole('textbox', { name: /postcode/i }), 'CB1 2AD');
+      await user.click(screen.getByRole('button', { name: /look up/i }));
+      await screen.findByLabelText(/zone name/i);
+      return user;
+    }
+
+    it('shows Pro the row with All and creates the zone with the picked group', async () => {
+      repoSpy.createResult = aWatchZone();
+      const user = await reachDetails('Pro');
+
+      const row = await screen.findByRole('button', { name: /types of work/i });
+      expect(row).toHaveTextContent('All');
+      await user.click(row);
+      await user.click(screen.getByRole('checkbox', { name: 'Builders' }));
+      await user.click(screen.getByRole('button', { name: 'Done' }));
+      await user.type(screen.getByLabelText(/zone name/i), 'Home');
+      await user.click(screen.getByRole('button', { name: /next/i }));
+      await user.click(screen.getByRole('button', { name: /confirm/i }));
+
+      expect(repoSpy.createCalls[0]).toMatchObject({ workTags: [], workTagGroups: ['builders'] });
+    });
+
+    it.each(['Free', 'Personal'] as const)('shows %s the locked link and upsell footer', async (tier) => {
+      await reachDetails(tier);
+
+      const link = screen.getByRole('link', { name: /types of work/i });
+      expect(link).toHaveAttribute('href', appStoreUrl('web-watch-zone-work-tags'));
+      expect(screen.getByText(/part of pro\./i)).toBeInTheDocument();
     });
   });
 });

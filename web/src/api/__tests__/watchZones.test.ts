@@ -54,9 +54,24 @@ function aZoneSummary(overrides?: Partial<WatchZoneSummary>): WatchZoneSummary {
     emailInstantEnabled: true,
     paused: false,
     boundary: null,
+    workTags: [],
+    workTagGroups: [],
     ...overrides,
   };
 }
+
+describe('watchZonesApi — update envelope', () => {
+  it('updateZone() unwraps the { zone } envelope the API returns', async () => {
+    const spy = new SpyFetch();
+    const zone = aZoneSummary({ name: 'Office' });
+    spy.response = new Response(JSON.stringify({ zone }), { status: 200 });
+    const api = watchZonesApi(clientWith(spy));
+
+    const result = await api.updateZone('zone-1', { name: 'Office' });
+
+    expect(result).toEqual(zone);
+  });
+});
 
 describe('watchZonesApi — boundary wire behaviour', () => {
   it('list() returns each zone boundary field unchanged, including null and a Polygon', async () => {
@@ -88,7 +103,7 @@ describe('watchZonesApi — boundary wire behaviour', () => {
 
   it('updateZone() omits the boundary key entirely when the caller does not set it (tri-state: leave untouched)', async () => {
     const spy = new SpyFetch();
-    spy.response = new Response(JSON.stringify(aZoneSummary()), { status: 200 });
+    spy.response = new Response(JSON.stringify({ zone: aZoneSummary() }), { status: 200 });
     const api = watchZonesApi(clientWith(spy));
 
     await api.updateZone('zone-1', { name: 'Office' });
@@ -99,7 +114,7 @@ describe('watchZonesApi — boundary wire behaviour', () => {
 
   it('updateZone() sends an explicit null boundary to revert a zone to a circle', async () => {
     const spy = new SpyFetch();
-    spy.response = new Response(JSON.stringify(aZoneSummary()), { status: 200 });
+    spy.response = new Response(JSON.stringify({ zone: aZoneSummary() }), { status: 200 });
     const api = watchZonesApi(clientWith(spy));
 
     await api.updateZone('zone-1', { boundary: null });
@@ -111,7 +126,7 @@ describe('watchZonesApi — boundary wire behaviour', () => {
 
   it('updateZone() sends the new boundary value when setting a shape', async () => {
     const spy = new SpyFetch();
-    spy.response = new Response(JSON.stringify(aZoneSummary({ boundary: aBoundary })), { status: 200 });
+    spy.response = new Response(JSON.stringify({ zone: aZoneSummary({ boundary: aBoundary }) }), { status: 200 });
     const api = watchZonesApi(clientWith(spy));
 
     await api.updateZone('zone-1', { boundary: aBoundary });

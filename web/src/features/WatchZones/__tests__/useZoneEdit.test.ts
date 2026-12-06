@@ -1,5 +1,8 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { WorkTagCatalog } from '../../../domain/types';
+import { aWorkTagCatalog } from './fixtures/work-tag.fixtures';
+import { appStoreUrl } from '../../../config/links';
 import { useZoneEdit } from '../useZoneEdit';
 import { SpyWatchZoneRepository } from './spies/spy-watch-zone-repository';
 import { ApiRequestError } from '../../../api/client';
@@ -518,5 +521,141 @@ describe('useZoneEdit', () => {
       expect(result.current.isDirty).toBe(false);
       expect(result.current.shapeMode).toBe('circle');
     });
+  });
+  describe('work types', () => {
+    const catalog = aWorkTagCatalog();
+    let reloads: Array<{ bypassCache: boolean }>;
+    let navigatedTo: string[];
+
+    beforeEach(() => {
+      reloads = [];
+      navigatedTo = [];
+    });
+
+    function renderEdit(zone = aWatchZone(), withCatalog: WorkTagCatalog | null = catalog) {
+      return renderHook(() =>
+        useZoneEdit(spy, zone, null, {
+          catalog: withCatalog,
+          reloadCatalog: (options) => {
+            reloads.push(options);
+          },
+          navigateToUrl: (url) => navigatedTo.push(url),
+        }),
+      );
+    }
+
+    async function saveWith(result: ReturnType<typeof renderEdit>['result']) {
+      await act(async () => {
+        await result.current.save();
+      });
+    }
+
+    it('initialises the selection from the zone and is not dirty', () => {
+      const { result } = renderEdit(aWatchZone({ workTags: ['tree_work'], workTagGroups: ['builders'] }));
+
+      expect(result.current.workSelection).toEqual({ tags: ['tree_work'], groups: ['builders'] });
+      expect(result.current.isDirty).toBe(false);
+    });
+
+    it('marks dirty when the selection changes and clean again when restored', () => {
+      const { result } = renderEdit();
+
+      act(() => result.current.setWorkSelection({ tags: [], groups: ['builders'] }));
+      expect(result.current.isDirty).toBe(true);
+
+      act(() => result.current.setWorkSelection({ tags: [], groups: [] }));
+      expect(result.current.isDirty).toBe(false);
+    });
+
+    it('omits both work keys when the selection is unchanged', async () => {
+      const zone = aWatchZone({ name: 'Home', workTags: ['tree_work'], workTagGroups: ['builders'] });
+      spy.updateZoneResult = zone;
+      const { result } = renderEdit(zone);
+
+      act(() => result.current.setName('Office'));
+      await saveWith(result);
+
+      const body = spy.updateZoneCalls[0]!.data;
+      expect(body).toEqual({ name: 'Office' });
+      expect('workTags' in body).toBe(false);
+      expect('workTagGroups' in body).toBe(false);
+    });
+
+    it('sends both keys when the selection changed', async () => {
+      const zone = aWatchZone({ workTags: ['tree_work'], workTagGroups: [] });
+      spy.updateZoneResult = zone;
+      const { result } = renderEdit(zone);
+
+      act(() => result.current.setWorkSelection({ tags: ['tree_work'], groups: ['builders'] }));
+      await saveWith(result);
+
+      expect(spy.updateZoneCalls[0]!.data).toEqual({
+        workTags: ['tree_work'],
+        workTagGroups: ['builders'],
+      });
+    });
+
+    it('sends empty arrays for both keys when everything is cleared', async () => {
+      const zone = aWatchZone({ workTags: ['tree_work'], workTagGroups: ['builders'] });
+      spy.updateZoneResult = aWatchZone();
+      const { result } = renderEdit(zone);
+
+      act(() => result.current.setWorkSelection({ tags: [], groups: [] }));
+      await saveWith(result);
+
+      expect(spy.updateZoneCalls[0]!.data).toEqual({ workTags: [], workTagGroups: [] });
+    });
+
+    it('drops stored keys that are not in the catalog when sending', async () => {
+      const zone = aWatchZone({ workTags: ['tree_work', 'gone_tag'], workTagGroups: ['gone_group'] });
+      spy.updateZoneResult = zone;
+      const { result } = renderEdit(zone);
+
+      act(() => result.current.setWorkSelection({ tags: ['tree_work', 'gone_tag'], groups: ['gone_group', 'builders'] }));
+      await saveWith(result);
+
+      expect(spy.updateZoneCalls[0]!.data).toEqual({
+        workTags: ['tree_work'],
+        workTagGroups: ['builders'],
+      });
+    });
+
+    it('treats the saved selection as the new baseline', async () => {
+      spy.updateZoneResult = aWatchZone({ workTagGroups: ['builders'] });
+      const { result } = renderEdit();
+
+      act(() => result.current.setWorkSelection({ tags: [], groups: ['builders'] }));
+      await saveWith(result);
+
+      expect(result.current.isDirty).toBe(false);
+      expect(result.current.workSelection).toEqual({ tags: [], groups: ['builders'] });
+    });
+
+    it('navigates to the App Store link on 403 work_tags_require_pro', async () => {
+      spy.updateZoneError = new ApiRequestError(403, 'Pro only', 'work_tags_require_pro');
+      const { result } = renderEdit();
+
+      act(() => result.current.setWorkSelection({ tags: [], groups: ['builders'] }));
+      await saveWith(result);
+
+      expect(navigatedTo).toEqual([appStoreUrl('web-watch-zone-work-tags')]);
+      expect(result.current.error).toBeNull();
+    });
+
+    it.each(['work_tag_group_invalid', 'work_tag_invalid'])(
+      'shows the out-of-date error and reloads the catalog on %s',
+      async (code) => {
+        spy.updateZoneError = new ApiRequestError(400, 'bad key', code);
+        const { result } = renderEdit();
+
+        act(() => result.current.setWorkSelection({ tags: [], groups: ['builders'] }));
+        await saveWith(result);
+
+        expect(result.current.error).toBe(
+          'Those types of work are out of date. Open Types of work and pick again.',
+        );
+        expect(reloads).toEqual([{ bypassCache: true }]);
+      },
+    );
   });
 });

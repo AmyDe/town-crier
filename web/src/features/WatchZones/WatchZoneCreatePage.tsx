@@ -1,6 +1,9 @@
 import { Link } from 'react-router';
 import type { WatchZoneRepository } from '../../domain/ports/watch-zone-repository';
 import type { GeocodingPort } from '../../domain/ports/geocoding-port';
+import type { WorkTagCatalogPort } from '../../domain/ports/work-tag-catalog-port';
+import { useWorkTagCatalog } from './useWorkTagCatalog';
+import { WorkTypesField } from './WorkTypesField';
 import type { SubscriptionTier } from '../../domain/types';
 import { useCreateWatchZone } from './useCreateWatchZone';
 import { useBoundaryDrawing } from '../../hooks/useBoundaryDrawing';
@@ -18,12 +21,20 @@ import styles from './WatchZoneCreatePage.module.css';
 interface Props {
   repository: WatchZoneRepository;
   geocodingPort: GeocodingPort;
+  workTagCatalog: WorkTagCatalogPort;
   navigate: (path: string) => void;
   /** Only Personal/Pro can draw a custom shape; Free sees the radius picker plus an upsell. Defaults to Free. */
   tier?: SubscriptionTier;
 }
 
-export function WatchZoneCreatePage({ repository, geocodingPort, navigate, tier = 'Free' }: Props) {
+export function WatchZoneCreatePage({
+  repository,
+  geocodingPort,
+  workTagCatalog,
+  navigate,
+  tier = 'Free',
+}: Props) {
+  const workTags = useWorkTagCatalog(workTagCatalog);
   const {
     step,
     name,
@@ -31,15 +42,21 @@ export function WatchZoneCreatePage({ repository, geocodingPort, navigate, tier 
     coordinates,
     radiusMetres,
     shapeMode,
+    workSelection,
     isSaving,
     error,
     setGeocode,
     setName,
     setRadiusMetres,
     setShapeMode,
+    setWorkSelection,
     confirmDetails,
     save,
-  } = useCreateWatchZone(repository, navigate);
+  } = useCreateWatchZone(repository, navigate, {
+    tier,
+    catalog: workTags.catalog,
+    reloadCatalog: workTags.reload,
+  });
 
   const drawing = useBoundaryDrawing();
   const canDrawCustomShape = tier !== 'Free';
@@ -110,6 +127,15 @@ export function WatchZoneCreatePage({ repository, geocodingPort, navigate, tier 
               upgradeHref={appStoreUrl('web-watch-zone-create-custom-shape')}
             />
           )}
+
+          <WorkTypesField
+            tier={tier}
+            selection={workSelection}
+            catalogStatus={workTags.status}
+            catalog={workTags.catalog}
+            retry={workTags.retry}
+            onChange={setWorkSelection}
+          />
 
           {error && (
             <p className={styles.error} role="alert">

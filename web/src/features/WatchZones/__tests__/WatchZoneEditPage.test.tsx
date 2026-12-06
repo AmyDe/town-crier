@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { WatchZoneEditPage } from '../WatchZoneEditPage';
+import { SpyWorkTagCatalog } from './spies/spy-work-tag-catalog';
+import { resetWorkTagCatalogCache } from '../useWorkTagCatalog';
 import { SpyWatchZoneRepository } from './spies/spy-watch-zone-repository';
 import {
   aLargeWatchZoneBoundary,
@@ -66,8 +68,11 @@ function renderWithRouter(ui: React.ReactElement) {
 
 describe('WatchZoneEditPage', () => {
   let spy: SpyWatchZoneRepository;
+  let workTagSpy: SpyWorkTagCatalog;
 
   beforeEach(() => {
+    resetWorkTagCatalogCache();
+    workTagSpy = new SpyWorkTagCatalog();
     spy = new SpyWatchZoneRepository();
   });
 
@@ -80,7 +85,7 @@ describe('WatchZoneEditPage', () => {
     });
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone()} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone()} />,
     );
 
     const nameInput = screen.getByRole('textbox', { name: /zone name/i });
@@ -117,7 +122,7 @@ describe('WatchZoneEditPage', () => {
     });
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone()} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone()} />,
     );
 
     const decisionPushCheckbox = await screen.findByRole('checkbox', {
@@ -146,7 +151,7 @@ describe('WatchZoneEditPage', () => {
     spy.getPreferences = () => new Promise(() => {});
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone()} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone()} />,
     );
 
     expect(screen.getByText(/loading/i)).toBeInTheDocument();
@@ -156,7 +161,7 @@ describe('WatchZoneEditPage', () => {
     spy.getPreferencesError = new Error('Not found');
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone()} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone()} />,
     );
 
     expect(await screen.findByText('Not found')).toBeInTheDocument();
@@ -166,7 +171,7 @@ describe('WatchZoneEditPage', () => {
     spy.getPreferencesResult = zonePreferences();
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone({ radiusMetres: 2000 })} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ radiusMetres: 2000 })} />,
     );
 
     await screen.findByRole('checkbox', { name: /new applications.*push/i });
@@ -178,7 +183,7 @@ describe('WatchZoneEditPage', () => {
     spy.getPreferencesResult = zonePreferences();
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone()} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone()} />,
     );
 
     const backLink = screen.getByRole('link', { name: /back to watch zones/i });
@@ -189,7 +194,7 @@ describe('WatchZoneEditPage', () => {
     spy.getPreferencesResult = zonePreferences();
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone({ name: 'Home' })} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ name: 'Home' })} />,
     );
 
     const nameInput = screen.getByRole('textbox', { name: /zone name/i });
@@ -200,7 +205,7 @@ describe('WatchZoneEditPage', () => {
     spy.getPreferencesResult = zonePreferences();
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone({ radiusMetres: 2000 })} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ radiusMetres: 2000 })} />,
     );
 
     const radiusGroup = screen.getByRole('radiogroup', { name: /radius/i });
@@ -215,7 +220,7 @@ describe('WatchZoneEditPage', () => {
     spy.getPreferencesResult = zonePreferences();
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone({ name: 'Home' })} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ name: 'Home' })} />,
     );
 
     const nameInput = screen.getByRole('textbox', { name: /zone name/i });
@@ -231,7 +236,7 @@ describe('WatchZoneEditPage', () => {
     spy.getPreferencesResult = zonePreferences();
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone()} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone()} />,
     );
 
     expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
@@ -243,7 +248,7 @@ describe('WatchZoneEditPage', () => {
     spy.updateZoneResult = aWatchZone({ name: 'Office' });
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone({ name: 'Home' })} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ name: 'Home' })} />,
     );
 
     const nameInput = screen.getByRole('textbox', { name: /zone name/i });
@@ -262,7 +267,7 @@ describe('WatchZoneEditPage', () => {
     spy.getPreferencesResult = zonePreferences();
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone({ name: 'Home' })} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ name: 'Home' })} />,
     );
 
     const nameInput = screen.getByRole('textbox', { name: /zone name/i });
@@ -276,7 +281,7 @@ describe('WatchZoneEditPage', () => {
     spy.getPreferencesResult = zonePreferences();
 
     renderWithRouter(
-      <WatchZoneEditPage repository={spy} zone={aWatchZone({ radiusMetres: 2000 })} />,
+      <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ radiusMetres: 2000 })} />,
     );
 
     const fiveKmRadio = screen.getByRole('radio', { name: '5 km' });
@@ -293,7 +298,7 @@ describe('WatchZoneEditPage', () => {
       spy.getPreferencesResult = zonePreferences();
 
       renderWithRouter(
-        <WatchZoneEditPage repository={spy} zone={aWatchZone({ radiusMetres: 2000 })} />,
+        <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ radiusMetres: 2000 })} />,
       );
 
       expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
@@ -303,7 +308,7 @@ describe('WatchZoneEditPage', () => {
       spy.getPreferencesResult = zonePreferences();
 
       renderWithRouter(
-        <WatchZoneEditPage repository={spy} zone={aWatchZone({ radiusMetres: 5000 })} />,
+        <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ radiusMetres: 5000 })} />,
       );
 
       expect(screen.getByText(TITLE)).toBeInTheDocument();
@@ -314,7 +319,7 @@ describe('WatchZoneEditPage', () => {
       spy.getPreferencesResult = zonePreferences();
 
       renderWithRouter(
-        <WatchZoneEditPage repository={spy} zone={aWatchZone({ radiusMetres: 1000 })} />,
+        <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ radiusMetres: 1000 })} />,
       );
 
       expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
@@ -331,7 +336,7 @@ describe('WatchZoneEditPage', () => {
 
       const { unmount } = renderWithRouter(
         <WatchZoneEditPage
-          repository={spy}
+          repository={spy} workTagCatalog={workTagSpy}
           zone={aWatchZone({ radiusMetres: 10000, boundary: aWatchZoneBoundary() })}
           tier="Personal"
         />,
@@ -341,7 +346,7 @@ describe('WatchZoneEditPage', () => {
 
       renderWithRouter(
         <WatchZoneEditPage
-          repository={spy}
+          repository={spy} workTagCatalog={workTagSpy}
           zone={aWatchZone({ radiusMetres: 500, boundary: aLargeWatchZoneBoundary() })}
           tier="Personal"
         />,
@@ -355,7 +360,7 @@ describe('WatchZoneEditPage', () => {
 
       renderWithRouter(
         <WatchZoneEditPage
-          repository={spy}
+          repository={spy} workTagCatalog={workTagSpy}
           zone={aWatchZone({ radiusMetres: 500, boundary: aLargeWatchZoneBoundary() })}
           tier="Personal"
         />,
@@ -373,7 +378,7 @@ describe('WatchZoneEditPage', () => {
 
       renderWithRouter(
         <WatchZoneEditPage
-          repository={spy}
+          repository={spy} workTagCatalog={workTagSpy}
           zone={aWatchZone({ radiusMetres: 5000, boundary: null })}
           tier="Personal"
         />,
@@ -403,7 +408,7 @@ describe('WatchZoneEditPage', () => {
 
       renderWithRouter(
         <WatchZoneEditPage
-          repository={spy}
+          repository={spy} workTagCatalog={workTagSpy}
           zone={aWatchZone({ pushEnabled: true, emailInstantEnabled: false })}
           tier="Pro"
         />,
@@ -421,7 +426,7 @@ describe('WatchZoneEditPage', () => {
 
       renderWithRouter(
         <WatchZoneEditPage
-          repository={spy}
+          repository={spy} workTagCatalog={workTagSpy}
           zone={aWatchZone({ pushEnabled: true, emailInstantEnabled: true })}
           tier="Personal"
         />,
@@ -437,7 +442,7 @@ describe('WatchZoneEditPage', () => {
       spy.getPreferencesResult = zonePreferences();
 
       renderWithRouter(
-        <WatchZoneEditPage repository={spy} zone={aWatchZone()} tier="Free" />,
+        <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone()} tier="Free" />,
       );
 
       expect(
@@ -455,7 +460,7 @@ describe('WatchZoneEditPage', () => {
 
       renderWithRouter(
         <WatchZoneEditPage
-          repository={spy}
+          repository={spy} workTagCatalog={workTagSpy}
           zone={aWatchZone({ pushEnabled: true, emailInstantEnabled: true })}
           tier="Pro"
         />,
@@ -480,7 +485,7 @@ describe('WatchZoneEditPage', () => {
 
       renderWithRouter(
         <WatchZoneEditPage
-          repository={spy}
+          repository={spy} workTagCatalog={workTagSpy}
           zone={aWatchZone({ pushEnabled: true, emailInstantEnabled: true })}
           tier="Pro"
         />,
@@ -502,7 +507,7 @@ describe('WatchZoneEditPage', () => {
       spy.getPreferencesResult = zonePreferences();
 
       renderWithRouter(
-        <WatchZoneEditPage repository={spy} zone={aWatchZone()} tier="Free" />,
+        <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone()} tier="Free" />,
       );
 
       expect(screen.getByRole('radiogroup', { name: /radius/i })).toBeInTheDocument();
@@ -523,7 +528,7 @@ describe('WatchZoneEditPage', () => {
       const boundary = aWatchZoneBoundary();
 
       renderWithRouter(
-        <WatchZoneEditPage repository={spy} zone={aWatchZone({ boundary })} tier="Free" />,
+        <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ boundary })} tier="Free" />,
       );
 
       expect(screen.getByText(/this zone uses a custom shape/i)).toBeInTheDocument();
@@ -536,7 +541,7 @@ describe('WatchZoneEditPage', () => {
       spy.getPreferencesResult = zonePreferences();
 
       renderWithRouter(
-        <WatchZoneEditPage repository={spy} zone={aWatchZone({ boundary: null })} tier="Pro" />,
+        <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ boundary: null })} tier="Pro" />,
       );
 
       const toggle = screen.getByRole('radiogroup', { name: /shape/i });
@@ -553,7 +558,7 @@ describe('WatchZoneEditPage', () => {
       const boundary = aWatchZoneBoundary();
 
       renderWithRouter(
-        <WatchZoneEditPage repository={spy} zone={aWatchZone({ boundary })} tier="Personal" />,
+        <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ boundary })} tier="Personal" />,
       );
 
       expect(screen.getByRole('radio', { name: /^custom shape$/i })).toBeChecked();
@@ -569,7 +574,7 @@ describe('WatchZoneEditPage', () => {
       spy.updateZoneResult = aWatchZone({ boundary: null });
 
       renderWithRouter(
-        <WatchZoneEditPage repository={spy} zone={aWatchZone({ boundary })} tier="Personal" />,
+        <WatchZoneEditPage repository={spy} workTagCatalog={workTagSpy} zone={aWatchZone({ boundary })} tier="Personal" />,
       );
 
       await user.click(screen.getByRole('radio', { name: /^circle$/i }));
@@ -588,7 +593,7 @@ describe('WatchZoneEditPage', () => {
 
       renderWithRouter(
         <WatchZoneEditPage
-          repository={spy}
+          repository={spy} workTagCatalog={workTagSpy}
           zone={aWatchZone({ boundary: null })}
           tier="Personal"
         />,
@@ -626,6 +631,85 @@ describe('WatchZoneEditPage', () => {
           ],
         },
       });
+    });
+  });
+  describe('work types', () => {
+    function renderEdit(zone = aWatchZone(), tier?: 'Free' | 'Personal' | 'Pro') {
+      spy.getPreferencesResult = zonePreferences();
+      return renderWithRouter(
+        <WatchZoneEditPage
+          repository={spy}
+          workTagCatalog={workTagSpy}
+          zone={zone}
+          tier={tier}
+        />,
+      );
+    }
+
+    it('shows Pro the row with the stored summary and opens the dialog', async () => {
+      const user = userEvent.setup();
+      renderEdit(aWatchZone({ workTagGroups: ['builders'] }), 'Pro');
+
+      const row = await screen.findByRole('button', { name: /types of work.*builders/i });
+      await user.click(row);
+
+      expect(screen.getByRole('dialog', { name: 'Types of work' })).toBeInTheDocument();
+    });
+
+    it('shows locked tags in Advanced as disabled and checked with From text', async () => {
+      const user = userEvent.setup();
+      renderEdit(aWatchZone({ workTagGroups: ['builders'] }), 'Pro');
+
+      await user.click(await screen.findByRole('button', { name: /types of work/i }));
+      await user.click(screen.getByRole('tab', { name: 'Advanced' }));
+
+      const locked = screen.getByRole('checkbox', { name: 'Rear extensions' });
+      expect(locked).toBeDisabled();
+      expect(locked).toBeChecked();
+      expect(locked).toHaveAccessibleDescription('From Builders');
+    });
+
+    it('saves a picked group as a PATCH with both work keys', async () => {
+      const user = userEvent.setup();
+      spy.updateZoneResult = aWatchZone({ workTagGroups: ['tree_surgeons'] });
+      renderEdit(aWatchZone(), 'Pro');
+
+      await user.click(await screen.findByRole('button', { name: /types of work/i }));
+      await user.click(screen.getByRole('checkbox', { name: 'Tree surgeons' }));
+      await user.click(screen.getByRole('button', { name: 'Done' }));
+      await user.click(screen.getByRole('button', { name: /save zone changes/i }));
+
+      expect(spy.updateZoneCalls[0]?.data).toEqual({
+        workTags: [],
+        workTagGroups: ['tree_surgeons'],
+      });
+    });
+
+    it.each(['Free', 'Personal'] as const)(
+      'shows %s the locked link and upsell footer when no filter is stored',
+      async (tier) => {
+        renderEdit(aWatchZone(), tier);
+
+        const link = await screen.findByRole('link', { name: /types of work/i });
+        expect(link).toHaveAttribute('href', appStoreUrl('web-watch-zone-work-tags'));
+        expect(screen.getByText(/part of pro\./i)).toBeInTheDocument();
+      },
+    );
+
+    it('shows a downgraded user the summary and the switched-off footer, and a rename omits work keys', async () => {
+      const user = userEvent.setup();
+      spy.updateZoneResult = aWatchZone({ name: 'Renamed', workTagGroups: ['builders'] });
+      renderEdit(aWatchZone({ workTagGroups: ['builders'] }), 'Personal');
+
+      expect(await screen.findByRole('link', { name: /types of work.*builders/i })).toBeInTheDocument();
+      expect(screen.getByText(/saved but switched off/i)).toBeInTheDocument();
+
+      const nameInput = screen.getByRole('textbox', { name: /zone name/i });
+      await user.clear(nameInput);
+      await user.type(nameInput, 'Renamed');
+      await user.click(screen.getByRole('button', { name: /save zone changes/i }));
+
+      expect(spy.updateZoneCalls[0]?.data).toEqual({ name: 'Renamed' });
     });
   });
 });

@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { WatchZoneRepository } from '../../domain/ports/watch-zone-repository';
+import type { WorkTagCatalogPort } from '../../domain/ports/work-tag-catalog-port';
+import type { SubscriptionTier } from '../../domain/types';
+import { workFilterSummary } from '../../domain/workTagCatalog';
+import { useWorkTagCatalog } from './useWorkTagCatalog';
 import { useWatchZones } from './useWatchZones';
 import { EmptyState } from '../../components/EmptyState/EmptyState';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
@@ -8,6 +12,9 @@ import styles from './WatchZoneListPage.module.css';
 
 interface Props {
   repository: WatchZoneRepository;
+  workTagCatalog: WorkTagCatalogPort;
+  /** Leave undefined while the tier is unknown; the "(off)" marker is only shown for a known non-Pro tier. */
+  tier?: SubscriptionTier;
 }
 
 function formatRadius(metres: number): string {
@@ -18,7 +25,8 @@ function formatRadius(metres: number): string {
   return `${Math.round(metres)} m`;
 }
 
-export function WatchZoneListPage({ repository }: Props) {
+export function WatchZoneListPage({ repository, workTagCatalog, tier }: Props) {
+  const workTags = useWorkTagCatalog(workTagCatalog);
   const { zones, isLoading, error, deleteZone } = useWatchZones(repository);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
@@ -93,6 +101,13 @@ export function WatchZoneListPage({ repository }: Props) {
                 <p className={styles.zoneRadius}>
                   {zone.boundary !== null ? 'Custom shape' : formatRadius(zone.radiusMetres)}
                 </p>
+                {(zone.workTags.length > 0 || zone.workTagGroups.length > 0) && (
+                  <p className={styles.zoneWorkTypes}>
+                    Types of work:{' '}
+                    {workFilterSummary(zone.workTags, zone.workTagGroups, workTags.catalog)}
+                    {tier !== undefined && tier !== 'Pro' && ' (off)'}
+                  </p>
+                )}
               </div>
               <div className={styles.cardActions}>
                 <Link to={`/watch-zones/${zone.id}`} className={styles.editLink}>

@@ -1,5 +1,8 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { SubscriptionTier } from '../../../domain/types';
+import { aWorkTagCatalog } from './fixtures/work-tag.fixtures';
+import { appStoreUrl } from '../../../config/links';
 import { useCreateWatchZone } from '../useCreateWatchZone';
 import { SpyWatchZoneRepository } from './spies/spy-watch-zone-repository';
 import { ApiRequestError } from '../../../api/client';
@@ -286,6 +289,98 @@ describe('useCreateWatchZone', () => {
       expect(result.current.error).toBe(
         'Draw a shape with at least 3 points, then close it by clicking the first point again.',
       );
+    });
+  });
+  describe('work types', () => {
+    let navigatedTo: string[];
+    let reloads: Array<{ bypassCache: boolean }>;
+
+    beforeEach(() => {
+      navigatedTo = [];
+      reloads = [];
+      spy.createResult = aWatchZone();
+    });
+
+    function renderCreate(tier: SubscriptionTier) {
+      return renderHook(() =>
+        useCreateWatchZone(spy, navigate, {
+          tier,
+          catalog: aWorkTagCatalog(),
+          reloadCatalog: (options) => {
+            reloads.push(options);
+          },
+          navigateToUrl: (url) => navigatedTo.push(url),
+        }),
+      );
+    }
+
+    async function createWith(
+      result: ReturnType<typeof renderCreate>['result'],
+      selection: { tags: string[]; groups: string[] },
+    ) {
+      act(() => {
+        result.current.setGeocode({ latitude: 52.2053, longitude: 0.1218 }, 'CB1 2AD');
+      });
+      act(() => {
+        result.current.setName('Home');
+        result.current.setWorkSelection(selection);
+      });
+      await act(async () => {
+        await result.current.save();
+      });
+    }
+
+    it('never sends work keys for Personal', async () => {
+      const { result } = renderCreate('Personal');
+
+      await createWith(result, { tags: ['tree_work'], groups: ['builders'] });
+
+      const body = spy.createCalls[0]!;
+      expect('workTags' in body).toBe(false);
+      expect('workTagGroups' in body).toBe(false);
+    });
+
+    it('omits work keys for Pro with an empty selection', async () => {
+      const { result } = renderCreate('Pro');
+
+      await createWith(result, { tags: [], groups: [] });
+
+      const body = spy.createCalls[0]!;
+      expect('workTags' in body).toBe(false);
+      expect('workTagGroups' in body).toBe(false);
+    });
+
+    it('sends both keys for Pro with a selection, dropping unknown keys', async () => {
+      const { result } = renderCreate('Pro');
+
+      await createWith(result, { tags: ['tree_work', 'gone'], groups: ['builders'] });
+
+      expect(spy.createCalls[0]).toMatchObject({
+        workTags: ['tree_work'],
+        workTagGroups: ['builders'],
+      });
+    });
+
+    it('navigates to the App Store link on 403 work_tags_require_pro', async () => {
+      spy.createError = new ApiRequestError(403, 'Pro only', 'work_tags_require_pro');
+      const { result } = renderCreate('Pro');
+
+      await createWith(result, { tags: [], groups: ['builders'] });
+
+      expect(navigatedTo).toEqual([appStoreUrl('web-watch-zone-work-tags')]);
+      expect(result.current.error).toBeNull();
+    });
+
+    it('shows the out-of-date error and reloads the catalog on an invalid key', async () => {
+      spy.createError = new ApiRequestError(400, 'bad', 'work_tag_group_invalid');
+      const { result } = renderCreate('Pro');
+
+      await createWith(result, { tags: [], groups: ['builders'] });
+
+      expect(result.current.error).toBe(
+        'Those types of work are out of date. Open Types of work and pick again.',
+      );
+      expect(reloads).toEqual([{ bypassCache: true }]);
     });
   });
 });
