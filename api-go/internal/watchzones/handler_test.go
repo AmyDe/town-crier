@@ -238,8 +238,10 @@ func TestHandler_Patch_UpdatesEveryMappedField(t *testing.T) {
 		PushEnabled:         false,
 		EmailInstantEnabled: false,
 		Paused:              got.Zone.Paused,
+		WorkTags:            []string{},
+		WorkTagGroups:       []string{},
 	}
-	if got.Zone != want {
+	if !reflect.DeepEqual(got.Zone, want) {
 		t.Errorf("response zone: got %+v, want %+v", got.Zone, want)
 	}
 	var raw struct {

@@ -20,6 +20,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
+	"github.com/AmyDe/town-crier/api-go/internal/tagging"
 )
 
 // The iOS client routes any 403 on create to the paywall, so a prose body is
@@ -100,6 +101,8 @@ type createRequest struct {
 	PushEnabled         *bool            `json:"pushEnabled"`
 	EmailInstantEnabled *bool            `json:"emailInstantEnabled"`
 	Boundary            *boundaryGeoJSON `json:"boundary"`
+	WorkTags            []string         `json:"workTags"`
+	WorkTagGroups       []string         `json:"workTagGroups"`
 }
 
 // maxRadiusMetres is the server-side ceiling for a watch-zone radius. It matches
@@ -168,6 +171,9 @@ type createResult struct {
 	Longitude    float64          `json:"longitude"`
 	RadiusMetres float64          `json:"radiusMetres"`
 	Boundary     *boundaryGeoJSON `json:"boundary"`
+	// WorkTags and WorkTagGroups echo the persisted filter, never null.
+	WorkTags      []string `json:"workTags"`
+	WorkTagGroups []string `json:"workTagGroups"`
 	// NearbyApplications is always an empty array, kept so the wire shape is stable.
 	NearbyApplications []applications.NearbyResult `json:"nearbyApplications"`
 }
@@ -192,6 +198,11 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if code, message := validateWorkTagKeys(req.WorkTags, req.WorkTagGroups); code != "" {
+		h.writeErrorCode(w, r, http.StatusBadRequest, code, message)
+		return
+	}
+
 	profile, err := h.profiles.Get(r.Context(), userID)
 	if err != nil || profile == nil {
 		// A missing profile is a 500 — the iOS app always registers on first launch.
@@ -199,6 +210,11 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tier := profile.EffectiveTier(h.now())
+
+	if (len(req.WorkTags) > 0 || len(req.WorkTagGroups) > 0) && !tier.IsPaidPro() {
+		h.writeErrorCode(w, r, http.StatusForbidden, workTagsRequireProCode, workTagsRequireProMessage)
+		return
+	}
 
 	// Overwriting Latitude/Longitude/RadiusMetres with the boundary's derived
 	// values lets the circle-shaped NewWatchZone step below run unchanged.
@@ -249,6 +265,8 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	zone.Boundary = boundary
+	zone.WorkTags = tagging.NormalizeTags(req.WorkTags)
+	zone.WorkTagGroups = tagging.NormalizeGroups(req.WorkTagGroups)
 	if err := h.store.Save(r.Context(), zone); err != nil {
 		if errors.Is(err, ErrDuplicateName) {
 			h.writeErrorCode(w, r, http.StatusConflict, zoneNameTakenCode, zoneNameTakenMessage)
@@ -266,6 +284,8 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		Longitude:          zone.Longitude,
 		RadiusMetres:       zone.RadiusMetres,
 		Boundary:           boundaryToGeoJSON(zone.Boundary),
+		WorkTags:           emptyIfNil(zone.WorkTags),
+		WorkTagGroups:      emptyIfNil(zone.WorkTagGroups),
 		NearbyApplications: []applications.NearbyResult{},
 	})
 }
