@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -87,5 +88,191 @@ func TestHideKeysFilter(t *testing.T) {
 	want := "(authority_code, planit_name) NOT IN (SELECT * FROM unnest($5::text[], $6::text[]))"
 	if got := hideKeysFilter("$5", "$6"); got != want {
 		t.Errorf("filter = %q, want %q", got, want)
+	}
+}
+
+// gatedLoader blocks each load until release is closed, so a test controls when a
+// refresh finishes.
+type gatedLoader struct {
+	keys    hiddenKeys
+	err     error
+	release chan struct{}
+	started chan struct{}
+	calls   atomic.Int32
+}
+
+func newGatedLoader(keys hiddenKeys, err error) *gatedLoader {
+	return &gatedLoader{keys: keys, err: err, release: make(chan struct{}), started: make(chan struct{}, 8)}
+}
+
+func (g *gatedLoader) load(context.Context) (hiddenKeys, error) {
+	g.calls.Add(1)
+	g.started <- struct{}{}
+	<-g.release
+	return g.keys, g.err
+}
+
+func waitFor(t *testing.T, ch <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting")
+	}
+}
+
+// settle gives goroutines started just before it time to join the in-flight load.
+func settle() { time.Sleep(50 * time.Millisecond) }
+
+type getResult struct {
+	keys hiddenKeys
+	err  error
+}
+
+func goGet(c *hiddenKeyCache, ctx context.Context, now time.Time, load func(context.Context) (hiddenKeys, error)) <-chan getResult {
+	out := make(chan getResult, 1)
+	go func() {
+		keys, err := c.get(ctx, now, load)
+		out <- getResult{keys, err}
+	}()
+	return out
+}
+
+func TestHiddenKeyCache_ConcurrentCallersShareOneLoad(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	want := hiddenKeys{codes: []string{"1"}, names: []string{"A"}}
+	g := newGatedLoader(want, nil)
+	var c hiddenKeyCache
+
+	const callers = 8
+	results := make([]<-chan getResult, callers)
+	results[0] = goGet(&c, context.Background(), now, g.load)
+	waitFor(t, g.started)
+	for i := 1; i < callers; i++ {
+		results[i] = goGet(&c, context.Background(), now, g.load)
+	}
+	settle()
+	close(g.release)
+
+	for i, r := range results {
+		got := <-r
+		if got.err != nil || !reflect.DeepEqual(got.keys, want) {
+			t.Errorf("caller %d = %v, %v, want %v", i, got.keys, got.err, want)
+		}
+	}
+	if n := g.calls.Load(); n != 1 {
+		t.Errorf("loads = %d, want 1", n)
+	}
+}
+
+func TestHiddenKeyCache_CancelledWaiterReturnsWhileLoadPopulatesCache(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	want := hiddenKeys{codes: []string{"1"}, names: []string{"A"}}
+	g := newGatedLoader(want, nil)
+	var c hiddenKeyCache
+
+	ctx, cancel := context.WithCancel(context.Background())
+	res := goGet(&c, ctx, now, g.load)
+	waitFor(t, g.started)
+	cancel()
+
+	select {
+	case got := <-res:
+		if !errors.Is(got.err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled", got.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("cancelled waiter did not return while the load was running")
+	}
+
+	close(g.release)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		keys, err := c.get(context.Background(), now, func(context.Context) (hiddenKeys, error) {
+			t.Error("a second load ran; the cache should have been populated")
+			return hiddenKeys{}, nil
+		})
+		if err == nil {
+			if !reflect.DeepEqual(keys, want) {
+				t.Fatalf("keys = %v, want %v", keys, want)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("cache never populated: %v", err)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if n := g.calls.Load(); n != 1 {
+		t.Errorf("loads = %d, want 1", n)
+	}
+}
+
+func TestHiddenKeyCache_InitiatorCancellationDoesNotFailOtherWaiters(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	want := hiddenKeys{codes: []string{"1"}, names: []string{"A"}}
+	loadCtxErr := make(chan error, 1)
+	release := make(chan struct{})
+	started := make(chan struct{}, 1)
+	load := func(ctx context.Context) (hiddenKeys, error) {
+		started <- struct{}{}
+		<-release
+		loadCtxErr <- ctx.Err()
+		return want, nil
+	}
+	var c hiddenKeyCache
+
+	initiatorCtx, cancel := context.WithCancel(context.Background())
+	first := goGet(&c, initiatorCtx, now, load)
+	waitFor(t, started)
+	other := goGet(&c, context.Background(), now, load)
+	settle()
+	cancel()
+	if got := <-first; !errors.Is(got.err, context.Canceled) {
+		t.Fatalf("initiator err = %v, want context.Canceled", got.err)
+	}
+	close(release)
+
+	got := <-other
+	if got.err != nil || !reflect.DeepEqual(got.keys, want) {
+		t.Errorf("other waiter = %v, %v, want %v", got.keys, got.err, want)
+	}
+	if err := <-loadCtxErr; err != nil {
+		t.Errorf("load context err = %v, want it detached from the initiator", err)
+	}
+}
+
+func TestHiddenKeyCache_FailedLoadReachesAllWaitersAndIsNotCached(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	boom := errors.New("db down")
+	g := newGatedLoader(hiddenKeys{}, boom)
+	var c hiddenKeyCache
+
+	first := goGet(&c, context.Background(), now, g.load)
+	waitFor(t, g.started)
+	second := goGet(&c, context.Background(), now, g.load)
+	third := goGet(&c, context.Background(), now, g.load)
+	settle()
+	close(g.release)
+
+	for i, r := range []<-chan getResult{first, second, third} {
+		if got := <-r; !errors.Is(got.err, boom) {
+			t.Errorf("waiter %d err = %v, want %v", i, got.err, boom)
+		}
+	}
+	if n := g.calls.Load(); n != 1 {
+		t.Errorf("loads = %d, want 1", n)
+	}
+
+	retry := &fakeKeyLoader{keys: hiddenKeys{codes: []string{"1"}, names: []string{"A"}}}
+	if _, err := c.get(context.Background(), now, retry.load); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if retry.calls != 1 {
+		t.Errorf("retry loads = %d, want a fresh load", retry.calls)
 	}
 }

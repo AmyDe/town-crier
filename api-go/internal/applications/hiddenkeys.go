@@ -44,28 +44,71 @@ func hideKeysFilter(codes, names string) string {
 	return "(authority_code, planit_name) NOT IN (SELECT * FROM unnest(" + codes + "::text[], " + names + "::text[]))"
 }
 
-// hiddenKeyCache holds the last successful lookup for hiddenKeysTTL. A failed
-// lookup is returned as an error and never answered from the stale copy.
+// hiddenKeysLoadTimeout bounds one refresh, which runs detached from the
+// request that started it.
+const hiddenKeysLoadTimeout = 10 * time.Second
+
+// hiddenKeyLoad is one in-flight refresh; done closes once keys and err are set.
+type hiddenKeyLoad struct {
+	done chan struct{}
+	keys hiddenKeys
+	err  error
+}
+
+// hiddenKeyCache holds the last successful lookup for hiddenKeysTTL and runs at
+// most one refresh at a time, which every caller without a fresh value joins.
+// The mutex guards state only, never the load. A failed load is returned to its
+// waiters and never cached, and no stale copy is served in its place.
 type hiddenKeyCache struct {
 	mu     sync.Mutex
 	keys   hiddenKeys
 	loaded time.Time
 	ok     bool
+	flight *hiddenKeyLoad
 }
 
+// get returns the cached keys, or waits for the shared refresh. A caller whose
+// ctx ends first returns ctx.Err() while the refresh carries on and still
+// populates the cache.
 func (c *hiddenKeyCache) get(ctx context.Context, now time.Time, load func(context.Context) (hiddenKeys, error)) (hiddenKeys, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.ok && now.Sub(c.loaded) < hiddenKeysTTL {
-		return c.keys, nil
+		keys := c.keys
+		c.mu.Unlock()
+		return keys, nil
 	}
+	f := c.flight
+	if f == nil {
+		f = &hiddenKeyLoad{done: make(chan struct{})}
+		c.flight = f
+		go c.refresh(context.WithoutCancel(ctx), now, f, load)
+	}
+	c.mu.Unlock()
+
+	select {
+	case <-f.done:
+		return f.keys, f.err
+	case <-ctx.Done():
+		return hiddenKeys{}, ctx.Err()
+	}
+}
+
+func (c *hiddenKeyCache) refresh(ctx context.Context, now time.Time, f *hiddenKeyLoad, load func(context.Context) (hiddenKeys, error)) {
+	ctx, cancel := context.WithTimeout(ctx, hiddenKeysLoadTimeout)
+	defer cancel()
 	keys, err := load(ctx)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if err != nil {
 		c.ok = false
-		return hiddenKeys{}, err
+		f.err = err
+	} else {
+		c.keys, c.loaded, c.ok = keys, now, true
+		f.keys = keys
 	}
-	c.keys, c.loaded, c.ok = keys, now, true
-	return keys, nil
+	c.flight = nil
+	close(f.done)
 }
 
 func (s *PostgresStore) loadHiddenKeys(ctx context.Context) (hiddenKeys, error) {
