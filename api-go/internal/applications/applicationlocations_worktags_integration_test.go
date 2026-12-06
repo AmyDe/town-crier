@@ -129,15 +129,19 @@ func TestFindInZonePage_FiltersByWorkTags(t *testing.T) {
 func TestFindInBoundaryZonePage_FiltersByWorkTags(t *testing.T) {
 	_, stores := seedBrowseTags(t)
 	for i, store := range stores {
-		apps, _, err := store.FindInBoundaryZonePage(context.Background(), InBoundaryQuery{
-			Latitude: 51.5074, Longitude: -0.1278, Boundary: squareBoundary(0.05),
-			Sort: SortNewest, Tags: []string{"heat_pump"}, Limit: 50,
-		})
-		if err != nil {
-			t.Fatalf("store %d: %v", i, err)
-		}
-		if got, want := sortedNames(apps), []string{"T2", "T5"}; !slices.Equal(got, want) {
-			t.Errorf("store %d = %v, want %v", i, got, want)
+		for _, status := range []string{"", "Undecided"} {
+			for _, srt := range []Sort{SortDistance, SortNewest, SortOldest, SortStatus, SortRecentActivity} {
+				apps, _, err := store.FindInBoundaryZonePage(context.Background(), InBoundaryQuery{
+					Latitude: 51.5074, Longitude: -0.1278, Boundary: squareBoundary(0.05),
+					Sort: srt, Status: status, Tags: []string{"heat_pump"}, UserID: "u", Limit: 50,
+				})
+				if err != nil {
+					t.Fatalf("store %d/%q/%s: %v", i, status, srt, err)
+				}
+				if got, want := sortedNames(apps), []string{"T2", "T5"}; !slices.Equal(got, want) {
+					t.Errorf("store %d/%q/%s = %v, want %v", i, status, srt, got, want)
+				}
+			}
 		}
 	}
 }
