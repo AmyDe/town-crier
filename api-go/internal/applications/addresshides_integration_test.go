@@ -78,3 +78,35 @@ func TestPostgresStore_PublicListsLeaveOutHiddenAddresses(t *testing.T) {
 		}
 	})
 }
+
+func TestPostgresStore_PostcodeRuleHidesAnApplicationThatArrivesLater(t *testing.T) {
+	pool := pgtest.New(t)
+	pgtest.Truncate(t, pool, "applications", "address_hides")
+	store := NewPostgresStore(pool)
+	ctx := context.Background()
+
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO address_hides (postcode_key, number_key) VALUES ('ab1 2cd', '22a')"); err != nil {
+		t.Fatalf("seed rule: %v", err)
+	}
+	seed := func(name, address, postcode string, day int) {
+		t.Helper()
+		a := pgApp(name, 100)
+		a.Address = address
+		a.Postcode = &postcode
+		start := time.Date(2026, 5, day, 0, 0, 0, 0, time.UTC)
+		a.StartDate = &start
+		if err := store.Upsert(ctx, a); err != nil {
+			t.Fatalf("Upsert %s: %v", name, err)
+		}
+	}
+	seed("LATER", "22A Example Road", "AB1 2CD", 10)
+	seed("NO-LETTER", "22 Example Road", "AB1 2CD", 9)
+	seed("OTHER-POSTCODE", "22A Example Road", "ZZ9 9ZZ", 8)
+
+	got, err := store.RecentByAuthority(ctx, "100", 10)
+	if err != nil {
+		t.Fatalf("RecentByAuthority: %v", err)
+	}
+	assertNames(t, appNames(got), []string{"NO-LETTER", "OTHER-POSTCODE"})
+}

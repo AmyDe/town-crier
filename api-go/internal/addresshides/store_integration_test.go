@@ -205,7 +205,7 @@ func TestPostgresStore_RemoveFoundAndNotFound(t *testing.T) {
 	if err != nil || removed {
 		t.Fatalf("second Remove = %v, %v, want false", removed, err)
 	}
-	hidden, err := store.Hidden(ctx, "100", millAddress)
+	hidden, err := store.Hidden(ctx, "100", millAddress, "")
 	if err != nil || hidden {
 		t.Errorf("Hidden after Remove = %v, %v, want false", hidden, err)
 	}
@@ -231,7 +231,7 @@ func TestPostgresStore_HiddenIsScopedToAuthorityAndExactAddress(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := store.Hidden(ctx, tt.authority, tt.address)
+			got, err := store.Hidden(ctx, tt.authority, tt.address, "")
 			if err != nil {
 				t.Fatalf("Hidden: %v", err)
 			}

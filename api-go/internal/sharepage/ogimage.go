@@ -92,7 +92,7 @@ func (h *imageHandler) serve(w http.ResponseWriter, r *http.Request) {
 
 	// This must stay ahead of every cache read: a card baked before the address
 	// was hidden is still in the cache.
-	hidden, err := h.hides.Hidden(r.Context(), authorityCode, app.Address)
+	hidden, err := h.hides.Hidden(r.Context(), authorityCode, app.Address, deref(app.Postcode))
 	if err != nil {
 		platform.RespondRequestError(w, r, h.logger, "share card hide check failed", err, "slug", slug)
 		return

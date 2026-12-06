@@ -17,6 +17,8 @@ import (
 
 type addedHide struct{ authorityCode, address, note string }
 
+type postcodeCall struct{ postcodeKey, numberKey, note string }
+
 type fakeAddressHides struct {
 	matches  []addresshides.Match
 	rule     addresshides.Hide
@@ -28,6 +30,9 @@ type fakeAddressHides struct {
 	adds     []addedHide
 	removes  []int64
 	lists    int
+
+	postcodePreviews []postcodeCall
+	postcodeAdds     []postcodeCall
 }
 
 func (f *fakeAddressHides) Preview(_ context.Context, authorityCode, address string) ([]addresshides.Match, error) {
@@ -37,6 +42,16 @@ func (f *fakeAddressHides) Preview(_ context.Context, authorityCode, address str
 
 func (f *fakeAddressHides) Add(_ context.Context, authorityCode, address, note string) (addresshides.Hide, bool, error) {
 	f.adds = append(f.adds, addedHide{authorityCode, address, note})
+	return f.rule, f.created, f.err
+}
+
+func (f *fakeAddressHides) PreviewPostcode(_ context.Context, postcodeKey, numberKey string) ([]addresshides.Match, error) {
+	f.postcodePreviews = append(f.postcodePreviews, postcodeCall{postcodeKey: postcodeKey, numberKey: numberKey})
+	return f.matches, f.err
+}
+
+func (f *fakeAddressHides) AddPostcode(_ context.Context, postcodeKey, numberKey, note string) (addresshides.Hide, bool, error) {
+	f.postcodeAdds = append(f.postcodeAdds, postcodeCall{postcodeKey, numberKey, note})
 	return f.rule, f.created, f.err
 }
 
@@ -51,7 +66,7 @@ func (f *fakeAddressHides) Remove(_ context.Context, id int64) (bool, error) {
 }
 
 func (f *fakeAddressHides) calls() int {
-	return len(f.previews) + len(f.adds) + len(f.removes) + f.lists
+	return len(f.previews) + len(f.adds) + len(f.removes) + f.lists + len(f.postcodePreviews) + len(f.postcodeAdds)
 }
 
 type fakeSlugResolver map[string]int
@@ -59,6 +74,15 @@ type fakeSlugResolver map[string]int
 func (f fakeSlugResolver) SlugToAreaID(slug string) (int, bool) {
 	id, ok := f[slug]
 	return id, ok
+}
+
+func (f fakeSlugResolver) SlugForAreaID(id int) (string, bool) {
+	for slug, areaID := range f {
+		if areaID == id {
+			return slug, true
+		}
+	}
+	return "", false
 }
 
 const (
@@ -70,7 +94,7 @@ const (
 func oneMatch() []addresshides.Match {
 	state := "Undecided"
 	start := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
-	return []addresshides.Match{{PlanitName: "AB/12 3/FUL", Address: "12 Example Road", AppState: &state, StartDate: &start}}
+	return []addresshides.Match{{AuthorityCode: "100", PlanitName: "AB/12 3/FUL", Address: "12 Example Road", AppState: &state, StartDate: &start}}
 }
 
 func storedRule() addresshides.Hide {
@@ -84,7 +108,8 @@ const matchJSON = `{"planitName":"AB/12 3/FUL","address":"12 Example Road","appS
 	`"startDate":"2026-03-02","decidedDate":null,` +
 	`"shareUrl":"https://share.towncrierapp.uk/a/testshire/AB/12%203/FUL"}`
 
-const ruleJSON = `{"id":7,"authorityCode":"100","address":"12 Example Road","note":"privacy@ request",` +
+const ruleJSON = `{"id":7,"authorityCode":"100","address":"12 Example Road","postcode":null,"number":null,` +
+	`"note":"privacy@ request",` +
 	`"createdAt":"2026-05-01T09:30:00Z","matchCount":1}`
 
 func serveHides(t *testing.T, store *fakeAddressHides, method, target, key, body string) *httptest.ResponseRecorder {
@@ -119,7 +144,7 @@ func TestAddressHides_PreviewReturnsMatchesWithShareURLs(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	assertJSONBody(t, rec, `{"authorityCode":"100","matches":[`+matchJSON+`]}`)
+	assertJSONBody(t, rec, `{"authorityCode":"100","postcode":null,"number":null,"matches":[`+matchJSON+`]}`)
 	if want := []addedHide{{authorityCode: "100", address: "12 Example Road"}}; !slices.Equal(store.previews, want) {
 		t.Errorf("previews = %v, want %v", store.previews, want)
 	}
@@ -136,7 +161,7 @@ func TestAddressHides_PreviewWithoutMatchesIsAnEmptyArray(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	assertJSONBody(t, rec, `{"authorityCode":"100","matches":[]}`)
+	assertJSONBody(t, rec, `{"authorityCode":"100","postcode":null,"number":null,"matches":[]}`)
 }
 
 func TestAddressHides_PreviewRejectsBadQuery(t *testing.T) {
@@ -222,7 +247,7 @@ func TestAddressHides_ListIsABareArray(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	assertJSONBody(t, rec, `[`+ruleJSON+`,{"id":3,"authorityCode":"200","address":"14 Example Road","note":"",`+
+	assertJSONBody(t, rec, `[`+ruleJSON+`,{"id":3,"authorityCode":"200","address":"14 Example Road","postcode":null,"number":null,"note":"",`+
 		`"createdAt":"2026-05-01T08:30:00Z","matchCount":0}]`)
 
 	empty := serveHides(t, &fakeAddressHides{}, http.MethodGet, hidesPath, "k", "")
@@ -310,4 +335,98 @@ type failingAdd struct{ fakeAddressHides }
 
 func (f *failingAdd) Add(context.Context, string, string, string) (addresshides.Hide, bool, error) {
 	return addresshides.Hide{}, false, errors.New("db down")
+}
+
+const postcodeRuleJSON = `{"id":8,"authorityCode":null,"address":null,"postcode":"AB1 2CD","number":"22a",` +
+	`"note":"","createdAt":"2026-05-01T09:30:00Z","matchCount":0}`
+
+func postcodeRule() addresshides.Hide {
+	return addresshides.Hide{
+		ID: 8, PostcodeKey: "ab1 2cd", NumberKey: "22a",
+		CreatedAt: time.Date(2026, 5, 1, 9, 30, 0, 0, time.UTC),
+	}
+}
+
+func TestAddressHides_PostcodePreviewNormalisesAndReturnsMatches(t *testing.T) {
+	t.Parallel()
+	store := &fakeAddressHides{matches: oneMatch()}
+
+	rec := serveHides(t, store, http.MethodGet, hidesPath+"/preview?postcode=ab12cd&number=22A", "k", "")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	assertJSONBody(t, rec, `{"authorityCode":null,"postcode":"AB1 2CD","number":"22a","matches":[`+matchJSON+`]}`)
+	if want := []postcodeCall{{postcodeKey: "ab1 2cd", numberKey: "22a"}}; !slices.Equal(store.postcodePreviews, want) {
+		t.Errorf("postcode previews = %v, want %v", store.postcodePreviews, want)
+	}
+}
+
+func TestAddressHides_PostcodeAddStoresARuleThatMatchesNothing(t *testing.T) {
+	t.Parallel()
+	store := &fakeAddressHides{rule: postcodeRule(), created: true}
+
+	rec := serveHides(t, store, http.MethodPost, hidesPath, "k", `{"postcode":"AB1 2CD","number":"22A"}`)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201", rec.Code)
+	}
+	assertJSONBody(t, rec, `{"hide":`+postcodeRuleJSON+`,"matches":[]}`)
+	if want := []postcodeCall{{"ab1 2cd", "22a", ""}}; !slices.Equal(store.postcodeAdds, want) {
+		t.Errorf("postcode adds = %v, want %v", store.postcodeAdds, want)
+	}
+}
+
+func TestAddressHides_PostcodeAddExistingRuleIs200(t *testing.T) {
+	t.Parallel()
+	store := &fakeAddressHides{rule: postcodeRule(), created: false}
+
+	rec := serveHides(t, store, http.MethodPost, hidesPath, "k", `{"postcode":"AB1 2CD","number":"22a","note":"x"}`)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+}
+
+func TestAddressHides_PostcodeRulesRejectBadInput(t *testing.T) {
+	t.Parallel()
+	posts := []string{
+		`{"postcode":"nope","number":"22"}`,
+		`{"postcode":"AB1 2CD","number":"22-24"}`,
+		`{"postcode":"AB1 2CD"}`,
+		`{"number":"22"}`,
+		`{"postcode":"AB1 2CD","number":"22","authority":"testshire","address":"12 Example Road"}`,
+		`{"postcode":"AB1 2CD","number":"22","address":"12 Example Road"}`,
+		`{"authority":"testshire","address":"12 Example Road","number":"22"}`,
+	}
+	for _, body := range posts {
+		store := &fakeAddressHides{matches: oneMatch()}
+		rec := serveHides(t, store, http.MethodPost, hidesPath, "k", body)
+		if rec.Code != http.StatusBadRequest || store.calls() != 0 {
+			t.Errorf("POST %s: status = %d store calls = %d", body, rec.Code, store.calls())
+		}
+	}
+	gets := []string{
+		"?postcode=nope&number=22", "?postcode=AB1+2CD&number=x", "?postcode=AB1+2CD", "?number=22",
+		"?postcode=AB1+2CD&number=22&authority=testshire&address=12+Example+Road",
+		"?postcode=AB1+2CD&number=22&authority=testshire",
+	}
+	for _, query := range gets {
+		store := &fakeAddressHides{matches: oneMatch()}
+		rec := serveHides(t, store, http.MethodGet, hidesPath+"/preview"+query, "k", "")
+		if rec.Code != http.StatusBadRequest || store.calls() != 0 {
+			t.Errorf("GET %s: status = %d store calls = %d", query, rec.Code, store.calls())
+		}
+	}
+}
+
+func TestAddressHides_PostcodeMatchesLinkToTheirOwnAuthority(t *testing.T) {
+	t.Parallel()
+	store := &fakeAddressHides{matches: oneMatch()}
+
+	rec := serveHides(t, store, http.MethodGet, hidesPath+"/preview?postcode=AB1+2CD&number=12", "k", "")
+
+	if !strings.Contains(rec.Body.String(), `/a/testshire/AB/12%203/FUL`) {
+		t.Errorf("body = %s, want a share URL on the match's own authority", rec.Body.String())
+	}
 }

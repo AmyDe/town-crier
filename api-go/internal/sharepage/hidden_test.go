@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-type hideCheck struct{ authorityCode, address string }
+type hideCheck struct{ authorityCode, address, postcode string }
 
 type fakeHides struct {
 	hidden bool
@@ -22,15 +22,16 @@ type fakeHides struct {
 	checks []hideCheck
 }
 
-func (f *fakeHides) Hidden(_ context.Context, authorityCode, address string) (bool, error) {
+func (f *fakeHides) Hidden(_ context.Context, authorityCode, address, postcode string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.checks = append(f.checks, hideCheck{authorityCode, address})
+	f.checks = append(f.checks, hideCheck{authorityCode, address, postcode})
 	return f.hidden, f.err
 }
 
 const (
 	hiddenAddress     = "The Old Mill, 3 High St."
+	hiddenPostcode    = "AB1 2CD"
 	hiddenDescription = "Erection of a garden room beside the millrace."
 )
 
@@ -39,6 +40,8 @@ func hiddenFixture(t *testing.T) *fakeStore {
 	app := coordApp(t)
 	app.Address = hiddenAddress
 	app.Description = hiddenDescription
+	postcode := hiddenPostcode
+	app.Postcode = &postcode
 	return &fakeStore{app: app, found: true}
 }
 
@@ -97,7 +100,7 @@ func TestServe_HiddenAddress_RendersNeutralPage(t *testing.T) {
 	if len(clicks.clicks) != 0 {
 		t.Errorf("recorded visits = %v, want none", clicks.clicks)
 	}
-	if want := []hideCheck{{"165", hiddenAddress}}; !slices.Equal(hides.checks, want) {
+	if want := []hideCheck{{"165", hiddenAddress, hiddenPostcode}}; !slices.Equal(hides.checks, want) {
 		t.Errorf("hide checks = %v, want %v", hides.checks, want)
 	}
 }
@@ -150,7 +153,7 @@ func TestImageServe_HiddenAddress_NotFoundNoStoreWithoutReadingCache(t *testing.
 	if cache.getCalls != 0 || cache.putCalls != 0 || tiles.calls != 0 {
 		t.Errorf("cache gets = %d puts = %d tiles = %d, want 0", cache.getCalls, cache.putCalls, tiles.calls)
 	}
-	if want := []hideCheck{{"165", hiddenAddress}}; !slices.Equal(hides.checks, want) {
+	if want := []hideCheck{{"165", hiddenAddress, hiddenPostcode}}; !slices.Equal(hides.checks, want) {
 		t.Errorf("hide checks = %v, want %v", hides.checks, want)
 	}
 }
