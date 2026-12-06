@@ -88,14 +88,10 @@ func (a PlanningApplication) HasSameBusinessFieldsAs(other PlanningApplication) 
 		eqPtr(a.Link, other.Link)
 }
 
-// HasSameSilentFieldsAs reports whether every silent field matches other:
-// Reference, Altid, AssociatedID, ScraperName, and OtherFields. LastChanged and LastScraped are deliberately
-// EXCLUDED — they are bookkeeping, alongside LastDifferent, and bump on
-// effectively every PlanIt re-emission; including them here would make every
-// PlanIt bulk re-index a row write, defeating the reindex-flood guard the
-// ingester relies on. The poll cycle uses this method, alongside
-// HasSameBusinessFieldsAs, to classify a change as silent (upsert, no
-// notification fan-out) vs bookkeeping-only (no write at all).
+// HasSameSilentFieldsAs reports whether Reference, Altid, AssociatedID,
+// ScraperName and OtherFields all match other. LastChanged and LastScraped are
+// deliberately excluded: they bump on almost every PlanIt re-emission, so
+// including them would turn every bulk re-index into a row write.
 func (a PlanningApplication) HasSameSilentFieldsAs(other PlanningApplication) bool {
 	return eqPtr(a.Reference, other.Reference) &&
 		eqRawJSON(a.Altid, other.Altid) &&

@@ -401,11 +401,9 @@ func TestSearchHandler_StoreErrorIsServerError(t *testing.T) {
 }
 
 // TestSearchHandler_AppliesRequestTimeout proves search wraps the store call in
-// a bounded context.WithTimeout (tc-z5i5j): this is a public, unauthenticated
-// endpoint sharing a Postgres pool with prod's core watch-zone/notification
-// reads, so a pathological query must fail fast rather than hold a pool
-// connection open indefinitely — defense-in-depth on top of the per-tier LIMIT
-// bound in searchQuery, not a substitute for it.
+// a bounded context.WithTimeout: this public endpoint shares a Postgres pool with
+// the core reads, so a pathological query must fail fast rather than hold a pool
+// connection.
 func TestSearchHandler_AppliesRequestTimeout(t *testing.T) {
 	t.Parallel()
 	store := &fakeSearchStore{}

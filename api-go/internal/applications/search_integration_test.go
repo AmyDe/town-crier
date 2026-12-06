@@ -361,12 +361,9 @@ func nameForIndex(i int) string {
 }
 
 // TestPostgresStore_Search_PerTierCapPreservesRefineFlag proves the per-tier
-// LIMIT (limit+1, not limit) is genuinely load-bearing for RefineQuery under
-// the new distance-first merge (tc-z5i5j's original concern, re-derived for
-// distance instead of tier/score — see the doc comment on searchTier1Query).
-// Two tier-1 matches (exact + prefix) tied at the SAME distance, limit=1: the
-// correct limit+1=2 per-tier cap keeps both, so Search sees 2 distinct rows
-// and correctly reports refine=true.
+// LIMIT (limit+1, not limit) is load-bearing for RefineQuery: two tier-1 matches
+// tied at the same distance with limit=1 must both survive so Search reports
+// refine=true.
 func TestPostgresStore_Search_PerTierCapPreservesRefineFlag(t *testing.T) {
 	store := newAppPGStore(t)
 	ctx := context.Background()
@@ -549,12 +546,9 @@ func TestPostgresStore_Search_ExplainUsesExpectedIndexes(t *testing.T) {
 	})
 }
 
-// TestPostgresStore_Search_LargeScaleCrossTierCandidateSet reproduces the
-// prod incident's shape (tc-z5i5j: ?q=extension took 15-53s against the old
-// tier-priority CTE/UNION query) at a smaller but still multi-tier,
-// multi-hundred-row scale, proving the KNN per-tier-query rewrite stays fast
-// and exactly correct: nearest-first order must hold across every tier at
-// once, not just within one.
+// TestPostgresStore_Search_LargeScaleCrossTierCandidateSet proves the per-tier
+// KNN queries stay fast and exactly nearest-first across every tier at once, at
+// multi-hundred-row scale.
 func TestPostgresStore_Search_LargeScaleCrossTierCandidateSet(t *testing.T) {
 	store := newAppPGStore(t)
 	ctx := context.Background()
