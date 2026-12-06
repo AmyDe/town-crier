@@ -111,3 +111,72 @@ func Gate(appType string) (tags []string, callLLM bool) {
 		return nil, true
 	}
 }
+
+// Group is a named set of tags that a client offers as one simple choice. A
+// tag can belong to more than one group.
+type Group struct {
+	Key   string
+	Label string
+	Tags  []string
+}
+
+var groups = []Group{
+	{"extensions_lofts", "Extensions and loft conversions", []string{"rear_side_extension", "front_extension_porch", "conservatory", "loft_dormer", "garage_conversion", "basement", "outbuilding"}},
+	{"new_homes_conversions", "New homes and conversions", []string{"new_dwellings", "flat_conversion", "change_of_use", "demolition"}},
+	{"roofs_windows_walls", "Roofs, windows and walls", []string{"roof_works", "windows_doors", "external_walls", "internal_alterations"}},
+	{"green_energy", "Green energy", []string{"solar_pv", "heat_pump", "ev_charging", "battery_storage"}},
+	{"gardens_driveways_trees", "Gardens, driveways and trees", []string{"garden_landscaping", "driveway_access", "boundary", "trees"}},
+	{"commercial_farm", "Commercial and farm", []string{"commercial", "shopfront", "agricultural", "advertising", "telecoms"}},
+	{"listed_buildings", "Listed buildings", []string{"listed_building"}},
+}
+
+// Groups returns the tag groups in display order. The result is a copy.
+func Groups() []Group {
+	out := make([]Group, len(groups))
+	for i, g := range groups {
+		g.Tags = slices.Clone(g.Tags)
+		out[i] = g
+	}
+	return out
+}
+
+// IsGroup reports whether key names a tag group.
+func IsGroup(key string) bool {
+	return slices.ContainsFunc(groups, func(g Group) bool { return g.Key == key })
+}
+
+// ExpandGroups returns the deduplicated tag keys of the named groups, in
+// vocabulary order. An unknown group key expands to nothing.
+func ExpandGroups(keys []string) []string {
+	var tags []string
+	for _, g := range groups {
+		if slices.Contains(keys, g.Key) {
+			tags = append(tags, g.Tags...)
+		}
+	}
+	return NormalizeTags(tags)
+}
+
+// NormalizeTags removes duplicates and orders valid tag keys by the
+// vocabulary. It returns nil for an empty result.
+func NormalizeTags(keys []string) []string {
+	var out []string
+	for _, t := range Tags() {
+		if slices.Contains(keys, t.Key) {
+			out = append(out, t.Key)
+		}
+	}
+	return out
+}
+
+// NormalizeGroups removes duplicates and orders valid group keys by display
+// order. It returns nil for an empty result.
+func NormalizeGroups(keys []string) []string {
+	var out []string
+	for _, g := range groups {
+		if slices.Contains(keys, g.Key) {
+			out = append(out, g.Key)
+		}
+	}
+	return out
+}
