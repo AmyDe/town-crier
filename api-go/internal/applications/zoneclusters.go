@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -66,6 +68,7 @@ type ClusterQuery struct {
 	North                    float64
 	GridSizeDegrees          float64
 	Status                   string
+	Tags                     []string
 	CoalesceThresholdDegrees float64
 }
 
@@ -150,6 +153,26 @@ const (
 	clusterQueryByStatus    = clusterQueryHead + "\n\t\tAND app_state = $10" + clusterQueryTail
 )
 
+// zoneClusterSQL assembles the cluster query. The status parameter is $10 and
+// the tags parameter follows it, or takes $10 when there is no status.
+func zoneClusterSQL(withStatus, withTags bool) string {
+	return clusterQueryWith(clusterQueryHead, clusterQueryTail, 10, withStatus, withTags)
+}
+
+func clusterQueryWith(head, tail string, firstFree int, withStatus, withTags bool) string {
+	var sb strings.Builder
+	sb.WriteString(head)
+	if withStatus {
+		sb.WriteString("\n\t\tAND app_state = $" + strconv.Itoa(firstFree))
+		firstFree++
+	}
+	if withTags {
+		sb.WriteString("\n\t\tAND work_tags && $" + strconv.Itoa(firstFree) + "::text[]")
+	}
+	sb.WriteString(tail)
+	return sb.String()
+}
+
 // scanClusterRow hydrates one aggregated cell. status_counts and the members list
 // are read as raw JSONB and unmarshalled in Go (independent of the pgx jsonb
 // codec). The single-member id is attached only for a Count == 1 cell; the member
@@ -192,12 +215,14 @@ func scanClusterRow(row pgx.CollectableRow) (Cluster, error) {
 // authority-agnostic and never paged: a viewport at a sane zoom yields a bounded
 // number of cells (capped at 1000).
 func (s *PostgresStore) FindClustersInZone(ctx context.Context, q ClusterQuery) ([]Cluster, error) {
-	query := clusterQueryAllStatuses
 	args := []any{q.Longitude, q.Latitude, q.RadiusMetres, q.GridSizeDegrees, q.West, q.South, q.East, q.North, q.CoalesceThresholdDegrees}
 	if q.Status != "" {
-		query = clusterQueryByStatus
 		args = append(args, q.Status)
 	}
+	if len(q.Tags) > 0 {
+		args = append(args, q.Tags)
+	}
+	query := zoneClusterSQL(q.Status != "", len(q.Tags) > 0)
 
 	if s.thinMap(ctx) {
 		query = thinClusterQuery(query)

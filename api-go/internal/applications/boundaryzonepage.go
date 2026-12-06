@@ -25,6 +25,7 @@ type InBoundaryQuery struct {
 	Sort      Sort
 	Status    string
 	Unread    bool
+	Tags      []string
 	Limit     int
 	Cursor    string
 }
@@ -168,7 +169,7 @@ func (s *PostgresStore) FindInBoundaryZonePage(ctx context.Context, q InBoundary
 	if !q.Sort.Supported() {
 		return nil, "", fmt.Errorf("sort %q: %w", q.Sort, ErrUnsupportedSort)
 	}
-	c, err := decodeZoneCursor(q.Cursor, q.Sort, q.Status, q.Unread)
+	c, err := decodeZoneCursor(q.Cursor, q.Sort, q.Status, q.Unread, q.Tags)
 	if err != nil {
 		return nil, "", err
 	}
@@ -181,7 +182,7 @@ func (s *PostgresStore) FindInBoundaryZonePage(ctx context.Context, q InBoundary
 	if s.thinList(ctx) {
 		return s.findBoundaryZoneThin(ctx, q, boundaryJSON, c)
 	}
-	if q.Status != "" || q.Unread {
+	if q.Status != "" || q.Unread || len(q.Tags) > 0 {
 		return s.findFilteredBoundaryZonePage(ctx, q, boundaryJSON, c)
 	}
 	if q.Sort == SortDistance {
@@ -372,7 +373,7 @@ func (s *PostgresStore) findFilteredBoundaryZonePage(ctx context.Context, q InBo
 			} else {
 				cur = dateCursorOf(q.Sort, last)
 			}
-			cur.F, cur.U = q.Status, q.Unread
+			cur.F, cur.U, cur.T = q.Status, q.Unread, tagsKey(q.Tags)
 			return cur
 		}
 		return s.collectKeysetPage(ctx, q.Sort, q.Latitude, q.Longitude, query, args, q.Limit, cursorOf)
@@ -414,6 +415,9 @@ func buildBoundaryZoneQueryOn(q InBoundaryQuery, boundaryJSON string, c *pageCur
 	if q.Status != "" {
 		sb.WriteString(" AND app_state = " + b.add(q.Status))
 	}
+	if len(q.Tags) > 0 {
+		sb.WriteString(" AND work_tags && " + b.add(q.Tags) + "::text[]")
+	}
 
 	if c != nil {
 		predicate, err := keysetPredicate(q.Sort, point, c, b)
@@ -440,7 +444,7 @@ func (s *PostgresStore) collectFilteredBoundaryDistancePage(ctx context.Context,
 	return collectPage(rows, scanNearbyRow, nearbyAppOf,
 		func(last nearbyRow) (string, error) {
 			enc, err := encodePageCursor(pageCursor{
-				M: SortDistance, F: q.Status, U: q.Unread,
+				M: SortDistance, F: q.Status, U: q.Unread, T: tagsKey(q.Tags),
 				D: strconv.FormatFloat(last.dist, 'g', -1, 64), N: last.app.Name,
 			})
 			if err != nil {
@@ -462,7 +466,7 @@ func (s *PostgresStore) collectFilteredBoundaryActivityPage(ctx context.Context,
 	return collectPage(rows, scanActivityPageRow, activityAppOf,
 		func(last activityPageRow) (string, error) {
 			cur := activityCursorOf(last)
-			cur.F, cur.U = q.Status, q.Unread
+			cur.F, cur.U, cur.T = q.Status, q.Unread, tagsKey(q.Tags)
 			enc, err := encodePageCursor(cur)
 			if err != nil {
 				return "", fmt.Errorf("encode %s cursor: %w", SortRecentActivity, err)

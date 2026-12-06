@@ -97,6 +97,7 @@ type InZoneQuery struct {
 	Sort         Sort
 	Status       string
 	Unread       bool
+	Tags         []string
 	Limit        int
 	Cursor       string
 }
@@ -145,6 +146,7 @@ type pageCursor struct {
 	M  Sort    `json:"m"`
 	F  string  `json:"f,omitempty"`
 	U  bool    `json:"u,omitempty"`
+	T  string  `json:"t,omitempty"`
 	D  string  `json:"d,omitempty"`
 	AS *string `json:"as,omitempty"`
 	SD *string `json:"sd,omitempty"`
@@ -152,6 +154,10 @@ type pageCursor struct {
 	AC string  `json:"ac,omitempty"`
 	N  string  `json:"n"`
 }
+
+// tagsKey is the cursor form of a tag filter. Callers pass tags in a stable
+// order, so equal filters give equal keys.
+func tagsKey(tags []string) string { return strings.Join(tags, ",") }
 
 // encodePageCursor serialises the keyset position to a base64url JSON token.
 func encodePageCursor(c pageCursor) (string, error) {
@@ -318,7 +324,7 @@ func (s *PostgresStore) FindInZonePage(ctx context.Context, q InZoneQuery) ([]Pl
 	if !q.Sort.Supported() {
 		return nil, "", fmt.Errorf("sort %q: %w", q.Sort, ErrUnsupportedSort)
 	}
-	c, err := decodeZoneCursor(q.Cursor, q.Sort, q.Status, q.Unread)
+	c, err := decodeZoneCursor(q.Cursor, q.Sort, q.Status, q.Unread, q.Tags)
 	if err != nil {
 		return nil, "", err
 	}
@@ -326,7 +332,7 @@ func (s *PostgresStore) FindInZonePage(ctx context.Context, q InZoneQuery) ([]Pl
 	if s.thinList(ctx) {
 		return s.findZoneThin(ctx, q, c)
 	}
-	if q.Status != "" || q.Unread {
+	if q.Status != "" || q.Unread || len(q.Tags) > 0 {
 		return s.findFilteredZonePage(ctx, q, c)
 	}
 	if q.Sort == SortDistance {
@@ -343,7 +349,7 @@ func (s *PostgresStore) FindInZonePage(ctx context.Context, q InZoneQuery) ([]Pl
 
 // decodeZoneCursor returns nil for an empty token, otherwise the decoded cursor once its
 // sort and filter match the request's.
-func decodeZoneCursor(token string, sort Sort, status string, unread bool) (*pageCursor, error) {
+func decodeZoneCursor(token string, sort Sort, status string, unread bool, tags []string) (*pageCursor, error) {
 	if token == "" {
 		return nil, nil
 	}
@@ -354,9 +360,9 @@ func decodeZoneCursor(token string, sort Sort, status string, unread bool) (*pag
 	if decoded.M != sort {
 		return nil, fmt.Errorf("cursor sort %q, request sort %q: %w", decoded.M, sort, ErrCursorSortMismatch)
 	}
-	if decoded.F != status || decoded.U != unread {
-		return nil, fmt.Errorf("cursor filter {status:%q unread:%t}, request filter {status:%q unread:%t}: %w",
-			decoded.F, decoded.U, status, unread, ErrCursorFilterMismatch)
+	if decoded.F != status || decoded.U != unread || decoded.T != tagsKey(tags) {
+		return nil, fmt.Errorf("cursor filter {status:%q unread:%t tags:%q}, request filter {status:%q unread:%t tags:%q}: %w",
+			decoded.F, decoded.U, decoded.T, status, unread, tagsKey(tags), ErrCursorFilterMismatch)
 	}
 	return &decoded, nil
 }
@@ -724,7 +730,7 @@ func (s *PostgresStore) findFilteredZonePage(ctx context.Context, q InZoneQuery,
 			} else {
 				cur = dateCursorOf(q.Sort, last)
 			}
-			cur.F, cur.U = q.Status, q.Unread
+			cur.F, cur.U, cur.T = q.Status, q.Unread, tagsKey(q.Tags)
 			return cur
 		}
 		return s.collectKeysetPage(ctx, q.Sort, q.Latitude, q.Longitude, query, args, q.Limit, cursorOf)
@@ -807,6 +813,9 @@ func buildZoneQueryOn(q InZoneQuery, c *pageCursor, table string) (string, []any
 
 	if q.Status != "" {
 		sb.WriteString(" AND app_state = " + b.add(q.Status))
+	}
+	if len(q.Tags) > 0 {
+		sb.WriteString(" AND work_tags && " + b.add(q.Tags) + "::text[]")
 	}
 
 	if c != nil {
@@ -949,7 +958,7 @@ func (s *PostgresStore) collectFilteredDistancePage(ctx context.Context, q InZon
 	return collectPage(rows, scanNearbyRow, nearbyAppOf,
 		func(last nearbyRow) (string, error) {
 			enc, err := encodePageCursor(pageCursor{
-				M: SortDistance, F: q.Status, U: q.Unread,
+				M: SortDistance, F: q.Status, U: q.Unread, T: tagsKey(q.Tags),
 				D: strconv.FormatFloat(last.dist, 'g', -1, 64), N: last.app.Name,
 			})
 			if err != nil {
@@ -971,7 +980,7 @@ func (s *PostgresStore) collectFilteredActivityPage(ctx context.Context, q InZon
 	return collectPage(rows, scanActivityPageRow, activityAppOf,
 		func(last activityPageRow) (string, error) {
 			cur := activityCursorOf(last)
-			cur.F, cur.U = q.Status, q.Unread
+			cur.F, cur.U, cur.T = q.Status, q.Unread, tagsKey(q.Tags)
 			enc, err := encodePageCursor(cur)
 			if err != nil {
 				return "", fmt.Errorf("encode %s cursor: %w", SortRecentActivity, err)

@@ -44,6 +44,7 @@ type fakeAppFinder struct {
 	lastCursor   string
 	lastUserID   string
 	lastStatus   string
+	lastTags     []string
 	lastUnread   bool
 
 	// lastLatitude/lastLongitude/lastRadiusMetres capture the circle FindNearbyPage
@@ -96,6 +97,7 @@ func (f *fakeAppFinder) FindInZonePage(_ context.Context, q applications.InZoneQ
 	f.lastCursor = q.Cursor
 	f.lastStatus = q.Status
 	f.lastUnread = q.Unread
+	f.lastTags = q.Tags
 	if f.inZoneErr != nil {
 		return nil, "", f.inZoneErr
 	}
