@@ -46,6 +46,7 @@ public struct WatchZoneEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
       #endif
       .task { await viewModel.loadCatalog() }
+      .workTagPickerDestination(viewModel: viewModel)
       .entitlementGateSheet(entitlement: $viewModel.entitlementGate) {
         viewModel.viewPlans()
       }

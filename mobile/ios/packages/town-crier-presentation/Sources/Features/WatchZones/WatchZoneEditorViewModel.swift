@@ -27,6 +27,7 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
 
   /// The work filter being edited. The picker binds to this; ``save()`` persists it.
   @Published public var workSelection: WorkTagSelection
+  @Published public var isWorkTagPickerPresented = false
   @Published public internal(set) var catalogState: WorkTagCatalogState = .loading
 
   /// An OPEN ring in drop order (the first vertex is not repeated at the end).

@@ -1,8 +1,6 @@
 import TownCrierDomain
 
 extension WatchZoneEditorViewModel {
-  // MARK: - Types of work
-
   public var isWorkFilterLocked: Bool {
     tier != .pro
   }
@@ -37,6 +35,18 @@ extension WatchZoneEditorViewModel {
   public var catalog: WorkTagCatalog? {
     if case .loaded(let catalog) = catalogState { return catalog }
     return nil
+  }
+
+  /// Locked tiers go to plans. Otherwise opens the picker, first retrying a
+  /// failed catalog load and opening only if the retry succeeds.
+  public func tapWorkTypesRow() async {
+    if isWorkFilterLocked {
+      viewPlans()
+    } else if catalog != nil {
+      isWorkTagPickerPresented = true
+    } else if catalogState == .failed {
+      isWorkTagPickerPresented = await retryCatalog()
+    }
   }
 
   public func loadCatalog() async {

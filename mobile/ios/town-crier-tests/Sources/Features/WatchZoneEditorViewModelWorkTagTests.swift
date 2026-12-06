@@ -232,4 +232,42 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(fired)
     #expect(sut.error == nil)
   }
+
+  // MARK: - Row tap
+
+  @Test func proTapWithLoadedCatalogOpensPicker() async {
+    let sut = makeViewModel(tier: .pro)
+    await sut.loadCatalog()
+    await sut.tapWorkTypesRow()
+    #expect(sut.isWorkTagPickerPresented)
+  }
+
+  @Test func proTapWithFailedCatalogRetriesAndOpensOnSuccess() async {
+    catalogStub.loadResult = .failure(DomainError.networkUnavailable)
+    let sut = makeViewModel(tier: .pro)
+    await sut.loadCatalog()
+    catalogStub.loadResult = .success(.fixture)
+    await sut.tapWorkTypesRow()
+    #expect(sut.isWorkTagPickerPresented)
+    #expect(catalogStub.loadCallCount == 2)
+  }
+
+  @Test func proTapWithFailedCatalogStaysClosedWhenRetryFails() async {
+    catalogStub.loadResult = .failure(DomainError.networkUnavailable)
+    let sut = makeViewModel(tier: .pro)
+    await sut.loadCatalog()
+    await sut.tapWorkTypesRow()
+    #expect(!sut.isWorkTagPickerPresented)
+    #expect(sut.catalogState == .failed)
+  }
+
+  @Test func lockedTapOpensPlansAndNeverThePicker() async {
+    let sut = makeViewModel(tier: .free)
+    await sut.loadCatalog()
+    var fired = false
+    sut.onUpgradeRequired = { fired = true }
+    await sut.tapWorkTypesRow()
+    #expect(fired)
+    #expect(!sut.isWorkTagPickerPresented)
+  }
 }

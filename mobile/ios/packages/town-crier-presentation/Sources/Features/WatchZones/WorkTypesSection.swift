@@ -5,11 +5,12 @@ import TownCrierDomain
 /// Other tiers open the subscription plans.
 struct WorkTypesSection: View {
   @ObservedObject var viewModel: WatchZoneEditorViewModel
-  @State private var isPickerPresented = false
 
   var body: some View {
     Section {
-      Button(action: tapRow) {
+      Button {
+        Task { await viewModel.tapWorkTypesRow() }
+      } label: {
         HStack(spacing: TCSpacing.small) {
           Text("Types of work")
             .foregroundStyle(Color.tcTextPrimary)
@@ -28,15 +29,6 @@ struct WorkTypesSection: View {
       .accessibilityHint(
         viewModel.isWorkFilterLocked ? "Opens subscription plans" : "Opens the types of work picker"
       )
-      .navigationDestination(isPresented: $isPickerPresented) {
-        if let catalog = viewModel.catalog {
-          WorkTagPickerView(
-            viewModel: viewModel,
-            catalog: catalog,
-            initialMode: viewModel.workSelection.initialMode(in: catalog)
-          )
-        }
-      }
     } header: {
       Text("Types of work")
     } footer: {
@@ -47,14 +39,23 @@ struct WorkTypesSection: View {
       }
     }
   }
+}
 
-  private func tapRow() {
-    if viewModel.isWorkFilterLocked {
-      viewModel.viewPlans()
-    } else if viewModel.catalog != nil {
-      isPickerPresented = true
-    } else if viewModel.catalogState == .failed {
-      Task { isPickerPresented = await viewModel.retryCatalog() }
+extension View {
+  /// Pushes the work type picker. Attach it outside the `Form`, since
+  /// `navigationDestination` is ignored inside lazy containers.
+  func workTagPickerDestination(viewModel: WatchZoneEditorViewModel) -> some View {
+    navigationDestination(isPresented: Binding(
+      get: { viewModel.isWorkTagPickerPresented },
+      set: { viewModel.isWorkTagPickerPresented = $0 }
+    )) {
+      if let catalog = viewModel.catalog {
+        WorkTagPickerView(
+          viewModel: viewModel,
+          catalog: catalog,
+          initialMode: viewModel.workSelection.initialMode(in: catalog)
+        )
+      }
     }
   }
 }
