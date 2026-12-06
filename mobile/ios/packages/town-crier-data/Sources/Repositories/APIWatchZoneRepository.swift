@@ -31,7 +31,7 @@ public final class APIWatchZoneRepository: WatchZoneRepository, Sendable {
       let _: EmptyResponse = try await apiClient.request(.post("/v1/me/watch-zones", body: body))
     } catch let domainError as DomainError {
       throw Self.normalisingCreateQuota(domainError)
-    } catch where error.isCancellation {
+    } catch let error where error.isCancellation {
       throw error
     } catch {
       throw Self.normalisingCreateQuota(error.toDomainError())

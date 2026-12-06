@@ -203,8 +203,9 @@ public final class AppCoordinator: ObservableObject {
     // Restore the last successfully resolved tier so that paying users
     // retain feature access immediately, even before the live resolution
     // completes (or when it fails on simulator).
-    if let cached = self.tierCache.string(forKey: Self.tierCacheKey),
-      let tier = SubscriptionTier(rawValue: cached) {
+    let cachedTier = self.tierCache.string(forKey: Self.tierCacheKey)
+      .flatMap(SubscriptionTier.init(rawValue:))
+    if let tier = cachedTier {
       subscriptionTier = tier
     }
 
@@ -362,9 +363,9 @@ public final class AppCoordinator: ObservableObject {
     // `.denied` user is intentionally NOT re-prompted (iOS cannot re-show the
     // dialog); Prong 2's home banner deep-links them to iOS Settings instead.
     // Fired into a stored `Task` so tests can await it deterministically.
-    if result.tier > .free,
-      await notificationService.authorizationStatus() == .notDetermined {
-      // Never stack the review prompt on the post-purchase push prompt (GH #628).
+    guard result.tier > .free else { return }
+    if await notificationService.authorizationStatus() == .notDetermined {
+      // Never stack the review prompt on the post-purchase push prompt.
       reviewPromptTracker?.suppressThisSession()
       pendingPostPurchasePermissionPrompt = Task { [weak self] in
         _ = try? await self?.notificationService.requestPermission()

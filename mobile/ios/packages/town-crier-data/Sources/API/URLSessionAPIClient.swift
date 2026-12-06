@@ -70,7 +70,7 @@ public final class URLSessionAPIClient: Sendable {
       let refreshed: AuthSession
       do {
         refreshed = try await authService.refreshSession()
-      } catch where error.isCancellation {
+      } catch let error where error.isCancellation {
         throw error
       } catch let urlError as URLError {
         #if DEBUG
@@ -85,7 +85,7 @@ public final class URLSessionAPIClient: Sendable {
       }
       do {
         return try await executeRequest(endpoint, accessToken: refreshed.accessToken)
-      } catch where error.isCancellation {
+      } catch let error where error.isCancellation {
         throw error
       } catch let urlError as URLError {
         #if DEBUG
@@ -93,7 +93,7 @@ public final class URLSessionAPIClient: Sendable {
         #endif
         throw DomainError.networkUnavailable
       }
-    } catch where error.isCancellation {
+    } catch let error where error.isCancellation {
       throw error
     } catch let urlError as URLError {
       #if DEBUG
@@ -117,7 +117,7 @@ public final class URLSessionAPIClient: Sendable {
       let refreshed: AuthSession
       do {
         refreshed = try await authService.refreshSession()
-      } catch where error.isCancellation {
+      } catch let error where error.isCancellation {
         throw error
       } catch is URLError {
         throw DomainError.networkUnavailable
@@ -126,12 +126,12 @@ public final class URLSessionAPIClient: Sendable {
       }
       do {
         return try await executeRequestData(endpoint, accessToken: refreshed.accessToken)
-      } catch where error.isCancellation {
+      } catch let error where error.isCancellation {
         throw error
       } catch is URLError {
         throw DomainError.networkUnavailable
       }
-    } catch where error.isCancellation {
+    } catch let error where error.isCancellation {
       throw error
     } catch is URLError {
       throw DomainError.networkUnavailable
@@ -262,8 +262,8 @@ public final class URLSessionAPIClient: Sendable {
   }
 
   private func mapForbidden(data: Data) throws {
-    if let body = try? decoder.decode(InsufficientEntitlementBody.self, from: data),
-      body.error == "insufficient_entitlement" {
+    let entitlementBody = try? decoder.decode(InsufficientEntitlementBody.self, from: data)
+    if let body = entitlementBody, body.error == "insufficient_entitlement" {
       throw DomainError.insufficientEntitlement(required: body.required)
     }
     if let body = try? decoder.decode(ErrorCodeBody.self, from: data) {
@@ -311,8 +311,8 @@ public final class URLSessionAPIClient: Sendable {
   }
 
   private func mapTooManyRequests(data: Data) throws {
-    if let body = try? decoder.decode(ErrorCodeBody.self, from: data),
-      body.error == "webhook_test_cooldown" {
+    let errorBody = try? decoder.decode(ErrorCodeBody.self, from: data)
+    if errorBody?.error == "webhook_test_cooldown" {
       throw DomainError.webhookTestCooldown
     }
     let message = String(data: data, encoding: .utf8)
