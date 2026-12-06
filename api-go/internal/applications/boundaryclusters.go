@@ -102,7 +102,7 @@ const (
 	boundaryClusterQueryByStatus    = boundaryClusterQueryHead + "\n\t\tAND app_state = $8" + boundaryClusterQueryTail
 )
 
-func boundaryClusterQuery(withStatus, withTags bool) string {
+func boundaryClusterSQL(withStatus, withTags bool) string {
 	return clusterQueryWith(boundaryClusterQueryHead, boundaryClusterQueryTail, 8, withStatus, withTags)
 }
 
@@ -122,7 +122,7 @@ func (s *PostgresStore) FindClustersInBoundary(ctx context.Context, q BoundaryCl
 	if len(q.Tags) > 0 {
 		args = append(args, q.Tags)
 	}
-	query := boundaryClusterQuery(q.Status != "", len(q.Tags) > 0)
+	query := boundaryClusterSQL(q.Status != "", len(q.Tags) > 0)
 
 	if s.thinMap(ctx) {
 		query = thinClusterQuery(query)

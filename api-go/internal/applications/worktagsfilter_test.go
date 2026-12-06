@@ -75,8 +75,8 @@ func TestClusterQueries_WorkTagsFilter(t *testing.T) {
 		byStatus   string
 		tagParam   [2]string
 	}{
-		{"zone", zoneClusterQuery, clusterQueryAllStatuses, clusterQueryByStatus, [2]string{"$10", "$11"}},
-		{"boundary", boundaryClusterQuery, boundaryClusterQueryAllStatuses, boundaryClusterQueryByStatus, [2]string{"$8", "$9"}},
+		{"zone", zoneClusterSQL, clusterQueryAllStatuses, clusterQueryByStatus, [2]string{"$10", "$11"}},
+		{"boundary", boundaryClusterSQL, boundaryClusterQueryAllStatuses, boundaryClusterQueryByStatus, [2]string{"$8", "$9"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -153,9 +153,9 @@ const (
 	clusterQueryByStatus    = clusterQueryHead + "\n\t\tAND app_state = $10" + clusterQueryTail
 )
 
-// zoneClusterQuery assembles the cluster query. The status parameter is $10 and
+// zoneClusterSQL assembles the cluster query. The status parameter is $10 and
 // the tags parameter follows it, or takes $10 when there is no status.
-func zoneClusterQuery(withStatus, withTags bool) string {
+func zoneClusterSQL(withStatus, withTags bool) string {
 	return clusterQueryWith(clusterQueryHead, clusterQueryTail, 10, withStatus, withTags)
 }
 
@@ -222,7 +222,7 @@ func (s *PostgresStore) FindClustersInZone(ctx context.Context, q ClusterQuery) 
 	if len(q.Tags) > 0 {
 		args = append(args, q.Tags)
 	}
-	query := zoneClusterQuery(q.Status != "", len(q.Tags) > 0)
+	query := zoneClusterSQL(q.Status != "", len(q.Tags) > 0)
 
 	if s.thinMap(ctx) {
 		query = thinClusterQuery(query)
