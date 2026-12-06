@@ -23,10 +23,12 @@ public struct WatchZoneListView: View {
         emptyState
       } else {
         ForEach(viewModel.zones) { zone in
-          WatchZoneRow(zone: zone) { viewModel.viewPlans() }
-            .cardRowInsets()
-            .contentShape(Rectangle())
-            .onTapGesture { viewModel.editZone(zone) }
+          WatchZoneRow(zone: zone, workFilterLine: viewModel.workFilterLine(for: zone)) {
+            viewModel.viewPlans()
+          }
+          .cardRowInsets()
+          .contentShape(Rectangle())
+          .onTapGesture { viewModel.editZone(zone) }
         }
         .onDelete { indexSet in
           guard let index = indexSet.first else { return }
@@ -95,6 +97,9 @@ public struct WatchZoneListView: View {
     }
     .task {
       await viewModel.load()
+    }
+    .task {
+      await viewModel.loadCatalog()
     }
     .sheet(isPresented: $viewModel.isUpgradePromptPresented) {
       WatchZoneUpsellView(
@@ -190,6 +195,7 @@ extension View {
 
 private struct WatchZoneRow: View {
   let zone: WatchZone
+  let workFilterLine: String?
   let onUpgrade: () -> Void
 
   var body: some View {
@@ -208,6 +214,12 @@ private struct WatchZoneRow: View {
           .foregroundStyle(Color.tcTextSecondary)
         Text(zone.name)
           .font(TCTypography.headline)
+        if let workFilterLine {
+          Text(workFilterLine)
+            .font(TCTypography.caption)
+            .foregroundStyle(Color.tcTextSecondary)
+            .accessibilityIdentifier("watchZoneList.workFilterLine")
+        }
         if zone.paused {
           PausedZoneBadge(onUpgrade: onUpgrade)
         }

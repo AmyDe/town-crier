@@ -328,4 +328,27 @@ struct WatchZoneSummaryDTOTests {
       try dto.toDomain()
     }
   }
+
+  @Test("decodes workTags and workTagGroups into the domain zone")
+  func decodesWorkFilter() throws {
+    let json = """
+      {"id":"z","name":"Home","latitude":52.2,"longitude":0.12,"radiusMetres":1000,
+       "workTags":["tag_a"],"workTagGroups":["group_one"]}
+      """
+    let dto = try JSONDecoder().decode(WatchZoneSummaryDTO.self, from: Data(json.utf8))
+    let zone = try dto.toDomain()
+    #expect(zone.workTags == ["tag_a"])
+    #expect(zone.workTagGroups == ["group_one"])
+  }
+
+  @Test("absent workTags and workTagGroups decode to empty arrays")
+  func absentWorkFilterIsEmpty() throws {
+    let json = """
+      {"id":"z","name":"Home","latitude":52.2,"longitude":0.12,"radiusMetres":1000}
+      """
+    let dto = try JSONDecoder().decode(WatchZoneSummaryDTO.self, from: Data(json.utf8))
+    let zone = try dto.toDomain()
+    #expect(zone.workTags.isEmpty)
+    #expect(zone.workTagGroups.isEmpty)
+  }
 }

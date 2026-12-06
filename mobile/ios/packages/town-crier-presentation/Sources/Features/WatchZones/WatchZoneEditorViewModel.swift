@@ -25,6 +25,11 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
 
   @Published public private(set) var shapeMode: WatchZoneShapeMode = .circle
 
+  /// The work filter being edited. The picker binds to this; ``save()`` persists it.
+  @Published public var workSelection: WorkTagSelection
+  @Published public var isWorkTagPickerPresented = false
+  @Published public internal(set) var catalogState: WorkTagCatalogState = .loading
+
   /// An OPEN ring in drop order (the first vertex is not repeated at the end).
   /// ``save()`` closes and validates it.
   @Published public private(set) var boundaryVertices: [Coordinate] = []
@@ -47,17 +52,25 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
   private let geocoder: PostcodeGeocoder
   private let repository: WatchZoneRepository
   private let limits: WatchZoneLimits
-  private let tier: SubscriptionTier
+  let tier: SubscriptionTier
   private let existingId: WatchZoneId?
+  let catalogRepository: WorkTagCatalogRepository
+  let originalWorkTags: [String]
+  let originalWorkTagGroups: [String]
 
   public init(
     geocoder: PostcodeGeocoder,
     repository: WatchZoneRepository,
     tier: SubscriptionTier,
+    catalogRepository: WorkTagCatalogRepository = UnavailableWorkTagCatalogRepository(),
     editing zone: WatchZone? = nil
   ) {
     self.geocoder = geocoder
     self.repository = repository
+    self.catalogRepository = catalogRepository
+    self.originalWorkTags = zone?.workTags ?? []
+    self.originalWorkTagGroups = zone?.workTagGroups ?? []
+    self.workSelection = zone.map(WorkTagSelection.init(zone:)) ?? WorkTagSelection()
     self.limits = WatchZoneLimits(tier: tier)
     self.tier = tier
     self.isEditing = zone != nil
@@ -275,6 +288,7 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
       }
     }
 
+    let workFilter = workFilterUpdate()
     do {
       let zone = try WatchZone(
         id: existingId ?? WatchZoneId(),
@@ -283,10 +297,12 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
         radiusMetres: radius,
         pushEnabled: pushEnabled,
         emailInstantEnabled: emailInstantEnabled,
-        boundary: boundary
+        boundary: boundary,
+        workTags: workFilter.tags,
+        workTagGroups: workFilter.groups
       )
       if isEditing {
-        try await repository.update(zone)
+        try await repository.update(zone, workFilter: workFilter.update)
       } else {
         try await repository.save(zone)
       }
@@ -294,6 +310,10 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
       return true
     } catch DomainError.insufficientEntitlement {
       onUpgradeRequired?()
+      return false
+    } catch DomainError.workTagsOutOfDate {
+      error = .workTagsOutOfDate
+      await fetchCatalog(bypassCache: true)
       return false
     } catch {
       handleError(error)

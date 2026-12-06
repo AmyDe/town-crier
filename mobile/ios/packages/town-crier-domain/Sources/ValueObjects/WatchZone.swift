@@ -14,6 +14,10 @@ public struct WatchZone: Equatable, Hashable, Identifiable, Sendable {
   /// `nil` for a circle. For a custom shape, `centre`/`radiusMetres` hold the
   /// polygon's centroid and enclosing radius.
   public let boundary: WatchZoneBoundary?
+  /// Keys of the work tags the zone alerts about. Empty means every application.
+  public let workTags: [String]
+  /// Keys of the work tag groups the zone alerts about.
+  public let workTagGroups: [String]
 
   public init(
     id: WatchZoneId = WatchZoneId(),
@@ -23,7 +27,9 @@ public struct WatchZone: Equatable, Hashable, Identifiable, Sendable {
     pushEnabled: Bool = true,
     emailInstantEnabled: Bool = true,
     paused: Bool = false,
-    boundary: WatchZoneBoundary? = nil
+    boundary: WatchZoneBoundary? = nil,
+    workTags: [String] = [],
+    workTagGroups: [String] = []
   ) throws {
     let trimmed = name.trimmingCharacters(in: .whitespaces)
     guard !trimmed.isEmpty else {
@@ -40,6 +46,8 @@ public struct WatchZone: Equatable, Hashable, Identifiable, Sendable {
     self.emailInstantEnabled = emailInstantEnabled
     self.paused = paused
     self.boundary = boundary
+    self.workTags = workTags
+    self.workTagGroups = workTagGroups
   }
 
   /// Convenience initializer that derives the zone name from a validated postcode.
@@ -51,7 +59,9 @@ public struct WatchZone: Equatable, Hashable, Identifiable, Sendable {
     pushEnabled: Bool = true,
     emailInstantEnabled: Bool = true,
     paused: Bool = false,
-    boundary: WatchZoneBoundary? = nil
+    boundary: WatchZoneBoundary? = nil,
+    workTags: [String] = [],
+    workTagGroups: [String] = []
   ) throws {
     try self.init(
       id: id,
@@ -61,7 +71,9 @@ public struct WatchZone: Equatable, Hashable, Identifiable, Sendable {
       pushEnabled: pushEnabled,
       emailInstantEnabled: emailInstantEnabled,
       paused: paused,
-      boundary: boundary
+      boundary: boundary,
+      workTags: workTags,
+      workTagGroups: workTagGroups
     )
   }
 

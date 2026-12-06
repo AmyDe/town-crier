@@ -35,6 +35,7 @@ public struct WatchZoneEditorView: View {
               }
             }
           }
+          WorkTypesSection(viewModel: viewModel)
           if viewModel.areNotificationTogglesVisible {
             notificationsSection
           }
@@ -44,6 +45,8 @@ public struct WatchZoneEditorView: View {
       #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
       #endif
+      .task { await viewModel.loadCatalog() }
+      .workTagPickerDestination(viewModel: viewModel)
       .entitlementGateSheet(entitlement: $viewModel.entitlementGate) {
         viewModel.viewPlans()
       }

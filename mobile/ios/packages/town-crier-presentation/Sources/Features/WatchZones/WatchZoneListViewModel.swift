@@ -28,6 +28,8 @@ public final class WatchZoneListViewModel: ObservableObject, ErrorHandlingViewMo
   /// ``dismissLocalZoneRow()``).
   @Published public var isDiscardConfirmationPresented = false
 
+  @Published public private(set) var catalog: WorkTagCatalog?
+
   /// The proactive feature gate derived from the user's subscription tier.
   public let featureGate: FeatureGate
 
@@ -41,14 +43,17 @@ public final class WatchZoneListViewModel: ObservableObject, ErrorHandlingViewMo
 
   private let repository: WatchZoneRepository
   private let deviceLocalZoneRepository: DeviceLocalZoneRepository?
+  private let catalogRepository: WorkTagCatalogRepository
 
   public init(
     repository: WatchZoneRepository,
     featureGate: FeatureGate,
-    deviceLocalZoneRepository: DeviceLocalZoneRepository? = nil
+    deviceLocalZoneRepository: DeviceLocalZoneRepository? = nil,
+    catalogRepository: WorkTagCatalogRepository = UnavailableWorkTagCatalogRepository()
   ) {
     self.repository = repository
     self.featureGate = featureGate
+    self.catalogRepository = catalogRepository
     self.deviceLocalZoneRepository = deviceLocalZoneRepository
   }
 
@@ -160,6 +165,22 @@ public final class WatchZoneListViewModel: ObservableObject, ErrorHandlingViewMo
       deviceLocalZoneRepository?.delete(localZone.id)
     }
     return isDuplicate
+  }
+
+  /// A failed fetch leaves ``catalog`` unset, so lines fall back to a raw count.
+  public func loadCatalog() async {
+    catalog = try? await catalogRepository.load(bypassCache: false)
+  }
+
+  /// "Types of work: <summary>", with " (off)" when the tier is not Pro.
+  /// `nil` when the zone has no stored filter.
+  public func workFilterLine(for zone: WatchZone) -> String? {
+    guard !zone.workTags.isEmpty || !zone.workTagGroups.isEmpty else { return nil }
+    let summary =
+      catalog?.summary(tags: zone.workTags, groups: zone.workTagGroups)
+      ?? WorkTagCatalog.uncatalogedSummary(tags: zone.workTags, groups: zone.workTagGroups)
+    let suffix = featureGate.tier == .pro ? "" : " (off)"
+    return "Types of work: \(summary)\(suffix)"
   }
 
   public func deleteZone(_ zone: WatchZone) async {

@@ -40,7 +40,8 @@ struct CompositionRootTests {
       onboardingRepository: onboardingRepository,
       notificationService: notificationService,
       appVersionProvider: appVersionProvider,
-      versionConfigService: versionConfigService
+      versionConfigService: versionConfigService,
+      workTagCatalogRepository: APIWorkTagCatalogRepository(apiClient: apiClient)
     )
 
     #expect(coordinator.detailApplication == nil)

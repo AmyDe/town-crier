@@ -121,7 +121,8 @@ struct TownCrierApp: App {
       deviceLocalZoneRepository: deviceLocalZoneRepository,
       shareEventReporter: APIShareEventReporter(apiClient: anonymousApiClient),
       webhookRepository: APIWebhookRepository(apiClient: apiClient),
-      clipboardWriter: PasteboardClipboardWriter()
+      clipboardWriter: PasteboardClipboardWriter(),
+      workTagCatalogRepository: APIWorkTagCatalogRepository(apiClient: apiClient)
     )
     reviewRequester.coordinator = appCoordinator  // weak; coordinator owns the tracker
     _coordinator = StateObject(wrappedValue: appCoordinator)

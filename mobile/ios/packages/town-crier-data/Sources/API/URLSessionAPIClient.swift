@@ -266,9 +266,13 @@ public final class URLSessionAPIClient: Sendable {
       body.error == "insufficient_entitlement" {
       throw DomainError.insufficientEntitlement(required: body.required)
     }
-    if let body = try? decoder.decode(ErrorCodeBody.self, from: data),
-      body.error == "webhook_requires_pro" {
-      throw DomainError.webhookRequiresPro
+    if let body = try? decoder.decode(ErrorCodeBody.self, from: data) {
+      if body.error == "webhook_requires_pro" {
+        throw DomainError.webhookRequiresPro
+      }
+      if body.error == "work_tags_require_pro" {
+        throw DomainError.insufficientEntitlement(required: "pro")
+      }
     }
     let message = String(data: data, encoding: .utf8)
     throw APIError.serverError(statusCode: 403, message: message)
@@ -278,6 +282,9 @@ public final class URLSessionAPIClient: Sendable {
     if let body = try? decoder.decode(ErrorCodeBody.self, from: data) {
       if body.error == "boundary_too_large" {
         throw DomainError.invalidWatchZoneBoundaryTooLarge
+      }
+      if body.error == "work_tag_invalid" || body.error == "work_tag_group_invalid" {
+        throw DomainError.workTagsOutOfDate
       }
       if body.error == "webhook_url_invalid" {
         throw DomainError.webhookURLInvalid

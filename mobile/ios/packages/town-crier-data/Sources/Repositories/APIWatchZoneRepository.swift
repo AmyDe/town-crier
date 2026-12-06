@@ -23,7 +23,9 @@ public final class APIWatchZoneRepository: WatchZoneRepository, Sendable {
       radiusMetres: zone.radiusMetres,
       pushEnabled: zone.pushEnabled,
       emailInstantEnabled: zone.emailInstantEnabled,
-      boundary: zone.boundary.map { GeoJSONPolygon(boundary: $0) }
+      boundary: zone.boundary.map { GeoJSONPolygon(boundary: $0) },
+      workTags: zone.workTags,
+      workTagGroups: zone.workTagGroups
     )
     do {
       let _: EmptyResponse = try await apiClient.request(.post("/v1/me/watch-zones", body: body))
@@ -52,7 +54,7 @@ public final class APIWatchZoneRepository: WatchZoneRepository, Sendable {
     }
   }
 
-  public func update(_ zone: WatchZone) async throws {
+  public func update(_ zone: WatchZone, workFilter: WorkFilterUpdate) async throws {
     let body = UpdateWatchZoneRequest(
       name: zone.name,
       latitude: zone.centre.latitude,
@@ -60,7 +62,8 @@ public final class APIWatchZoneRepository: WatchZoneRepository, Sendable {
       radiusMetres: zone.radiusMetres,
       pushEnabled: zone.pushEnabled,
       emailInstantEnabled: zone.emailInstantEnabled,
-      boundary: zone.boundary.map { GeoJSONPolygon(boundary: $0) }
+      boundary: zone.boundary.map { GeoJSONPolygon(boundary: $0) },
+      workFilter: workFilter
     )
     do {
       let _: EmptyResponse = try await apiClient.request(
@@ -121,11 +124,34 @@ struct CreateWatchZoneRequest: Encodable, Sendable {
   let pushEnabled: Bool
   let emailInstantEnabled: Bool
   let boundary: GeoJSONPolygon?
+  let workTags: [String]
+  let workTagGroups: [String]
+
+  private enum CodingKeys: String, CodingKey {
+    case name, latitude, longitude, radiusMetres, pushEnabled, emailInstantEnabled, boundary
+    case workTags, workTagGroups
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(name, forKey: .name)
+    try container.encode(latitude, forKey: .latitude)
+    try container.encode(longitude, forKey: .longitude)
+    try container.encode(radiusMetres, forKey: .radiusMetres)
+    try container.encode(pushEnabled, forKey: .pushEnabled)
+    try container.encode(emailInstantEnabled, forKey: .emailInstantEnabled)
+    try container.encodeIfPresent(boundary, forKey: .boundary)
+    if !workTags.isEmpty || !workTagGroups.isEmpty {
+      try container.encode(workTags, forKey: .workTags)
+      try container.encode(workTagGroups, forKey: .workTagGroups)
+    }
+  }
 }
 
 /// The server's PATCH handler reads an absent `boundary` as "leave untouched"
 /// and an explicit `null` as "clear". Synthesized `Encodable` omits `nil`
-/// optionals, so `encode(to:)` is custom.
+/// optionals, so `encode(to:)` is custom. The work filter keys follow the same
+/// rule: absent leaves the filter alone, an array replaces it.
 struct UpdateWatchZoneRequest: Encodable, Sendable {
   let name: String
   let latitude: Double
@@ -134,9 +160,11 @@ struct UpdateWatchZoneRequest: Encodable, Sendable {
   let pushEnabled: Bool
   let emailInstantEnabled: Bool
   let boundary: GeoJSONPolygon?
+  let workFilter: WorkFilterUpdate
 
   private enum CodingKeys: String, CodingKey {
     case name, latitude, longitude, radiusMetres, pushEnabled, emailInstantEnabled, boundary
+    case workTags, workTagGroups
   }
 
   func encode(to encoder: Encoder) throws {
@@ -148,6 +176,10 @@ struct UpdateWatchZoneRequest: Encodable, Sendable {
     try container.encode(pushEnabled, forKey: .pushEnabled)
     try container.encode(emailInstantEnabled, forKey: .emailInstantEnabled)
     try container.encode(boundary, forKey: .boundary)
+    if case .set(let tags, let groups) = workFilter {
+      try container.encode(tags, forKey: .workTags)
+      try container.encode(groups, forKey: .workTagGroups)
+    }
   }
 }
 
@@ -209,6 +241,8 @@ struct WatchZoneSummaryDTO: Decodable, Sendable {
   let paused: Bool
   /// `nil` (including when absent) means a circle zone.
   let boundary: GeoJSONPolygon?
+  let workTags: [String]
+  let workTagGroups: [String]
 
   init(
     id: String,
@@ -219,7 +253,9 @@ struct WatchZoneSummaryDTO: Decodable, Sendable {
     pushEnabled: Bool = true,
     emailInstantEnabled: Bool = true,
     paused: Bool = false,
-    boundary: GeoJSONPolygon? = nil
+    boundary: GeoJSONPolygon? = nil,
+    workTags: [String] = [],
+    workTagGroups: [String] = []
   ) {
     self.id = id
     self.name = name
@@ -230,6 +266,8 @@ struct WatchZoneSummaryDTO: Decodable, Sendable {
     self.emailInstantEnabled = emailInstantEnabled
     self.paused = paused
     self.boundary = boundary
+    self.workTags = workTags
+    self.workTagGroups = workTagGroups
   }
 
   init(from decoder: Decoder) throws {
@@ -244,11 +282,13 @@ struct WatchZoneSummaryDTO: Decodable, Sendable {
       try container.decodeIfPresent(Bool.self, forKey: .emailInstantEnabled) ?? true
     self.paused = try container.decodeIfPresent(Bool.self, forKey: .paused) ?? false
     self.boundary = try container.decodeIfPresent(GeoJSONPolygon.self, forKey: .boundary)
+    self.workTags = try container.decodeIfPresent([String].self, forKey: .workTags) ?? []
+    self.workTagGroups = try container.decodeIfPresent([String].self, forKey: .workTagGroups) ?? []
   }
 
   private enum CodingKeys: String, CodingKey {
     case id, name, latitude, longitude, radiusMetres
-    case pushEnabled, emailInstantEnabled, paused, boundary
+    case pushEnabled, emailInstantEnabled, paused, boundary, workTags, workTagGroups
   }
 
   func toDomain() throws -> WatchZone {
@@ -262,7 +302,9 @@ struct WatchZoneSummaryDTO: Decodable, Sendable {
       pushEnabled: pushEnabled,
       emailInstantEnabled: emailInstantEnabled,
       paused: paused,
-      boundary: domainBoundary
+      boundary: domainBoundary,
+      workTags: workTags,
+      workTagGroups: workTagGroups
     )
   }
 }
