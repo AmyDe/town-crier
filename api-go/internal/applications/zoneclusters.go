@@ -70,6 +70,10 @@ type ClusterQuery struct {
 	Status                   string
 	Tags                     []string
 	CoalesceThresholdDegrees float64
+	// ExcludeHidden leaves out applications an address hide covers, before
+	// aggregation, so they are in no count, member list or point. Only the
+	// public endpoints set it.
+	ExcludeHidden bool
 }
 
 // clusterQueryHead and clusterQueryTail form the grid aggregation behind
@@ -222,9 +226,18 @@ func (s *PostgresStore) FindClustersInZone(ctx context.Context, q ClusterQuery) 
 	if len(q.Tags) > 0 {
 		args = append(args, q.Tags)
 	}
-	query := zoneClusterSQL(q.Status != "", len(q.Tags) > 0)
+	thin := s.thinMap(ctx)
+	head := clusterQueryHead
+	if q.ExcludeHidden {
+		table := "applications"
+		if thin {
+			table = thinTable
+		}
+		head += "\n\t\tAND " + notHiddenOn(table)
+	}
+	query := clusterQueryWith(head, clusterQueryTail, 10, q.Status != "", len(q.Tags) > 0)
 
-	if s.thinMap(ctx) {
+	if thin {
 		query = thinClusterQuery(query)
 	}
 

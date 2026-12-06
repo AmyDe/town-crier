@@ -157,11 +157,15 @@ func thinQuery(sort Sort, query string) string {
 
 // nearbyQueries returns the first-page and keyset nearest-first queries over
 // table, selecting columns and the distance.
-func nearbyQueries(columns, table string) (first, keyset string) {
-	first = knnThenExactOn(columns, table, "ST_DWithin(location, "+nearbyPoint+", $3)", "$4")
+// A non-empty extra is ANDed into both steps of each query.
+func nearbyQueries(columns, table, extra string) (first, keyset string) {
+	if extra != "" {
+		extra = " AND " + extra
+	}
+	first = knnThenExactOn(columns, table, "ST_DWithin(location, "+nearbyPoint+", $3)"+extra, "$4")
 	keyset = knnThenExactOn(columns, table, "ST_DWithin(location, "+nearbyPoint+", $3) "+
 		"AND (location <-> "+nearbyPoint+" > $5 "+
-		"OR (location <-> "+nearbyPoint+" = $5 AND planit_name > $6))", "$4")
+		"OR (location <-> "+nearbyPoint+" = $5 AND planit_name > $6))"+extra, "$4")
 	return first, keyset
 }
 
@@ -174,8 +178,9 @@ func boundaryQueries(columns, table string) (first, keyset string) {
 }
 
 var (
-	thinNearbyFirstQuery, thinNearbyKeysetQuery     = nearbyQueries(thinDistanceColumns, thinTable)
-	thinBoundaryFirstQuery, thinBoundaryKeysetQuery = boundaryQueries(thinDistanceColumns, thinTable)
+	thinNearbyFirstQuery, thinNearbyKeysetQuery               = nearbyQueries(thinDistanceColumns, thinTable, "")
+	thinVisibleNearbyFirstQuery, thinVisibleNearbyKeysetQuery = nearbyQueries(thinDistanceColumns, thinTable, notHiddenOn(thinTable))
+	thinBoundaryFirstQuery, thinBoundaryKeysetQuery           = boundaryQueries(thinDistanceColumns, thinTable)
 )
 
 // thinBoundaryStatusDistanceQuery is the nearest-first boundary query for a

@@ -195,6 +195,10 @@ type SearchResponse struct {
 	RefineQuery bool           `json:"refineQuery"`
 }
 
+// searchNotHidden leaves covered applications out of every tier, so a hidden
+// address never appears and each tier still fills to its cap.
+var searchNotHidden = notHiddenOn("applications")
+
 // searchTier1Query, searchTier2Query, searchTier3Query each answer one match
 // tier (reference, address trigram, description full-text) nearest-first with
 // no radius bound; Search merges them. Each asks for limit+1 rows so Search can
@@ -202,15 +206,15 @@ type SearchResponse struct {
 // required because nearbyRow.dist cannot scan a NULL distance.
 var searchTier1Query = knnThenExact("location IS NOT NULL "+
 	"AND (lower(uid) = lower($3) OR lower(uid) LIKE $4 ESCAPE '\\') "+
-	"AND ($5::text IS NULL OR authority_code = $5)", "$6")
+	"AND ($5::text IS NULL OR authority_code = $5) AND "+searchNotHidden, "$6")
 
 var searchTier2Query = knnThenExact("location IS NOT NULL "+
 	"AND lower($3) <% lower(address) "+
-	"AND ($4::text IS NULL OR authority_code = $4)", "$5")
+	"AND ($4::text IS NULL OR authority_code = $4) AND "+searchNotHidden, "$5")
 
 var searchTier3Query = knnThenExact("location IS NOT NULL "+
 	"AND to_tsvector('english', description) @@ plainto_tsquery('english', $3) "+
-	"AND ($4::text IS NULL OR authority_code = $4)", "$5")
+	"AND ($4::text IS NULL OR authority_code = $4) AND "+searchNotHidden, "$5")
 
 // escapeLikeWildcards backslash-escapes the LIKE metacharacters (\, %, _) in a
 // user-supplied query before it is used to build a prefix pattern, so a query
@@ -252,7 +256,7 @@ func searchTiers(query, likePattern string, authorityArg any, lon, lat float64, 
 // Search runs the match tiers' KNN queries sequentially against the (lat, lon)
 // query point, merges their rows deduplicated by (area_id, planit_name), and
 // sorts by distance then planit_name. The reference tier runs only for queries
-// containing a digit. It truncates to limit and returns true when more matches
+// containing a digit. Applications an address hide covers are left out. It truncates to limit and returns true when more matches
 // exist (each tier asks for limit+1 rows). authorityCode "" applies no
 // authority filter.
 func (s *PostgresStore) Search(ctx context.Context, query, authorityCode string, lat, lon float64, limit int) ([]PlanningApplication, bool, error) {

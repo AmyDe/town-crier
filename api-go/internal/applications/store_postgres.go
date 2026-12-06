@@ -34,6 +34,7 @@ type Store interface {
 	GetByUID(ctx context.Context, uid, authorityCode string) (PlanningApplication, bool, error)
 	RecentByAuthority(ctx context.Context, authorityCode string, cap int) ([]PlanningApplication, error)
 	FindNearbyPage(ctx context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error)
+	FindVisibleNearbyPage(ctx context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error)
 	RecentNearPoint(ctx context.Context, latitude, longitude, radiusMetres float64, limit int) ([]PlanningApplication, error)
 	FindInZonePage(ctx context.Context, q InZoneQuery) ([]PlanningApplication, string, error)
 	FindClustersInZone(ctx context.Context, q ClusterQuery) ([]Cluster, error)
@@ -388,6 +389,22 @@ func HideCovers(authority, address, postcode string) string {
 var NotHiddenPredicate = "NOT EXISTS (SELECT 1 FROM address_hides h WHERE " +
 	HideCovers("a.authority_code", "a.address", "a.postcode") + ")"
 
+// notHiddenOn returns a NOT EXISTS predicate over address_hides for an
+// unaliased FROM of table, which is applications or the thin
+// application_locations. The thin table carries no address, so its form reads
+// them by primary key inside a subquery the planner cannot flatten into a join:
+// with OFFSET 0 it stays a per-row lookup applied to rows the spatial index
+// already produced, never a scan of applications.
+func notHiddenOn(table string) string {
+	if table == thinTable {
+		return "NOT EXISTS (SELECT 1 FROM (SELECT a.address, a.postcode FROM applications a" +
+			" WHERE a.authority_code = " + thinTable + ".authority_code AND a.planit_name = " + thinTable + ".planit_name OFFSET 0) k," +
+			" address_hides h WHERE " + HideCovers(thinTable+".authority_code", "k.address", "k.postcode") + ")"
+	}
+	return "NOT EXISTS (SELECT 1 FROM address_hides h WHERE " +
+		HideCovers(table+".authority_code", table+".address", table+".postcode") + ")"
+}
+
 var pgRecentByAuthorityQuery = "SELECT " + appColumns +
 	" FROM applications a WHERE authority_code = $1 AND " + NotHiddenPredicate +
 	" ORDER BY " + RecentRealDateOrder + " LIMIT $2"
@@ -425,13 +442,9 @@ func knnThenExactOn(columns, table, filter, limitParam string) string {
 		" ORDER BY location <-> " + nearbyPoint + ", planit_name LIMIT " + limitParam
 }
 
-var findNearbyFirstPageQuery = knnThenExact("ST_DWithin(location, "+nearbyPoint+", $3)", "$4")
+var findNearbyFirstPageQuery, findNearbyKeysetQuery = nearbyQueries(appColumns, "applications", "")
 
-// findNearbyKeysetQuery resumes strictly after the cursor's (distance, planit_name).
-// The keyset predicate sits in both steps so dmax is measured over the remaining rows.
-var findNearbyKeysetQuery = knnThenExact("ST_DWithin(location, "+nearbyPoint+", $3) "+
-	"AND (location <-> "+nearbyPoint+" > $5 "+
-	"OR (location <-> "+nearbyPoint+" = $5 AND planit_name > $6))", "$4")
+var findVisibleNearbyFirstPageQuery, findVisibleNearbyKeysetQuery = nearbyQueries(appColumns, "applications", notHiddenOn("applications"))
 
 // nearbyRow carries a hydrated application plus its computed distance, so the last
 // row of a full page can be encoded into the next-page cursor.
@@ -452,23 +465,38 @@ func scanNearbyRow(row pgx.CollectableRow) (nearbyRow, error) {
 // FindNearbyPage returns one nearest-first page of up to limit applications within
 // radiusMetres of (latitude, longitude), plus an opaque cursor for the next page
 // (empty when exhausted), using KNN ordering with keyset pagination. It is
-// authority-agnostic.
+// authority-agnostic and returns every application, hidden addresses included.
 func (s *PostgresStore) FindNearbyPage(ctx context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error) {
-	query, args := findNearbyFirstPageQuery, []any{longitude, latitude, radiusMetres, limit}
+	return s.findNearbyPage(ctx, false, latitude, longitude, radiusMetres, limit, cursor)
+}
+
+// FindVisibleNearbyPage is FindNearbyPage for the public endpoints: it leaves
+// out applications an address hide covers (see NotHiddenPredicate), and a page
+// still fills to limit.
+func (s *PostgresStore) FindVisibleNearbyPage(ctx context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error) {
+	return s.findNearbyPage(ctx, true, latitude, longitude, radiusMetres, limit, cursor)
+}
+
+func (s *PostgresStore) findNearbyPage(ctx context.Context, visibleOnly bool, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error) {
+	first, keyset, thinFirst, thinKeyset := findNearbyFirstPageQuery, findNearbyKeysetQuery, thinNearbyFirstQuery, thinNearbyKeysetQuery
+	if visibleOnly {
+		first, keyset, thinFirst, thinKeyset = findVisibleNearbyFirstPageQuery, findVisibleNearbyKeysetQuery, thinVisibleNearbyFirstQuery, thinVisibleNearbyKeysetQuery
+	}
+	query, args := first, []any{longitude, latitude, radiusMetres, limit}
 	if cursor != "" {
 		dist, name, decodeErr := decodeNearbyCursor(cursor)
 		if decodeErr != nil {
 			return nil, "", fmt.Errorf("decode nearby cursor: %w", decodeErr)
 		}
-		query, args = findNearbyKeysetQuery, append(args, dist, name)
+		query, args = keyset, append(args, dist, name)
 	}
 	wrap := func(err error) error {
 		return fmt.Errorf("find applications near (%v, %v): %w", latitude, longitude, err)
 	}
 	if s.thinList(ctx) {
-		thinQuery := thinNearbyFirstQuery
+		thinQuery := thinFirst
 		if cursor != "" {
-			thinQuery = thinNearbyKeysetQuery
+			thinQuery = thinKeyset
 		}
 		return s.pageThin(ctx, s.withKNNWalk, thinQuery, args, SortDistance, limit, func(r thinRow) (string, error) {
 			enc, err := encodeNearbyCursor(r.dist, r.key.name)
@@ -508,8 +536,8 @@ func (s *PostgresStore) FindNearbyPage(ctx context.Context, latitude, longitude,
 // continuation: RecentRealDateOrder's two sort keys are independently nullable,
 // so a keyset predicate would need a branch per NULL combination, and the only
 // consumer fetches one bounded page (<= nearPointMaxLimit).
-const pgRecentNearPointQuery = "SELECT " + appColumns +
-	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) " +
+var pgRecentNearPointQuery = "SELECT " + appColumns +
+	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) AND " + notHiddenOn("applications") + " " +
 	"ORDER BY " + RecentRealDateOrder + " LIMIT $4"
 
 // pgRecentNearPointSinceQuery adds a lower bound on the sort key so the planner
@@ -517,8 +545,8 @@ const pgRecentNearPointQuery = "SELECT " + appColumns +
 // recent heap rows: an unbounded read in dense London does one random page read
 // per in-radius row, which exceeds nearPointTimeout on a cold cache. $5 is cast
 // to date so the predicate matches the index expression.
-const pgRecentNearPointSinceQuery = "SELECT " + appColumns +
-	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) " +
+var pgRecentNearPointSinceQuery = "SELECT " + appColumns +
+	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) AND " + notHiddenOn("applications") + " " +
 	"AND GREATEST(decided_date, start_date) >= $5::date " +
 	"ORDER BY " + RecentRealDateOrder + " LIMIT $4"
 
@@ -528,8 +556,8 @@ const pgRecentNearPointSinceQuery = "SELECT " + appColumns +
 var recentNearPointWindowDays = []int{30, 90, 365}
 
 // RecentNearPoint returns up to limit applications within radiusMetres of
-// (latitude, longitude), ordered by RecentRealDateOrder. It does not paginate;
-// see pgRecentNearPointQuery.
+// (latitude, longitude), ordered by RecentRealDateOrder, leaving out hidden
+// addresses. It does not paginate; see pgRecentNearPointQuery.
 func (s *PostgresStore) RecentNearPoint(ctx context.Context, latitude, longitude, radiusMetres float64, limit int) ([]PlanningApplication, error) {
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	for _, days := range recentNearPointWindowDays {

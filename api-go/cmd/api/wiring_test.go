@@ -125,6 +125,10 @@ func (fakeAppStore) GetByUID(context.Context, string, string) (applications.Plan
 func (fakeAppStore) RecentByAuthority(context.Context, string, int) ([]applications.PlanningApplication, error) {
 	return nil, nil
 }
+func (fakeAppStore) FindVisibleNearbyPage(context.Context, float64, float64, float64, int, string) ([]applications.PlanningApplication, string, error) {
+	return nil, "", nil
+}
+
 func (fakeAppStore) FindNearbyPage(context.Context, float64, float64, float64, int, string) ([]applications.PlanningApplication, string, error) {
 	return nil, "", nil
 }
@@ -175,11 +179,11 @@ func (f foundAppStore) Search(context.Context, string, string, float64, float64,
 	return []applications.PlanningApplication{f.app}, false, nil
 }
 
-// FindNearbyPage unconditionally returns the fixture application, ignoring the
+// FindVisibleNearbyPage unconditionally returns the fixture application, ignoring the
 // lat/lng/radius/limit/cursor args — this fake exists only to give the
 // anonymous near-point route's end-to-end wiring test a real
 // record to render and serialise.
-func (f foundAppStore) FindNearbyPage(context.Context, float64, float64, float64, int, string) ([]applications.PlanningApplication, string, error) {
+func (f foundAppStore) FindVisibleNearbyPage(context.Context, float64, float64, float64, int, string) ([]applications.PlanningApplication, string, error) {
 	return []applications.PlanningApplication{f.app}, "", nil
 }
 

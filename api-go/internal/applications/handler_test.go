@@ -1,13 +1,13 @@
 package applications
 
 import (
-	"errors"
-	"strings"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 

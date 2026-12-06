@@ -35,7 +35,7 @@ type fakeNearPointStore struct {
 	recentCalledLimit  int
 }
 
-func (f *fakeNearPointStore) FindNearbyPage(_ context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error) {
+func (f *fakeNearPointStore) FindVisibleNearbyPage(_ context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error) {
 	f.calledLat = latitude
 	f.calledLng = longitude
 	f.calledRadius = radiusMetres

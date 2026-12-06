@@ -427,3 +427,16 @@ func TestClustersHandler_ContextCanceled_NoServerErrorNoErrorLog(t *testing.T) {
 		t.Error("expected no error-level log for a client-cancelled read")
 	}
 }
+
+func TestClustersHandler_ExcludesHiddenAddresses(t *testing.T) {
+	t.Parallel()
+	store := &fakeClustersStore{}
+	rec := httptest.NewRecorder()
+	newClustersTestHandler(store, testResolver()).ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/applications/clusters"+validClustersQuery, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	if !store.calledQuery.ExcludeHidden {
+		t.Error("ExcludeHidden = false, want true for the public endpoint")
+	}
+}
