@@ -958,7 +958,7 @@ func (s *PostgresStore) collectFilteredDistancePage(ctx context.Context, q InZon
 	return collectPage(rows, scanNearbyRow, nearbyAppOf,
 		func(last nearbyRow) (string, error) {
 			enc, err := encodePageCursor(pageCursor{
-				M: SortDistance, F: q.Status, U: q.Unread,
+				M: SortDistance, F: q.Status, U: q.Unread, T: tagsKey(q.Tags),
 				D: strconv.FormatFloat(last.dist, 'g', -1, 64), N: last.app.Name,
 			})
 			if err != nil {
