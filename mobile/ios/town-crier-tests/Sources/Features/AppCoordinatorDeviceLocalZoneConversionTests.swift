@@ -29,7 +29,8 @@ struct AppCoordinatorDeviceLocalZoneConversionTests {
   }
 
   private func makeZone(id: String, name: String) throws -> DeviceLocalZone {
-    try DeviceLocalZone(id: DeviceLocalZoneId(id), name: name, centre: .cambridge, radiusMetres: 1000)
+    try DeviceLocalZone(
+      id: DeviceLocalZoneId(id), name: name, centre: .cambridge, radiusMetres: 1000)
   }
 
   // MARK: - Post-wizard sheet presentation
@@ -99,7 +100,8 @@ struct AppCoordinatorDeviceLocalZoneConversionTests {
 
   // MARK: - Quota-breach routes to the paywall
 
-  @Test func conversionViewModel_onInsufficientEntitlement_dismissesSheetAndPresentsPaywall() async throws {
+  @Test
+  func conversionViewModel_onInsufficientEntitlement_dismissesSheetAndShowsPaywall() async throws {
     let localRepo = SpyDeviceLocalZoneRepository()
     let zone = try makeZone(id: "b", name: "Work")
     localRepo.loadAllResult = [zone]

@@ -8,16 +8,18 @@ import TownCrierDomain
 /// `toDomain()` mapping — the wire shape is identical to the authed by-slug
 /// read, `APIPlanningApplicationRepository.fetchApplication(bySlug:ref:)`,
 /// which this deliberately mirrors so the two decode paths never drift.
-public final class APIAnonymousApplicationDetailRepository: AnonymousApplicationDetailRepository,
-  Sendable {
+public final class APIAnonymousApplicationDetailRepository: AnonymousApplicationDetailRepository {
   private let apiClient: AnonymousURLSessionAPIClient
 
   public init(apiClient: AnonymousURLSessionAPIClient) {
     self.apiClient = apiClient
   }
 
-  public func fetchApplication(bySlug authoritySlug: String, ref: String, linkCode: String?)
-    async throws -> PlanningApplication {
+  public func fetchApplication(
+    bySlug authoritySlug: String,
+    ref: String,
+    linkCode: String?
+  ) async throws -> PlanningApplication {
     let dto: PlanningApplicationDTO
     do {
       // The greedy `{**ref}` segment preserves slashes in the full
@@ -41,3 +43,5 @@ public final class APIAnonymousApplicationDetailRepository: AnonymousApplication
     return dto.toDomain()
   }
 }
+
+extension APIAnonymousApplicationDetailRepository: Sendable {}

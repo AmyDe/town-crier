@@ -17,7 +17,7 @@ public enum OnboardingStep: CaseIterable, Equatable, Sendable {
 
 /// Drives the onboarding flow: welcome → postcode entry → radius picker → notification permission → complete.
 @MainActor
-public final class OnboardingViewModel: ObservableObject, ErrorHandlingViewModel, BoundaryDrawingViewModel {
+public final class OnboardingViewModel: ObservableObject, ErrorHandlingViewModel {
   @Published public private(set) var currentStep: OnboardingStep = .welcome
   @Published public var postcodeInput: String = ""
   @Published public private(set) var isLoading = false
@@ -380,3 +380,5 @@ public final class OnboardingViewModel: ObservableObject, ErrorHandlingViewModel
     onComplete?(zone)
   }
 }
+
+extension OnboardingViewModel: BoundaryDrawingViewModel {}

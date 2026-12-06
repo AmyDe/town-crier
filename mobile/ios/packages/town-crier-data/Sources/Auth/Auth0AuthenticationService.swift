@@ -19,8 +19,7 @@ public struct Auth0Config: Sendable {
   }
 }
 
-public final class Auth0AuthenticationService: TownCrierDomain.AuthenticationService,
-  @unchecked Sendable {
+public final class Auth0AuthenticationService: TownCrierDomain.AuthenticationService {
   private let config: Auth0Config
   private let credentialsManager: CredentialsManager
   private let sessionCache = SessionCache()
@@ -71,9 +70,11 @@ public final class Auth0AuthenticationService: TownCrierDomain.AuthenticationSer
   public func refreshSession() async throws -> AuthSession {
     do {
       let credentials = try await credentialsManager.credentials()
-      guard Self.audienceMatches(
-        accessToken: credentials.accessToken, expected: config.audience
-      ) else {
+      guard
+        Self.audienceMatches(
+          accessToken: credentials.accessToken, expected: config.audience
+        )
+      else {
         // An un-expired token minted for another audience (env flip) would 401, so force a fresh login.
         try? credentialsManager.clear()
         await sessionCache.clear()
@@ -118,9 +119,11 @@ public final class Auth0AuthenticationService: TownCrierDomain.AuthenticationSer
       }
       do {
         let credentials = try await credentialsManager.credentials()
-        guard Self.audienceMatches(
-          accessToken: credentials.accessToken, expected: config.audience
-        ) else {
+        guard
+          Self.audienceMatches(
+            accessToken: credentials.accessToken, expected: config.audience
+          )
+        else {
           // Returning nil also clears the session cache through `currentOrLoad`.
           try? credentialsManager.clear()
           return nil
@@ -203,3 +206,5 @@ public final class Auth0AuthenticationService: TownCrierDomain.AuthenticationSer
     return jwt["name"] as? String
   }
 }
+
+extension Auth0AuthenticationService: @unchecked Sendable {}

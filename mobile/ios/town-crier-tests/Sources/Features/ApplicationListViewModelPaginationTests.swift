@@ -50,15 +50,17 @@ struct ApplicationListViewModelPaginationTests {
 
     await sut.loadApplications()
     #expect(
-      sut.filteredApplications.map(\.id) == [PlanningApplication.pendingReview, .permitted].map(\.id)
+      sut.filteredApplications.map(\.id)
+        == [PlanningApplication.pendingReview, .permitted].map(\.id)
     )
 
     await sut.onRowAppear(.permitted)
 
     #expect(
-      sut.filteredApplications.map(\.id) == [
-        PlanningApplication.pendingReview, .permitted, .rejected, .withdrawn,
-      ].map(\.id)
+      sut.filteredApplications.map(\.id)
+        == [
+          PlanningApplication.pendingReview, .permitted, .rejected, .withdrawn,
+        ].map(\.id)
     )
     #expect(spy.fetchApplicationsPageCalls.count == 2)
     #expect(spy.fetchApplicationsPageCalls[0].cursor == nil)
@@ -77,9 +79,10 @@ struct ApplicationListViewModelPaginationTests {
     await sut.onRowAppear(.permitted)
 
     #expect(
-      sut.filteredApplications.map(\.id) == [
-        PlanningApplication.pendingReview, .permitted, .rejected,
-      ].map(\.id)
+      sut.filteredApplications.map(\.id)
+        == [
+          PlanningApplication.pendingReview, .permitted, .rejected,
+        ].map(\.id)
     )
   }
 
@@ -146,9 +149,10 @@ struct ApplicationListViewModelPaginationTests {
     await sut.loadApplications()
 
     #expect(
-      sut.filteredApplications.map(\.id) == [
-        PlanningApplication.rejected, .pendingReview, .permitted,
-      ].map(\.id)
+      sut.filteredApplications.map(\.id)
+        == [
+          PlanningApplication.rejected, .pendingReview, .permitted,
+        ].map(\.id)
     )
   }
 
@@ -170,7 +174,8 @@ struct ApplicationListViewModelPaginationTests {
     // Pages are in the server's status order (app_state ASC, start_date DESC),
     // deliberately NOT in `status.rawValue` order, so a stray client re-sort
     // would reorder them and fail this assertion.
-    let page1 = ApplicationPage(applications: [.rejected, .permitted], nextCursor: "status-cursor-2")
+    let page1 = ApplicationPage(
+      applications: [.rejected, .permitted], nextCursor: "status-cursor-2")
     let page2 = ApplicationPage(applications: [.withdrawn, .pendingReview], nextCursor: nil)
     let (sut, spy) = try makeSUT(sort: .status, pages: [page1, page2])
 
@@ -181,9 +186,10 @@ struct ApplicationListViewModelPaginationTests {
     await sut.onRowAppear(.permitted)
 
     #expect(
-      sut.filteredApplications.map(\.id) == [
-        PlanningApplication.rejected, .permitted, .withdrawn, .pendingReview,
-      ].map(\.id)
+      sut.filteredApplications.map(\.id)
+        == [
+          PlanningApplication.rejected, .permitted, .withdrawn, .pendingReview,
+        ].map(\.id)
     )
     #expect(spy.fetchApplicationsPageCalls.count == 2)
     #expect(spy.fetchApplicationsPageCalls[1].sort == .status)
@@ -202,9 +208,10 @@ struct ApplicationListViewModelPaginationTests {
     await sut.loadApplications()
 
     #expect(
-      sut.filteredApplications.map(\.id) == [
-        PlanningApplication.rejected, .pendingReview, .permitted,
-      ].map(\.id)
+      sut.filteredApplications.map(\.id)
+        == [
+          PlanningApplication.rejected, .pendingReview, .permitted,
+        ].map(\.id)
     )
   }
 
@@ -262,9 +269,10 @@ struct ApplicationListViewModelPaginationTests {
     await sut.onRowAppear(.permitted)
 
     #expect(
-      sut.filteredApplications.map(\.id) == [
-        PlanningApplication.rejected, .permitted, .withdrawn, .pendingReview,
-      ].map(\.id)
+      sut.filteredApplications.map(\.id)
+        == [
+          PlanningApplication.rejected, .permitted, .withdrawn, .pendingReview,
+        ].map(\.id)
     )
     #expect(spy.fetchApplicationsPageCalls.count == 2)
     #expect(spy.fetchApplicationsPageCalls[1].sort.rawValue == "recent-activity")
@@ -284,9 +292,10 @@ struct ApplicationListViewModelPaginationTests {
     await sut.loadApplications()
 
     #expect(
-      sut.filteredApplications.map(\.id) == [
-        PlanningApplication.rejected, .pendingReview, .permitted,
-      ].map(\.id)
+      sut.filteredApplications.map(\.id)
+        == [
+          PlanningApplication.rejected, .pendingReview, .permitted,
+        ].map(\.id)
     )
   }
 

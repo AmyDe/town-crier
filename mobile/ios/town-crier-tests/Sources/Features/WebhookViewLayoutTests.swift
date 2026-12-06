@@ -2,13 +2,13 @@ import Foundation
 import Testing
 import TownCrierDomain
 
+@testable import TownCrierPresentation
+
 #if canImport(UIKit)
   import UIKit
 #else
   import AppKit
 #endif
-
-@testable import TownCrierPresentation
 
 @Suite("WebhookView layout")
 @MainActor

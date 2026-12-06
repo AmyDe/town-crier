@@ -149,7 +149,10 @@ struct APIPlanningApplicationRepositoryPagedTests {
   @Test("decodes the bare array body and returns the next cursor from the header")
   func fetchApplicationsPage_decodesBodyAndCursor() async throws {
     let (sut, _) = makeSUT(responses: [
-      (Data(Self.oneAppJSON.utf8), httpResponse(statusCode: 200, headers: ["X-Next-Cursor": "next-1"]))
+      (
+        Data(Self.oneAppJSON.utf8),
+        httpResponse(statusCode: 200, headers: ["X-Next-Cursor": "next-1"])
+      )
     ])
 
     let page = try await sut.fetchApplicationsPage(

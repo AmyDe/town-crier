@@ -17,8 +17,7 @@ import TownCrierDomain
 /// Every ``loadAll()`` also enforces the one-zone cap: if more than one zone
 /// is stored it keeps the active zone (else the first), persists that and
 /// clears the rest. Safe to repeat; it is a no-op once at most one zone remains.
-public final class UserDefaultsDeviceLocalZoneRepository: DeviceLocalZoneRepository,
-  @unchecked Sendable {
+public final class UserDefaultsDeviceLocalZoneRepository: DeviceLocalZoneRepository {
   private let defaults: UserDefaults
   private let legacyStateRepository: AnonymousBrowseStateRepository?
   private let zonesKey = "deviceLocalZones"
@@ -150,3 +149,5 @@ public final class UserDefaultsDeviceLocalZoneRepository: DeviceLocalZoneReposit
     }
   }
 }
+
+extension UserDefaultsDeviceLocalZoneRepository: @unchecked Sendable {}

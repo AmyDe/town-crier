@@ -48,9 +48,11 @@ struct WebhookViewModelTests {
     #expect(makeSUT().state == .loading)
   }
 
-  @Test("load shows the upsell to a non-Pro user with no webhook", arguments: [
-    SubscriptionTier.free, .personal,
-  ])
+  @Test(
+    "load shows the upsell to a non-Pro user with no webhook",
+    arguments: [
+      SubscriptionTier.free, .personal,
+    ])
   func load_nonProNoWebhook_isUpsell(tier: SubscriptionTier) async {
     let sut = makeSUT(tier: tier)
 
@@ -71,9 +73,11 @@ struct WebhookViewModelTests {
     #expect(sut.format == .json)
   }
 
-  @Test("load shows the webhook and fills the form", arguments: [
-    SubscriptionTier.free, .pro,
-  ])
+  @Test(
+    "load shows the webhook and fills the form",
+    arguments: [
+      SubscriptionTier.free, .pro,
+    ])
   func load_webhook_isConfigured(tier: SubscriptionTier) async {
     let webhook = Webhook.fixture(format: .slack, paused: tier != .pro)
 
@@ -127,9 +131,11 @@ struct WebhookViewModelTests {
     #expect(sut.inlineError == nil)
   }
 
-  @Test("load records session and network errors on the shared error property", arguments: [
-    DomainError.sessionExpired, .networkUnavailable,
-  ])
+  @Test(
+    "load records session and network errors on the shared error property",
+    arguments: [
+      DomainError.sessionExpired, .networkUnavailable,
+    ])
   func load_sharedError_isRecorded(failure: DomainError) async {
     repository.fetchResult = .failure(failure)
     let sut = makeSUT()

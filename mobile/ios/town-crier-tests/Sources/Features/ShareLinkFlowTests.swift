@@ -54,7 +54,8 @@ struct ShareLinkFlowTests {
     #expect(first.id != second.id)
     #expect(
       first.url.absoluteString.wholeMatch(
-        of: /https:\/\/share\.towncrierapp\.uk\/a\/kingston\/Kingston\/25\/02755\/CLC\?s=[A-Za-z0-9]{6}/
+        of:
+          /https:\/\/share\.towncrierapp\.uk\/a\/kingston\/Kingston\/25\/02755\/CLC\?s=[A-Za-z0-9]{6}/
       ) != nil)
   }
 
@@ -74,7 +75,8 @@ struct ShareLinkFlowTests {
     let (sut, _, anonSpy) = makeCoordinator(hasSession: false)
 
     sut.handleDeepLink(
-      .shareApplication(authoritySlug: "kingston", ref: "Kingston/25/02755/CLC", linkCode: "aZ09bY"))
+      .shareApplication(authoritySlug: "kingston", ref: "Kingston/25/02755/CLC", linkCode: "aZ09bY")
+    )
     await sut.waitForPendingDetailLoad()
     let viewModel = sut.makeApplicationDetailViewModel(application: kingston)
     await viewModel.refresh()
@@ -86,7 +88,8 @@ struct ShareLinkFlowTests {
     let (sut, planningSpy, anonSpy) = makeCoordinator(hasSession: true)
 
     sut.handleDeepLink(
-      .shareApplication(authoritySlug: "kingston", ref: "Kingston/25/02755/CLC", linkCode: "aZ09bY"))
+      .shareApplication(authoritySlug: "kingston", ref: "Kingston/25/02755/CLC", linkCode: "aZ09bY")
+    )
     await sut.waitForPendingDetailLoad()
 
     #expect(anonSpy.fetchApplicationBySlugCalls.isEmpty)

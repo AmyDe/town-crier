@@ -68,14 +68,14 @@ extension AppCoordinator {
         radiusMetres: activeZone.radiusMetres
       )
       pendingConvertedDeviceLocalZoneId = activeZone.id
-    } else if let anonymousBrowseStateRepository, let state = anonymousBrowseStateRepository.load() {
+    } else if let store = anonymousBrowseStateRepository, let state = store.load() {
       // No device-local zones exist — fall back to the legacy single
       // postcode/coordinate blob for users who never went further than the
       // anonymous map. Cleared immediately: a future sign-out starts from
       // the welcome screen, not a stale anonymous map.
       viewModel.prefill(
         postcode: state.postcode, coordinate: state.coordinate, radiusMetres: state.radiusMetres)
-      anonymousBrowseStateRepository.clear()
+      store.clear()
     }
 
     onboardingViewModel = viewModel

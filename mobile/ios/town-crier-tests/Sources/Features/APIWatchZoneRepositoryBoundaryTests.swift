@@ -111,7 +111,8 @@ struct APIWatchZoneRepositoryBoundaryTests {
     #expect(boundaryJSON["type"] as? String == "Polygon")
   }
 
-  @Test("update sends an explicit null boundary when the zone is a circle, to revert any stored shape")
+  @Test(
+    "update sends an explicit null boundary when the zone is a circle, to revert any stored shape")
   func update_withoutBoundary_sendsExplicitNull() async throws {
     let zone = WatchZone.cambridge
     let (sut, transport) = makeSUT(responses: [

@@ -184,7 +184,11 @@ public struct WatchZoneBoundary: Equatable, Hashable, Sendable {
   /// Twice the signed area of triangle origin,next,point: positive for
   /// counter-clockwise, negative for clockwise, zero when the three points
   /// are collinear.
-  private static func orientation(_ origin: Coordinate, _ next: Coordinate, _ point: Coordinate) -> Double {
+  private static func orientation(
+    _ origin: Coordinate,
+    _ next: Coordinate,
+    _ point: Coordinate
+  ) -> Double {
     (next.longitude - origin.longitude) * (point.latitude - origin.latitude)
       - (next.latitude - origin.latitude) * (point.longitude - origin.longitude)
   }
@@ -193,7 +197,9 @@ public struct WatchZoneBoundary: Equatable, Hashable, Sendable {
   /// `segmentStart`-`segmentEnd`, lies within its bounding box — i.e.
   /// actually on the segment rather than on the line through it extended
   /// beyond either endpoint.
-  private static func onSegment(_ segmentStart: Coordinate, _ segmentEnd: Coordinate, _ point: Coordinate) -> Bool {
+  private static func onSegment(
+    _ segmentStart: Coordinate, _ segmentEnd: Coordinate, _ point: Coordinate
+  ) -> Bool {
     point.longitude >= min(segmentStart.longitude, segmentEnd.longitude)
       && point.longitude <= max(segmentStart.longitude, segmentEnd.longitude)
       && point.latitude >= min(segmentStart.latitude, segmentEnd.latitude)

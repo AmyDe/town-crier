@@ -17,7 +17,9 @@ struct AppCoordinatorTierResolutionTests {
     serverProfileError: Error? = nil,
     tierResolver: SubscriptionTierResolving? = nil,
     tierCache: UserDefaults = UserDefaults(suiteName: UUID().uuidString) ?? .standard
-  ) -> (AppCoordinator, SpyAuthenticationService, SpySubscriptionService, SpyUserProfileRepository) {
+  ) -> (
+    AppCoordinator, SpyAuthenticationService, SpySubscriptionService, SpyUserProfileRepository
+  ) {
     let authSpy = SpyAuthenticationService()
     authSpy.currentSessionResult = authSession
     let subscriptionSpy = SpySubscriptionService()
@@ -70,8 +72,7 @@ struct AppCoordinatorTierResolutionTests {
     #expect(profileSpy.createCallCount >= 1)
   }
 
-  @Test
-  func resolveSubscriptionTier_reEnsuresServerProfile_afterSignIn() async {
+  @Test func resolveSubscriptionTier_reEnsuresServerProfile_afterSignIn() async {
     // The launch-time resolve runs unauthenticated, so create() fails; the app
     // target's `.task(id: loginViewModel.isAuthenticated)` re-runs the resolve
     // after sign-in, which must call create() again and apply the ensured tier.

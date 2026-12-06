@@ -15,7 +15,8 @@ struct LargeZoneTests {
   }
 
   @Test func polygon_tenthOfADegreeSquareAt52North_matchesExpectedAreaAndIsLarge() throws {
-    let boundary = try square(southLatitude: 51.95, northLatitude: 52.05, westLongitude: -0.05, eastLongitude: 0.05)
+    let boundary = try square(
+      southLatitude: 51.95, northLatitude: 52.05, westLongitude: -0.05, eastLongitude: 0.05)
 
     let area = LargeZone.areaSquareMetres(of: boundary)
 
@@ -24,7 +25,8 @@ struct LargeZoneTests {
   }
 
   @Test func polygon_smallShape_isNotLarge() throws {
-    let boundary = try square(southLatitude: 51.500, northLatitude: 51.510, westLongitude: -0.010, eastLongitude: 0.010)
+    let boundary = try square(
+      southLatitude: 51.500, northLatitude: 51.510, westLongitude: -0.010, eastLongitude: 0.010)
 
     #expect(LargeZone.isLarge(boundary: boundary) == false)
   }
@@ -38,7 +40,8 @@ struct LargeZoneTests {
   }
 
   @Test func watchZone_customShape_usesBoundaryAreaNotEnclosingRadius() throws {
-    let boundary = try square(southLatitude: 51.500, northLatitude: 51.510, westLongitude: -0.010, eastLongitude: 0.010)
+    let boundary = try square(
+      southLatitude: 51.500, northLatitude: 51.510, westLongitude: -0.010, eastLongitude: 0.010)
     let zone = try WatchZone(
       name: "Shape", centre: .cambridge, radiusMetres: 50_000, boundary: boundary)
 

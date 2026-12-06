@@ -16,9 +16,9 @@ public final class MapViewModel: ObservableObject, ErrorHandlingViewModel {
   @Published private(set) var isLoading = false
   @Published private(set) var loadHasBeenSlow = false
   private let slowLoadDelay: Duration
-  private lazy var loadTracker = SlowLoadTracker(delay: slowLoadDelay) { [weak self] isLoading, isSlow in
-    self?.isLoading = isLoading
-    self?.loadHasBeenSlow = isSlow
+  private lazy var loadTracker = SlowLoadTracker(delay: slowLoadDelay) { [weak self] busy, slow in
+    self?.isLoading = busy
+    self?.loadHasBeenSlow = slow
   }
   @Published var error: DomainError?
   @Published private(set) var selectedApplication: PlanningApplication?
@@ -143,8 +143,8 @@ public final class MapViewModel: ObservableObject, ErrorHandlingViewModel {
       // edit (same id, new radius/centre) propagates through to the map.
       // Falling back to `resolveInitialZone` only when the id is missing
       // (zone deleted) preserves the previous-session restore behaviour.
-      if let currentId = selectedZone?.id,
-        let updated = loadedZones.first(where: { $0.id == currentId }) {
+      let currentId = selectedZone?.id
+      if let currentId, let updated = loadedZones.first(where: { $0.id == currentId }) {
         selectedZone = updated
       } else {
         selectedZone = resolveInitialZone(from: loadedZones)
@@ -226,8 +226,8 @@ public final class MapViewModel: ObservableObject, ErrorHandlingViewModel {
   }
 
   private func resolveInitialZone(from zones: [WatchZone]) -> WatchZone? {
-    if let savedId = userDefaults.string(forKey: zoneSelectionKey),
-      let savedZone = zones.first(where: { $0.id.value == savedId }) {
+    let savedId = userDefaults.string(forKey: zoneSelectionKey)
+    if let savedId, let savedZone = zones.first(where: { $0.id.value == savedId }) {
       return savedZone
     }
     return zones.first

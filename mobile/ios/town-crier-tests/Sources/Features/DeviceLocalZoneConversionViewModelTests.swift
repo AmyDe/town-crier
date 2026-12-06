@@ -12,7 +12,11 @@ import TownCrierDomain
 @Suite("DeviceLocalZoneConversionViewModel")
 @MainActor
 struct DeviceLocalZoneConversionViewModelTests {
-  private func makeZone(id: String, name: String, radiusMetres: Double = 1000) throws -> DeviceLocalZone {
+  private func makeZone(
+    id: String,
+    name: String,
+    radiusMetres: Double = 1000
+  ) throws -> DeviceLocalZone {
     try DeviceLocalZone(
       id: DeviceLocalZoneId(id), name: name, centre: .cambridge, radiusMetres: radiusMetres)
   }
@@ -124,7 +128,8 @@ struct DeviceLocalZoneConversionViewModelTests {
     #expect(!sut.isConverting)
   }
 
-  @Test func convertAll_onInsufficientEntitlement_leavesTriggeringAndLaterZonesLocal() async throws {
+  @Test
+  func convertAll_onInsufficientEntitlement_leavesTriggeringAndLaterZonesLocal() async throws {
     let zoneA = try makeZone(id: "a", name: "Home")
     let zoneB = try makeZone(id: "b", name: "Work")
     let zoneC = try makeZone(id: "c", name: "Allotment")

@@ -1,7 +1,7 @@
 import Foundation
 import Network
-import os
 import TownCrierDomain
+import os
 
 /// Monitors network connectivity using NWPathMonitor.
 public final class NWPathConnectivityMonitor: ConnectivityMonitor {

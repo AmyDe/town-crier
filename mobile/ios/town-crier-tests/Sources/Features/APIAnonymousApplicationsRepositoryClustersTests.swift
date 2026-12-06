@@ -106,7 +106,8 @@ struct APIAnonymousApplicationsRepositoryClustersTests {
     let single = try #require(clusters.first { $0.count == 1 })
     #expect(
       single.member
-        == AnonymousClusterMember(authority: "314", name: "Kingston/22/02956/CLC", authoritySlug: "kingston"))
+        == AnonymousClusterMember(
+          authority: "314", name: "Kingston/22/02956/CLC", authoritySlug: "kingston"))
     #expect(single.memberStatus == .permitted)
   }
 
@@ -149,8 +150,10 @@ struct APIAnonymousApplicationsRepositoryClustersTests {
     #expect(stacked.count == 2)
     #expect(
       stacked.members == [
-        AnonymousClusterMember(authority: "314", name: "Kingston/20/00025/CPU", authoritySlug: "kingston"),
-        AnonymousClusterMember(authority: "314", name: "Kingston/20/00026/HOU", authoritySlug: "kingston"),
+        AnonymousClusterMember(
+          authority: "314", name: "Kingston/20/00025/CPU", authoritySlug: "kingston"),
+        AnonymousClusterMember(
+          authority: "314", name: "Kingston/20/00026/HOU", authoritySlug: "kingston"),
       ])
 
     let splittable = try #require(clusters.first { $0.count == 40 })

@@ -326,7 +326,8 @@ struct WatchZoneEditorViewModelShapeModeTests {
     await sut.submitPostcode()
   }
 
-  @Test func save_customMode_belowMinimumVertices_returnsFalseWithoutCallingRepository() async throws {
+  @Test
+  func save_customMode_belowMinimumVertices_returnsFalseWithoutCallingRepository() async throws {
     let sut = makeSUT()
     await geocode(sut)
     sut.selectShapeMode(.custom)
