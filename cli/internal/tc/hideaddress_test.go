@@ -441,3 +441,112 @@ func TestRun_HelpListsAddressHideCommands(t *testing.T) {
 
 	assertContains(t, out.String(), "hide-address", "list-hidden-addresses", "unhide-address", "--authority", "--address", "--note", "--id")
 }
+
+const (
+	testPostcodePreviewJSON = `{"authorityCode":null,"postcode":"AB1 2CD","number":"22","matches":[` +
+		`{"planitName":"Example/26/00001/FUL","address":"22 Example Road","appState":"Undecided","startDate":"2026-03-04","decidedDate":null,` +
+		`"shareUrl":"https://share.example.test/a/example-borough/Example/26/00001/FUL"}]}`
+
+	testPostcodeNoMatchesJSON = `{"authorityCode":null,"postcode":"AB1 2CD","number":"22","matches":[]}`
+
+	testPostcodeHideJSON = `{"id":9,"authorityCode":null,"address":null,"postcode":"AB1 2CD","number":"22","note":"","createdAt":"2026-12-06T08:00:00Z","matchCount":0}`
+)
+
+func postcodeArgs(extra ...string) []string {
+	return append([]string{"hide-address", "--postcode", "ab12cd", "--number", "22"}, extra...)
+}
+
+func TestRunHideAddress_PostcodeRulePreviewsWithoutWriting(t *testing.T) {
+	t.Parallel()
+	server, rec := recordingServer(t, map[string]stubReply{http.MethodGet: {http.StatusOK, testPostcodePreviewJSON}})
+
+	code, out, _ := runAgainst(t, server, runHideAddress, postcodeArgs()...)
+
+	if code != exitOK {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	reqs := rec.all()
+	if len(reqs) != 1 || reqs[0].method != http.MethodGet || reqs[0].path != "/v1/admin/address-hides/preview" {
+		t.Fatalf("requests = %+v, want one preview GET", reqs)
+	}
+	if reqs[0].query.Get("postcode") != "ab12cd" || reqs[0].query.Get("number") != "22" || reqs[0].query.Has("authority") {
+		t.Fatalf("query = %v", reqs[0].query)
+	}
+	assertContains(t, out, "Example/26/00001/FUL", "Run again with --yes to hide these applications from the public pages.")
+}
+
+func TestRunHideAddress_PostcodeRuleWithNoMatchesStillStores(t *testing.T) {
+	t.Parallel()
+	t.Run("preview explains the rule covers future applications", func(t *testing.T) {
+		t.Parallel()
+		server, rec := recordingServer(t, map[string]stubReply{http.MethodGet: {http.StatusOK, testPostcodeNoMatchesJSON}})
+
+		code, out, _ := runAgainst(t, server, runHideAddress, postcodeArgs()...)
+
+		if code != exitOK || len(rec.all()) != 1 {
+			t.Fatalf("exit code = %d requests = %v, want 0 and one GET", code, rec.methods())
+		}
+		assertContains(t, out, "future applications at that postcode and number", "Run again with --yes")
+	})
+	t.Run("yes posts the rule", func(t *testing.T) {
+		t.Parallel()
+		server, rec := recordingServer(t, map[string]stubReply{
+			http.MethodGet:  {http.StatusOK, testPostcodeNoMatchesJSON},
+			http.MethodPost: {http.StatusCreated, `{"hide":` + testPostcodeHideJSON + `,"matches":[]}`},
+		})
+
+		code, out, _ := runAgainst(t, server, runHideAddress, postcodeArgs("--note", "privacy request", "--yes")...)
+
+		if code != exitOK {
+			t.Fatalf("exit code = %d, want 0", code)
+		}
+		post := rec.all()[1]
+		if want := `{"postcode":"ab12cd","number":"22","note":"privacy request"}`; post.body != want {
+			t.Fatalf("body = %s, want %s", post.body, want)
+		}
+		assertContains(t, out, "Stored hide rule 9.")
+	})
+}
+
+func TestRunHideAddress_RejectsMixedOrBadRuleFlags(t *testing.T) {
+	t.Parallel()
+	for name, args := range map[string][]string{
+		"both sets":         {"hide-address", "--authority", "example-borough", "--address", "12 Example Road", "--postcode", "AB1 2CD", "--number", "22"},
+		"authority+number":  {"hide-address", "--authority", "example-borough", "--number", "22"},
+		"postcode only":     {"hide-address", "--postcode", "AB1 2CD"},
+		"number only":       {"hide-address", "--number", "22"},
+		"bad postcode":      {"hide-address", "--postcode", "nope", "--number", "22"},
+		"bad number":        {"hide-address", "--postcode", "AB1 2CD", "--number", "22-24"},
+		"flat as number":    {"hide-address", "--postcode", "AB1 2CD", "--number", "Flat 2"},
+		"too long a number": {"hide-address", "--postcode", "AB1 2CD", "--number", "12345"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			server, rec := recordingServer(t, nil)
+
+			code, _, errOut := runAgainst(t, server, runHideAddress, append(args, "--yes")...)
+
+			if code != exitUsage || len(rec.all()) != 0 {
+				t.Fatalf("exit code = %d requests = %v, want 1 and none", code, rec.methods())
+			}
+			assertContains(t, errOut, "Usage: tc hide-address")
+		})
+	}
+}
+
+func TestRunListHiddenAddresses_ShowsPostcodeRules(t *testing.T) {
+	t.Parallel()
+	server, _ := recordingServer(t, map[string]stubReply{http.MethodGet: {http.StatusOK, `[` + testPostcodeHideJSON + `,` + testHideJSON + `]`}})
+
+	code, out, _ := runAgainst(t, server, runListHiddenAddresses, "list-hidden-addresses")
+
+	if code != exitOK {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("output = %q, want a header and two rows", out)
+	}
+	assertContains(t, lines[1], "9", "-", "22, AB1 2CD", "2026-12-06")
+	assertContains(t, lines[2], "7", "999", "12 Example Road")
+}
