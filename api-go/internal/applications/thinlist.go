@@ -97,7 +97,7 @@ func thinScanner(sort Sort) func(pgx.CollectableRow) (thinRow, error) {
 
 // thinCursor builds the next-page cursor from the last find row, in the format
 // the full read mints, so a cursor is valid on either side of the switch.
-func thinCursor(sort Sort, status string, unread bool, r thinRow) (string, error) {
+func thinCursor(sort Sort, status string, unread bool, tags []string, r thinRow) (string, error) {
 	var cur pageCursor
 	ac := r.key.authorityCode
 	switch sort {
@@ -110,7 +110,7 @@ func thinCursor(sort Sort, status string, unread bool, r thinRow) (string, error
 	default:
 		cur = dateCursorOf(sort, datePageRow{app: r.app, ac: ac})
 	}
-	cur.F, cur.U = status, unread
+	cur.F, cur.U, cur.T = status, unread, tagsKey(tags)
 	enc, err := encodePageCursor(cur)
 	if err != nil {
 		return "", fmt.Errorf("encode %s cursor: %w", sort, err)
@@ -306,7 +306,7 @@ func (s *PostgresStore) findZoneThin(ctx context.Context, q InZoneQuery, c *page
 	)
 	activityJoin := q.Unread || q.Sort == SortRecentActivity
 	switch {
-	case q.Status != "" || q.Unread:
+	case q.Status != "" || q.Unread || len(q.Tags) > 0:
 		var err error
 		if query, args, err = buildThinFilteredZoneQuery(q, c); err != nil {
 			return nil, "", err
@@ -333,7 +333,7 @@ func (s *PostgresStore) findZoneThin(ctx context.Context, q InZoneQuery, c *page
 		query = thinQuery(q.Sort, query)
 	}
 	return s.pageThin(ctx, run, query, args, q.Sort, q.Limit, func(r thinRow) (string, error) {
-		return thinCursor(q.Sort, q.Status, q.Unread, r)
+		return thinCursor(q.Sort, q.Status, q.Unread, q.Tags, r)
 	}, wrap)
 }
 
@@ -353,7 +353,7 @@ func (s *PostgresStore) findBoundaryZoneThin(ctx context.Context, q InBoundaryQu
 			return nil, "", err
 		}
 		run = s.withKNNWalk
-	case q.Status != "" || q.Unread:
+	case q.Status != "" || q.Unread || len(q.Tags) > 0:
 		if query, args, err = buildThinFilteredBoundaryZoneQuery(q, boundaryJSON, c); err != nil {
 			return nil, "", err
 		}
@@ -379,6 +379,6 @@ func (s *PostgresStore) findBoundaryZoneThin(ctx context.Context, q InBoundaryQu
 		query = thinQuery(q.Sort, query)
 	}
 	return s.pageThin(ctx, run, query, args, q.Sort, q.Limit, func(r thinRow) (string, error) {
-		return thinCursor(q.Sort, q.Status, q.Unread, r)
+		return thinCursor(q.Sort, q.Status, q.Unread, q.Tags, r)
 	}, wrap)
 }

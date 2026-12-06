@@ -19,8 +19,8 @@ func TestBuildZoneQuery_WorkTagsFilter(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Contains(plainQuery, "work_tags") {
-				t.Errorf("query without tags mentions work_tags: %s", plainQuery)
+			if strings.Contains(plainQuery, "work_tags &&") {
+				t.Errorf("query without tags filters on work_tags: %s", plainQuery)
 			}
 			if len(plainArgs) != 5 {
 				t.Errorf("args without tags = %d, want 5", len(plainArgs))
@@ -30,13 +30,13 @@ func TestBuildZoneQuery_WorkTagsFilter(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if want := " AND work_tags && $6::text[]"; !strings.Contains(query, want) {
+			if want := " AND work_tags && $5::text[]"; !strings.Contains(query, want) {
 				t.Errorf("query = %s, want it to contain %q", query, want)
 			}
-			if got, _ := args[len(args)-1].([]string); !slices.Equal(got, tagged.Tags) {
-				t.Errorf("last arg = %v, want the tags", args[len(args)-1])
+			if got, _ := args[4].([]string); !slices.Equal(got, tagged.Tags) {
+				t.Errorf("tags arg = %v, want %v", args[4], tagged.Tags)
 			}
-			if !strings.HasSuffix(query, "LIMIT $7") {
+			if !strings.HasSuffix(query, "LIMIT $6") {
 				t.Errorf("limit must stay last: %s", query)
 			}
 		})

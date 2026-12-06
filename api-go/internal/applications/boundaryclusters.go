@@ -19,6 +19,7 @@ type BoundaryClusterQuery struct {
 	North                    float64
 	GridSizeDegrees          float64
 	Status                   string
+	Tags                     []string
 	CoalesceThresholdDegrees float64
 }
 
@@ -101,6 +102,10 @@ const (
 	boundaryClusterQueryByStatus    = boundaryClusterQueryHead + "\n\t\tAND app_state = $8" + boundaryClusterQueryTail
 )
 
+func boundaryClusterQuery(withStatus, withTags bool) string {
+	return clusterQueryWith(boundaryClusterQueryHead, boundaryClusterQueryTail, 8, withStatus, withTags)
+}
+
 // FindClustersInBoundary is FindClustersInZone's custom-shape counterpart:
 // the same Cluster rows, restricted to applications ST_Covers-contained in
 // q.Boundary rather than within a circle.
@@ -110,12 +115,14 @@ func (s *PostgresStore) FindClustersInBoundary(ctx context.Context, q BoundaryCl
 		return nil, fmt.Errorf("encode boundary geojson: %w", err)
 	}
 
-	query := boundaryClusterQueryAllStatuses
 	args := []any{boundaryJSON, q.GridSizeDegrees, q.West, q.South, q.East, q.North, q.CoalesceThresholdDegrees}
 	if q.Status != "" {
-		query = boundaryClusterQueryByStatus
 		args = append(args, q.Status)
 	}
+	if len(q.Tags) > 0 {
+		args = append(args, q.Tags)
+	}
+	query := boundaryClusterQuery(q.Status != "", len(q.Tags) > 0)
 
 	if s.thinMap(ctx) {
 		query = thinClusterQuery(query)
