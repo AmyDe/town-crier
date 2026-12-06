@@ -100,12 +100,11 @@ func TestPostgresStore_AddPostcodeStoresARuleThatMatchesNothing(t *testing.T) {
 		t.Errorf("duplicate = %+v, created = %v, want the stored rule", again, created)
 	}
 
-	hidden, err := store.Hidden(ctx, "100", "22A Example Road", testPostcode)
-	if err != nil || hidden {
-		t.Fatalf("Hidden before the application exists = %v, %v", hidden, err)
+	if matches, err := store.PreviewPostcode(ctx, "ab1 2cd", "22a"); err != nil || len(matches) != 0 {
+		t.Fatalf("matches before the application exists = %v, %v", matches, err)
 	}
 	seedAt(t, pool, 100, "LATER", "22A Example Road", testPostcode)
-	hidden, err = store.Hidden(ctx, "100", "22A Example Road", testPostcode)
+	hidden, err := store.Hidden(ctx, "100", "22A Example Road", testPostcode)
 	if err != nil || !hidden {
 		t.Errorf("Hidden once the application exists = %v, %v, want true", hidden, err)
 	}
