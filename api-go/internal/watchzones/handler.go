@@ -144,14 +144,16 @@ func Routes(mux *http.ServeMux, store zoneStore, logger *slog.Logger, opts ...Op
 // createdAt is deliberately absent. Paused is derived, never stored (see
 // pausedIDs).
 type watchZoneSummary struct {
-	ID                  string  `json:"id"`
-	Name                string  `json:"name"`
-	Latitude            float64 `json:"latitude"`
-	Longitude           float64 `json:"longitude"`
-	RadiusMetres        float64 `json:"radiusMetres"`
-	PushEnabled         bool    `json:"pushEnabled"`
-	EmailInstantEnabled bool    `json:"emailInstantEnabled"`
-	Paused              bool    `json:"paused"`
+	ID                  string   `json:"id"`
+	Name                string   `json:"name"`
+	Latitude            float64  `json:"latitude"`
+	Longitude           float64  `json:"longitude"`
+	RadiusMetres        float64  `json:"radiusMetres"`
+	PushEnabled         bool     `json:"pushEnabled"`
+	EmailInstantEnabled bool     `json:"emailInstantEnabled"`
+	Paused              bool     `json:"paused"`
+	WorkTags            []string `json:"workTags"`
+	WorkTagGroups       []string `json:"workTagGroups"`
 	// Boundary is null for a circle zone and a GeoJSON Polygon for a
 	// custom-shape one, whose Latitude/Longitude/RadiusMetres hold the
 	// derived centroid and enclosing radius.
@@ -168,6 +170,8 @@ func summaryOf(z WatchZone, paused bool) watchZoneSummary {
 		PushEnabled:         z.PushEnabled,
 		EmailInstantEnabled: z.EmailInstantEnabled,
 		Paused:              paused,
+		WorkTags:            emptyIfNil(z.WorkTags),
+		WorkTagGroups:       emptyIfNil(z.WorkTagGroups),
 		Boundary:            boundaryToGeoJSON(z.Boundary),
 	}
 }
@@ -257,6 +261,8 @@ type patchRequest struct {
 	PushEnabled         *bool           `json:"pushEnabled"`
 	EmailInstantEnabled *bool           `json:"emailInstantEnabled"`
 	Boundary            json.RawMessage `json:"boundary"`
+	WorkTags            json.RawMessage `json:"workTags"`
+	WorkTagGroups       json.RawMessage `json:"workTagGroups"`
 }
 
 // rangeValid reports whether the present coordinate/radius fields are in range.
@@ -277,8 +283,10 @@ func (req patchRequest) rangeValid() bool {
 	return true
 }
 
-func (req patchRequest) toUpdate(boundary *Boundary) ZoneUpdate {
+func (req patchRequest) toUpdate(boundary *Boundary, tags, groups *[]string) ZoneUpdate {
 	return ZoneUpdate{
+		WorkTags:            tags,
+		WorkTagGroups:       groups,
 		Name:                req.Name,
 		Latitude:            req.Latitude,
 		Longitude:           req.Longitude,
@@ -335,6 +343,17 @@ func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	workTags, terr := decodeKeyList(req.WorkTags)
+	workTagGroups, gerr := decodeKeyList(req.WorkTagGroups)
+	if terr != nil || gerr != nil {
+		h.writeError(w, r, http.StatusBadRequest, invalidPayloadMessage)
+		return
+	}
+	if code, message := validateWorkTagKeys(deref(workTags), deref(workTagGroups)); code != "" {
+		h.writeErrorCode(w, r, http.StatusBadRequest, code, message)
+		return
+	}
+
 	// Load the zone before the tier gate: a missing zone must 404 first, and the
 	// gate needs the stored Boundary to tell a new value from a client
 	// resending full state unchanged.
@@ -351,6 +370,22 @@ func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 	// Only a changed, non-empty value is gated, so a downgraded caller can PATCH
 	// unrelated fields or clients can resend full state unchanged.
 	settingBoundary := boundaryUpdate != nil && len(*boundaryUpdate) > 0 && !zone.Boundary.Equal(*boundaryUpdate)
+
+	if len(deref(workTags)) > 0 || len(deref(workTagGroups)) > 0 {
+		if h.profiles == nil {
+			h.serverError(w, r, "watch-zone tier gate", errProfileReaderNotWired)
+			return
+		}
+		profile, perr := h.profiles.Get(r.Context(), userID)
+		if perr != nil || profile == nil {
+			h.serverError(w, r, "load profile for work tag tier gate", perr)
+			return
+		}
+		if !profile.EffectiveTier(h.now()).IsPaidPro() {
+			h.writeErrorCode(w, r, http.StatusForbidden, workTagsRequireProCode, workTagsRequireProMessage)
+			return
+		}
+	}
 
 	var tier profiles.SubscriptionTier
 	if settingBoundary {
@@ -372,7 +407,7 @@ func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	updated, err := zone.WithUpdates(req.toUpdate(boundaryUpdate))
+	updated, err := zone.WithUpdates(req.toUpdate(boundaryUpdate, workTags, workTagGroups))
 	if err != nil {
 		if isBoundaryValidationError(err) {
 			h.writeErrorCode(w, r, http.StatusBadRequest, boundaryInvalidCode, boundaryInvalidMessage)

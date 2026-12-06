@@ -49,7 +49,8 @@ func NewPostgresStore(db querier) *PostgresStore {
 // pgZoneColumns is the read projection. The order MUST match scanZone.
 const pgZoneColumns = "id::text, user_id, name, ST_Y(location::geometry), " +
 	"ST_X(location::geometry), radius_metres, created_at, " +
-	"push_enabled, email_instant_enabled, ST_AsGeoJSON(boundary)"
+	"push_enabled, email_instant_enabled, ST_AsGeoJSON(boundary), " +
+	"work_tags, work_tag_groups"
 
 // scanZone applies the domain invariants (NewWatchZone, NewBoundary) to a row
 // read from the database.
@@ -61,9 +62,10 @@ func scanZone(row pgx.Row) (WatchZone, error) {
 		createdAt              time.Time
 		pushEnabled, emailFlag bool
 		boundaryGeoJSON        *string
+		workTags, workGroups   []string
 	)
 	if err := row.Scan(&id, &userID, &name, &latitude, &longitude, &radiusMetres,
-		&createdAt, &pushEnabled, &emailFlag, &boundaryGeoJSON); err != nil {
+		&createdAt, &pushEnabled, &emailFlag, &boundaryGeoJSON, &workTags, &workGroups); err != nil {
 		return WatchZone{}, err
 	}
 	zone, err := NewWatchZone(id, userID, name, latitude, longitude, radiusMetres,
@@ -71,6 +73,8 @@ func scanZone(row pgx.Row) (WatchZone, error) {
 	if err != nil {
 		return WatchZone{}, err
 	}
+	zone.WorkTags = nonNilStrings(workTags)
+	zone.WorkTagGroups = nonNilStrings(workGroups)
 	if boundaryGeoJSON != nil {
 		boundary, err := decodeBoundaryGeoJSON(*boundaryGeoJSON)
 		if err != nil {
@@ -79,6 +83,21 @@ func scanZone(row pgx.Row) (WatchZone, error) {
 		zone.Boundary = boundary
 	}
 	return zone, nil
+}
+
+func nonNilStrings(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+// nullIfEmpty binds an empty list as SQL NULL.
+func nullIfEmpty(s []string) []string {
+	if len(s) == 0 {
+		return nil
+	}
+	return s
 }
 
 // boundaryGeoJSON is the GeoJSON Polygon wire representation of a Boundary
@@ -193,10 +212,12 @@ func (s *PostgresStore) Get(ctx context.Context, userID, zoneID string) (WatchZo
 const pgSaveZoneQuery = `
 INSERT INTO watch_zones (
 	id, user_id, name, location, radius_metres,
-	push_enabled, email_instant_enabled, created_at, boundary
+	push_enabled, email_instant_enabled, created_at, boundary,
+	work_tags, work_tag_groups
 ) VALUES (
 	$1::uuid, $2, $3, ST_SetSRID(ST_MakePoint($4, $5), 4326)::geography,
-	$6, $7, $8, $9, ST_GeomFromGeoJSON($10)::geography
+	$6, $7, $8, $9, ST_GeomFromGeoJSON($10)::geography,
+	$11, $12
 )
 ON CONFLICT (id) DO UPDATE SET
 	user_id = EXCLUDED.user_id,
@@ -206,7 +227,9 @@ ON CONFLICT (id) DO UPDATE SET
 	push_enabled = EXCLUDED.push_enabled,
 	email_instant_enabled = EXCLUDED.email_instant_enabled,
 	created_at = EXCLUDED.created_at,
-	boundary = EXCLUDED.boundary`
+	boundary = EXCLUDED.boundary,
+	work_tags = EXCLUDED.work_tags,
+	work_tag_groups = EXCLUDED.work_tag_groups`
 
 // Save upserts the zone keyed on its id, overwriting every column. A circle
 // zone writes a NULL boundary, which clears any stored polygon. A name that the
@@ -219,6 +242,7 @@ func (s *PostgresStore) Save(ctx context.Context, z WatchZone) error {
 	_, err = s.db.Exec(ctx, pgSaveZoneQuery,
 		z.ID, z.UserID, z.Name, z.Longitude, z.Latitude, z.RadiusMetres,
 		z.PushEnabled, z.EmailInstantEnabled, z.CreatedAt, boundaryGeoJSON,
+		nullIfEmpty(z.WorkTags), nullIfEmpty(z.WorkTagGroups),
 	)
 	if err != nil {
 		if isUniqueViolation(err) {

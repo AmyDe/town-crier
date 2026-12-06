@@ -140,3 +140,121 @@ func TestCurrentVersion(t *testing.T) {
 		t.Errorf("CurrentVersion = %d, want 1", CurrentVersion)
 	}
 }
+
+func TestGroups_InDisplayOrder(t *testing.T) {
+	t.Parallel()
+
+	keys := make([]string, 0, len(Groups()))
+	for _, g := range Groups() {
+		keys = append(keys, g.Key)
+		if g.Label == "" || strings.ContainsAny(g.Label, "—–_") {
+			t.Errorf("group %q has unsuitable label %q", g.Key, g.Label)
+		}
+	}
+	want := []string{
+		"extensions_lofts", "new_homes_conversions", "roofs_windows_walls", "green_energy",
+		"gardens_driveways_trees", "commercial_farm", "listed_buildings",
+	}
+	if !slices.Equal(keys, want) {
+		t.Errorf("Groups() keys = %v, want %v", keys, want)
+	}
+}
+
+func TestGroups_EveryTagIsKnown(t *testing.T) {
+	t.Parallel()
+
+	for _, g := range Groups() {
+		if len(g.Tags) == 0 {
+			t.Errorf("group %q has no tags", g.Key)
+		}
+		for _, tag := range g.Tags {
+			if !IsTag(tag) {
+				t.Errorf("group %q names unknown tag %q", g.Key, tag)
+			}
+		}
+	}
+}
+
+func TestGroups_KeysAreUniqueAndNeverTagKeys(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]bool{}
+	for _, g := range Groups() {
+		if seen[g.Key] {
+			t.Errorf("group key %q is duplicated", g.Key)
+		}
+		seen[g.Key] = true
+		if IsTag(g.Key) {
+			t.Errorf("group key %q equals a tag key", g.Key)
+		}
+	}
+}
+
+func TestGroups_GreenEnergyMembers(t *testing.T) {
+	t.Parallel()
+
+	got := ExpandGroups([]string{"green_energy"})
+	want := []string{"solar_pv", "heat_pump", "ev_charging", "battery_storage"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ExpandGroups(green_energy) = %v, want %v", got, want)
+	}
+}
+
+func TestGroups_ReturnsACopy(t *testing.T) {
+	t.Parallel()
+
+	Groups()[0].Tags[0] = "mutated"
+	if got := Groups()[0].Tags[0]; got == "mutated" {
+		t.Error("Groups() exposes its backing array")
+	}
+}
+
+func TestExpandGroups(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		groups []string
+		want   []string
+	}{
+		{"nil", nil, nil},
+		{"unknown ignored", []string{"removed_group"}, nil},
+		{"duplicate groups deduplicated", []string{"listed_buildings", "listed_buildings"}, []string{"listed_building"}},
+		{"unknown mixed with known", []string{"nope", "listed_buildings"}, []string{"listed_building"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := ExpandGroups(tc.groups); !slices.Equal(got, tc.want) {
+				t.Errorf("ExpandGroups(%v) = %v, want %v", tc.groups, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestIsGroup(t *testing.T) {
+	t.Parallel()
+
+	if !IsGroup("green_energy") {
+		t.Error("IsGroup(green_energy) = false")
+	}
+	if IsGroup("solar_pv") || IsGroup("") {
+		t.Error("IsGroup accepted a non-group key")
+	}
+}
+
+func TestNormalizeKeys_DeduplicatesInVocabularyOrder(t *testing.T) {
+	t.Parallel()
+
+	got := NormalizeTags([]string{"solar_pv", "conservatory", "solar_pv"})
+	if want := []string{"conservatory", "solar_pv"}; !slices.Equal(got, want) {
+		t.Errorf("NormalizeTags = %v, want %v", got, want)
+	}
+	gotG := NormalizeGroups([]string{"listed_buildings", "extensions_lofts", "listed_buildings"})
+	if want := []string{"extensions_lofts", "listed_buildings"}; !slices.Equal(gotG, want) {
+		t.Errorf("NormalizeGroups = %v, want %v", gotG, want)
+	}
+	if NormalizeTags(nil) != nil || NormalizeGroups([]string{}) != nil {
+		t.Error("empty input must normalise to nil")
+	}
+}

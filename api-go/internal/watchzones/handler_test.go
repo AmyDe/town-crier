@@ -238,8 +238,10 @@ func TestHandler_Patch_UpdatesEveryMappedField(t *testing.T) {
 		PushEnabled:         false,
 		EmailInstantEnabled: false,
 		Paused:              got.Zone.Paused,
+		WorkTags:            []string{},
+		WorkTagGroups:       []string{},
 	}
-	if got.Zone != want {
+	if !reflect.DeepEqual(got.Zone, want) {
 		t.Errorf("response zone: got %+v, want %+v", got.Zone, want)
 	}
 	var raw struct {
@@ -782,7 +784,7 @@ func TestHandler_List_MarksPausedZonesOverEffectiveTierLimit(t *testing.T) {
 	if len(raw.Zones) != 3 {
 		t.Fatalf("zones: got %d, want 3", len(raw.Zones))
 	}
-	wantKeys := []string{"id", "name", "latitude", "longitude", "radiusMetres", "pushEnabled", "emailInstantEnabled", "paused", "boundary"}
+	wantKeys := []string{"id", "name", "latitude", "longitude", "radiusMetres", "pushEnabled", "emailInstantEnabled", "paused", "boundary", "workTags", "workTagGroups"}
 	for i, obj := range raw.Zones {
 		if len(obj) != len(wantKeys) {
 			t.Errorf("zone %d: got %d keys %v, want %d keys %v", i, len(obj), keysOf(obj), len(wantKeys), wantKeys)

@@ -127,3 +127,12 @@ func TestAnonymousPatterns_IncludesShareLinkRoutes(t *testing.T) {
 		}
 	}
 }
+
+func TestAnonymousPatterns_IncludesWorkTags(t *testing.T) {
+	t.Parallel()
+
+	const workTags = "GET /v1/work-tags"
+	if _, ok := anonymousPatterns[workTags]; !ok {
+		t.Errorf("anonymousPatterns must include %q", workTags)
+	}
+}
