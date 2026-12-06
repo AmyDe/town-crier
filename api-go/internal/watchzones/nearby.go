@@ -340,13 +340,18 @@ func (h *handler) applications(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	tags, ok := h.parseBrowseTags(w, r)
+	if !ok {
+		return
+	}
+
 	cursor, ok := decodeCursor(r.URL.Query().Get("cursor"))
 	if !ok {
 		h.writeError(w, r, http.StatusBadRequest, invalidCursorMessage)
 		return
 	}
 
-	apps, nextCursor, err := h.findZonePage(r.Context(), userID, zone, sort, sortPresent, status, unreadFilter, r.URL.Query().Get("limit"), cursor)
+	apps, nextCursor, err := h.findZonePage(r.Context(), userID, zone, sort, sortPresent, status, unreadFilter, tags, r.URL.Query().Get("limit"), cursor)
 	if err != nil {
 		// A stale, sort-mismatched or filter-mismatched cursor is a client error
 		// (400), not a 500: the keyset cursor is only valid for the sort AND filter
@@ -403,8 +408,8 @@ func (h *handler) applications(w http.ResponseWriter, r *http.Request) {
 // a truly param-less request (no ?sort=, status or unread filter), preserving
 // that contract byte for byte; any sort or filter uses the sort-aware finder at
 // the 150 default. Custom-shape zones branch the same way on the boundary finders.
-func (h *handler) findZonePage(ctx context.Context, userID string, zone WatchZone, sort applications.Sort, sortPresent bool, status string, unread bool, rawLimit, cursor string) ([]applications.PlanningApplication, string, error) {
-	legacy := !sortPresent && status == "" && !unread
+func (h *handler) findZonePage(ctx context.Context, userID string, zone WatchZone, sort applications.Sort, sortPresent bool, status string, unread bool, tags []string, rawLimit, cursor string) ([]applications.PlanningApplication, string, error) {
+	legacy := !sortPresent && status == "" && !unread && len(tags) == 0
 	if zone.IsCustomShape() {
 		if legacy {
 			limit := parseLimit(rawLimit, defaultNearbyLimit)
@@ -419,6 +424,7 @@ func (h *handler) findZonePage(ctx context.Context, userID string, zone WatchZon
 			Sort:      sort,
 			Status:    status,
 			Unread:    unread,
+			Tags:      tags,
 			Limit:     limit,
 			Cursor:    cursor,
 		})
@@ -436,6 +442,7 @@ func (h *handler) findZonePage(ctx context.Context, userID string, zone WatchZon
 		Sort:         sort,
 		Status:       status,
 		Unread:       unread,
+		Tags:         tags,
 		Limit:        limit,
 		Cursor:       cursor,
 	})
@@ -480,6 +487,11 @@ func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	tags, ok := h.parseBrowseTags(w, r)
+	if !ok {
+		return
+	}
+
 	var clusters []applications.Cluster
 	if zone.IsCustomShape() {
 		clusters, err = h.apps.FindClustersInBoundary(r.Context(), applications.BoundaryClusterQuery{
@@ -490,6 +502,7 @@ func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 			North:                    box.North,
 			GridSizeDegrees:          gridSize,
 			Status:                   status,
+			Tags:                     tags,
 			CoalesceThresholdDegrees: coalesce,
 		})
 	} else {
@@ -503,6 +516,7 @@ func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 			North:                    box.North,
 			GridSizeDegrees:          gridSize,
 			Status:                   status,
+			Tags:                     tags,
 			CoalesceThresholdDegrees: coalesce,
 		})
 	}
@@ -697,4 +711,28 @@ func (h *handler) writeCreated(w http.ResponseWriter, r *http.Request, location 
 	if _, err := w.Write(body); err != nil {
 		h.logger.ErrorContext(r.Context(), "write response", "error", err)
 	}
+}
+
+// parseBrowseTags resolves ?tags= and ?groups= (comma-separated keys, empty
+// items ignored) to the browse tag filter: the groups' tags joined with the
+// tags, deduplicated, in vocabulary order. It is nil when neither is given. An
+// unknown key writes a 400 and returns false.
+func (h *handler) parseBrowseTags(w http.ResponseWriter, r *http.Request) ([]string, bool) {
+	tags := splitKeys(r.URL.Query().Get("tags"))
+	groups := splitKeys(r.URL.Query().Get("groups"))
+	if code, message := validateWorkTagKeys(tags, groups); code != "" {
+		h.writeErrorCode(w, r, http.StatusBadRequest, code, message)
+		return nil, false
+	}
+	return tagging.NormalizeTags(append(tagging.ExpandGroups(groups), tags...)), true
+}
+
+func splitKeys(raw string) []string {
+	var keys []string
+	for _, k := range strings.Split(raw, ",") {
+		if k = strings.TrimSpace(k); k != "" {
+			keys = append(keys, k)
+		}
+	}
+	return keys
 }
