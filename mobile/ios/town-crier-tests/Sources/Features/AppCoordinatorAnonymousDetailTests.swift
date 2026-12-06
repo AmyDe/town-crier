@@ -87,8 +87,7 @@ struct AppCoordinatorAnonymousDetailTests {
     #expect(anonSpy.fetchApplicationBySlugCalls.isEmpty)
   }
 
-  @Test
-  func showApplicationDetailBySlug_noSessionNoAnonymousRepo_fallsBackToAuthedRepository() async {
+  @Test func showApplicationDetailBySlug_noSessionNoAnonymousRepositoryInjected_fallsBackToAuthedRepository() async {
     // Defensive fallback for a coordinator built without the anonymous
     // repository (e.g. an older/incomplete composition root) — preserves
     // today's behaviour rather than silently doing nothing.
@@ -130,8 +129,7 @@ struct AppCoordinatorAnonymousDetailTests {
     #expect(vm.showsSignUpCTA)
   }
 
-  @Test
-  func makeApplicationDetailViewModel_afterAnonymousShareLink_refreshUsesAnonymousRepo() async {
+  @Test func makeApplicationDetailViewModel_afterAnonymousShareLink_refreshUsesAnonymousRepository() async {
     let (sut, _, anonSpy, _) = makeSUT(hasSession: false)
     // `kingstonApplication` carries an authority slug — required for
     // refresh()'s by-slug read; the other fixtures (.permitted, etc.) don't.
@@ -169,7 +167,7 @@ struct AppCoordinatorAnonymousDetailTests {
     #expect(sut.detailApplication == .permitted)
   }
 
-  @Test func makeApplicationDetailViewModel_afterShowAnonymousDetail_hidesSaveAndShowsSignUpCTA() {
+  @Test func makeApplicationDetailViewModel_afterShowAnonymousApplicationDetail_hidesSaveAndShowsSignUpCTA() {
     let (sut, _, _, _) = makeSUT(hasSession: false)
     sut.showAnonymousApplicationDetail(.permitted)
 

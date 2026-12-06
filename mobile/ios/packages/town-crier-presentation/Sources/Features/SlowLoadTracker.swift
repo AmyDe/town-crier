@@ -8,11 +8,9 @@ final class SlowLoadTracker {
   private var generation = 0
   private var delayTask: Task<Void, Never>?
   private let delay: Duration
-  private let onChange: OnChange
+  private let onChange: @MainActor (_ isLoading: Bool, _ isSlow: Bool) -> Void
 
-  typealias OnChange = @MainActor (_ isLoading: Bool, _ isSlow: Bool) -> Void
-
-  init(delay: Duration, onChange: @escaping OnChange) {
+  init(delay: Duration, onChange: @escaping @MainActor (_ isLoading: Bool, _ isSlow: Bool) -> Void) {
     self.delay = delay
     self.onChange = onChange
   }

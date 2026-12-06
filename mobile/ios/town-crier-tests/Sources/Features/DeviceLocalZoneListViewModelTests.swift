@@ -151,8 +151,7 @@ struct DeviceLocalZoneListViewModelTests {
   /// onboarding postcode. Proves the field is reachable end-to-end: editing
   /// the postcode and saving still fires `onZonesChanged` with the
   /// corrected coordinate.
-  @Test
-  func makeEditor_afterPostcodeFix_onSave_notifiesZonesChangedWithNewCoordinate() async throws {
+  @Test func makeEditorViewModel_afterCorrectingPostcode_onSave_invokesOnZonesChangedWithNewCoordinate() async throws {
     let (sut, _, geocoder) = makeSUT()
     let zone = try makeZone(name: "Home")
     sut.editZone(zone)
