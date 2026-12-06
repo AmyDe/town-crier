@@ -212,7 +212,7 @@ private actor LoaderGate {
 
   func wait() async {
     started = true
-    startWaiters.forEach { $0.resume() }
+    for waiter in startWaiters { waiter.resume() }
     startWaiters = []
     if released { return }
     await withCheckedContinuation { releaseWaiters.append($0) }
@@ -225,7 +225,7 @@ private actor LoaderGate {
 
   func release() {
     released = true
-    releaseWaiters.forEach { $0.resume() }
+    for waiter in releaseWaiters { waiter.resume() }
     releaseWaiters = []
   }
 }

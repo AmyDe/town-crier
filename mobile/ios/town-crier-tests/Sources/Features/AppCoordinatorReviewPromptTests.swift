@@ -141,7 +141,8 @@ struct AppCoordinatorReviewPromptTests {
   func deepLinkRecordsOpenedAlert() async {
     let (sut, _, requester) = makeSUT(storeState: eligibleState(engagementScore: 4))
 
-    sut.handleDeepLink(.applicationDetail(PlanningApplicationId(authority: "CAM", name: "2026/0042")))
+    sut.handleDeepLink(
+      .applicationDetail(PlanningApplicationId(authority: "CAM", name: "2026/0042")))
     await sut.waitForPendingDetailLoad()
 
     #expect(requester.requestReviewCallCount == 1)

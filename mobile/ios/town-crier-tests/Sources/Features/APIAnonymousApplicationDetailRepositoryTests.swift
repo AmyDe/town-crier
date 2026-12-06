@@ -57,7 +57,9 @@ struct APIAnonymousApplicationDetailRepositoryTests {
 
   // MARK: - fetchApplication(bySlug:ref:)
 
-  @Test("fetchApplication(bySlug:) sends GET /v1/applications/by-slug/{slug}/{ref} with no Authorization header")
+  @Test(
+    "fetchApplication(bySlug:) sends GET /v1/applications/by-slug/{slug}/{ref} with no Authorization header"
+  )
   func fetchApplicationBySlug_sendsCorrectRequest() async throws {
     let (sut, transport) = makeSUT(
       responses: [(Data(successJSON.utf8), httpResponse(statusCode: 200))])

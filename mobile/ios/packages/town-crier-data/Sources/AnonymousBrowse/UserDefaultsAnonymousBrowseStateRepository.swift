@@ -4,8 +4,7 @@ import TownCrierDomain
 /// Persists the anonymous browse session to UserDefaults as a single
 /// JSON-encoded blob. Device-local, like
 /// ``UserDefaultsOnboardingRepository`` — reinstalling the app resets it.
-public final class UserDefaultsAnonymousBrowseStateRepository: AnonymousBrowseStateRepository,
-  @unchecked Sendable {
+public final class UserDefaultsAnonymousBrowseStateRepository: AnonymousBrowseStateRepository {
   private let defaults: UserDefaults
   private let key = "anonymousBrowseState"
   private let decoder = JSONDecoder()
@@ -59,7 +58,13 @@ public final class UserDefaultsAnonymousBrowseStateRepository: AnonymousBrowseSt
       case postcode, latitude, longitude, radiusMetres, createdAt
     }
 
-    init(postcode: String, latitude: Double, longitude: Double, radiusMetres: Double, createdAt: TimeInterval) {
+    init(
+      postcode: String,
+      latitude: Double,
+      longitude: Double,
+      radiusMetres: Double,
+      createdAt: TimeInterval
+    ) {
       self.postcode = postcode
       self.latitude = latitude
       self.longitude = longitude
@@ -79,3 +84,5 @@ public final class UserDefaultsAnonymousBrowseStateRepository: AnonymousBrowseSt
     }
   }
 }
+
+extension UserDefaultsAnonymousBrowseStateRepository: @unchecked Sendable {}

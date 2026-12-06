@@ -138,8 +138,10 @@ final class SpyPlanningApplicationRepository: PlanningApplicationRepository, @un
   private(set) var fetchApplicationBySlugCalls: [RecordedBySlugRequest] = []
   var fetchApplicationBySlugResult: Result<PlanningApplication, Error> = .success(.pendingReview)
 
-  func fetchApplication(bySlug authoritySlug: String, ref: String) async throws
-    -> PlanningApplication {
+  func fetchApplication(
+    bySlug authoritySlug: String,
+    ref: String
+  ) async throws -> PlanningApplication {
     fetchApplicationBySlugCalls.append(
       RecordedBySlugRequest(authoritySlug: authoritySlug, ref: ref))
     await waitForGateIfNeeded()

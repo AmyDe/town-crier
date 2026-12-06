@@ -1,7 +1,7 @@
 import Foundation
 import TownCrierDomain
 
-final class SpyAnonymousApplicationsRepository: AnonymousApplicationsRepository, @unchecked Sendable {
+final class SpyAnonymousApplicationsRepository: AnonymousApplicationsRepository {
   struct FetchNearbyCall: Equatable {
     let latitude: Double
     let longitude: Double
@@ -60,3 +60,5 @@ final class SpyAnonymousApplicationsRepository: AnonymousApplicationsRepository,
     return try fetchClustersResult.get()
   }
 }
+
+extension SpyAnonymousApplicationsRepository: @unchecked Sendable {}

@@ -33,7 +33,8 @@ struct AnonymousBrowseCoordinatorTests {
 
   private var testState: AnonymousBrowseState {
     // swiftlint:disable:next force_try
-    AnonymousBrowseState(postcode: try! Postcode("CB1 2AD"), coordinate: .cambridge, createdAt: Date())
+    let postcode = try! Postcode("CB1 2AD")
+    return AnonymousBrowseState(postcode: postcode, coordinate: .cambridge, createdAt: Date())
   }
 
   // MARK: - Initial screen
@@ -316,7 +317,8 @@ struct AnonymousBrowseCoordinatorTests {
   /// the OLD instance kept rendering forever. The fix mutates the SAME
   /// instance in place, so this test asserts identity is PRESERVED (not
   /// replaced) alongside the updated centre/radius.
-  @Test func applicationListViewModel_selectZone_reCentresTheSameMapViewModelInstance() async throws {
+  @Test
+  func applicationListViewModel_selectZone_reCentresTheSameMapViewModelInstance() async throws {
     let (sut, _, _, applicationsRepository, deviceLocalZoneRepository) = makeSUT(
       persistedState: testState)
     applicationsRepository.fetchNearbyResult = .success([])

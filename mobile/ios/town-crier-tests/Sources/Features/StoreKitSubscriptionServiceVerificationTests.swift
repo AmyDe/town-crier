@@ -169,7 +169,8 @@ struct StoreKitSubscriptionServiceVerificationTests {
     _ = await sut.reportRestoreBestEffort(signedTransactions: ["jws.one"])
   }
 
-  @Test("reportRestoreBestEffort returns true when claimed by another account (tc-k42ce.2, GH#1165)")
+  @Test(
+    "reportRestoreBestEffort returns true when claimed by another account (tc-k42ce.2, GH#1165)")
   func reportRestoreBestEffort_returnsTrue_whenClaimedByAnotherAccount() async {
     let verifier = SpySubscriptionVerifier()
     verifier.setVerifyResult(.failure(DomainError.transactionAlreadyClaimed))

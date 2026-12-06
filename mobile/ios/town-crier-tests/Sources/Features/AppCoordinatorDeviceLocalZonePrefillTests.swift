@@ -64,7 +64,8 @@ struct AppCoordinatorDeviceLocalZonePrefillTests {
     let legacyRepo = SpyAnonymousBrowseStateRepository()
     legacyRepo.loadResult = AnonymousBrowseState(
       postcode: try Postcode("CB1 2AD"), coordinate: .cambridge, createdAt: Date())
-    let sut = makeSUT(deviceLocalZoneRepository: localRepo, anonymousBrowseStateRepository: legacyRepo)
+    let sut = makeSUT(
+      deviceLocalZoneRepository: localRepo, anonymousBrowseStateRepository: legacyRepo)
 
     let vm = sut.makeOnboardingViewModel()
 
@@ -75,7 +76,8 @@ struct AppCoordinatorDeviceLocalZonePrefillTests {
     #expect(legacyRepo.clearCallCount == 0)
   }
 
-  @Test func makeOnboardingViewModel_withActiveDeviceLocalZone_doesNotDeleteAtConstructionTime() throws {
+  @Test
+  func makeOnboardingViewModel_withActiveDeviceLocalZone_doesNotDeleteAtConstructionTime() throws {
     let localRepo = SpyDeviceLocalZoneRepository()
     let zone = try makeZone()
     localRepo.loadAllResult = [zone]
@@ -95,7 +97,8 @@ struct AppCoordinatorDeviceLocalZonePrefillTests {
     let postcode = try Postcode("CB1 2AD")
     legacyRepo.loadResult = AnonymousBrowseState(
       postcode: postcode, coordinate: .cambridge, radiusMetres: 1200, createdAt: Date())
-    let sut = makeSUT(deviceLocalZoneRepository: localRepo, anonymousBrowseStateRepository: legacyRepo)
+    let sut = makeSUT(
+      deviceLocalZoneRepository: localRepo, anonymousBrowseStateRepository: legacyRepo)
 
     let vm = sut.makeOnboardingViewModel()
 
@@ -104,7 +107,8 @@ struct AppCoordinatorDeviceLocalZonePrefillTests {
     #expect(legacyRepo.clearCallCount == 1)
   }
 
-  @Test func makeOnboardingViewModel_noDeviceLocalZoneRepositoryInjected_fallsBackToLegacyState() throws {
+  @Test
+  func makeOnboardingViewModel_noDeviceLocalZoneRepositoryInjected_fallsBackToLegacyState() throws {
     let legacyRepo = SpyAnonymousBrowseStateRepository()
     legacyRepo.loadResult = AnonymousBrowseState(
       postcode: try Postcode("CB1 2AD"), coordinate: .cambridge, createdAt: Date())

@@ -34,9 +34,9 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
   @Published private(set) var isLoading = false
   @Published private(set) var loadHasBeenSlow = false
   private let slowLoadDelay: Duration
-  private lazy var loadTracker = SlowLoadTracker(delay: slowLoadDelay) { [weak self] isLoading, isSlow in
-    self?.isLoading = isLoading
-    self?.loadHasBeenSlow = isSlow
+  private lazy var loadTracker = SlowLoadTracker(delay: slowLoadDelay) { [weak self] busy, slow in
+    self?.isLoading = busy
+    self?.loadHasBeenSlow = slow
   }
   @Published var error: DomainError?
   @Published private(set) var zones: [WatchZone] = []
@@ -287,8 +287,8 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
         // updated geometry propagates downstream. If the selection has been
         // deleted — or nothing is selected yet — fall back to
         // `resolveInitialSelection`.
-        if let currentId = selectedZone?.id,
-          let updated = loadedZones.first(where: { $0.id == currentId }) {
+        let currentId = selectedZone?.id
+        if let currentId, let updated = loadedZones.first(where: { $0.id == currentId }) {
           selectedZone = updated
         } else {
           resolveInitialSelection(from: loadedZones)
@@ -353,8 +353,7 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
   /// persisted zone has been deleted).
   private func resolveInitialSelection(from zones: [WatchZone]) {
     let savedId = userDefaults.string(forKey: zoneSelectionKey)
-    if let savedId,
-      let savedZone = zones.first(where: { $0.id.value == savedId }) {
+    if let savedId, let savedZone = zones.first(where: { $0.id.value == savedId }) {
       selectedZone = savedZone
       return
     }

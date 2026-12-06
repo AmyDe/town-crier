@@ -9,8 +9,9 @@ public final class APIPlanningApplicationRepository: PlanningApplicationReposito
     self.apiClient = apiClient
   }
 
-  public func fetchApplications(for zone: WatchZone) async throws
-    -> [PlanningApplication] {
+  public func fetchApplications(
+    for zone: WatchZone
+  ) async throws -> [PlanningApplication] {
     let dtos: [PlanningApplicationDTO]
     do {
       dtos = try await apiClient.request(
@@ -120,8 +121,10 @@ public final class APIPlanningApplicationRepository: PlanningApplicationReposito
     return dto.toDomain()
   }
 
-  public func fetchApplication(bySlug authoritySlug: String, ref: String) async throws
-    -> PlanningApplication {
+  public func fetchApplication(
+    bySlug authoritySlug: String,
+    ref: String
+  ) async throws -> PlanningApplication {
     let dto: PlanningApplicationDTO
     do {
       // The greedy `{**ref}` segment preserves slashes, so `ref` interpolates raw like `id.name` above.

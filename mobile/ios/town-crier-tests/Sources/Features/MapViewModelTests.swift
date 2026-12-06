@@ -22,7 +22,9 @@ struct MapViewModelTests {
   // MARK: - Loading clusters
 
   @Test func loadApplications_loadsClustersForSelectedZone() async {
-    let (sut, _, _) = makeSUT(clusters: [.bubble(count: 50), .single(member: .init(authority: "1", name: "A"))])
+    let (sut, _, _) = makeSUT(clusters: [
+      .bubble(count: 50), .single(member: .init(authority: "1", name: "A")),
+    ])
 
     await sut.loadApplications()
 
@@ -242,7 +244,9 @@ struct MapViewModelTests {
     zones: [WatchZone] = [.cambridge, .london],
     clusters: [MapCluster] = [.bubble(count: 3)],
     persistedZoneId: String? = nil
-  ) throws -> (MapViewModel, SpyPlanningApplicationRepository, SpyWatchZoneRepository, UserDefaults) {
+  ) throws -> (
+    MapViewModel, SpyPlanningApplicationRepository, SpyWatchZoneRepository, UserDefaults
+  ) {
     let appSpy = SpyPlanningApplicationRepository()
     appSpy.fetchClustersResult = .success(clusters)
     let zoneSpy = SpyWatchZoneRepository()

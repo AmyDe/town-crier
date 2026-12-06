@@ -7,8 +7,7 @@ import os
 ///
 /// MetricKit delivers crash diagnostic payloads up to 24 hours after the crash occurs.
 /// Call `start()` once during app launch to subscribe to diagnostics.
-public final class MetricKitCrashReporter: NSObject, CrashReporter, MXMetricManagerSubscriber,
-  @unchecked Sendable {
+public final class MetricKitCrashReporter: NSObject, CrashReporter, MXMetricManagerSubscriber {
   private let logger = Logger(
     subsystem: "uk.co.towncrier",
     category: "CrashReporting"
@@ -43,3 +42,5 @@ public final class MetricKitCrashReporter: NSObject, CrashReporter, MXMetricMana
     }
   }
 }
+
+extension MetricKitCrashReporter: @unchecked Sendable {}

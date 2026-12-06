@@ -152,8 +152,11 @@ enum BoundaryDrawingRegion {
             latitude: coordinate.latitude, longitude: coordinate.longitude)
           if index < current.count {
             let existing = current[index]
-            if existing.coordinate.latitude != clCoordinate.latitude
-              || existing.coordinate.longitude != clCoordinate.longitude {
+            let existingCoordinate = existing.coordinate
+            let hasMoved =
+              existingCoordinate.latitude != clCoordinate.latitude
+              || existingCoordinate.longitude != clCoordinate.longitude
+            if hasMoved {
               existing.coordinate = clCoordinate
             }
           } else {

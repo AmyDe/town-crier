@@ -152,7 +152,8 @@ struct ReviewPromptPolicyTests {
 
   @Test("the first save increments the count but contributes no score and never fires")
   func firstSaveNotCounted() {
-    let outcome = evaluate(.savedApplication, state: eligibleState(engagementScore: 5, saveCount: 0))
+    let outcome = evaluate(
+      .savedApplication, state: eligibleState(engagementScore: 5, saveCount: 0))
 
     #expect(outcome.decision == .hold)
     #expect(outcome.state.saveCount == 1)
@@ -161,7 +162,8 @@ struct ReviewPromptPolicyTests {
 
   @Test("the second save contributes +2 and is fire-eligible")
   func secondSaveCountsAndCanFire() {
-    let outcome = evaluate(.savedApplication, state: eligibleState(engagementScore: 4, saveCount: 1))
+    let outcome = evaluate(
+      .savedApplication, state: eligibleState(engagementScore: 4, saveCount: 1))
 
     #expect(outcome.decision == .fire)
     #expect(outcome.state.saveCount == 2)

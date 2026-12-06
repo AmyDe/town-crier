@@ -89,9 +89,11 @@ struct WebhookViewModelFeedbackTests {
     #expect(sut.state == .configured(.fixture()))
   }
 
-  @Test("session and network errors use the shared error property", arguments: [
-    DomainError.sessionExpired, .networkUnavailable,
-  ])
+  @Test(
+    "session and network errors use the shared error property",
+    arguments: [
+      DomainError.sessionExpired, .networkUnavailable,
+    ])
   func sharedError_isNotInlineCopy(failure: DomainError) async {
     let sut = await makeConfiguredSUT()
     repository.saveResult = .failure(failure)
@@ -140,8 +142,10 @@ struct WebhookViewModelFeedbackTests {
   @Test(
     "sendTest explains every failure reason",
     arguments: [
-      (WebhookFailureReason?.some(.gone), Int?.some(410),
-        "It answered 410, which means the address no longer exists."),
+      (
+        WebhookFailureReason?.some(.gone), Int?.some(410),
+        "It answered 410, which means the address no longer exists."
+      ),
       (.httpStatus, 500, "It answered with status 500."),
       (.httpStatus, nil, "It answered with an error status."),
       (.blockedAddress, nil, "That address points somewhere we're not allowed to send to."),

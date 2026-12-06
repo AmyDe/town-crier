@@ -8,7 +8,8 @@ import TownCrierDomain
 struct WebhookCopyTests {
   @Test("the picker offers JSON, Slack and Discord")
   func formats_areNamed() {
-    #expect(WebhookFormat.allCases.map { WebhookCopy.formatName($0) } == ["JSON", "Slack", "Discord"])
+    #expect(
+      WebhookFormat.allCases.map { WebhookCopy.formatName($0) } == ["JSON", "Slack", "Discord"])
   }
 
   @Test("a format this app does not know is shown as Other")
@@ -20,7 +21,8 @@ struct WebhookCopyTests {
   func copy_namesAllFormats() {
     #expect(
       WebhookCopy.intro
-        == "Send your alerts to your own URL, as signed JSON, a Slack message or a Discord message.")
+        == "Send your alerts to your own URL, as signed JSON, a Slack message or a Discord message."
+    )
     #expect(WebhookCopy.errorFormatInvalid == "Choose JSON, Slack or Discord.")
     #expect(DomainError.webhookFormatInvalid.userMessage == "Choose JSON, Slack or Discord.")
   }
@@ -60,7 +62,8 @@ struct WebhookCopyTests {
     let source = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()
       .appendingPathComponent(
-        "../../../packages/town-crier-presentation/Sources/Features/Webhooks/WebhookCopy.swift")
+        "../../../packages/town-crier-presentation/Sources/Features/Webhooks/WebhookCopy.swift"
+      )
       .standardized
 
     let contents = try String(contentsOf: source, encoding: .utf8)

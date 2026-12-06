@@ -20,9 +20,11 @@ struct WebhookViewModelSecretVisibilityTests {
     return sut
   }
 
-  @Test("a Slack or Discord secret starts collapsed", arguments: [
-    WebhookFormat.slack, .discord,
-  ])
+  @Test(
+    "a Slack or Discord secret starts collapsed",
+    arguments: [
+      WebhookFormat.slack, .discord,
+    ])
   func rotate_slackOrDiscord_isCollapsed(format: WebhookFormat) async {
     let sut = await makeSUT(format: format)
     repository.rotateSecretResult = .success("whsec_one")
@@ -33,9 +35,11 @@ struct WebhookViewModelSecretVisibilityTests {
     #expect(!sut.showsSecret)
   }
 
-  @Test("a JSON or Other secret shows immediately", arguments: [
-    WebhookFormat?.some(.json), nil,
-  ])
+  @Test(
+    "a JSON or Other secret shows immediately",
+    arguments: [
+      WebhookFormat?.some(.json), nil,
+    ])
   func rotate_jsonOrOther_isShown(format: WebhookFormat?) async {
     let sut = await makeSUT(format: format)
     repository.rotateSecretResult = .success("whsec_one")

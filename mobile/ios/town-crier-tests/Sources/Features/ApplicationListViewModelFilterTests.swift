@@ -31,7 +31,8 @@ struct ApplicationListViewModelFilterTests {
   }
 
   private func event(at seconds: TimeInterval) -> LatestUnreadEvent {
-    LatestUnreadEvent(type: "NewApplication", decision: nil, createdAt: Date(timeIntervalSince1970: seconds))
+    LatestUnreadEvent(
+      type: "NewApplication", decision: nil, createdAt: Date(timeIntervalSince1970: seconds))
   }
 
   // MARK: - Filter drives the query param
@@ -90,7 +91,9 @@ struct ApplicationListViewModelFilterTests {
 
   @Test("an unchanged filter does not refetch")
   func unchangedFilter_doesNotRefetch() async throws {
-    let (sut, spy) = try makeSUT(pages: [ApplicationPage(applications: [.pendingReview], nextCursor: nil)])
+    let (sut, spy) = try makeSUT(pages: [
+      ApplicationPage(applications: [.pendingReview], nextCursor: nil)
+    ])
 
     await sut.loadApplications()
     let callsBefore = spy.fetchApplicationsPageCalls.count
@@ -109,7 +112,8 @@ struct ApplicationListViewModelFilterTests {
     // rendered as-is: a row whose latestUnreadEvent is nil (would be dropped by
     // the old client-side unread filter) must survive, proving no local
     // re-filtering remains.
-    let unreadRow = PlanningApplication.pendingReview.withLatestUnreadEvent(event(at: 1_700_000_000))
+    let unreadRow = PlanningApplication.pendingReview.withLatestUnreadEvent(
+      event(at: 1_700_000_000))
     let readRow = PlanningApplication.permitted.withLatestUnreadEvent(nil)
     let allPage = ApplicationPage(applications: [.rejected], nextCursor: nil)
     let serverFilteredPage = ApplicationPage(applications: [unreadRow, readRow], nextCursor: nil)
@@ -128,21 +132,25 @@ struct ApplicationListViewModelFilterTests {
     // `app_state`. The returned page contains a row whose status differs from
     // the selected chip and it must still render (server is the source of truth).
     let allPage = ApplicationPage(applications: [.pendingReview], nextCursor: nil)
-    let serverFilteredPage = ApplicationPage(applications: [.rejected, .withdrawn], nextCursor: nil)
+    let serverFilteredPage = ApplicationPage(
+      applications: [.rejected, .withdrawn], nextCursor: nil)
     let (sut, _) = try makeSUT(pages: [allPage, serverFilteredPage])
 
     await sut.loadApplications()
     sut.selectedStatusFilter = .permitted
     await sut.handleFilterChanged()
 
-    #expect(sut.filteredApplications.map(\.id) == [PlanningApplication.rejected, .withdrawn].map(\.id))
+    #expect(
+      sut.filteredApplications.map(\.id) == [PlanningApplication.rejected, .withdrawn].map(\.id))
   }
 
   // MARK: - Mutual exclusivity
 
   @Test("selecting a status while Unread is on clears Unread — never both")
   func selectingStatus_whileUnreadOn_clearsUnread() async throws {
-    let (sut, _) = try makeSUT(pages: [ApplicationPage(applications: [.pendingReview], nextCursor: nil)])
+    let (sut, _) = try makeSUT(pages: [
+      ApplicationPage(applications: [.pendingReview], nextCursor: nil)
+    ])
 
     await sut.loadApplications()
     sut.unreadOnly = true
@@ -154,7 +162,9 @@ struct ApplicationListViewModelFilterTests {
 
   @Test("toggling Unread while a status is selected clears the status — never both")
   func togglingUnread_whileStatusSelected_clearsStatus() async throws {
-    let (sut, _) = try makeSUT(pages: [ApplicationPage(applications: [.pendingReview], nextCursor: nil)])
+    let (sut, _) = try makeSUT(pages: [
+      ApplicationPage(applications: [.pendingReview], nextCursor: nil)
+    ])
 
     await sut.loadApplications()
     sut.selectedStatusFilter = .permitted
@@ -168,7 +178,8 @@ struct ApplicationListViewModelFilterTests {
 
   @Test("unreadCount still derives from latestUnreadEvent after a server filter")
   func unreadCount_stillDerivesFromLatestUnreadEvent() async throws {
-    let unreadRow = PlanningApplication.pendingReview.withLatestUnreadEvent(event(at: 1_700_000_000))
+    let unreadRow = PlanningApplication.pendingReview.withLatestUnreadEvent(
+      event(at: 1_700_000_000))
     let readRow = PlanningApplication.permitted.withLatestUnreadEvent(nil)
     let allPage = ApplicationPage(applications: [.rejected], nextCursor: nil)
     let serverFilteredPage = ApplicationPage(applications: [unreadRow, readRow], nextCursor: nil)

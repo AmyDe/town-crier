@@ -2,7 +2,7 @@ import Foundation
 import TownCrierDomain
 
 /// Suspends `loadAll()` until `resume(with:)` is called.
-final class ControllableSavedApplicationRepository: SavedApplicationRepository, @unchecked Sendable {
+final class ControllableSavedApplicationRepository: SavedApplicationRepository {
   private var continuation: CheckedContinuation<[SavedApplication], Error>?
   private var pendingCallSignal: CheckedContinuation<Void, Never>?
   private var didReceiveCall = false
@@ -52,3 +52,5 @@ final class ControllableSavedApplicationRepository: SavedApplicationRepository, 
     }
   }
 }
+
+extension ControllableSavedApplicationRepository: @unchecked Sendable {}

@@ -1,8 +1,7 @@
 import Foundation
 import TownCrierDomain
 
-final class SpyAnonymousApplicationDetailRepository: AnonymousApplicationDetailRepository,
-  @unchecked Sendable {
+final class SpyAnonymousApplicationDetailRepository: AnonymousApplicationDetailRepository {
   struct RecordedBySlugRequest: Sendable, Equatable {
     let authoritySlug: String
     let ref: String
@@ -32,8 +31,11 @@ final class SpyAnonymousApplicationDetailRepository: AnonymousApplicationDetailR
   /// (mirrors `SpyPlanningApplicationRepository.fetchApplicationResultsById`).
   var fetchApplicationBySlugResultsByRef: [String: Result<PlanningApplication, Error>] = [:]
 
-  func fetchApplication(bySlug authoritySlug: String, ref: String, linkCode: String?) async throws
-    -> PlanningApplication {
+  func fetchApplication(
+    bySlug authoritySlug: String,
+    ref: String,
+    linkCode: String?
+  ) async throws -> PlanningApplication {
     lock.withLock {
       _fetchApplicationBySlugCalls.append(
         RecordedBySlugRequest(authoritySlug: authoritySlug, ref: ref, linkCode: linkCode))
@@ -44,3 +46,5 @@ final class SpyAnonymousApplicationDetailRepository: AnonymousApplicationDetailR
     return try fetchApplicationBySlugResult.get()
   }
 }
+
+extension SpyAnonymousApplicationDetailRepository: @unchecked Sendable {}

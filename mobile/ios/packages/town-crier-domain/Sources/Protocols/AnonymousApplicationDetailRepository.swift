@@ -17,8 +17,10 @@ public protocol AnonymousApplicationDetailRepository: Sendable {
 }
 
 extension AnonymousApplicationDetailRepository {
-  public func fetchApplication(bySlug authoritySlug: String, ref: String) async throws
-    -> PlanningApplication {
+  public func fetchApplication(
+    bySlug authoritySlug: String,
+    ref: String
+  ) async throws -> PlanningApplication {
     try await fetchApplication(bySlug: authoritySlug, ref: ref, linkCode: nil)
   }
 }

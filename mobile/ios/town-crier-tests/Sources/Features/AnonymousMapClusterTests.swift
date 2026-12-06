@@ -70,8 +70,10 @@ struct AnonymousMapClusterTests {
   @Test func stacked_whenMultiMemberWithCarriedMembers() throws {
     let coordinate = try Coordinate(latitude: 51.5, longitude: -0.12)
     let members = [
-      AnonymousClusterMember(authority: "314", name: "Kingston/22/1234/FUL", authoritySlug: "kingston"),
-      AnonymousClusterMember(authority: "314", name: "Kingston/22/5678/FUL", authoritySlug: "kingston"),
+      AnonymousClusterMember(
+        authority: "314", name: "Kingston/22/1234/FUL", authoritySlug: "kingston"),
+      AnonymousClusterMember(
+        authority: "314", name: "Kingston/22/5678/FUL", authoritySlug: "kingston"),
     ]
 
     let cluster = AnonymousMapCluster(

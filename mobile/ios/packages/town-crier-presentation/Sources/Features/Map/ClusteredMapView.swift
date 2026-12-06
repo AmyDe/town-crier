@@ -181,7 +181,10 @@
       private func applyRadiusOverlay(
         to mapView: MKMapView, centreLat: Double, centreLon: Double, radius: Double
       ) {
-        if renderedRadius == radius, renderedCentreLat == centreLat, renderedCentreLon == centreLon {
+        let isUnchanged =
+          renderedRadius == radius && renderedCentreLat == centreLat
+          && renderedCentreLon == centreLon
+        if isUnchanged {
           return
         }
         if let radiusOverlay {
