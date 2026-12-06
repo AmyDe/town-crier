@@ -3,6 +3,8 @@ import type { WatchZoneSummary, UpdateWatchZoneRequest, WatchZoneBoundary } from
 import type { WatchZoneRepository } from '../../domain/ports/watch-zone-repository';
 import type { ShapeMode } from './ShapeModeToggle';
 import { MISSING_BOUNDARY_ERROR, watchZoneErrorMessage } from './watchZoneErrorMessage';
+import { selectionDiffers, workKeysForRequest, type WorkSelection } from './workTagSelection';
+import { handleWorkTagSaveError, type WorkTagEditOptions } from './workTagSaveError';
 
 function shapeModeOf(boundary: WatchZoneBoundary | null): ShapeMode {
   return boundary ? 'custom' : 'circle';
@@ -17,6 +19,7 @@ export function useZoneEdit(
   repository: WatchZoneRepository,
   zone: WatchZoneSummary,
   currentBoundary?: WatchZoneBoundary | null,
+  workTags?: WorkTagEditOptions,
 ) {
   const [baselineName, setBaselineName] = useState(zone.name);
   const [baselineRadius, setBaselineRadius] = useState(zone.radiusMetres);
@@ -27,6 +30,11 @@ export function useZoneEdit(
   const [baselineBoundary, setBaselineBoundary] = useState<WatchZoneBoundary | null>(
     zone.boundary,
   );
+  const [baselineWork, setBaselineWork] = useState<WorkSelection>(() => ({
+    tags: zone.workTags,
+    groups: zone.workTagGroups,
+  }));
+  const [workSelection, setWorkSelection] = useState<WorkSelection>(baselineWork);
   const [name, setName] = useState(zone.name);
   const [radiusMetres, setRadiusMetres] = useState(zone.radiusMetres);
   const [pushEnabled, setPushEnabled] = useState(zone.pushEnabled);
@@ -47,7 +55,10 @@ export function useZoneEdit(
     shapeMode !== baselineShapeMode ||
     (shapeMode === 'custom' && !boundariesEqual(effectiveBoundary, baselineBoundary));
 
+  const workDirty = selectionDiffers(workSelection, baselineWork);
+
   const isDirty =
+    workDirty ||
     name !== baselineName ||
     radiusMetres !== baselineRadius ||
     pushEnabled !== baselinePushEnabled ||
@@ -66,6 +77,7 @@ export function useZoneEdit(
       ...(emailInstantEnabled !== baselineEmailInstantEnabled && { emailInstantEnabled }),
       // Omitted when unchanged; explicit null reverts to a circle.
       ...(boundaryDirty && { boundary: effectiveBoundary }),
+      ...(workDirty && workKeysForRequest(workSelection, workTags?.catalog ?? null)),
     };
 
     setIsSaving(true);
@@ -77,6 +89,9 @@ export function useZoneEdit(
       setBaselinePushEnabled(updated.pushEnabled);
       setBaselineEmailInstantEnabled(updated.emailInstantEnabled);
       setBaselineBoundary(updated.boundary);
+      const savedWork = { tags: updated.workTags, groups: updated.workTagGroups };
+      setBaselineWork(savedWork);
+      setWorkSelection(savedWork);
       setName(updated.name);
       setRadiusMetres(updated.radiusMetres);
       setPushEnabled(updated.pushEnabled);
@@ -85,6 +100,7 @@ export function useZoneEdit(
       setIsSaving(false);
     } catch (err: unknown) {
       setIsSaving(false);
+      if (handleWorkTagSaveError(err, workTags)) return;
       setError(watchZoneErrorMessage(err));
     }
   }, [
@@ -96,6 +112,9 @@ export function useZoneEdit(
     emailInstantEnabled,
     boundaryDirty,
     effectiveBoundary,
+    workDirty,
+    workSelection,
+    workTags,
     baselineName,
     baselineRadius,
     baselinePushEnabled,
@@ -115,6 +134,8 @@ export function useZoneEdit(
     setEmailInstantEnabled,
     shapeMode,
     setShapeMode,
+    workSelection,
+    setWorkSelection,
     isDirty,
     isSaving,
     error,
