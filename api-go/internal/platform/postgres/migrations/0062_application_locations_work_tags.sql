@@ -62,13 +62,6 @@ CREATE TRIGGER application_locations_sync_update
           OR OLD.work_tags IS DISTINCT FROM NEW.work_tags)
     EXECUTE FUNCTION application_locations_sync();
 
-UPDATE application_locations l
-SET work_tags = a.work_tags
-FROM applications a
-WHERE a.authority_code = l.authority_code
-  AND a.planit_name = l.planit_name
-  AND a.work_tags IS NOT NULL;
-
 -- +goose Down
 DROP TRIGGER IF EXISTS application_locations_sync_update ON applications;
 
