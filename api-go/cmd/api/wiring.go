@@ -36,6 +36,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/sharepage"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptions"
+	"github.com/AmyDe/town-crier/api-go/internal/tagging"
 	"github.com/AmyDe/town-crier/api-go/internal/versionconfig"
 	"github.com/AmyDe/town-crier/api-go/internal/watchzones"
 	"github.com/AmyDe/town-crier/api-go/internal/webhooks"
@@ -52,6 +53,7 @@ var anonymousPatterns = map[string]struct{}{
 	"GET /v1/health":               {},
 	"GET /v1/version-config":       {},
 	"GET /v1/legal/{documentType}": {},
+	"GET /v1/work-tags":            {},
 	// The live SEO pages and sitemap are anonymous to Auth0; the dedicated
 	// X-Build-Key gate inside the handler is their authentication (ADR 0050).
 	"GET /planning":           {},
@@ -311,6 +313,7 @@ func newRouter(
 	health.Routes(mux, logger)
 	versionconfig.Routes(mux, logger)
 	legal.Routes(mux, logger)
+	tagging.Routes(mux)
 	authorities.Routes(mux, logger)
 	api.Routes(mux, logger)
 	aasa.Routes(mux, platform.AppleUniversalLinkAppID(), logger)
