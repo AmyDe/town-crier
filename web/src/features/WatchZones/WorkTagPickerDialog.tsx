@@ -29,7 +29,7 @@ const MODES: ReadonlyArray<{ mode: PickerMode; label: string }> = [
 /** Modal picker for a zone's work types. Mount it to open it; it edits only the passed selection. */
 export function WorkTagPickerDialog({ catalog, selection, onChange, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const doneRef = useRef<HTMLButtonElement>(null);
+  const selectedTabRef = useRef<HTMLButtonElement>(null);
   const idPrefix = useId();
   const [mode, setMode] = useState<PickerMode>(() => initialMode(selection, catalog));
 
@@ -38,7 +38,7 @@ export function WorkTagPickerDialog({ catalog, selection, onChange, onClose }: P
     if (!dialog) return;
     const previouslyFocused = document.activeElement;
     dialog.showModal();
-    doneRef.current?.focus();
+    selectedTabRef.current?.focus();
     return () => {
       dialog.close();
       if (previouslyFocused instanceof HTMLElement) {
@@ -87,6 +87,7 @@ export function WorkTagPickerDialog({ catalog, selection, onChange, onClose }: P
           <button
             key={option.mode}
             type="button"
+            ref={mode === option.mode ? selectedTabRef : undefined}
             role="tab"
             id={`${idPrefix}-tab-${option.mode}`}
             aria-selected={mode === option.mode}
@@ -187,7 +188,7 @@ export function WorkTagPickerDialog({ catalog, selection, onChange, onClose }: P
       </p>
 
       <div className={styles.actions}>
-        <button ref={doneRef} type="button" className={styles.doneButton} onClick={onClose}>
+        <button type="button" className={styles.doneButton} onClick={onClose}>
           Done
         </button>
       </div>

@@ -131,6 +131,22 @@ describe('WorkTypesField', () => {
       );
     });
 
+    it('moves focus to the selected tab on open so the top of the dialog is in view', async () => {
+      render(<Harness tier="Pro" />);
+
+      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+
+      expect(screen.getByRole('tab', { name: 'Simple' })).toHaveFocus();
+    });
+
+    it('focuses the Advanced tab on open when the zone has uncovered tags', async () => {
+      render(<Harness tier="Pro" initial={{ tags: ['tree_work'], groups: [] }} />);
+
+      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+
+      expect(screen.getByRole('tab', { name: 'Advanced' })).toHaveFocus();
+    });
+
     it('ticking a group updates the selection and the row summary after Done', async () => {
       render(<Harness tier="Pro" />);
       const row = screen.getByRole('button', { name: /types of work/i });

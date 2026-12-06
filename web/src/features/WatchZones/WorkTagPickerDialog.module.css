@@ -7,9 +7,14 @@
   max-width: 480px;
   width: calc(100% - 2 * var(--tc-space-md));
   max-height: calc(100dvh - 2 * var(--tc-space-md));
-  overflow-y: auto;
+  overflow: hidden;
   box-shadow: var(--tc-shadow-elevated);
   color: var(--tc-text-primary);
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .dialog::backdrop {
@@ -17,6 +22,7 @@
 }
 
 .header {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -65,6 +71,7 @@
 }
 
 .tabs {
+  flex: none;
   display: flex;
   gap: var(--tc-space-sm);
   margin-bottom: var(--tc-space-md);
@@ -96,6 +103,9 @@
 }
 
 .panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   margin-bottom: var(--tc-space-sm);
 }
 
@@ -153,6 +163,7 @@
 }
 
 .actions {
+  flex: none;
   display: flex;
   justify-content: flex-end;
 }
