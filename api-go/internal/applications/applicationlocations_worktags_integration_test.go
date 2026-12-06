@@ -213,3 +213,47 @@ func TestFindClusters_FilterByWorkTags(t *testing.T) {
 		}
 	}
 }
+
+func TestFindInZonePages_TagFilterPagesEverySortToCompletion(t *testing.T) {
+	_, stores := seedBrowseTags(t)
+	ctx := context.Background()
+	want := []string{"T1", "T2", "T3", "T5"}
+	tags := []string{"solar_pv", "loft_dormer"}
+
+	for i, store := range stores {
+		for _, status := range []string{"", "Undecided"} {
+			for _, srt := range []Sort{SortDistance, SortNewest, SortOldest, SortStatus, SortRecentActivity} {
+				page := func(cursor string) ([]PlanningApplication, string, error) {
+					return store.FindInZonePage(ctx, InZoneQuery{
+						Latitude: 51.5074, Longitude: -0.1278, RadiusMetres: 5000,
+						Sort: srt, Status: status, Tags: tags, UserID: "u", Limit: 2, Cursor: cursor,
+					})
+				}
+				boundaryPage := func(cursor string) ([]PlanningApplication, string, error) {
+					return store.FindInBoundaryZonePage(ctx, InBoundaryQuery{
+						Latitude: 51.5074, Longitude: -0.1278, Boundary: squareBoundary(0.05),
+						Sort: srt, Status: status, Tags: tags, UserID: "u", Limit: 2, Cursor: cursor,
+					})
+				}
+				for shape, fetch := range map[string]func(string) ([]PlanningApplication, string, error){"circle": page, "boundary": boundaryPage} {
+					var got []PlanningApplication
+					cursor := ""
+					for pages := 0; pages < 10; pages++ {
+						apps, next, err := fetch(cursor)
+						if err != nil {
+							t.Fatalf("store %d/%s/%q/%s page %d: %v", i, shape, status, srt, pages, err)
+						}
+						got = append(got, apps...)
+						if next == "" {
+							break
+						}
+						cursor = next
+					}
+					if names := sortedNames(got); !slices.Equal(names, want) {
+						t.Errorf("store %d/%s/%q/%s paged rows = %v, want %v", i, shape, status, srt, names, want)
+					}
+				}
+			}
+		}
+	}
+}
