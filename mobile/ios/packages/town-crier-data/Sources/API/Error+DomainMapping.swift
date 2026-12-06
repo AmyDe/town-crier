@@ -7,6 +7,7 @@ import TownCrierDomain
 extension Error {
   func toDomainError() -> DomainError {
     if let apiError = self as? APIError {
+      // swift-format-ignore: UseLetInEveryBoundCaseVariable
       switch apiError {
       case let .serverError(statusCode, message):
         return .serverError(statusCode: statusCode, message: message)
