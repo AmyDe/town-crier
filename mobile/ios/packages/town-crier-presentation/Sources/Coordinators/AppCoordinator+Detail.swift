@@ -1,27 +1,17 @@
 import Foundation
 import TownCrierDomain
 
-/// Application-detail presentation, split out of `AppCoordinator` to keep the
-/// root coordinator under the file-length limit (mirrors the
-/// `AppCoordinator+Onboarding` / `AppCoordinator+WatchZones` split).
+/// Application-detail presentation, split out of `AppCoordinator` for the file-length limit.
 extension AppCoordinator {
-  /// Presents the detail sheet synchronously from a row payload — bypasses the
-  /// per-id fetch so the sheet appears instantly. The detail view model still
-  /// runs `refresh()` in `.task` to keep saved-row snapshots fresh on the
-  /// server. Also used by the map summary sheet's "View full details" button,
-  /// which already holds the full object.
+  /// Presents the detail sheet synchronously from a row payload, skipping the per-id fetch.
+  /// The detail view model still runs `refresh()` to keep saved-row snapshots fresh on the server.
   func showApplicationDetail(_ application: PlanningApplication) {
     isDetailApplicationAnonymous = false
     detailApplication = application
   }
 
-  /// Presents the detail sheet in anonymous mode from an already-loaded
-  /// application — the anonymous map/summary sheet's "View
-  /// full details" button. No network call, mirrors
-  /// ``showApplicationDetail(_:)-(PlanningApplication)`` but flags the
-  /// resulting detail view model as anonymous so
-  /// ``makeApplicationDetailViewModel(application:)`` hides Save, skips
-  /// saved-state, and refreshes via the by-slug read.
+  /// Anonymous variant of ``showApplicationDetail(_:)-(PlanningApplication)``: no network call,
+  /// and the detail view model hides Save, skips saved-state and refreshes via the by-slug read.
   public func showAnonymousApplicationDetail(_ application: PlanningApplication) {
     isDetailApplicationAnonymous = true
     detailApplication = application
@@ -50,19 +40,10 @@ extension AppCoordinator {
     }
   }
 
-  /// Resolves an inbound public share Universal Link `/a/{authoritySlug}/{ref...}`
-  /// into the native detail screen. Routes to the anonymous
-  /// by-slug repository when there is no session — the authed
-  /// `URLSessionAPIClient` throws `sessionExpired` before any HTTP call with no
-  /// session, which previously surfaced a misleading "Session Expired" alert to
-  /// a signed-out user tapping a share link. A signed-in session always keeps
-  /// today's authed path: read-state marking and the by-id refresh-on-tap route
-  /// are authed-only server behaviours. Falls back to the authed repository if
-  /// no anonymous repository was injected, preserving prior behaviour. Same
-  /// cancellation-guard pattern as ``showApplicationDetail(_:)-(PlanningApplicationId)``
-  /// so overlapping opens collapse to a single presentation. `linkCode` goes only
-  /// on the anonymous read: a signed-in read would sit beside that user's authed
-  /// requests in the logs and so tie the code to an account.
+  /// Resolves an inbound share Universal Link `/a/{authoritySlug}/{ref...}` into the detail screen.
+  /// Signed-out users go through the anonymous by-slug repository, because the authed client throws
+  /// `sessionExpired` with no session; signed-in users keep the authed path. `linkCode` goes only on
+  /// the anonymous read so the code is never tied to an account in the logs.
   func showApplicationDetail(bySlug authoritySlug: String, ref: String, linkCode: String? = nil) {
     pendingDetailLoad?.cancel()
     pendingDetailLoad = Task { [weak self] in
@@ -95,11 +76,8 @@ extension AppCoordinator {
     await pendingDetailLoad?.value
   }
 
-  /// Factory for the detail sheet's view model (`TownCrierApp.swift`'s
-  /// `.sheet(item: $coordinator.detailApplication)`). Configuration depends on
-  /// ``isDetailApplicationAnonymous`` (GH#879 Phase 2): the anonymous path gets
-  /// no Save/saved-state and refreshes via the by-slug read; the authed path is
-  /// unchanged. Falls back to the authed configuration if no anonymous
+  /// Builds the detail sheet's view model. When ``isDetailApplicationAnonymous`` is set it has no
+  /// Save/saved-state and refreshes via the by-slug read; falls back to authed if no anonymous
   /// repository was injected.
   public func makeApplicationDetailViewModel(
     application: PlanningApplication
