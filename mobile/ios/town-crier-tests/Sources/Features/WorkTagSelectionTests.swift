@@ -82,8 +82,6 @@ struct WorkTagSelectionTests {
   }
 
   @Test func differsIsSetBased() {
-    let original = WatchZone.cambridge
-    _ = original
     let sut = WorkTagSelection(tags: ["tag_a", "tag_b"], groups: ["group_one"])
     #expect(!sut.differs(fromTags: ["tag_b", "tag_a", "tag_a"], groups: ["group_one"]))
     #expect(sut.differs(fromTags: ["tag_a"], groups: ["group_one"]))
