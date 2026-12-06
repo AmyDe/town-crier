@@ -514,7 +514,7 @@ func TestPostgresStore_Search_ExplainUsesExpectedIndexes(t *testing.T) {
 
 	t.Run("tier 1 avoids a sequential scan and shows a Limit node", func(t *testing.T) {
 		plan := strings.ToLower(explainPlan(t, searchTier1Query,
-			pgCentreLon, pgCentreLat, "willowmere", "willowmere%", authorityArg, 21))
+			pgCentreLon, pgCentreLat, "willowmere", "willowmere%", authorityArg, 21, []string{}, []string{}))
 		if !usesAnyIndex(t, plan, "applications_uid_lower_pattern", "applications_location_gist") {
 			t.Errorf("EXPLAIN plan uses neither applications_uid_lower_pattern nor applications_location_gist:\n%s", plan)
 		}
@@ -525,7 +525,7 @@ func TestPostgresStore_Search_ExplainUsesExpectedIndexes(t *testing.T) {
 
 	t.Run("tier 2 avoids a sequential scan and shows a Limit node", func(t *testing.T) {
 		plan := strings.ToLower(explainPlan(t, searchTier2Query,
-			pgCentreLon, pgCentreLat, "willowmere", authorityArg, 21))
+			pgCentreLon, pgCentreLat, "willowmere", authorityArg, 21, []string{}, []string{}))
 		if !usesAnyIndex(t, plan, "applications_address_trgm", "applications_location_gist") {
 			t.Errorf("EXPLAIN plan uses neither applications_address_trgm nor applications_location_gist:\n%s", plan)
 		}
@@ -536,7 +536,7 @@ func TestPostgresStore_Search_ExplainUsesExpectedIndexes(t *testing.T) {
 
 	t.Run("tier 3 avoids a sequential scan and shows a Limit node", func(t *testing.T) {
 		plan := strings.ToLower(explainPlan(t, searchTier3Query,
-			pgCentreLon, pgCentreLat, "wall", authorityArg, 21))
+			pgCentreLon, pgCentreLat, "wall", authorityArg, 21, []string{}, []string{}))
 		if !usesAnyIndex(t, plan, "applications_description_fts", "applications_location_gist") {
 			t.Errorf("EXPLAIN plan uses neither applications_description_fts nor applications_location_gist:\n%s", plan)
 		}

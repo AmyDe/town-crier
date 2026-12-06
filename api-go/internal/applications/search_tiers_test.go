@@ -22,7 +22,7 @@ func TestSearchTiers_ReferenceTierOnlyForQueriesWithDigit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			tiers := searchTiers(tc.query, "pattern%", "114", -0.1, 51.5, 21)
+			tiers := searchTiers(tc.query, "pattern%", "114", -0.1, 51.5, 21, hiddenKeys{})
 
 			got := make([]string, len(tiers))
 			for i, tier := range tiers {
@@ -38,12 +38,13 @@ func TestSearchTiers_ReferenceTierOnlyForQueriesWithDigit(t *testing.T) {
 func TestSearchTiers_ArgsPerTier(t *testing.T) {
 	t.Parallel()
 
-	tiers := searchTiers("25/09254", "25/09254%", "114", -0.1, 51.5, 21)
+	keys := hiddenKeys{codes: []string{"114"}, names: []string{"X/1"}}
+	tiers := searchTiers("25/09254", "25/09254%", "114", -0.1, 51.5, 21, keys)
 
 	want := [][]any{
-		{-0.1, 51.5, "25/09254", "25/09254%", "114", 21},
-		{-0.1, 51.5, "25/09254", "114", 21},
-		{-0.1, 51.5, "25/09254", "114", 21},
+		{-0.1, 51.5, "25/09254", "25/09254%", "114", 21, keys.codes, keys.names},
+		{-0.1, 51.5, "25/09254", "114", 21, keys.codes, keys.names},
+		{-0.1, 51.5, "25/09254", "114", 21, keys.codes, keys.names},
 	}
 	if len(tiers) != len(want) {
 		t.Fatalf("got %d tiers, want %d", len(tiers), len(want))

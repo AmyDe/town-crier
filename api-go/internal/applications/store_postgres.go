@@ -55,14 +55,16 @@ var (
 // planit_name), because a PlanIt case reference is only unique within an
 // authority.
 type PostgresStore struct {
-	db       querier
-	logger   *slog.Logger
-	readPath readPathSwitch
+	db        querier
+	logger    *slog.Logger
+	readPath  readPathSwitch
+	hideCache hiddenKeyCache
+	now       func() time.Time
 }
 
 // NewPostgresStore returns a store over the given pgx pool (or any querier).
 func NewPostgresStore(db querier) *PostgresStore {
-	return &PostgresStore{db: db, logger: slog.New(slog.DiscardHandler)}
+	return &PostgresStore{db: db, logger: slog.New(slog.DiscardHandler), now: time.Now}
 }
 
 // WithLogger sets the logger used for store warnings and returns the store.
@@ -389,22 +391,6 @@ func HideCovers(authority, address, postcode string) string {
 var NotHiddenPredicate = "NOT EXISTS (SELECT 1 FROM address_hides h WHERE " +
 	HideCovers("a.authority_code", "a.address", "a.postcode") + ")"
 
-// notHiddenOn returns a NOT EXISTS predicate over address_hides for an
-// unaliased FROM of table, which is applications or the thin
-// application_locations. The thin table carries no address, so its form reads
-// them by primary key inside a subquery the planner cannot flatten into a join:
-// with OFFSET 0 it stays a per-row lookup applied to rows the spatial index
-// already produced, never a scan of applications.
-func notHiddenOn(table string) string {
-	if table == thinTable {
-		return "NOT EXISTS (SELECT 1 FROM (SELECT a.address, a.postcode FROM applications a" +
-			" WHERE a.authority_code = " + thinTable + ".authority_code AND a.planit_name = " + thinTable + ".planit_name OFFSET 0) k," +
-			" address_hides h WHERE " + HideCovers(thinTable+".authority_code", "k.address", "k.postcode") + ")"
-	}
-	return "NOT EXISTS (SELECT 1 FROM address_hides h WHERE " +
-		HideCovers(table+".authority_code", table+".address", table+".postcode") + ")"
-}
-
 var pgRecentByAuthorityQuery = "SELECT " + appColumns +
 	" FROM applications a WHERE authority_code = $1 AND " + NotHiddenPredicate +
 	" ORDER BY " + RecentRealDateOrder + " LIMIT $2"
@@ -442,9 +428,9 @@ func knnThenExactOn(columns, table, filter, limitParam string) string {
 		" ORDER BY location <-> " + nearbyPoint + ", planit_name LIMIT " + limitParam
 }
 
-var findNearbyFirstPageQuery, findNearbyKeysetQuery = nearbyQueries(appColumns, "applications", "")
+var findNearbyFirstPageQuery, findNearbyKeysetQuery = nearbyQueries(appColumns, "applications", false)
 
-var findVisibleNearbyFirstPageQuery, findVisibleNearbyKeysetQuery = nearbyQueries(appColumns, "applications", notHiddenOn("applications"))
+var findVisibleNearbyFirstPageQuery, findVisibleNearbyKeysetQuery = nearbyQueries(appColumns, "applications", true)
 
 // nearbyRow carries a hydrated application plus its computed distance, so the last
 // row of a full page can be encoded into the next-page cursor.
@@ -493,6 +479,13 @@ func (s *PostgresStore) findNearbyPage(ctx context.Context, visibleOnly bool, la
 	wrap := func(err error) error {
 		return fmt.Errorf("find applications near (%v, %v): %w", latitude, longitude, err)
 	}
+	if visibleOnly {
+		keys, err := s.hidden(ctx)
+		if err != nil {
+			return nil, "", wrap(err)
+		}
+		args = append(args, keys.codes, keys.names)
+	}
 	if s.thinList(ctx) {
 		thinQuery := thinFirst
 		if cursor != "" {
@@ -537,7 +530,7 @@ func (s *PostgresStore) findNearbyPage(ctx context.Context, visibleOnly bool, la
 // so a keyset predicate would need a branch per NULL combination, and the only
 // consumer fetches one bounded page (<= nearPointMaxLimit).
 var pgRecentNearPointQuery = "SELECT " + appColumns +
-	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) AND " + notHiddenOn("applications") + " " +
+	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) AND " + hideKeysFilter("$5", "$6") + " " +
 	"ORDER BY " + RecentRealDateOrder + " LIMIT $4"
 
 // pgRecentNearPointSinceQuery adds a lower bound on the sort key so the planner
@@ -546,7 +539,7 @@ var pgRecentNearPointQuery = "SELECT " + appColumns +
 // per in-radius row, which exceeds nearPointTimeout on a cold cache. $5 is cast
 // to date so the predicate matches the index expression.
 var pgRecentNearPointSinceQuery = "SELECT " + appColumns +
-	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) AND " + notHiddenOn("applications") + " " +
+	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) AND " + hideKeysFilter("$6", "$7") + " " +
 	"AND GREATEST(decided_date, start_date) >= $5::date " +
 	"ORDER BY " + RecentRealDateOrder + " LIMIT $4"
 
@@ -559,10 +552,14 @@ var recentNearPointWindowDays = []int{30, 90, 365}
 // (latitude, longitude), ordered by RecentRealDateOrder, leaving out hidden
 // addresses. It does not paginate; see pgRecentNearPointQuery.
 func (s *PostgresStore) RecentNearPoint(ctx context.Context, latitude, longitude, radiusMetres float64, limit int) ([]PlanningApplication, error) {
+	keys, err := s.hidden(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("recent applications near (%v, %v): %w", latitude, longitude, err)
+	}
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	for _, days := range recentNearPointWindowDays {
 		since := today.AddDate(0, 0, -days).Format(time.DateOnly)
-		apps, err := s.queryApps(ctx, pgRecentNearPointSinceQuery, pgx.QueryExecModeExec, longitude, latitude, radiusMetres, limit, since)
+		apps, err := s.queryApps(ctx, pgRecentNearPointSinceQuery, pgx.QueryExecModeExec, longitude, latitude, radiusMetres, limit, since, keys.codes, keys.names)
 		if err != nil {
 			return nil, fmt.Errorf("recent applications near (%v, %v) since %s: %w", latitude, longitude, since, err)
 		}
@@ -570,7 +567,7 @@ func (s *PostgresStore) RecentNearPoint(ctx context.Context, latitude, longitude
 			return apps, nil
 		}
 	}
-	apps, err := s.queryApps(ctx, pgRecentNearPointQuery, pgx.QueryExecModeExec, longitude, latitude, radiusMetres, limit)
+	apps, err := s.queryApps(ctx, pgRecentNearPointQuery, pgx.QueryExecModeExec, longitude, latitude, radiusMetres, limit, keys.codes, keys.names)
 	if err != nil {
 		return nil, fmt.Errorf("recent applications near (%v, %v): %w", latitude, longitude, err)
 	}
