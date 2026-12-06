@@ -55,7 +55,7 @@ describe('ApiWatchZoneRepository', () => {
     delete legacy.workTags;
     delete legacy.workTagGroups;
     stub.getResult = { zones: [legacy] };
-    stub.patchResult = legacy;
+    stub.patchResult = { zone: legacy };
     stub.postResult = legacy;
 
     const [listed] = await repository.list();
@@ -74,7 +74,7 @@ describe('ApiWatchZoneRepository', () => {
   });
 
   it('keeps work tag fields the server sends', async () => {
-    stub.patchResult = { ...aWatchZone(), workTags: ['a'], workTagGroups: ['g'] };
+    stub.patchResult = { zone: { ...aWatchZone(), workTags: ['a'], workTagGroups: ['g'] } };
 
     const updated = await repository.updateZone('zone-1', { name: 'x' });
 
@@ -84,7 +84,7 @@ describe('ApiWatchZoneRepository', () => {
 
   it('calls PATCH /v1/me/watch-zones/{zoneId} with the update data', async () => {
     const updated = aWatchZone({ name: 'Office' });
-    stub.patchResult = updated;
+    stub.patchResult = { zone: updated };
 
     const result = await repository.updateZone('zone-1', { name: 'Office' });
 
@@ -141,7 +141,7 @@ describe('ApiWatchZoneRepository', () => {
     });
 
     it('updateZone() forwards the update data without adding a boundary key when the caller omits it', async () => {
-      stub.patchResult = aWatchZone({ name: 'Office' });
+      stub.patchResult = { zone: aWatchZone({ name: 'Office' }) };
 
       await repository.updateZone('zone-1', { name: 'Office' });
 
@@ -150,7 +150,7 @@ describe('ApiWatchZoneRepository', () => {
     });
 
     it('updateZone() passes an explicit null boundary through unchanged (revert to circle)', async () => {
-      stub.patchResult = aWatchZone({ boundary: null });
+      stub.patchResult = { zone: aWatchZone({ boundary: null }) };
 
       await repository.updateZone('zone-1', { boundary: null });
 
@@ -159,7 +159,7 @@ describe('ApiWatchZoneRepository', () => {
 
     it('updateZone() passes a new boundary value through unchanged (set/replace shape)', async () => {
       const boundary = aWatchZoneBoundary();
-      stub.patchResult = aWatchZone({ boundary });
+      stub.patchResult = { zone: aWatchZone({ boundary }) };
 
       await repository.updateZone('zone-1', { boundary });
 
