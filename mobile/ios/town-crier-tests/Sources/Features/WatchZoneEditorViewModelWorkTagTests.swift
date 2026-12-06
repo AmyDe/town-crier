@@ -26,8 +26,12 @@ struct WatchZoneEditorViewModelWorkTagTests {
 
   private func zone(tags: [String] = [], groups: [String] = []) throws -> WatchZone {
     try WatchZone(
-      name: "Home", centre: .cambridge, radiusMetres: 1000,
-      workTags: tags, workTagGroups: groups)
+      name: "Home",
+      centre: .cambridge,
+      radiusMetres: 1000,
+      workTags: tags,
+      workTagGroups: groups
+    )
   }
 
   private func geocode(_ sut: WatchZoneEditorViewModel) async {
@@ -133,8 +137,8 @@ struct WatchZoneEditorViewModelWorkTagTests {
     await sut.loadCatalog()
     await geocode(sut)
     await sut.save()
-    #expect(spyRepository.saveCalls.first?.workTags == [])
-    #expect(spyRepository.saveCalls.first?.workTagGroups == [])
+    #expect(spyRepository.saveCalls.first?.workTags.isEmpty == true)
+    #expect(spyRepository.saveCalls.first?.workTagGroups.isEmpty == true)
   }
 
   @Test(arguments: [SubscriptionTier.free, .personal])
@@ -144,8 +148,8 @@ struct WatchZoneEditorViewModelWorkTagTests {
     await geocode(sut)
     sut.workSelection = WorkTagSelection(tags: ["tag_d"], groups: ["group_one"])
     await sut.save()
-    #expect(spyRepository.saveCalls.first?.workTags == [])
-    #expect(spyRepository.saveCalls.first?.workTagGroups == [])
+    #expect(spyRepository.saveCalls.first?.workTags.isEmpty == true)
+    #expect(spyRepository.saveCalls.first?.workTagGroups.isEmpty == true)
   }
 
   @Test func createWithUnloadedCatalogSendsKeysUnfiltered() async {

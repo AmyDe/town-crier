@@ -7,7 +7,7 @@ import TownCrierDomain
 @Suite("AppCoordinator -- Watch Zone Factories")
 @MainActor
 struct AppCoordinatorWatchZoneTests {
-  private func makeSUT() -> AppCoordinator {
+  private func makeSUT(catalogRepository: WorkTagCatalogRepository? = nil) -> AppCoordinator {
     AppCoordinator(
       repository: SpyPlanningApplicationRepository(),
       authService: SpyAuthenticationService(),
@@ -18,8 +18,19 @@ struct AppCoordinatorWatchZoneTests {
       onboardingRepository: SpyOnboardingRepository(),
       notificationService: SpyNotificationService(),
       appVersionProvider: SpyAppVersionProvider(),
-      versionConfigService: SpyVersionConfigService()
+      versionConfigService: SpyVersionConfigService(),
+      workTagCatalogRepository: catalogRepository
     )
+  }
+
+  @Test func editorAndListViewModelsShareTheInjectedCatalogRepository() async {
+    let catalogStub = StubWorkTagCatalogRepository()
+    let sut = makeSUT(catalogRepository: catalogStub)
+
+    await sut.makeWatchZoneEditorViewModel().loadCatalog()
+    await sut.makeWatchZoneListViewModel().loadCatalog()
+
+    #expect(catalogStub.loadCallCount == 2)
   }
 
   // MARK: - Watch Zone List Factory

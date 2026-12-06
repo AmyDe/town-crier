@@ -98,6 +98,7 @@ public final class AppCoordinator: ObservableObject {
   // Internal (not private) so the AppCoordinator+WatchZones extension can read it.
   let offlineRepository: OfflineAwareRepository?
   let watchZoneRepository: WatchZoneRepository
+  let workTagCatalogRepository: WorkTagCatalogRepository
   // Internal (not private) so the AppCoordinator+Onboarding extension can read it.
   let geocoder: PostcodeGeocoder?
   private let appVersionProvider: AppVersionProvider
@@ -162,7 +163,8 @@ public final class AppCoordinator: ObservableObject {
     deviceLocalZoneRepository: DeviceLocalZoneRepository? = nil,
     shareEventReporter: ShareEventReporter? = nil,
     webhookRepository: WebhookRepository? = nil,
-    clipboardWriter: ClipboardWriter? = nil
+    clipboardWriter: ClipboardWriter? = nil,
+    workTagCatalogRepository: WorkTagCatalogRepository? = nil
   ) {
     self.repository = repository
     self.authService = authService
@@ -178,6 +180,7 @@ public final class AppCoordinator: ObservableObject {
       )
     self.offlineRepository = offlineRepository
     self.watchZoneRepository = watchZoneRepository
+    self.workTagCatalogRepository = workTagCatalogRepository ?? UnavailableWorkTagCatalogRepository()
     self.geocoder = geocoder
     self.onboardingRepository = onboardingRepository
     self.notificationService = notificationService

@@ -19,8 +19,12 @@ struct WatchZoneListViewModelWorkTagTests {
 
   private func zone(tags: [String] = [], groups: [String] = []) throws -> WatchZone {
     try WatchZone(
-      name: "Home", centre: .cambridge, radiusMetres: 1000,
-      workTags: tags, workTagGroups: groups)
+      name: "Home",
+      centre: .cambridge,
+      radiusMetres: 1000,
+      workTags: tags,
+      workTagGroups: groups
+    )
   }
 
   @Test func lineIsNilWithoutFilter() async throws {

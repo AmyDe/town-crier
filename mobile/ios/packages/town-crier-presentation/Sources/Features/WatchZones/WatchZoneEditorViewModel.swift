@@ -27,7 +27,7 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
 
   /// The work filter being edited. The picker binds to this; ``save()`` persists it.
   @Published public var workSelection: WorkTagSelection
-  @Published public private(set) var catalogState: WorkTagCatalogState = .loading
+  @Published public internal(set) var catalogState: WorkTagCatalogState = .loading
 
   /// An OPEN ring in drop order (the first vertex is not repeated at the end).
   /// ``save()`` closes and validates it.
@@ -51,11 +51,11 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
   private let geocoder: PostcodeGeocoder
   private let repository: WatchZoneRepository
   private let limits: WatchZoneLimits
-  private let tier: SubscriptionTier
+  let tier: SubscriptionTier
   private let existingId: WatchZoneId?
-  private let catalogRepository: WorkTagCatalogRepository
-  private let originalWorkTags: [String]
-  private let originalWorkTagGroups: [String]
+  let catalogRepository: WorkTagCatalogRepository
+  let originalWorkTags: [String]
+  let originalWorkTagGroups: [String]
 
   public init(
     geocoder: PostcodeGeocoder,
@@ -86,85 +86,6 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
         self.boundaryVertices = Array(boundary.vertices.dropLast())
       }
     }
-  }
-
-  // MARK: - Types of work
-
-  public var isWorkFilterLocked: Bool {
-    tier != .pro
-  }
-
-  public var hasStoredWorkFilter: Bool {
-    !originalWorkTags.isEmpty || !originalWorkTagGroups.isEmpty
-  }
-
-  public var workFilterRowValue: String {
-    if isWorkFilterLocked {
-      guard hasStoredWorkFilter else { return "Pro" }
-      return summary(tags: originalWorkTags, groups: originalWorkTagGroups)
-    }
-    switch catalogState {
-    case .loading: return "Loading"
-    case .failed: return "Unavailable"
-    case .loaded(let catalog):
-      return catalog.summary(
-        tags: Array(workSelection.tags), groups: Array(workSelection.groups))
-    }
-  }
-
-  public var workFilterFooter: String? {
-    guard isWorkFilterLocked else { return nil }
-    if hasStoredWorkFilter {
-      return "Your types of work are saved but switched off. Upgrade to Pro to use them again."
-    }
-    return "Only get alerts for the work you do, such as extensions or solar panels. Part of Pro."
-  }
-
-  /// The loaded catalog, or `nil` while loading or after a failure.
-  public var catalog: WorkTagCatalog? {
-    if case .loaded(let catalog) = catalogState { return catalog }
-    return nil
-  }
-
-  public func loadCatalog() async {
-    await fetchCatalog(bypassCache: false)
-  }
-
-  /// Refetches after a failure. Returns `true` when the catalog is now loaded,
-  /// so the caller can open the picker.
-  public func retryCatalog() async -> Bool {
-    catalogState = .loading
-    await fetchCatalog(bypassCache: false)
-    return catalog != nil
-  }
-
-  private func fetchCatalog(bypassCache: Bool) async {
-    do {
-      catalogState = .loaded(try await catalogRepository.load(bypassCache: bypassCache))
-    } catch {
-      if error.isCancellation { return }
-      catalogState = .failed
-    }
-  }
-
-  private func summary(tags: [String], groups: [String]) -> String {
-    if let catalog {
-      return catalog.summary(tags: tags, groups: groups)
-    }
-    return WorkTagCatalog.uncatalogedSummary(tags: tags, groups: groups)
-  }
-
-  private func sortedKeys(_ keys: Set<String>, known: (([String]) -> [String])?) -> [String] {
-    let sorted = keys.sorted()
-    return known?(sorted) ?? sorted
-  }
-
-  private var selectedWorkTags: [String] {
-    sortedKeys(workSelection.tags, known: catalog.map { $0.knownTags })
-  }
-
-  private var selectedWorkTagGroups: [String] {
-    sortedKeys(workSelection.groups, known: catalog.map { $0.knownGroups })
   }
 
   public var isPostcodeFieldVisible: Bool {
@@ -397,41 +318,5 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
       handleError(error)
       return false
     }
-  }
-
-  /// Keys to send with this save. A catalog that has not loaded cannot filter
-  /// the keys, so they go unfiltered and the server rejects any stale one.
-  private func workFilterUpdate() -> (tags: [String], groups: [String], update: WorkFilterUpdate) {
-    if isEditing {
-      guard
-        !isWorkFilterLocked,
-        workSelection.differs(fromTags: originalWorkTags, groups: originalWorkTagGroups)
-      else {
-        return (originalWorkTags, originalWorkTagGroups, .unchanged)
-      }
-      let tags = selectedWorkTags
-      let groups = selectedWorkTagGroups
-      return (tags, groups, .set(tags: tags, groups: groups))
-    }
-    guard !isWorkFilterLocked, !workSelection.isEmpty else { return ([], [], .unchanged) }
-    let tags = selectedWorkTags
-    let groups = selectedWorkTagGroups
-    return (tags, groups, .set(tags: tags, groups: groups))
-  }
-}
-
-/// Load state of the work tag catalog in the editor.
-public enum WorkTagCatalogState: Equatable, Sendable {
-  case loading
-  case loaded(WorkTagCatalog)
-  case failed
-}
-
-/// Stands in when no catalog repository is injected: loading always fails.
-public struct UnavailableWorkTagCatalogRepository: WorkTagCatalogRepository {
-  public init() {}
-
-  public func load(bypassCache: Bool) async throws -> WorkTagCatalog {
-    throw DomainError.unexpected("Types of work are unavailable")
   }
 }

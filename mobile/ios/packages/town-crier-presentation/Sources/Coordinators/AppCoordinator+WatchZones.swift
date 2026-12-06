@@ -14,7 +14,8 @@ extension AppCoordinator {
     let viewModel = WatchZoneListViewModel(
       repository: watchZoneRepository,
       featureGate: FeatureGate(tier: subscriptionTier),
-      deviceLocalZoneRepository: deviceLocalZoneRepository
+      deviceLocalZoneRepository: deviceLocalZoneRepository,
+      catalogRepository: workTagCatalogRepository
     )
     viewModel.onAddZone = { [weak self] in
       self?.isAddingWatchZone = true
@@ -43,6 +44,7 @@ extension AppCoordinator {
       geocoder: geocoder,
       repository: watchZoneRepository,
       tier: subscriptionTier,
+      catalogRepository: workTagCatalogRepository,
       editing: zone
     )
     let isEditing = zone != nil
