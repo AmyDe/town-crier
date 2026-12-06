@@ -198,3 +198,57 @@ func TestPostgresStore_RuleKindConstraints(t *testing.T) {
 		t.Errorf("duplicate err = %v, want unique violation", err)
 	}
 }
+
+func TestPostgresStore_PostcodeRuleDoesNotMatchLongerPostcodes(t *testing.T) {
+	store, pool := newStore(t)
+	ctx := context.Background()
+	for _, rule := range [][2]string{{"n1 1aa", "22"}, {"e1 6an", "22"}, {"ab1 2cd", "22"}} {
+		if _, _, err := store.AddPostcode(ctx, rule[0], rule[1], ""); err != nil {
+			t.Fatalf("AddPostcode: %v", err)
+		}
+	}
+	seedAt(t, pool, 100, "EN1-TEXT", "22 Example Road EN1 1AA", "")
+	seedAt(t, pool, 100, "EN1-COLUMN", "22 Example Road", "EN1 1AA")
+	seedAt(t, pool, 100, "SE1-TEXT", "22 Example Road SE1 6AN", "")
+	seedAt(t, pool, 100, "N1-TEXT", "22 Example Road N1 1AA", "")
+	seedAt(t, pool, 100, "TRAILING", "22 Example Road AB1 2CDX", "")
+	seedAt(t, pool, 100, "LEADING", "22 Example Road XAB1 2CD", "")
+	seedAt(t, pool, 100, "SPACED", "22 Example Road AB1 2CD", "")
+	seedAt(t, pool, 100, "NO-SPACE", "22 Example Road AB12CD", "")
+
+	for _, tt := range []struct {
+		postcode string
+		want     []string
+	}{
+		{"n1 1aa", []string{"N1-TEXT"}},
+		{"e1 6an", nil},
+		{"ab1 2cd", []string{"NO-SPACE", "SPACED"}},
+	} {
+		got, err := store.PreviewPostcode(ctx, tt.postcode, "22")
+		if err != nil {
+			t.Fatalf("PreviewPostcode: %v", err)
+		}
+		names := matchNames(got)
+		slices.Sort(names)
+		if !slices.Equal(names, tt.want) {
+			t.Errorf("%s: names = %v, want %v", tt.postcode, names, tt.want)
+		}
+	}
+
+	for _, tt := range []struct {
+		name, address, postcode string
+		want                    bool
+	}{
+		{"EN1 in text", "22 Example Road EN1 1AA", "", false},
+		{"EN1 in column", "22 Example Road", "EN1 1AA", false},
+		{"SE1 in text", "22 Example Road SE1 6AN", "", false},
+		{"trailing letter", "22 Example Road AB1 2CDX", "", false},
+		{"leading letter", "22 Example Road XAB1 2CD", "", false},
+		{"no space", "22 Example Road AB12CD", "", true},
+	} {
+		got, err := store.Hidden(ctx, "100", tt.address, tt.postcode)
+		if err != nil || got != tt.want {
+			t.Errorf("Hidden %s = %v, %v, want %v", tt.name, got, err, tt.want)
+		}
+	}
+}
