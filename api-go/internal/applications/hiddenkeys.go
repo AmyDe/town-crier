@@ -65,6 +65,8 @@ type hiddenKeyCache struct {
 	loaded time.Time
 	ok     bool
 	flight *hiddenKeyLoad
+
+	onJoin func()
 }
 
 // get returns the cached keys, or waits for the shared refresh. A caller whose
@@ -82,6 +84,8 @@ func (c *hiddenKeyCache) get(ctx context.Context, now time.Time, load func(conte
 		f = &hiddenKeyLoad{done: make(chan struct{})}
 		c.flight = f
 		go c.refresh(context.WithoutCancel(ctx), now, f, load)
+	} else if c.onJoin != nil {
+		c.onJoin()
 	}
 	c.mu.Unlock()
 

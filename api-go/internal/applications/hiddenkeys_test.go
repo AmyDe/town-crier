@@ -121,8 +121,18 @@ func waitFor(t *testing.T, ch <-chan struct{}) {
 	}
 }
 
-// settle gives goroutines started just before it time to join the in-flight load.
-func settle() { time.Sleep(50 * time.Millisecond) }
+// joinCounter returns a cache whose joins are signalled on the returned channel,
+// so a test can wait for n callers to be queued on the in-flight load.
+func joinCounter() (*hiddenKeyCache, func(t *testing.T, n int)) {
+	joined := make(chan struct{}, 64)
+	c := &hiddenKeyCache{onJoin: func() { joined <- struct{}{} }}
+	return c, func(t *testing.T, n int) {
+		t.Helper()
+		for range n {
+			waitFor(t, joined)
+		}
+	}
+}
 
 type getResult struct {
 	keys hiddenKeys
@@ -143,16 +153,16 @@ func TestHiddenKeyCache_ConcurrentCallersShareOneLoad(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	want := hiddenKeys{codes: []string{"1"}, names: []string{"A"}}
 	g := newGatedLoader(want, nil)
-	var c hiddenKeyCache
+	c, waitJoined := joinCounter()
 
 	const callers = 8
 	results := make([]<-chan getResult, callers)
-	results[0] = goGet(&c, context.Background(), now, g.load)
+	results[0] = goGet(c, context.Background(), now, g.load)
 	waitFor(t, g.started)
 	for i := 1; i < callers; i++ {
-		results[i] = goGet(&c, context.Background(), now, g.load)
+		results[i] = goGet(c, context.Background(), now, g.load)
 	}
-	settle()
+	waitJoined(t, callers-1)
 	close(g.release)
 
 	for i, r := range results {
@@ -223,13 +233,13 @@ func TestHiddenKeyCache_InitiatorCancellationDoesNotFailOtherWaiters(t *testing.
 		loadCtxErr <- ctx.Err()
 		return want, nil
 	}
-	var c hiddenKeyCache
+	c, waitJoined := joinCounter()
 
 	initiatorCtx, cancel := context.WithCancel(context.Background())
-	first := goGet(&c, initiatorCtx, now, load)
+	first := goGet(c, initiatorCtx, now, load)
 	waitFor(t, started)
-	other := goGet(&c, context.Background(), now, load)
-	settle()
+	other := goGet(c, context.Background(), now, load)
+	waitJoined(t, 1)
 	cancel()
 	if got := <-first; !errors.Is(got.err, context.Canceled) {
 		t.Fatalf("initiator err = %v, want context.Canceled", got.err)
@@ -250,13 +260,13 @@ func TestHiddenKeyCache_FailedLoadReachesAllWaitersAndIsNotCached(t *testing.T) 
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	boom := errors.New("db down")
 	g := newGatedLoader(hiddenKeys{}, boom)
-	var c hiddenKeyCache
+	c, waitJoined := joinCounter()
 
-	first := goGet(&c, context.Background(), now, g.load)
+	first := goGet(c, context.Background(), now, g.load)
 	waitFor(t, g.started)
-	second := goGet(&c, context.Background(), now, g.load)
-	third := goGet(&c, context.Background(), now, g.load)
-	settle()
+	second := goGet(c, context.Background(), now, g.load)
+	third := goGet(c, context.Background(), now, g.load)
+	waitJoined(t, 2)
 	close(g.release)
 
 	for i, r := range []<-chan getResult{first, second, third} {
