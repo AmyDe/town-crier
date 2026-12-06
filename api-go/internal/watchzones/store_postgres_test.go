@@ -91,6 +91,7 @@ func assertZoneEqualExceptBoundary(t *testing.T, got, want WatchZone) {
 	g, w := got, want
 	g.CreatedAt, w.CreatedAt = time.Time{}, time.Time{}
 	g.Boundary, w.Boundary = nil, nil
+	w.WorkTags, w.WorkTagGroups = nonNil(w.WorkTags), nonNil(w.WorkTagGroups)
 	if !reflect.DeepEqual(g, w) {
 		t.Errorf("watch zone mismatch (excluding boundary):\n got = %+v\nwant = %+v", g, w)
 	}

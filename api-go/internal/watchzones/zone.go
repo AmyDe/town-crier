@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/AmyDe/town-crier/api-go/internal/tagging"
 )
 
 // ErrNotFound signals that no watch zone exists for the given (user, zone) pair.
@@ -49,6 +51,23 @@ type WatchZone struct {
 	PushEnabled         bool
 	EmailInstantEnabled bool
 	Boundary            Boundary
+	// WorkTags and WorkTagGroups hold the zone's alert filter exactly as the
+	// user chose it. Groups are stored as keys and expanded when read.
+	WorkTags      []string
+	WorkTagGroups []string
+}
+
+// EffectiveWorkTags returns the tags that an application must share to alert:
+// the expansion of WorkTagGroups joined with WorkTags. A group key that is no
+// longer in the vocabulary expands to nothing.
+func (z WatchZone) EffectiveWorkTags() []string {
+	expanded := tagging.ExpandGroups(z.WorkTagGroups)
+	for _, t := range z.WorkTags {
+		if !slices.Contains(expanded, t) {
+			expanded = append(expanded, t)
+		}
+	}
+	return expanded
 }
 
 // NewWatchZone validates and constructs a circle watch zone (Boundary nil).
@@ -115,6 +134,8 @@ func (z WatchZone) WithBoundary(vertices []Coordinate) (WatchZone, error) {
 		return WatchZone{}, err
 	}
 	updated.Boundary = b
+	updated.WorkTags = z.WorkTags
+	updated.WorkTagGroups = z.WorkTagGroups
 	return updated, nil
 }
 
@@ -383,6 +404,10 @@ type ZoneUpdate struct {
 	PushEnabled         *bool
 	EmailInstantEnabled *bool
 	Boundary            *Boundary
+	// WorkTags and WorkTagGroups are nil to leave the list unchanged. A
+	// pointer to an empty slice clears it. Valid keys are the caller's duty.
+	WorkTags      *[]string
+	WorkTagGroups *[]string
 }
 
 // WithUpdates returns a copy of the zone with the non-nil fields of u applied,
@@ -409,6 +434,13 @@ func (z WatchZone) WithUpdates(u ZoneUpdate) (WatchZone, error) {
 	}
 	if u.EmailInstantEnabled != nil {
 		updated.EmailInstantEnabled = *u.EmailInstantEnabled
+	}
+
+	if u.WorkTags != nil {
+		updated.WorkTags = tagging.NormalizeTags(*u.WorkTags)
+	}
+	if u.WorkTagGroups != nil {
+		updated.WorkTagGroups = tagging.NormalizeGroups(*u.WorkTagGroups)
 	}
 
 	if u.Boundary != nil {
@@ -442,5 +474,7 @@ func (z WatchZone) WithUpdates(u ZoneUpdate) (WatchZone, error) {
 		return WatchZone{}, err
 	}
 	result.Boundary = updated.Boundary
+	result.WorkTags = updated.WorkTags
+	result.WorkTagGroups = updated.WorkTagGroups
 	return result, nil
 }
