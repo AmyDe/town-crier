@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/httputil"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
+	"github.com/AmyDe/town-crier/api-go/internal/tagging"
 )
 
 const maxBodyBytes = 1 << 20
@@ -319,7 +321,8 @@ func decodeBoundaryUpdate(raw json.RawMessage) (*Boundary, error) {
 
 // patch implements PATCH /v1/me/watch-zones/{zoneId}. A missing zone 404s
 // before the tier gate, and resending the stored boundary unchanged is never
-// gated (403 boundary_requires_paid_tier). Invalid shapes and oversized
+// gated (403 boundary_requires_paid_tier), and neither is resending the stored
+// work tags or groups unchanged (403 work_tags_require_pro). Invalid shapes and oversized
 // boundaries are 400s; any other domain invariant violation (e.g. a blank
 // name) is a 500.
 func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
@@ -371,7 +374,12 @@ func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 	// unrelated fields or clients can resend full state unchanged.
 	settingBoundary := boundaryUpdate != nil && len(*boundaryUpdate) > 0 && !zone.Boundary.Equal(*boundaryUpdate)
 
-	if len(deref(workTags)) > 0 || len(deref(workTagGroups)) > 0 {
+	settingWorkTags := workTags != nil && len(*workTags) > 0 &&
+		!slices.Equal(tagging.NormalizeTags(*workTags), zone.WorkTags)
+	settingWorkTagGroups := workTagGroups != nil && len(*workTagGroups) > 0 &&
+		!slices.Equal(tagging.NormalizeGroups(*workTagGroups), zone.WorkTagGroups)
+
+	if settingWorkTags || settingWorkTagGroups {
 		if h.profiles == nil {
 			h.serverError(w, r, "watch-zone tier gate", errProfileReaderNotWired)
 			return

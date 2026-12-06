@@ -121,13 +121,19 @@ type Group struct {
 }
 
 var groups = []Group{
-	{"extensions_lofts", "Extensions and loft conversions", []string{"rear_side_extension", "front_extension_porch", "conservatory", "loft_dormer", "garage_conversion", "basement", "outbuilding"}},
-	{"new_homes_conversions", "New homes and conversions", []string{"new_dwellings", "flat_conversion", "change_of_use", "demolition"}},
-	{"roofs_windows_walls", "Roofs, windows and walls", []string{"roof_works", "windows_doors", "external_walls", "internal_alterations"}},
-	{"green_energy", "Green energy", []string{"solar_pv", "heat_pump", "ev_charging", "battery_storage"}},
-	{"gardens_driveways_trees", "Gardens, driveways and trees", []string{"garden_landscaping", "driveway_access", "boundary", "trees"}},
-	{"commercial_farm", "Commercial and farm", []string{"commercial", "shopfront", "agricultural", "advertising", "telecoms"}},
-	{"listed_buildings", "Listed buildings", []string{"listed_building"}},
+	{"builders", "Builders", []string{"rear_side_extension", "conservatory", "front_extension_porch", "loft_dormer", "garage_conversion", "outbuilding", "basement", "new_dwellings", "demolition"}},
+	{"kitchen_bathroom", "Kitchen and bathroom fitters", []string{"rear_side_extension", "loft_dormer", "garage_conversion", "basement", "new_dwellings", "flat_conversion", "internal_alterations"}},
+	{"scaffolders", "Scaffolders", []string{"rear_side_extension", "loft_dormer", "roof_works", "new_dwellings", "external_walls"}},
+	{"tree_surgeons", "Tree surgeons", []string{"trees"}},
+	{"developers", "Developers and investors", []string{"new_dwellings", "flat_conversion", "change_of_use", "demolition"}},
+	{"landscapers", "Landscapers and driveway contractors", []string{"outbuilding", "driveway_access", "boundary", "garden_landscaping"}},
+	{"window_door_installers", "Window, door and conservatory installers", []string{"conservatory", "front_extension_porch", "windows_doors"}},
+	{"loft_roofers", "Roofers and loft converters", []string{"loft_dormer", "roof_works"}},
+	{"shopfitters_signs", "Shopfitters and sign makers", []string{"shopfront", "commercial", "advertising"}},
+	{"heritage", "Heritage and conservation specialists", []string{"listed_building"}},
+	{"renewables", "Solar, heat pump and EV charger installers", []string{"solar_pv", "heat_pump", "ev_charging", "battery_storage"}},
+	{"agricultural_builders", "Agricultural builders", []string{"agricultural"}},
+	{"render_insulation", "Renderers and insulation installers", []string{"external_walls"}},
 }
 
 // Groups returns the tag groups in display order. The result is a copy.

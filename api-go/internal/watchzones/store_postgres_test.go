@@ -592,7 +592,7 @@ func TestWatchZonePostgresStore_WorkTagsRoundTrip(t *testing.T) {
 
 	z := pgZone(t, uuidN(1), "user-1", "Tagged", 51.5, -0.12, 500)
 	z.WorkTags = []string{"conservatory", "solar_pv"}
-	z.WorkTagGroups = []string{"green_energy"}
+	z.WorkTagGroups = []string{"renewables"}
 	if err := store.Save(ctx, z); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -602,7 +602,7 @@ func TestWatchZonePostgresStore_WorkTagsRoundTrip(t *testing.T) {
 		t.Fatalf("Get: %v", err)
 	}
 	assertStrings(t, got.WorkTags, []string{"conservatory", "solar_pv"})
-	assertStrings(t, got.WorkTagGroups, []string{"green_energy"})
+	assertStrings(t, got.WorkTagGroups, []string{"renewables"})
 }
 
 func TestWatchZonePostgresStore_WorkTags_EmptyListsStoredAsNullAndReadBackEmpty(t *testing.T) {
@@ -644,7 +644,7 @@ func TestWatchZonePostgresStore_WorkTagGroups_AreStoredAsKeysNotExpanded(t *test
 	store := NewPostgresStore(pool)
 
 	z := pgZone(t, uuidN(1), "user-1", "Groups", 51.5, -0.12, 500)
-	z.WorkTagGroups = []string{"green_energy"}
+	z.WorkTagGroups = []string{"renewables"}
 	if err := store.Save(ctx, z); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -659,7 +659,7 @@ func TestWatchZonePostgresStore_WorkTagGroups_AreStoredAsKeysNotExpanded(t *test
 	if !tagsNull {
 		t.Error("work_tags must stay NULL when only a group is set")
 	}
-	assertStrings(t, groups, []string{"green_energy"})
+	assertStrings(t, groups, []string{"renewables"})
 }
 
 func TestWatchZonePostgresStore_FindZonesContaining_HydratesWorkTags(t *testing.T) {

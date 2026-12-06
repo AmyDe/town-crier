@@ -26,11 +26,11 @@ func TestEnqueuer_ZoneTagFilter(t *testing.T) {
 		{"personal tier ignores the filter", profiles.TierPersonal, []string{"solar_pv"}, nil, []string{"rear_side_extension"}, true},
 		{"free tier ignores the filter", profiles.TierFree, []string{"solar_pv"}, nil, []string{"rear_side_extension"}, true},
 		{"no filter alerts", profiles.TierPro, nil, nil, []string{"rear_side_extension"}, true},
-		{"group matches member tag", profiles.TierPro, nil, []string{"green_energy"}, []string{"heat_pump"}, true},
-		{"group skips non-member tag", profiles.TierPro, nil, []string{"green_energy"}, []string{"loft_dormer"}, false},
+		{"group matches member tag", profiles.TierPro, nil, []string{"renewables"}, []string{"heat_pump"}, true},
+		{"group skips non-member tag", profiles.TierPro, nil, []string{"renewables"}, []string{"loft_dormer"}, false},
 		{"unknown group alone alerts", profiles.TierPro, nil, []string{"removed_group"}, []string{"loft_dormer"}, true},
 		{"unknown group plus tag still filters", profiles.TierPro, []string{"solar_pv"}, []string{"removed_group"}, []string{"loft_dormer"}, false},
-		{"tag outside group still matches", profiles.TierPro, []string{"conservatory"}, []string{"green_energy"}, []string{"conservatory"}, true},
+		{"tag outside group still matches", profiles.TierPro, []string{"conservatory"}, []string{"renewables"}, []string{"conservatory"}, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
