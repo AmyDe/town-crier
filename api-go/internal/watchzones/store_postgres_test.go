@@ -56,6 +56,7 @@ func assertZoneEqual(t *testing.T, got, want WatchZone) {
 	}
 	g, w := got, want
 	g.CreatedAt, w.CreatedAt = time.Time{}, time.Time{}
+	w.WorkTags, w.WorkTagGroups = nonNil(w.WorkTags), nonNil(w.WorkTagGroups)
 	if !reflect.DeepEqual(g, w) {
 		t.Errorf("watch zone mismatch:\n got = %+v\nwant = %+v", g, w)
 	}
@@ -582,4 +583,107 @@ func TestWatchZonePostgresStore_FindZonesContaining_Boundary_ExplainUsesGiSTInde
 	if !strings.Contains(lower, "watch_zones_boundary_gist") && !strings.Contains(lower, "watch_zones_location_gist") {
 		t.Errorf("EXPLAIN plan does not reference either GiST index:\n%s", plan.String())
 	}
+}
+
+func TestWatchZonePostgresStore_WorkTagsRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	store := newZonePGStore(t)
+
+	z := pgZone(t, uuidN(1), "user-1", "Tagged", 51.5, -0.12, 500)
+	z.WorkTags = []string{"conservatory", "solar_pv"}
+	z.WorkTagGroups = []string{"green_energy"}
+	if err := store.Save(ctx, z); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	got, err := store.Get(ctx, "user-1", uuidN(1))
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	assertStrings(t, got.WorkTags, []string{"conservatory", "solar_pv"})
+	assertStrings(t, got.WorkTagGroups, []string{"green_energy"})
+}
+
+func TestWatchZonePostgresStore_WorkTags_EmptyListsStoredAsNullAndReadBackEmpty(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	pgtest.Truncate(t, pool, "applications", "watch_zones")
+	store := NewPostgresStore(pool)
+
+	z := pgZone(t, uuidN(1), "user-1", "Plain", 51.5, -0.12, 500)
+	z.WorkTags = []string{}
+	z.WorkTagGroups = []string{}
+	if err := store.Save(ctx, z); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	var nullTags, nullGroups bool
+	if err := pool.QueryRow(ctx,
+		"SELECT work_tags IS NULL, work_tag_groups IS NULL FROM watch_zones WHERE id = $1::uuid", uuidN(1),
+	).Scan(&nullTags, &nullGroups); err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	if !nullTags || !nullGroups {
+		t.Errorf("work_tags NULL = %v, work_tag_groups NULL = %v, want both true", nullTags, nullGroups)
+	}
+
+	got, err := store.Get(ctx, "user-1", uuidN(1))
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.WorkTags == nil || len(got.WorkTags) != 0 || got.WorkTagGroups == nil || len(got.WorkTagGroups) != 0 {
+		t.Errorf("WorkTags = %#v, WorkTagGroups = %#v, want empty non-nil slices", got.WorkTags, got.WorkTagGroups)
+	}
+}
+
+func TestWatchZonePostgresStore_WorkTagGroups_AreStoredAsKeysNotExpanded(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	pgtest.Truncate(t, pool, "applications", "watch_zones")
+	store := NewPostgresStore(pool)
+
+	z := pgZone(t, uuidN(1), "user-1", "Groups", 51.5, -0.12, 500)
+	z.WorkTagGroups = []string{"green_energy"}
+	if err := store.Save(ctx, z); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	var tagsNull bool
+	var groups []string
+	if err := pool.QueryRow(ctx,
+		"SELECT work_tags IS NULL, work_tag_groups FROM watch_zones WHERE id = $1::uuid", uuidN(1),
+	).Scan(&tagsNull, &groups); err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	if !tagsNull {
+		t.Error("work_tags must stay NULL when only a group is set")
+	}
+	assertStrings(t, groups, []string{"green_energy"})
+}
+
+func TestWatchZonePostgresStore_FindZonesContaining_HydratesWorkTags(t *testing.T) {
+	ctx := context.Background()
+	store := newZonePGStore(t)
+
+	z := pgZone(t, uuidN(1), "user-1", "Hydrated", wzCentreLat, wzCentreLon, 500)
+	z.WorkTags = []string{"solar_pv"}
+	if err := store.Save(ctx, z); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	zones, err := store.FindZonesContaining(ctx, wzCentreLat, wzCentreLon)
+	if err != nil {
+		t.Fatalf("FindZonesContaining: %v", err)
+	}
+	if len(zones) != 1 {
+		t.Fatalf("zones = %d, want 1", len(zones))
+	}
+	assertStrings(t, zones[0].WorkTags, []string{"solar_pv"})
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
