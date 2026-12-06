@@ -337,15 +337,21 @@ const RecentRealDateOrder = "GREATEST(decided_date, start_date) DESC NULLS LAST,
 
 // PostcodeRuleCovers returns the SQL condition that the postcode rule with key
 // expressions postcodeKey and numberKey covers an application with address and
-// postcode expressions. The postcode must equal the postcode column or appear in
-// the address text, with any case and spacing. The number must be a whole token
-// of the address, so 22 does not cover 22a or 122, while 22a covers "22a" and
-// "22 a". A range such as "20-24" covers only its first number.
+// postcode expressions. The postcode must equal the postcode column ignoring
+// case and spacing, or appear in the address text as whole tokens, so N1 1AA
+// does not match EN1 1AA; the text may omit the space. The number must be a
+// whole token of the address, so 22 does not cover 22a or 122, while 22a covers
+// "22a" and "22 a". A range such as "20-24" reads as the tokens 20 and 24, so
+// rules for 20 or 24 cover it and a rule for 22 does not.
+//
+// The key expressions are embedded in a regular expression, so they must hold
+// only validated keys: [a-z0-9] with one space in the postcode.
 func PostcodeRuleCovers(postcodeKey, numberKey, address, postcode string) string {
-	flat := func(expr string) string { return "replace(address_key(coalesce(" + expr + ", '')), ' ', '')" }
-	pc := "replace(" + postcodeKey + ", ' ', '')"
-	return "((" + flat(postcode) + " = " + pc + " OR strpos(" + flat(address) + ", " + pc + ") > 0)" +
-		" AND address_key(coalesce(" + address + ", '')) ~ ('(^| )' || regexp_replace(" + numberKey +
+	flatColumn := "replace(address_key(coalesce(" + postcode + ", '')), ' ', '')"
+	text := "address_key(coalesce(" + address + ", ''))"
+	return "((" + flatColumn + " = replace(" + postcodeKey + ", ' ', '')" +
+		" OR " + text + " ~ ('(^| )' || split_part(" + postcodeKey + ", ' ', 1) || ' ?' || split_part(" + postcodeKey + ", ' ', 2) || '( |$)'))" +
+		" AND " + text + " ~ ('(^| )' || regexp_replace(" + numberKey +
 		", '^([0-9]+)([a-z])$', '\\1 ?\\2') || '( |$)'))"
 }
 

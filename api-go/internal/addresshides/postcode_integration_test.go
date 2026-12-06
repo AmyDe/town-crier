@@ -190,6 +190,17 @@ func TestPostgresStore_RuleKindConstraints(t *testing.T) {
 		})
 	}
 
+	for _, key := range []string{"ab1.2cd", "ab1 2cd|x", "ab12cd"} {
+		if _, err := pool.Exec(ctx, "INSERT INTO address_hides (postcode_key, number_key) VALUES ($1, '1')", key); err == nil ||
+			!strings.Contains(err.Error(), "address_hides_keys_regex_safe") {
+			t.Errorf("postcode key %q: err = %v, want address_hides_keys_regex_safe violation", key, err)
+		}
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO address_hides (postcode_key, number_key) VALUES ('ab1 2cd', '1+')"); err == nil ||
+		!strings.Contains(err.Error(), "address_hides_keys_regex_safe") {
+		t.Errorf("number key: err = %v, want address_hides_keys_regex_safe violation", err)
+	}
+
 	const insert = "INSERT INTO address_hides (postcode_key, number_key) VALUES ('ab1 2cd', '22')"
 	if _, err := pool.Exec(ctx, insert); err != nil {
 		t.Fatalf("first insert: %v", err)

@@ -12,12 +12,17 @@ ALTER TABLE address_hides
         (authority_code IS NULL AND address IS NULL AND address_key IS NULL
             AND postcode_key IS NOT NULL AND number_key IS NOT NULL)
     ),
+    ADD CONSTRAINT address_hides_keys_regex_safe CHECK (
+        (postcode_key IS NULL OR postcode_key ~ '^[a-z0-9]+ [a-z0-9]+$')
+        AND (number_key IS NULL OR number_key ~ '^[0-9]{1,4}[a-z]?$')
+    ),
     ADD CONSTRAINT address_hides_postcode_number_key UNIQUE (postcode_key, number_key);
 
 -- +goose Down
 DELETE FROM address_hides WHERE postcode_key IS NOT NULL;
 ALTER TABLE address_hides
     DROP CONSTRAINT address_hides_postcode_number_key,
+    DROP CONSTRAINT address_hides_keys_regex_safe,
     DROP CONSTRAINT address_hides_one_kind,
     DROP COLUMN postcode_key,
     DROP COLUMN number_key,
