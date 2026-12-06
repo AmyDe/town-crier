@@ -45,7 +45,7 @@ tc delete-user          --email <email> | --user-id <id> --yes
 tc polling-status
 tc polling-switch       --to <dev|prod|off> [--reason <text>] [--allow-missing true]
 tc read-path-switch     --env <dev|prod> [--thin-sync <on|off>] [--thin-list <on|off>] [--thin-map <on|off>] [--reason <text>]
-tc hide-address         --authority <slug> --address <text> [--note <text>] [--yes]
+tc hide-address         (--authority <slug> --address <text> | --postcode <postcode> --number <number>) [--note <text>] [--yes]
 tc list-hidden-addresses
 tc unhide-address       --id <id> [--yes]
 tc help
@@ -77,7 +77,18 @@ safe.
 `hide-address` takes the applications at one address in one authority off the
 public web pages; the apps still show them. Without `--yes` it only prints the
 matching applications and their share URLs. An address that matches nothing
-stores no rule and exits 1. `list-hidden-addresses` lists the rules, and
+stores no rule and exits 1.
+
+`hide-address --postcode <postcode> --number <number>` hides a property by
+postcode and house number instead, in any authority and for applications that
+arrive later. The number is `22` or `22A` (not a range, flat or house name; use
+an address rule for those). `22` does not match `22A` or `122`, and `22A` also
+matches `22 A`. The postcode matches the application's postcode field or the
+address text. A postcode rule that matches nothing today is still stored with
+`--yes`. Passing both sets of flags is a usage error.
+
+`list-hidden-addresses` lists the rules (a postcode rule shows `-` for the
+authority and `<number>, <POSTCODE>` as the address), and
 `unhide-address --id <id> --yes` removes one; without `--yes` it only shows the
 rule.
 

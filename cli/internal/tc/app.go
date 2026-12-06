@@ -49,8 +49,11 @@ delete-user options:
   Pass exactly one. Asks you to type it again before it erases anything.
 
 hide-address options:
-  --authority <slug>   Authority slug from the public page URL (required)
-  --address <text>     Address exactly as the public page shows it (required)
+  --authority <slug>   Authority slug from the public page URL (required with --address)
+  --address <text>     Address exactly as the public page shows it (required with --authority)
+  --postcode <pc>      Hide a property by postcode instead, with --number; matches any
+                       authority and applications that arrive later
+  --number <n>         House number for --postcode, such as 22 or 22A
   --note <text>        Note stored with the rule
   --yes                Store the rule; without it only the matches are shown
 

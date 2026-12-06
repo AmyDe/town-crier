@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,19 +17,44 @@ import (
 const (
 	addressHidesPath = "/v1/admin/address-hides"
 
-	hideAddressUsage   = "Usage: tc hide-address --authority <slug> --address <text> [--note <text>] [--yes]"
+	hideAddressUsage = "Usage: tc hide-address (--authority <slug> --address <text> | --postcode <postcode> --number <number>)" +
+		" [--note <text>] [--yes]"
 	unhideAddressUsage = "Usage: tc unhide-address --id <id> [--yes]"
 
 	noAddressMatches = "No applications match that address. Copy the address exactly as the public page shows it."
+
+	noPostcodeMatches = "No applications match that postcode and number today. " +
+		"The rule will still cover future applications at that postcode and number."
+)
+
+var (
+	postcodeFlag = regexp.MustCompile(`^[a-z]{1,2}[0-9][a-z0-9]?[0-9][a-z]{2}$`)
+	numberFlag   = regexp.MustCompile(`^[0-9]{1,4}[a-z]?$`)
 )
 
 type addressHide struct {
-	ID            int64  `json:"id"`
-	AuthorityCode string `json:"authorityCode"`
-	Address       string `json:"address"`
-	Note          string `json:"note"`
-	CreatedAt     string `json:"createdAt"`
-	MatchCount    int    `json:"matchCount"`
+	ID            int64   `json:"id"`
+	AuthorityCode *string `json:"authorityCode"`
+	Address       *string `json:"address"`
+	Postcode      *string `json:"postcode"`
+	Number        *string `json:"number"`
+	Note          string  `json:"note"`
+	CreatedAt     string  `json:"createdAt"`
+	MatchCount    int     `json:"matchCount"`
+}
+
+func (h addressHide) displayAddress() string {
+	if h.Postcode != nil {
+		return strings.TrimSpace(strings.Join([]string{valueOr(h.Number, ""), *h.Postcode}, ", "))
+	}
+	return orDash(h.Address)
+}
+
+func valueOr(s *string, fallback string) string {
+	if s == nil {
+		return fallback
+	}
+	return *s
 }
 
 type addressMatch struct {
@@ -45,9 +71,44 @@ type addressPreviewResponse struct {
 }
 
 type addressHideRequest struct {
-	Authority string `json:"authority"`
-	Address   string `json:"address"`
+	Authority string `json:"authority,omitempty"`
+	Address   string `json:"address,omitempty"`
+	Postcode  string `json:"postcode,omitempty"`
+	Number    string `json:"number,omitempty"`
 	Note      string `json:"note"`
+}
+
+func (r addressHideRequest) isPostcode() bool { return r.Postcode != "" }
+
+func (r addressHideRequest) previewQuery() url.Values {
+	if r.isPostcode() {
+		return url.Values{"postcode": {r.Postcode}, "number": {r.Number}}
+	}
+	return url.Values{"authority": {r.Authority}, "address": {r.Address}}
+}
+
+// parseHideAddressFlags accepts exactly one complete set of flags: authority and
+// address, or postcode and number. A postcode and number must have the shape the
+// API accepts.
+func parseHideAddressFlags(args *ParsedArgs) (addressHideRequest, bool) {
+	get := func(name string) string {
+		v, _ := args.GetOptional(name)
+		return strings.TrimSpace(v)
+	}
+	req := addressHideRequest{
+		Authority: get("authority"), Address: get("address"),
+		Postcode: get("postcode"), Number: get("number"), Note: get("note"),
+	}
+	addressKind := req.Authority != "" || req.Address != ""
+	postcodeKind := req.Postcode != "" || req.Number != ""
+	switch {
+	case addressKind == postcodeKind:
+		return req, false
+	case addressKind:
+		return req, req.Authority != "" && req.Address != ""
+	}
+	compact := strings.ToLower(strings.Join(strings.Fields(req.Postcode), ""))
+	return req, postcodeFlag.MatchString(compact) && numberFlag.MatchString(strings.ToLower(req.Number))
 }
 
 type addressHideResponse struct {
@@ -55,36 +116,38 @@ type addressHideResponse struct {
 	Matches []addressMatch `json:"matches"`
 }
 
-// runHideAddress previews before it writes, even with --yes, so an address that
-// matches nothing is never sent as a rule.
+// runHideAddress previews before it writes, even with --yes. An address rule
+// that matches nothing is never sent. A postcode rule is sent even when it
+// matches nothing, so it covers applications that arrive later.
 func runHideAddress(ctx context.Context, client *Client, env Env, args *ParsedArgs) int {
-	authority, _ := args.GetOptional("authority")
-	address, _ := args.GetOptional("address")
-	note, _ := args.GetOptional("note")
-	authority, address = strings.TrimSpace(authority), strings.TrimSpace(address)
-	if authority == "" || address == "" {
-		fmt.Fprintln(env.Err, "Pass both --authority and --address.")
+	req, ok := parseHideAddressFlags(args)
+	if !ok {
+		fmt.Fprintln(env.Err, "Pass --authority with --address, or --postcode (such as AB1 2CD) with --number (such as 22 or 22A), not a mix.")
 		fmt.Fprintln(env.Err, hideAddressUsage)
 		return exitUsage
 	}
 
 	printTarget(env, client)
-	query := url.Values{"authority": {authority}, "address": {address}}
 	var preview addressPreviewResponse
-	if err := client.GetJSON(ctx, addressHidesPath+"/preview?"+query.Encode(), &preview); err != nil {
+	if err := client.GetJSON(ctx, addressHidesPath+"/preview?"+req.previewQuery().Encode(), &preview); err != nil {
 		fmt.Fprintln(env.Err, err.Error())
 		return exitRuntime
 	}
-	if len(preview.Matches) == 0 {
+	if len(preview.Matches) == 0 && !req.isPostcode() {
 		fmt.Fprintln(env.Err, noAddressMatches)
 		return exitUsage
 	}
 	if _, yes := args.GetOptional("yes"); !yes {
+		if len(preview.Matches) == 0 {
+			fmt.Fprintln(env.Out, noPostcodeMatches)
+			fmt.Fprintln(env.Out, "Run again with --yes to store the rule.")
+			return exitOK
+		}
 		writeAddressMatches(env.Out, preview.Matches)
 		fmt.Fprintln(env.Out, "Run again with --yes to hide these applications from the public pages.")
 		return exitOK
 	}
-	return addAddressHide(ctx, client, env, addressHideRequest{Authority: authority, Address: address, Note: note})
+	return addAddressHide(ctx, client, env, req)
 }
 
 func addAddressHide(ctx context.Context, client *Client, env Env, req addressHideRequest) int {
@@ -114,7 +177,9 @@ func addAddressHide(ctx context.Context, client *Client, env Env, req addressHid
 	} else {
 		fmt.Fprintf(env.Out, "Stored hide rule %d.\n", out.Hide.ID)
 	}
-	writeAddressMatches(env.Out, out.Matches)
+	if len(out.Matches) > 0 {
+		writeAddressMatches(env.Out, out.Matches)
+	}
 	return exitOK
 }
 
@@ -202,7 +267,7 @@ func writeAddressHides(w io.Writer, hides []addressHide) {
 	fmt.Fprintln(tw, "ID\tAUTHORITY\tADDRESS\tNOTE\tCREATED\tMATCHES")
 	for _, h := range hides {
 		fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%d\n",
-			h.ID, h.AuthorityCode, h.Address, orDash(&h.Note), datePart(&h.CreatedAt), h.MatchCount)
+			h.ID, orDash(h.AuthorityCode), h.displayAddress(), orDash(&h.Note), datePart(&h.CreatedAt), h.MatchCount)
 	}
 	_ = tw.Flush()
 }
