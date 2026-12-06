@@ -76,6 +76,7 @@ func (h *clustersHandler) clusters(w http.ResponseWriter, r *http.Request) {
 		GridSizeDegrees:          gridSize,
 		Status:                   status,
 		CoalesceThresholdDegrees: coalesce,
+		ExcludeHidden:            true,
 	})
 	if err != nil {
 		serverError(w, r, h.logger, "find clusters near point", err)

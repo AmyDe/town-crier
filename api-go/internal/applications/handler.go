@@ -32,11 +32,18 @@ type authoritySlugResolver interface {
 	SlugForAreaID(id int) (string, bool)
 }
 
+// hideChecker reports whether an address is left off the public endpoints.
+// *addresshides.PostgresStore satisfies it.
+type hideChecker interface {
+	Hidden(ctx context.Context, authorityCode, address, postcode string) (bool, error)
+}
+
 // handler serves the single-application read endpoints.
 type handler struct {
 	store     appStore
 	refresher snapshotRefresher
 	resolver  authoritySlugResolver
+	hides     hideChecker
 	logger    *slog.Logger
 }
 
@@ -44,13 +51,15 @@ type handler struct {
 // wildcards match the remainder of the path so a PlanIt case reference containing
 // slashes (e.g. "24/0123/FUL") is captured whole. The refresher is optional (nil
 // disables refresh-on-tap); resolver is required (it computes authoritySlug and
-// resolves the by-slug route). The literal "by-slug" segment makes that pattern
+// resolves the by-slug route); the by-slug route is registered only when hides is non-nil, so it is never served without the hide check. The literal "by-slug" segment makes that pattern
 // strictly more specific than {authorityCode}, so Go 1.22's ServeMux accepts both
 // without a conflict panic.
-func Routes(mux *http.ServeMux, store appStore, refresher snapshotRefresher, resolver authoritySlugResolver, logger *slog.Logger) {
-	h := &handler{store: store, refresher: refresher, resolver: resolver, logger: logger}
+func Routes(mux *http.ServeMux, store appStore, refresher snapshotRefresher, resolver authoritySlugResolver, hides hideChecker, logger *slog.Logger) {
+	h := &handler{store: store, refresher: refresher, resolver: resolver, hides: hides, logger: logger}
 	mux.HandleFunc("GET /v1/applications/{authorityCode}/{name...}", h.getByAuthorityAndName)
-	mux.HandleFunc("GET /v1/applications/by-slug/{authoritySlug}/{ref...}", h.getBySlug)
+	if hides != nil {
+		mux.HandleFunc("GET /v1/applications/by-slug/{authoritySlug}/{ref...}", h.getBySlug)
+	}
 }
 
 // getByAuthorityAndName point-reads an application by (authorityCode, name) and
@@ -87,8 +96,10 @@ func (h *handler) getByAuthorityAndName(w http.ResponseWriter, r *http.Request) 
 // getBySlug point-reads an application by (authoritySlug, ref) and returns exactly
 // the same body as the authed by-id read (including authoritySlug). It is
 // ANONYMOUS and public: no auth/user data is read and refresh-on-tap never runs.
-// An unknown slug or unknown ref returns a bodyless 404 (the envelope is
-// backfilled by middleware.ErrorBody, same as the by-id not-found path).
+// An unknown slug or unknown ref, or an application an address hide covers,
+// returns a bodyless 404 (the envelope is backfilled by middleware.ErrorBody,
+// same as the by-id not-found path). A failed hide check is an error, so a
+// database fault never publishes a hidden address.
 func (h *handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 	sharelink.Record(r)
 
@@ -111,7 +122,24 @@ func (h *handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	hidden, err := h.hides.Hidden(r.Context(), strconv.Itoa(areaID), app.Address, deref(app.Postcode))
+	if err != nil {
+		serverError(w, r, h.logger, "hide check for application by slug", err)
+		return
+	}
+	if hidden {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
 	result := ResultOf(app)
 	result.AuthoritySlug = resolveAuthoritySlugFor(r.Context(), h.resolver, h.logger, "authority slug", app)
 	writeJSON(w, r, h.logger, result)
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

@@ -47,10 +47,10 @@ const (
 // rather than hold a shared pool connection.
 const nearPointTimeout = 8 * time.Second
 
-// nearPointStore: FindNearbyPage serves ?sort=distance (the default);
-// RecentNearPoint serves ?sort=recent.
+// nearPointStore: FindVisibleNearbyPage serves ?sort=distance (the default);
+// RecentNearPoint serves ?sort=recent. Both leave out hidden addresses.
 type nearPointStore interface {
-	FindNearbyPage(ctx context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error)
+	FindVisibleNearbyPage(ctx context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error)
 	RecentNearPoint(ctx context.Context, latitude, longitude, radiusMetres float64, limit int) ([]PlanningApplication, error)
 }
 
@@ -110,7 +110,7 @@ func (h *nearPointHandler) nearPoint(w http.ResponseWriter, r *http.Request) {
 	if sort == nearPointSortRecent {
 		apps, err = h.store.RecentNearPoint(ctx, lat, lng, radius, limit)
 	} else {
-		apps, nextCursor, err = h.store.FindNearbyPage(ctx, lat, lng, radius, limit, cursor)
+		apps, nextCursor, err = h.store.FindVisibleNearbyPage(ctx, lat, lng, radius, limit, cursor)
 	}
 	if err != nil {
 		serverError(w, r, h.logger, "find applications near point", err)
