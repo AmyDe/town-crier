@@ -221,6 +221,8 @@ type webhookDeps struct {
 type addressHideStore interface {
 	Preview(ctx context.Context, authorityCode, address string) ([]addresshides.Match, error)
 	Add(ctx context.Context, authorityCode, address, note string) (addresshides.Hide, bool, error)
+	PreviewPostcode(ctx context.Context, postcodeKey, numberKey string) ([]addresshides.Match, error)
+	AddPostcode(ctx context.Context, postcodeKey, numberKey, note string) (addresshides.Hide, bool, error)
 	List(ctx context.Context) ([]addresshides.Hide, error)
 	Remove(ctx context.Context, id int64) (bool, error)
 	Hidden(ctx context.Context, authorityCode, address, postcode string) (bool, error)

@@ -23,7 +23,7 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
 
 // The empty-key guard stops an address of punctuation alone from matching every
 // application that has no address.
-const previewQuery = `SELECT planit_name, address, app_state, start_date, decided_date
+const previewQuery = `SELECT authority_code, planit_name, address, app_state, start_date, decided_date
 FROM applications
 WHERE authority_code = $1 AND address_key(address) = address_key($2) AND address_key($2) <> ''
 ORDER BY ` + applications.RecentRealDateOrder
@@ -39,7 +39,7 @@ func (s *PostgresStore) Preview(ctx context.Context, authorityCode, address stri
 	return matches, nil
 }
 
-var previewPostcodeQuery = `SELECT planit_name, address, app_state, start_date, decided_date
+var previewPostcodeQuery = `SELECT authority_code, planit_name, address, app_state, start_date, decided_date
 FROM applications a
 WHERE ` + applications.PostcodeRuleCovers("$1::text", "$2::text", "a.address", "a.postcode") + `
 ORDER BY ` + applications.RecentRealDateOrder
@@ -62,7 +62,7 @@ func (s *PostgresStore) collectMatches(ctx context.Context, query string, args .
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Match, error) {
 		var m Match
-		err := row.Scan(&m.PlanitName, &m.Address, &m.AppState, &m.StartDate, &m.DecidedDate)
+		err := row.Scan(&m.AuthorityCode, &m.PlanitName, &m.Address, &m.AppState, &m.StartDate, &m.DecidedDate)
 		return m, err
 	})
 }

@@ -18,12 +18,15 @@ import (
 type addressHideStore interface {
 	Preview(ctx context.Context, authorityCode, address string) ([]addresshides.Match, error)
 	Add(ctx context.Context, authorityCode, address, note string) (addresshides.Hide, bool, error)
+	PreviewPostcode(ctx context.Context, postcodeKey, numberKey string) ([]addresshides.Match, error)
+	AddPostcode(ctx context.Context, postcodeKey, numberKey, note string) (addresshides.Hide, bool, error)
 	List(ctx context.Context) ([]addresshides.Hide, error)
 	Remove(ctx context.Context, id int64) (bool, error)
 }
 
 type authoritySlugResolver interface {
 	SlugToAreaID(slug string) (int, bool)
+	SlugForAreaID(id int) (string, bool)
 }
 
 type addressHideHandler struct {
@@ -35,13 +38,17 @@ type addressHideHandler struct {
 type addressHideRequest struct {
 	Authority string `json:"authority"`
 	Address   string `json:"address"`
+	Postcode  string `json:"postcode"`
+	Number    string `json:"number"`
 	Note      string `json:"note"`
 }
 
 type addressHide struct {
 	ID            int64     `json:"id"`
-	AuthorityCode string    `json:"authorityCode"`
-	Address       string    `json:"address"`
+	AuthorityCode *string   `json:"authorityCode"`
+	Address       *string   `json:"address"`
+	Postcode      *string   `json:"postcode"`
+	Number        *string   `json:"number"`
 	Note          string    `json:"note"`
 	CreatedAt     time.Time `json:"createdAt"`
 	MatchCount    int       `json:"matchCount"`
@@ -57,7 +64,9 @@ type addressHideMatch struct {
 }
 
 type addressHidePreview struct {
-	AuthorityCode string             `json:"authorityCode"`
+	AuthorityCode *string            `json:"authorityCode"`
+	Postcode      *string            `json:"postcode"`
+	Number        *string            `json:"number"`
 	Matches       []addressHideMatch `json:"matches"`
 }
 
@@ -68,18 +77,28 @@ type addressHideAdded struct {
 
 const noAddressMatches = "No applications match that address, so nothing was hidden."
 
-// AddressHideRoutes registers the rules that leave an address off the public
-// web pages, behind the shared admin key:
+// AddressHideRoutes registers the rules that leave a property off the public
+// web pages, behind the shared admin key. A rule is one of two kinds: an
+// authority slug with an exact address, or a UK postcode with a house number
+// (such as 22 or 22A) that matches in any authority, including for applications
+// that do not exist yet.
 //
-//   - GET /v1/admin/address-hides/preview?authority=<slug>&address=<text>
-//     returns {"authorityCode", "matches"} and changes nothing.
-//   - POST /v1/admin/address-hides takes {"authority", "address", "note"} and
-//     returns {"hide", "matches"}: 201 for a new rule, 200 when the rule already
-//     exists, 422 when no application matches, in which case nothing is stored.
-//   - GET /v1/admin/address-hides returns every rule, newest first.
+//   - GET /v1/admin/address-hides/preview?authority=<slug>&address=<text> or
+//     ?postcode=<postcode>&number=<number> returns {"authorityCode", "postcode",
+//     "number", "matches"} (the fields of the other kind are null) and changes
+//     nothing.
+//   - POST /v1/admin/address-hides takes {"authority", "address", "note"} or
+//     {"postcode", "number", "note"} and returns {"hide", "matches"}: 201 for a
+//     new rule, 200 when the rule already exists. An address rule that matches
+//     no application is 422 and stores nothing. A postcode rule that matches
+//     nothing is stored.
+//   - GET /v1/admin/address-hides returns every rule, newest first, as {"id",
+//     "authorityCode", "address", "postcode", "number", "note", "createdAt",
+//     "matchCount"}. The fields of the other kind are null.
 //   - DELETE /v1/admin/address-hides/{id} returns 204, or 404 for an unknown id.
 //
-// An unknown authority slug, an empty address or a non-integer id is 400.
+// Both sets of fields or neither, an unknown authority slug, an empty address,
+// an invalid postcode or number, or a non-integer id is 400.
 func AddressHideRoutes(mux *http.ServeMux, adminKey string, store addressHideStore, resolver authoritySlugResolver, logger *slog.Logger) {
 	h := &addressHideHandler{store: store, resolver: resolver, logger: logger}
 	mux.HandleFunc("GET /v1/admin/address-hides/preview", requireAdminKey(adminKey, h.preview))
@@ -88,27 +107,71 @@ func AddressHideRoutes(mux *http.ServeMux, adminKey string, store addressHideSto
 	mux.HandleFunc("DELETE /v1/admin/address-hides/{id}", requireAdminKey(adminKey, h.remove))
 }
 
-func (h *addressHideHandler) authorityCode(slug, address string) (string, bool) {
-	areaID, ok := h.resolver.SlugToAreaID(slug)
-	if !ok || strings.TrimSpace(address) == "" {
-		return "", false
+// hideTarget is a validated rule: an address rule (authorityCode, address) or a
+// postcode rule (postcodeKey, numberKey).
+type hideTarget struct {
+	authorityCode, address string
+	postcodeKey, numberKey string
+}
+
+func (t hideTarget) isPostcode() bool { return t.postcodeKey != "" }
+
+// parseHideTarget accepts exactly one complete set of fields: authority and
+// address, or postcode and number.
+func (h *addressHideHandler) parseHideTarget(req addressHideRequest) (hideTarget, bool) {
+	authority, address := strings.TrimSpace(req.Authority), strings.TrimSpace(req.Address)
+	postcode, number := strings.TrimSpace(req.Postcode), strings.TrimSpace(req.Number)
+	addressKind := authority != "" || address != ""
+	postcodeKind := postcode != "" || number != ""
+	switch {
+	case addressKind == postcodeKind:
+		return hideTarget{}, false
+	case addressKind:
+		areaID, ok := h.resolver.SlugToAreaID(authority)
+		if !ok || address == "" {
+			return hideTarget{}, false
+		}
+		return hideTarget{authorityCode: strconv.Itoa(areaID), address: req.Address}, true
 	}
-	return strconv.Itoa(areaID), true
+	postcodeKey, err := addresshides.NormalisePostcode(postcode)
+	if err != nil {
+		return hideTarget{}, false
+	}
+	numberKey, err := addresshides.NormaliseNumber(number)
+	if err != nil {
+		return hideTarget{}, false
+	}
+	return hideTarget{postcodeKey: postcodeKey, numberKey: numberKey}, true
+}
+
+func (h *addressHideHandler) previewTarget(ctx context.Context, t hideTarget) ([]addresshides.Match, error) {
+	if t.isPostcode() {
+		return h.store.PreviewPostcode(ctx, t.postcodeKey, t.numberKey)
+	}
+	return h.store.Preview(ctx, t.authorityCode, t.address)
 }
 
 func (h *addressHideHandler) preview(w http.ResponseWriter, r *http.Request) {
-	slug, address := r.URL.Query().Get("authority"), r.URL.Query().Get("address")
-	code, ok := h.authorityCode(slug, address)
+	q := r.URL.Query()
+	target, ok := h.parseHideTarget(addressHideRequest{
+		Authority: q.Get("authority"), Address: q.Get("address"), Postcode: q.Get("postcode"), Number: q.Get("number"),
+	})
 	if !ok {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	matches, err := h.store.Preview(r.Context(), code, address)
+	matches, err := h.previewTarget(r.Context(), target)
 	if err != nil {
 		failRequest(h.logger, w, r, "preview address hide", err)
 		return
 	}
-	h.respond(w, r, http.StatusOK, addressHidePreview{AuthorityCode: code, Matches: toAddressHideMatches(slug, matches)})
+	out := addressHidePreview{Matches: h.toMatches(matches)}
+	if target.isPostcode() {
+		out.Postcode, out.Number = displayPostcode(target.postcodeKey), &target.numberKey
+	} else {
+		out.AuthorityCode = &target.authorityCode
+	}
+	h.respond(w, r, http.StatusOK, out)
 }
 
 func (h *addressHideHandler) add(w http.ResponseWriter, r *http.Request) {
@@ -118,23 +181,32 @@ func (h *addressHideHandler) add(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	code, ok := h.authorityCode(req.Authority, req.Address)
+	target, ok := h.parseHideTarget(req)
 	if !ok {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	// A rule that matches nothing is almost always a mistyped address, which
-	// would leave the real one public.
-	matches, err := h.store.Preview(r.Context(), code, req.Address)
+	matches, err := h.previewTarget(r.Context(), target)
 	if err != nil {
 		failRequest(h.logger, w, r, "preview address hide", err)
 		return
 	}
-	if len(matches) == 0 {
+	// An address rule that matches nothing is almost always a mistyped address,
+	// which would leave the real one public. A postcode rule may cover
+	// applications that arrive later.
+	if len(matches) == 0 && !target.isPostcode() {
 		h.respond(w, r, http.StatusUnprocessableEntity, apiErrorResponse{Error: noAddressMatches})
 		return
 	}
-	rule, created, err := h.store.Add(r.Context(), code, req.Address, req.Note)
+	var (
+		rule    addresshides.Hide
+		created bool
+	)
+	if target.isPostcode() {
+		rule, created, err = h.store.AddPostcode(r.Context(), target.postcodeKey, target.numberKey, req.Note)
+	} else {
+		rule, created, err = h.store.Add(r.Context(), target.authorityCode, target.address, req.Note)
+	}
 	if err != nil {
 		failRequest(h.logger, w, r, "add address hide", err)
 		return
@@ -143,10 +215,10 @@ func (h *addressHideHandler) add(w http.ResponseWriter, r *http.Request) {
 	if created {
 		status = http.StatusCreated
 		h.logger.InfoContext(r.Context(), "admin.address_hide_added",
-			slog.Int64("id", rule.ID), slog.String("authorityCode", code), slog.Int("matches", len(matches)))
+			slog.Int64("id", rule.ID), slog.Bool("postcodeRule", target.isPostcode()), slog.Int("matches", len(matches)))
 	}
 	rule.MatchCount = len(matches)
-	h.respond(w, r, status, addressHideAdded{Hide: toAddressHide(rule), Matches: toAddressHideMatches(req.Authority, matches)})
+	h.respond(w, r, status, addressHideAdded{Hide: toAddressHide(rule), Matches: h.toMatches(matches)})
 }
 
 func (h *addressHideHandler) list(w http.ResponseWriter, r *http.Request) {
@@ -195,15 +267,27 @@ func (h *addressHideHandler) respond(w http.ResponseWriter, r *http.Request, sta
 }
 
 func toAddressHide(h addresshides.Hide) addressHide {
-	return addressHide{
-		ID: h.ID, AuthorityCode: h.AuthorityCode, Address: h.Address, Note: h.Note,
-		CreatedAt: h.CreatedAt, MatchCount: h.MatchCount,
+	out := addressHide{ID: h.ID, Note: h.Note, CreatedAt: h.CreatedAt, MatchCount: h.MatchCount}
+	if h.PostcodeKey != "" {
+		out.Postcode, out.Number = displayPostcode(h.PostcodeKey), &h.NumberKey
+		return out
 	}
+	out.AuthorityCode, out.Address = &h.AuthorityCode, &h.Address
+	return out
 }
 
-func toAddressHideMatches(slug string, matches []addresshides.Match) []addressHideMatch {
+func displayPostcode(key string) *string {
+	pc := strings.ToUpper(key)
+	return &pc
+}
+
+func (h *addressHideHandler) toMatches(matches []addresshides.Match) []addressHideMatch {
 	out := make([]addressHideMatch, 0, len(matches))
 	for _, m := range matches {
+		var slug string
+		if areaID, err := strconv.Atoi(m.AuthorityCode); err == nil {
+			slug, _ = h.resolver.SlugForAreaID(areaID)
+		}
 		out = append(out, addressHideMatch{
 			PlanitName:  m.PlanitName,
 			Address:     m.Address,

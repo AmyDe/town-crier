@@ -21,11 +21,12 @@ type Hide struct {
 	MatchCount    int
 }
 
-// Match is an application that a rule for its address covers.
+// Match is an application that a rule covers.
 type Match struct {
-	PlanitName  string
-	Address     string
-	AppState    *string
-	StartDate   *time.Time
-	DecidedDate *time.Time
+	AuthorityCode string
+	PlanitName    string
+	Address       string
+	AppState      *string
+	StartDate     *time.Time
+	DecidedDate   *time.Time
 }

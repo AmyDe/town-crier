@@ -247,7 +247,7 @@ func TestAddressHides_ListIsABareArray(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	assertJSONBody(t, rec, `[`+ruleJSON+`,{"id":3,"authorityCode":"200","address":"14 Example Road","note":"",`+
+	assertJSONBody(t, rec, `[`+ruleJSON+`,{"id":3,"authorityCode":"200","address":"14 Example Road","postcode":null,"number":null,"note":"",`+
 		`"createdAt":"2026-05-01T08:30:00Z","matchCount":0}]`)
 
 	empty := serveHides(t, &fakeAddressHides{}, http.MethodGet, hidesPath, "k", "")
