@@ -55,6 +55,7 @@ export function ApplicationsPage({
     isLoading: isLoadingZones,
     error: zonesError,
   } = useFetchData(() => zonesPort.fetchZones(), [zonesPort]);
+  const zoneList = zones ?? [];
 
   const {
     selectedZone,
@@ -78,17 +79,17 @@ export function ApplicationsPage({
     onOpenApplication,
   } = useApplications({
     browsePort,
-    zones: zones ?? [],
+    zones: zoneList,
     notificationStateRepository,
   });
 
   const isLargeSelectedZone = selectedZone !== null && isLargeZone(selectedZone);
   const showLoadingMessage = useSlowLoadNotice(isLoadingApps, isLargeSelectedZone);
-  const hasZones = (zones ?? []).length > 0;
+  const hasZones = zoneList.length > 0;
   const hasUnread = unreadCount > 0;
 
   function handleZoneChange(value: string) {
-    const zone = (zones ?? []).find((z) => z.id === value);
+    const zone = zoneList.find((z) => z.id === value);
     if (zone) {
       selectZone(zone);
     }
@@ -133,7 +134,7 @@ export function ApplicationsPage({
                 value={selectedZone?.id ?? ''}
                 onChange={(e) => handleZoneChange(e.target.value)}
               >
-                {(zones ?? []).map((zone) => (
+                {zoneList.map((zone) => (
                   <option key={zone.id} value={zone.id}>
                     {zone.name}
                   </option>

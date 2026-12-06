@@ -55,11 +55,9 @@ func (s Sort) Supported() bool {
 	}
 }
 
-// The status filter vocabulary. These are the PlanIt
-// app_state chip values the clients filter on; ?status= exact-matches the raw
-// app_state column against one of these. "All" (or an absent ?status=) means no
-// status filter; any other value is rejected with 400 (see StatusSupported).
-// app_state is a nullable raw string, so the match is on the exact stored value.
+// The ?status= filter vocabulary: exact app_state values. "All" (or an absent
+// ?status=) means no status filter; any other value is rejected with 400 (see
+// StatusSupported).
 const (
 	StatusUndecided  = "Undecided"
 	StatusPermitted  = "Permitted"
@@ -320,20 +318,9 @@ func (s *PostgresStore) FindInZonePage(ctx context.Context, q InZoneQuery) ([]Pl
 	if !q.Sort.Supported() {
 		return nil, "", fmt.Errorf("sort %q: %w", q.Sort, ErrUnsupportedSort)
 	}
-	var c *pageCursor
-	if q.Cursor != "" {
-		decoded, err := decodePageCursor(q.Cursor)
-		if err != nil {
-			return nil, "", err
-		}
-		if decoded.M != q.Sort {
-			return nil, "", fmt.Errorf("cursor sort %q, request sort %q: %w", decoded.M, q.Sort, ErrCursorSortMismatch)
-		}
-		if decoded.F != q.Status || decoded.U != q.Unread {
-			return nil, "", fmt.Errorf("cursor filter {status:%q unread:%t}, request filter {status:%q unread:%t}: %w",
-				decoded.F, decoded.U, q.Status, q.Unread, ErrCursorFilterMismatch)
-		}
-		c = &decoded
+	c, err := decodeZoneCursor(q.Cursor, q.Sort, q.Status, q.Unread)
+	if err != nil {
+		return nil, "", err
 	}
 
 	if s.thinList(ctx) {
@@ -352,6 +339,26 @@ func (s *PostgresStore) FindInZonePage(ctx context.Context, q InZoneQuery) ([]Pl
 		return s.findRecentActivityZonePage(ctx, q.UserID, q.Latitude, q.Longitude, q.RadiusMetres, q.Limit, c)
 	}
 	return s.findDateZonePage(ctx, q.Latitude, q.Longitude, q.RadiusMetres, q.Sort, q.Limit, c)
+}
+
+// decodeZoneCursor returns nil for an empty token, otherwise the decoded cursor once its
+// sort and filter match the request's.
+func decodeZoneCursor(token string, sort Sort, status string, unread bool) (*pageCursor, error) {
+	if token == "" {
+		return nil, nil
+	}
+	decoded, err := decodePageCursor(token)
+	if err != nil {
+		return nil, err
+	}
+	if decoded.M != sort {
+		return nil, fmt.Errorf("cursor sort %q, request sort %q: %w", decoded.M, sort, ErrCursorSortMismatch)
+	}
+	if decoded.F != status || decoded.U != unread {
+		return nil, fmt.Errorf("cursor filter {status:%q unread:%t}, request filter {status:%q unread:%t}: %w",
+			decoded.F, decoded.U, status, unread, ErrCursorFilterMismatch)
+	}
+	return &decoded, nil
 }
 
 // findDistanceZonePage serves SortDistance: the KNN nearest-first query
@@ -417,14 +424,9 @@ func activityAppOf(r activityPageRow) PlanningApplication {
 	return r.app
 }
 
-// collectPage is the shared tail of every paged zone read. It drains rows with
-// scan, projects each row's application via appOf, and — only when the page came
-// back full (limit > 0 && len == limit) — mints the next-page cursor from the last
-// row via cursorOf. cursorOf owns its own encoding and error context (the cursor
-// codec differs per call site: encodePageCursor for the sort-aware cursors,
-// encodeNearbyCursor for the legacy FindNearbyPage), so its ("", err) propagates
-// unchanged. A row-scan failure is wrapped with wrap, so each call site keeps its
-// existing "find ... near (lat, lon)" error context byte-for-byte.
+// collectPage drains rows and, only when the page came back full, mints the next
+// cursor from the last row via cursorOf, whose error propagates unchanged. A scan
+// failure is wrapped with wrap so each call site keeps its own error context.
 func collectPage[T any](
 	rows pgx.Rows,
 	scan func(pgx.CollectableRow) (T, error),
@@ -506,7 +508,7 @@ func dateZoneQuery(sort Sort, latitude, longitude, radiusMetres float64, limit i
 func dateCursorOf(sort Sort, last datePageRow) pageCursor {
 	c := pageCursor{M: sort, AC: last.ac, N: last.app.Name}
 	if last.app.StartDate != nil {
-		sd := last.app.StartDate.Format("2006-01-02")
+		sd := last.app.StartDate.Format(time.DateOnly)
 		c.SD = &sd
 	}
 	return c
@@ -554,7 +556,7 @@ func statusCursorOf(last datePageRow) pageCursor {
 		c.AS = &as
 	}
 	if last.app.StartDate != nil {
-		sd := last.app.StartDate.Format("2006-01-02")
+		sd := last.app.StartDate.Format(time.DateOnly)
 		c.SD = &sd
 	}
 	return c
@@ -701,11 +703,9 @@ func (b *argBuilder) add(v any) string {
 	return "$" + strconv.Itoa(len(b.args))
 }
 
-// findFilteredZonePage serves the status / unread filtered requests. It composes the same per-sort ORDER BY + keyset predicates the
-// unfiltered path uses with a status predicate (AND app_state = $x) and/or an
-// INNER JOIN to the caller's unread notifications, then collects with the sort's
-// projection scanner and mints a filter-stamped next cursor. c is the validated
-// (sort- and filter-matched) cursor, nil on the first page.
+// findFilteredZonePage serves status/unread-filtered requests by adding a status
+// predicate and/or an unread join to the per-sort ORDER BY and keyset predicates,
+// and stamps the filter into the next cursor. c is nil on the first page.
 func (s *PostgresStore) findFilteredZonePage(ctx context.Context, q InZoneQuery, c *pageCursor) ([]PlanningApplication, string, error) {
 	query, args, err := buildFilteredZoneQuery(q, c)
 	if err != nil {

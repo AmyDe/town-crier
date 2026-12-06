@@ -166,16 +166,10 @@ public final class ApplicationDetailViewModel: ObservableObject {
     }
   }
 
-  /// Re-fetches the application and replaces the cached payload on success.
-  /// Silent on failure — the cached payload remains visible.
-  ///
-  /// Two mutually-exclusive paths, chosen by which repository the
-  /// coordinator's factory injected: the authed by-id read (required to keep
-  /// saved-row snapshots fresh on the server), or the
-  /// anonymous by-slug read, which is skipped silently when
-  /// the cached application carries no authority slug — refreshing a
-  /// slug-less payload by slug is meaningless. No-op if neither repository
-  /// was injected.
+  /// Re-fetches the application and replaces the cached payload on success; silent on failure.
+  /// The authed by-id read must run on every open to keep saved-row snapshots fresh on the server;
+  /// the anonymous by-slug read is skipped when the payload has no authority slug. No-op if neither
+  /// repository was injected.
   public func refresh() async {
     // The flag is read and set before any `await`, so a second call on the
     // same actor sees it set and returns immediately.

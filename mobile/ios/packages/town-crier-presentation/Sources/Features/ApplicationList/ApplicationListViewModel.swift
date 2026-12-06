@@ -325,17 +325,9 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
     onApplicationSelected?(id)
   }
 
-  /// Stamps the watermark to "now" via the notification-state repository,
-  /// then refetches the active zone so each row's `latestUnreadEvent` drops
-  /// to `nil` (which in turn zeros `unreadCount` via the computed property).
-  /// Repository failures are swallowed — a subsequent fetch will reconcile
-  /// any drift.
-  ///
-  /// When backed by an `OfflineAwareRepository`, every cached zone is
-  /// invalidated before the refetch — mark-all-read is a global mutation
-  /// and a TTL-fresh per-zone cache hit would otherwise keep returning
-  /// rows with the old `latestUnreadEvent`, leaving the `Unread (N)` chip
-  /// stuck on the prior count.
+  /// Stamps the watermark to now, then refetches the active zone; repository failures are swallowed.
+  /// Every cached zone is invalidated first, because a TTL-fresh cache hit would otherwise keep the
+  /// old `Unread (N)` count.
   public func markAllRead() async {
     guard let notificationStateRepository else { return }
     do {

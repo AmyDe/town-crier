@@ -9,12 +9,7 @@ import uk.towncrierapp.domain.watchzones.WatchZoneId
  * detail.
  */
 public interface PlanningApplicationRepository {
-    /**
-     * A page of [zoneId]'s applications under [sort]/[filter]. `cursor ==
-     * null` requests the first page — the ONLY shape
-     * [OfflineAwareRepository] caches; a non-null [cursor] (a continuation
-     * fetch) always bypasses the cache entirely.
-     */
+    /** A page of [zoneId]'s applications under [sort]/[filter]; `cursor == null` requests the first page. */
     public suspend fun applications(
         zoneId: WatchZoneId,
         sort: ApplicationSortOrder,
@@ -42,10 +37,8 @@ public interface PlanningApplicationRepository {
     ): PlanningApplication
 
     /**
-     * The server-side grid-aggregated cluster cells for [zoneId]'s current
-     * map viewport at [zoom]. [status] filters on the raw
-     * `app_state` value; `null` means no filter — the map has NO unread
-     * filter, unlike [applications]'s [ApplicationFilter].
+     * Cluster cells for [zoneId]'s current map viewport at [zoom]. [status] filters on the raw
+     * `app_state` value; `null` means no filter. There is no unread filter.
      */
     public suspend fun fetchClusters(
         zoneId: WatchZoneId,

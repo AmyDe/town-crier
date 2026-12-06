@@ -25,16 +25,14 @@ public class DataStoreApplicationListPreferencesStore(
             .first()
 
     @Suppress("SwallowedException")
-    // Best-effort fire-and-forget preference write: a disk-IO failure here is rare and recoverable per
-    // DataStore's own edit() contract, and no caller handles a thrown
-    // exception from this method — so it's swallowed rather than propagated.
+    // Best-effort: IO failures are swallowed because no caller handles them.
     override suspend fun writeSort(sort: ApplicationSortOrder) {
         try {
             dataStore.edit { preferences -> preferences[APPLICATIONS_LIST_SORT_KEY] = sort.wireValue }
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            // Swallowed: see writeSort's rationale comment above.
+            // Swallowed: best-effort write.
         }
     }
 
@@ -50,7 +48,7 @@ public class DataStoreApplicationListPreferencesStore(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            // Swallowed: see writeSort's rationale comment above.
+            // Swallowed: best-effort write.
         }
     }
 }

@@ -23,7 +23,7 @@ const (
 var zoomGridDegrees = func() [maxZoom + 1]float64 {
 	var table [maxZoom + 1]float64
 	for z := range table {
-		table[z] = baseGridDegrees / float64(uint64(1)<<uint(z))
+		table[z] = baseGridDegrees / float64(uint64(1)<<z)
 	}
 	return table
 }()

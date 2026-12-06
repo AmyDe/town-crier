@@ -79,7 +79,6 @@ public class ApplicationListViewModel(
         fetchFirstPage()
     }
 
-    /** Sets the active chip, replacing the whole filter. */
     public fun selectFilter(filter: ApplicationFilter) {
         _uiState.update { it.copy(filter = filter, applications = emptyList(), nextCursor = null) }
         fetchFirstPage()
@@ -93,11 +92,11 @@ public class ApplicationListViewModel(
         }
     }
 
-    /** Optimistically clears [application]'s unread state, then fires-and-forgets the mark-read request (errors swallowed). */
+    /**
+     * Optimistically clears [application]'s unread state, then fires-and-forgets the mark-read request;
+     * a failed sync is deliberately silent.
+     */
     @Suppress("SwallowedException")
-    // Fire-and-forget by design: the optimistic local clear already
-    // reflects the user's intent; a failed background sync isn't worth an
-    // error banner the user didn't ask to see.
     public fun markAsRead(application: PlanningApplication) {
         if (application.latestUnreadEvent == null) return
         _uiState.update { state ->

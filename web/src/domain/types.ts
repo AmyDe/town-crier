@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// Branded types — prevent mixing up IDs that are structurally identical
-// ---------------------------------------------------------------------------
-
 type Brand<T, B extends string> = T & { readonly __brand: B };
 
 export type ApplicationUid = Brand<string, "ApplicationUid">;
@@ -19,10 +15,6 @@ export function asWatchZoneId(value: string): WatchZoneId {
 export function asAuthorityId(value: number): AuthorityId {
   return value as AuthorityId;
 }
-
-// ---------------------------------------------------------------------------
-// Union types (no enums — erasableSyntaxOnly is enabled)
-// ---------------------------------------------------------------------------
 
 /**
  * PlanIt application state vocabulary. Identifiers are PascalCase and match the
@@ -58,8 +50,7 @@ export type SubscriptionTier = "Free" | "Personal" | "Pro";
  * Server-side sort vocabulary for the watch-zone applications list. These map
  * one-to-one onto the `?sort=` values the API accepts
  * (`GET /v1/me/watch-zones/{zoneId}/applications`); an absent param defaults to
- * `distance` (nearest-first). The picker hides `distance` when no single zone
- * is active.
+ * `distance` (nearest-first).
  */
 export type ApplicationsSort =
   | "recent-activity"
@@ -84,18 +75,10 @@ export const DAY_OF_WEEK_LABELS: Record<DayOfWeek, string> = {
   6: 'Saturday',
 };
 
-// ---------------------------------------------------------------------------
-// Shared value types
-// ---------------------------------------------------------------------------
-
 export interface Coordinates {
   readonly latitude: number;
   readonly longitude: number;
 }
-
-// ---------------------------------------------------------------------------
-// User profile
-// ---------------------------------------------------------------------------
 
 export interface UserProfile {
   readonly userId: string;
@@ -123,10 +106,6 @@ export interface ZoneNotificationPreferences {
   readonly decisionPush: boolean;
   readonly decisionEmail: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Watch zones
-// ---------------------------------------------------------------------------
 
 /**
  * GeoJSON `Polygon` wire shape for a custom-shape watch zone's boundary.
@@ -159,10 +138,6 @@ export interface WatchZoneSummary {
    */
   readonly boundary: WatchZoneBoundary | null;
 }
-
-// ---------------------------------------------------------------------------
-// Planning applications
-// ---------------------------------------------------------------------------
 
 export interface PlanningApplication {
   readonly name: string;
@@ -238,10 +213,6 @@ export interface PlanningApplicationSummary {
   readonly latestUnreadEvent: LatestUnreadEvent | null;
 }
 
-// ---------------------------------------------------------------------------
-// Anonymous application search (#821 Phase 3/4)
-// ---------------------------------------------------------------------------
-
 /**
  * One ranked row of the anonymous `GET /v1/applications/search` endpoint.
  * `reference` is `planit_name`, NOT `uid` — the API returns it that way
@@ -258,10 +229,6 @@ export interface SearchResult {
   readonly decidedDate: string | null;
 }
 
-// ---------------------------------------------------------------------------
-// Map clusters
-// ---------------------------------------------------------------------------
-
 /**
  * The composite key of the lone application in a single-member cluster cell,
  * present iff `count == 1`. `authority` is the areaId as a decimal string and
@@ -275,9 +242,7 @@ export interface ClusterMember {
 
 /**
  * A server-computed aggregate of planning applications for one grid cell of the
- * watch-zone map (GH#698). The API grids the in-viewport applications by zoom
- * level in PostGIS and returns one of these per non-empty cell, so the browser
- * renders tens of aggregates instead of holding the whole zone's applications.
+ * watch-zone map.
  *
  * When `count > 1` the cell renders as an amber count bubble and `member` is
  * `null`; a tap zooms in. When `count == 1` the cell holds a single application,
@@ -315,38 +280,16 @@ export function clusterMemberStatus(cluster: MapCluster): string | null {
   return keys[0] ?? null;
 }
 
-// ---------------------------------------------------------------------------
-// Saved applications
-// ---------------------------------------------------------------------------
-
 export interface SavedApplication {
   readonly applicationUid: ApplicationUid;
   readonly savedAt: string;
   readonly application: PlanningApplicationSummary;
 }
 
-// ---------------------------------------------------------------------------
-// Authorities
-// ---------------------------------------------------------------------------
-
-export interface AuthorityListItem {
-  readonly id: AuthorityId;
-  readonly name: string;
-  readonly areaType: string;
-}
-
-// ---------------------------------------------------------------------------
-// Geocoding
-// ---------------------------------------------------------------------------
-
 export interface GeocodeResult {
   readonly latitude: number;
   readonly longitude: number;
 }
-
-// ---------------------------------------------------------------------------
-// Designations
-// ---------------------------------------------------------------------------
 
 export interface DesignationContext {
   readonly isWithinConservationArea: boolean;
@@ -355,10 +298,6 @@ export interface DesignationContext {
   readonly listedBuildingGrade: string | null;
   readonly isWithinArticle4Area: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Request types
-// ---------------------------------------------------------------------------
 
 export interface CreateWatchZoneRequest {
   readonly name: string;
@@ -406,10 +345,6 @@ export interface UpdateZonePreferencesRequest {
   readonly decisionPush: boolean;
   readonly decisionEmail: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Legal documents
-// ---------------------------------------------------------------------------
 
 export interface LegalDocumentSection {
   readonly heading: string;

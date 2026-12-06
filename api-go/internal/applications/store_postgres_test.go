@@ -485,13 +485,9 @@ func TestPostgresStore_Upsert_OverwritesOtherFieldsOnSecondUpsert(t *testing.T) 
 	}
 }
 
-// TestPostgresStore_Upsert_NilOtherFields_OverwritesPreviousValue is a
-// characterization test for GH#1027 / tc-vealu: upserting a record whose
-// incoming OtherFields is nil (e.g. because the caller's select projection
-// didn't request it) NULLs a previously-stored non-nil value. This is
-// intentional, not a bug — see GH#1027's "open question" for the rationale —
-// and is deliberately NOT mitigated with a COALESCE in upsertQuery, so this
-// test exists to catch anyone changing that decision silently.
+// TestPostgresStore_Upsert_NilOtherFields_OverwritesPreviousValue pins an
+// intentional behaviour: a nil incoming OtherFields NULLs a previously stored
+// value, deliberately not mitigated with a COALESCE in upsertQuery.
 func TestPostgresStore_Upsert_NilOtherFields_OverwritesPreviousValue(t *testing.T) {
 	ctx := context.Background()
 	store := newAppPGStore(t)

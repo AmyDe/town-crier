@@ -46,10 +46,8 @@ func TestFinestGridDegrees(t *testing.T) {
 	}
 }
 
-// TestParseBBox mirrors the coverage watchzones' parseBBox previously had
-// entirely through the HTTP handler, exercising the moved parser directly:
-// well-formed rectangles parse, and malformed/out-of-range/degenerate input is
-// rejected.
+// TestParseBBox checks well-formed rectangles parse, and malformed/out-of-range/
+// degenerate input is rejected.
 func TestParseBBox(t *testing.T) {
 	t.Parallel()
 
