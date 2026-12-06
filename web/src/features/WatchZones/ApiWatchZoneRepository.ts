@@ -9,6 +9,13 @@ import type {
 import type { WatchZoneRepository } from '../../domain/ports/watch-zone-repository';
 import { watchZonesApi } from '../../api/watchZones';
 
+type WireWatchZone = Omit<WatchZoneSummary, 'workTags' | 'workTagGroups'> &
+  Partial<Pick<WatchZoneSummary, 'workTags' | 'workTagGroups'>>;
+
+function toSummary(zone: WireWatchZone): WatchZoneSummary {
+  return { ...zone, workTags: zone.workTags ?? [], workTagGroups: zone.workTagGroups ?? [] };
+}
+
 export class ApiWatchZoneRepository implements WatchZoneRepository {
   private readonly api: ReturnType<typeof watchZonesApi>;
 
@@ -17,15 +24,16 @@ export class ApiWatchZoneRepository implements WatchZoneRepository {
   }
 
   async list(): Promise<readonly WatchZoneSummary[]> {
-    return this.api.list();
+    const zones: readonly WireWatchZone[] = await this.api.list();
+    return zones.map(toSummary);
   }
 
   async create(data: CreateWatchZoneRequest): Promise<WatchZoneSummary> {
-    return this.api.create(data);
+    return toSummary(await this.api.create(data));
   }
 
   async updateZone(zoneId: string, data: UpdateWatchZoneRequest): Promise<WatchZoneSummary> {
-    return this.api.updateZone(zoneId, data);
+    return toSummary(await this.api.updateZone(zoneId, data));
   }
 
   async delete(zoneId: string): Promise<void> {
