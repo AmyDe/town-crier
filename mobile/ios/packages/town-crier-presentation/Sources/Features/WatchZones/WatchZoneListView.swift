@@ -26,9 +26,9 @@ public struct WatchZoneListView: View {
           WatchZoneRow(zone: zone, workFilterLine: viewModel.workFilterLine(for: zone)) {
             viewModel.viewPlans()
           }
-            .cardRowInsets()
-            .contentShape(Rectangle())
-            .onTapGesture { viewModel.editZone(zone) }
+          .cardRowInsets()
+          .contentShape(Rectangle())
+          .onTapGesture { viewModel.editZone(zone) }
         }
         .onDelete { indexSet in
           guard let index = indexSet.first else { return }

@@ -45,10 +45,12 @@ extension View {
   /// Pushes the work type picker. Attach it outside the `Form`, since
   /// `navigationDestination` is ignored inside lazy containers.
   func workTagPickerDestination(viewModel: WatchZoneEditorViewModel) -> some View {
-    navigationDestination(isPresented: Binding(
-      get: { viewModel.isWorkTagPickerPresented },
-      set: { viewModel.isWorkTagPickerPresented = $0 }
-    )) {
+    navigationDestination(
+      isPresented: Binding(
+        get: { viewModel.isWorkTagPickerPresented },
+        set: { viewModel.isWorkTagPickerPresented = $0 }
+      )
+    ) {
       if let catalog = viewModel.catalog {
         WorkTagPickerView(
           viewModel: viewModel,

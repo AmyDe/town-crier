@@ -180,7 +180,8 @@ public final class AppCoordinator: ObservableObject {
       )
     self.offlineRepository = offlineRepository
     self.watchZoneRepository = watchZoneRepository
-    self.workTagCatalogRepository = workTagCatalogRepository ?? UnavailableWorkTagCatalogRepository()
+    self.workTagCatalogRepository =
+      workTagCatalogRepository ?? UnavailableWorkTagCatalogRepository()
     self.geocoder = geocoder
     self.onboardingRepository = onboardingRepository
     self.notificationService = notificationService

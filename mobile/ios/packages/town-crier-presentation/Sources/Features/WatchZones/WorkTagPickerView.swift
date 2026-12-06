@@ -25,8 +25,8 @@ struct WorkTagPickerView: View {
           "Get alerts only for applications that match. "
             + "Nothing picked means every application in this zone."
         )
-          .font(TCTypography.body)
-          .foregroundStyle(Color.tcTextSecondary)
+        .font(TCTypography.body)
+        .foregroundStyle(Color.tcTextSecondary)
         Picker("Mode", selection: $mode) {
           Text("Simple").tag(WorkTagPickerMode.simple)
           Text("Advanced").tag(WorkTagPickerMode.advanced)

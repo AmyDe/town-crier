@@ -62,13 +62,16 @@ struct WorkTagSelectionTests {
 
   @Test func initialModeIsSimpleWithoutUncoveredTags() {
     #expect(WorkTagSelection().initialMode(in: catalog) == .simple)
-    #expect(WorkTagSelection(tags: ["tag_a"], groups: ["group_one"]).initialMode(in: catalog) == .simple)
+    #expect(
+      WorkTagSelection(tags: ["tag_a"], groups: ["group_one"]).initialMode(in: catalog) == .simple)
     #expect(WorkTagSelection(groups: ["group_two"]).initialMode(in: catalog) == .simple)
   }
 
   @Test func initialModeIsAdvancedWithUncoveredTags() {
     #expect(WorkTagSelection(tags: ["tag_d"]).initialMode(in: catalog) == .advanced)
-    #expect(WorkTagSelection(tags: ["tag_d"], groups: ["group_one"]).initialMode(in: catalog) == .advanced)
+    #expect(
+      WorkTagSelection(tags: ["tag_d"], groups: ["group_one"]).initialMode(in: catalog) == .advanced
+    )
   }
 
   @Test func unknownKeysAreIgnoredForMode() {
