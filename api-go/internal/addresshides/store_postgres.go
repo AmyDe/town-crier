@@ -41,7 +41,8 @@ func (s *PostgresStore) Preview(ctx context.Context, authorityCode, address stri
 
 var previewPostcodeQuery = `SELECT authority_code, planit_name, address, app_state, start_date, decided_date
 FROM applications a
-WHERE ` + applications.PostcodeRuleCovers("$1::text", "$2::text", "a.address", "a.postcode") + `
+WHERE ` + applications.PostcodeCandidates("$1::text", "a.address", "a.postcode") + `
+  AND ` + applications.PostcodeRuleCovers("$1::text", "$2::text", "a.address", "a.postcode") + `
 ORDER BY ` + applications.RecentRealDateOrder
 
 // PreviewPostcode returns the applications that a postcode rule covers, ordered
@@ -133,8 +134,13 @@ func (s *PostgresStore) AddPostcode(ctx context.Context, postcodeKey, numberKey,
 }
 
 var listHidesQuery = `SELECT ` + hideColumns + `,
-  (SELECT count(*) FROM applications a
-   WHERE ` + applications.HideCovers("a.authority_code", "a.address", "a.postcode") + `)
+  CASE WHEN h.postcode_key IS NULL
+  THEN (SELECT count(*) FROM applications a
+        WHERE a.authority_code = h.authority_code AND address_key(a.address) = h.address_key)
+  ELSE (SELECT count(*) FROM applications a
+        WHERE ` + applications.PostcodeCandidates("h.postcode_key", "a.address", "a.postcode") + `
+          AND ` + applications.PostcodeRuleCovers("h.postcode_key", "h.number_key", "a.address", "a.postcode") + `)
+  END
 FROM address_hides h
 ORDER BY created_at DESC, id DESC`
 

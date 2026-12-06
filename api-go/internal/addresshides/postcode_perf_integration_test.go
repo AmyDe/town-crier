@@ -59,7 +59,7 @@ func TestPostgresStore_ListCountsUseIndexes(t *testing.T) {
 			t.Errorf("plan does not use %s:\n%s", idx, plan)
 		}
 	}
-	if !strings.Contains(plan, "applications_authority_recent") && !strings.Contains(plan, "applications_pkey") {
+	if !strings.Contains(plan, "index cond: (authority_code = h.authority_code)") {
 		t.Errorf("exact-address count uses no authority_code index:\n%s", plan)
 	}
 }

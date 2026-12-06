@@ -335,6 +335,24 @@ func (s *PostgresStore) GetByUID(ctx context.Context, uid, authorityCode string)
 // ignores NULL arguments; an application with neither date sorts last.
 const RecentRealDateOrder = "GREATEST(decided_date, start_date) DESC NULLS LAST, start_date DESC NULLS LAST, planit_name"
 
+// PostcodeFlat returns the SQL expression for a postcode column with case,
+// punctuation and spacing removed. The applications_postcode_flat index is built
+// on exactly this expression, so any change needs a new index migration.
+func PostcodeFlat(postcode string) string {
+	return "replace(address_key(coalesce(" + postcode + ", '')), ' ', '')"
+}
+
+// PostcodeCandidates returns a SQL condition that every application covered by
+// PostcodeRuleCovers satisfies, and that the applications_address_trgm and
+// applications_postcode_flat indexes can serve. It is only a pre-filter: apply
+// PostcodeRuleCovers as well. A covered address holds the outward code and then
+// the inward code in order, because address_key only turns other characters into
+// spaces, so a LIKE on the lowered address cannot drop it.
+func PostcodeCandidates(postcodeKey, address, postcode string) string {
+	return "(lower(" + address + ") LIKE '%' || split_part(" + postcodeKey + ", ' ', 1) || '%' || split_part(" + postcodeKey + ", ' ', 2) || '%'" +
+		" OR " + PostcodeFlat(postcode) + " = replace(" + postcodeKey + ", ' ', ''))"
+}
+
 // PostcodeRuleCovers returns the SQL condition that the postcode rule with key
 // expressions postcodeKey and numberKey covers an application with address and
 // postcode expressions. The postcode must equal the postcode column ignoring
@@ -347,7 +365,7 @@ const RecentRealDateOrder = "GREATEST(decided_date, start_date) DESC NULLS LAST,
 // The key expressions are embedded in a regular expression, so they must hold
 // only validated keys: [a-z0-9] with one space in the postcode.
 func PostcodeRuleCovers(postcodeKey, numberKey, address, postcode string) string {
-	flatColumn := "replace(address_key(coalesce(" + postcode + ", '')), ' ', '')"
+	flatColumn := PostcodeFlat(postcode)
 	text := "address_key(coalesce(" + address + ", ''))"
 	return "((" + flatColumn + " = replace(" + postcodeKey + ", ' ', '')" +
 		" OR " + text + " ~ ('(^| )' || split_part(" + postcodeKey + ", ' ', 1) || ' ?' || split_part(" + postcodeKey + ", ' ', 2) || '( |$)'))" +
