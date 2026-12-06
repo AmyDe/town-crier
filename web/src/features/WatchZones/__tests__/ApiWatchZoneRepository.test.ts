@@ -51,7 +51,9 @@ describe('ApiWatchZoneRepository', () => {
   });
 
   it('maps a zone response without work tag fields to empty lists', async () => {
-    const { workTags: _t, workTagGroups: _g, ...legacy } = aWatchZone();
+    const legacy: Record<string, unknown> = { ...aWatchZone() };
+    delete legacy.workTags;
+    delete legacy.workTagGroups;
     stub.getResult = { zones: [legacy] };
     stub.patchResult = legacy;
     stub.postResult = legacy;

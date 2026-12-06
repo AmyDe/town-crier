@@ -4,6 +4,7 @@ import { useApiClient } from '../../api/useApiClient';
 import { useProfileRepository } from '../../auth/profile-context';
 import { useFetchData } from '../../hooks/useFetchData';
 import { ApiWatchZoneRepository } from './ApiWatchZoneRepository';
+import { ApiWorkTagCatalog } from './ApiWorkTagCatalog';
 import { useWatchZones } from './useWatchZones';
 import { WatchZoneEditPage } from './WatchZoneEditPage';
 
@@ -11,6 +12,7 @@ export function ConnectedWatchZoneEditPage() {
   const { zoneId } = useParams<{ zoneId: string }>();
   const client = useApiClient();
   const repository = useMemo(() => new ApiWatchZoneRepository(client), [client]);
+  const workTagCatalog = useMemo(() => new ApiWorkTagCatalog(client), [client]);
   const { zones, isLoading } = useWatchZones(repository);
 
   const profileRepository = useProfileRepository();
@@ -32,6 +34,7 @@ export function ConnectedWatchZoneEditPage() {
   return (
     <WatchZoneEditPage
       repository={repository}
+      workTagCatalog={workTagCatalog}
       zone={zone}
       tier={profile?.tier ?? 'Free'}
     />

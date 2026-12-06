@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { WatchZoneCreatePage } from '../WatchZoneCreatePage';
-import { appStoreUrl } from '../../../config/links';
 import { SpyWorkTagCatalog } from './spies/spy-work-tag-catalog';
 import { resetWorkTagCatalogCache } from '../useWorkTagCatalog';
 import { SpyWatchZoneRepository } from './spies/spy-watch-zone-repository';
