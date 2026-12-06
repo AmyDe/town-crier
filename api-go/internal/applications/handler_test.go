@@ -1,6 +1,8 @@
 package applications
 
 import (
+	"errors"
+	"strings"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -115,7 +117,7 @@ func serveGet(t *testing.T, store appStore, path string) *httptest.ResponseRecor
 func serveGetWith(t *testing.T, store appStore, refresher snapshotRefresher, resolver authoritySlugResolver, subject, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	mux := http.NewServeMux()
-	Routes(mux, store, refresher, resolver, slog.New(slog.DiscardHandler))
+	Routes(mux, store, refresher, resolver, fakeHides{}, slog.New(slog.DiscardHandler))
 	ctx := context.Background()
 	if subject != "" {
 		ctx = auth.WithSubject(ctx, subject)
@@ -276,7 +278,7 @@ func TestHandler_GetByAuthorityAndName_AuthoritySlugFallback_WarnLogged(t *testi
 	capture := &capturingHandler{}
 
 	mux := http.NewServeMux()
-	Routes(mux, &fakeAppStore{app: a, found: true}, nil, resolver, slog.New(capture))
+	Routes(mux, &fakeAppStore{app: a, found: true}, nil, resolver, fakeHides{}, slog.New(capture))
 	ctx := auth.WithSubject(context.Background(), "auth0|u")
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/applications/471/24/0123/FUL", nil)
 	rec := httptest.NewRecorder()
@@ -309,7 +311,7 @@ func TestHandler_GetByAuthorityAndName_ResolvedSlug_NoWarn(t *testing.T) {
 	capture := &capturingHandler{}
 
 	mux := http.NewServeMux()
-	Routes(mux, &fakeAppStore{app: a, found: true}, nil, testResolver(), slog.New(capture))
+	Routes(mux, &fakeAppStore{app: a, found: true}, nil, testResolver(), fakeHides{}, slog.New(capture))
 	ctx := auth.WithSubject(context.Background(), "auth0|u")
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/applications/471/24/0123/FUL", nil)
 	rec := httptest.NewRecorder()
@@ -459,7 +461,7 @@ func TestHandler_GetBySlug_ShareCodeOnSpan(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			mux := http.NewServeMux()
-			Routes(mux, &fakeAppStore{app: testApplication(t), found: true}, nil, testResolver(), slog.New(slog.DiscardHandler))
+			Routes(mux, &fakeAppStore{app: testApplication(t), found: true}, nil, testResolver(), fakeHides{}, slog.New(slog.DiscardHandler))
 
 			recorder := tracetest.NewSpanRecorder()
 			tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
@@ -491,7 +493,7 @@ func TestHandler_GetBySlug_ShareCodeOnSpan(t *testing.T) {
 func TestHandler_GetByAuthorityAndName_NeverRecordsAShareCode(t *testing.T) {
 	t.Parallel()
 	mux := http.NewServeMux()
-	Routes(mux, &fakeAppStore{app: testApplication(t), found: true}, nil, testResolver(), slog.New(slog.DiscardHandler))
+	Routes(mux, &fakeAppStore{app: testApplication(t), found: true}, nil, testResolver(), fakeHides{}, slog.New(slog.DiscardHandler))
 
 	recorder := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
@@ -504,5 +506,60 @@ func TestHandler_GetByAuthorityAndName_NeverRecordsAShareCode(t *testing.T) {
 		if kv.Key == "share.nonce" {
 			t.Errorf("share.nonce = %q on the by-id route", kv.Value.AsString())
 		}
+	}
+}
+
+type fakeHides struct {
+	hidden bool
+	err    error
+}
+
+func (f fakeHides) Hidden(context.Context, string, string, string) (bool, error) {
+	return f.hidden, f.err
+}
+
+func serveBySlugWithHides(t *testing.T, hides hideChecker, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	mux := http.NewServeMux()
+	Routes(mux, &fakeAppStore{app: testApplication(t), found: true}, nil, testResolver(), hides, slog.New(slog.DiscardHandler))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, path, nil))
+	return rec
+}
+
+func TestHandler_GetBySlug_HideCheck(t *testing.T) {
+	t.Parallel()
+	const path = "/v1/applications/by-slug/city-of-london/24/0123/FUL"
+	tests := []struct {
+		name  string
+		hides fakeHides
+		want  int
+	}{
+		{"visible application is served", fakeHides{}, http.StatusOK},
+		{"covered application is a 404", fakeHides{hidden: true}, http.StatusNotFound},
+		{"hide check failure is an error", fakeHides{err: errors.New("db down")}, http.StatusInternalServerError},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			rec := serveBySlugWithHides(t, tc.hides, path)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
+			}
+			if tc.want != http.StatusOK && rec.Body.Len() > 0 && strings.Contains(rec.Body.String(), "24/0123/FUL") {
+				t.Errorf("body leaks the application: %s", rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestHandler_GetByAuthorityAndName_IgnoresHides(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	Routes(mux, &fakeAppStore{app: testApplication(t), found: true}, nil, testResolver(), fakeHides{hidden: true}, slog.New(slog.DiscardHandler))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(auth.WithSubject(context.Background(), "auth0|u"), http.MethodGet, "/v1/applications/471/24/0123/FUL", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("authed read status = %d, want 200", rec.Code)
 	}
 }

@@ -358,9 +358,9 @@ func newRouter(
 		// Pass a genuine nil interface, not a typed-nil pointer, when saving isn't
 		// wired, so the handler's nil check disables refresh-on-tap.
 		if savedStore != nil {
-			applications.Routes(mux, appStore, savedapplications.NewSnapshotRefresher(savedStore, time.Now), authorities.NewLookup(), logger)
+			applications.Routes(mux, appStore, savedapplications.NewSnapshotRefresher(savedStore, time.Now), authorities.NewLookup(), hides, logger)
 		} else {
-			applications.Routes(mux, appStore, nil, authorities.NewLookup(), logger)
+			applications.Routes(mux, appStore, nil, authorities.NewLookup(), hides, logger)
 		}
 		applications.SearchRoutes(mux, appStore, authorities.NewLookup(), logger)
 		applications.NearPointRoutes(mux, appStore, authorities.NewLookup(), logger)
