@@ -348,7 +348,7 @@ func (s *PostgresStore) findBoundaryZoneThin(ctx context.Context, q InBoundaryQu
 		err   error
 	)
 	switch {
-	case q.Sort == SortDistance && q.Status != "" && !q.Unread:
+	case q.Sort == SortDistance && q.Status != "" && !q.Unread && len(q.Tags) == 0:
 		if query, args, err = thinBoundaryStatusDistanceQuery(q, boundaryJSON, c); err != nil {
 			return nil, "", err
 		}
