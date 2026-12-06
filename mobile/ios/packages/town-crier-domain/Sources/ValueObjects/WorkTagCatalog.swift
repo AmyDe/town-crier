@@ -48,8 +48,10 @@ public struct WorkTagCatalog: Equatable, Sendable {
   }
 
   /// The selected groups that contain `tag`, in display order.
-  public func groupsCovering(tag: String, selectedGroups: some Collection<String>) -> [WorkTagGroup]
-  {
+  public func groupsCovering(
+    tag: String,
+    selectedGroups: some Collection<String>
+  ) -> [WorkTagGroup] {
     let selected = Set(selectedGroups)
     return groups.filter { selected.contains($0.key) && $0.tags.contains(tag) }
   }

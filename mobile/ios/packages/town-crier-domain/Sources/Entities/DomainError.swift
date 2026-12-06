@@ -48,6 +48,10 @@ public enum DomainError: Error, Equatable, Sendable {
   /// The user has no webhook. Mirrors the server's `webhook_not_found`
   /// (`404`).
   case webhookNotFound
+  /// A watch zone's work filter holds a tag or group key the server does not
+  /// know. Mirrors the server's `work_tag_invalid` and `work_tag_group_invalid`
+  /// (`400`).
+  case workTagsOutOfDate
   case networkUnavailable
   case serverError(statusCode: Int, message: String?)
   case authenticationFailed(String)
@@ -108,7 +112,7 @@ public enum DomainError: Error, Equatable, Sendable {
       return "Webhook Problem"
     case .invalidCoordinate, .invalidWatchZoneRadius,
       .invalidWatchZoneName, .invalidStatusTransition,
-      .notificationPermissionDenied, .unexpected:
+      .notificationPermissionDenied, .workTagsOutOfDate, .unexpected:
       return "Something Went Wrong"
     }
   }
@@ -158,6 +162,8 @@ public enum DomainError: Error, Equatable, Sendable {
       return
         "The subscription on this Apple ID is already linked to a different Town Crier account. "
         + "Sign in with that account to use it, or get in touch and we'll sort it out."
+    case .workTagsOutOfDate:
+      return "Those types of work are out of date. Open Types of work and pick again."
     case .webhookURLInvalid:
       return "Enter a public https address. Only port 443 works."
     case .webhookFormatInvalid:
@@ -188,7 +194,8 @@ public enum DomainError: Error, Equatable, Sendable {
       .invalidWatchZoneBoundaryDuplicateVertex, .invalidWatchZoneBoundarySelfIntersecting,
       .invalidWatchZoneBoundaryOutOfBounds, .invalidWatchZoneBoundaryTooLarge,
       .watchZoneNameTaken, .transactionAlreadyClaimed,
-      .webhookURLInvalid, .webhookFormatInvalid, .webhookRequiresPro, .webhookNotFound:
+      .workTagsOutOfDate, .webhookURLInvalid, .webhookFormatInvalid, .webhookRequiresPro,
+      .webhookNotFound:
       return false
     }
   }

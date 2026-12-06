@@ -17,7 +17,7 @@ extension WorkTagCatalog {
     """
 
   static func decoded(fromJSON json: String) throws -> WorkTagCatalog {
-    try WorkTagCatalogResponse.decode(Data(json.utf8)).toDomain()
+    try JSONDecoder().decode(WorkTagCatalogResponse.self, from: Data(json.utf8)).toDomain()
   }
 
   static var fixture: WorkTagCatalog {

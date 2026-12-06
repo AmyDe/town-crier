@@ -50,7 +50,7 @@ struct APIWatchZoneRepositoryWorkTagTests {
     try await sut.save(makeZone(tags: ["tag_a"], groups: []))
     let body = try bodyObject(transport)
     #expect(body["workTags"] as? [String] == ["tag_a"])
-    #expect(body["workTagGroups"] as? [String] == [])
+    #expect((body["workTagGroups"] as? [String])?.isEmpty == true)
   }
 
   @Test("update with .unchanged sends neither key")
@@ -76,7 +76,7 @@ struct APIWatchZoneRepositoryWorkTagTests {
     let (sut, transport) = makeSUT()
     try await sut.update(makeZone(), workFilter: .set(tags: [], groups: []))
     let body = try bodyObject(transport)
-    #expect(body["workTags"] as? [String] == [])
-    #expect(body["workTagGroups"] as? [String] == [])
+    #expect((body["workTags"] as? [String])?.isEmpty == true)
+    #expect((body["workTagGroups"] as? [String])?.isEmpty == true)
   }
 }

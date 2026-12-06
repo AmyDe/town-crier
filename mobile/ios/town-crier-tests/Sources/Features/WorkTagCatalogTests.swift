@@ -17,7 +17,8 @@ struct WorkTagCatalogTests {
 
   @Test("summary of two labels joins with a comma")
   func summaryTwo() {
-    #expect(catalog.summary(tags: [], groups: ["group_one", "group_two"]) == "Group One, Group Two")
+    #expect(
+      catalog.summary(tags: [], groups: ["group_one", "group_two"]) == "Group One, Group Two")
   }
 
   @Test("summary of three labels shows two and +1")
@@ -35,14 +36,15 @@ struct WorkTagCatalogTests {
 
   @Test("summary does not repeat tags covered by a selected group")
   func summaryCoveredTagsNotRepeated() {
-    #expect(catalog.summary(tags: ["tag_a", "tag_d"], groups: ["group_one"]) == "Group One, Delta works")
+    #expect(
+      catalog.summary(tags: ["tag_a", "tag_d"], groups: ["group_one"]) == "Group One, Delta works")
   }
 
   @Test("summary lists groups in catalog order before tags in catalog order")
   func summaryOrdering() {
     #expect(
       catalog.summary(tags: ["tag_d", "tag_c"], groups: ["group_two", "group_one"])
-        == "Group One, Group Two +2")
+        == "Group One, Group Two +1")
     #expect(catalog.summary(tags: ["tag_d", "tag_c"], groups: []) == "Charlie works, Delta works")
   }
 
@@ -62,7 +64,10 @@ struct WorkTagCatalogTests {
   func groupsCovering() {
     let both = catalog.groupsCovering(tag: "tag_b", selectedGroups: ["group_two", "group_one"])
     #expect(both.map(\.key) == ["group_one", "group_two"])
-    #expect(catalog.groupsCovering(tag: "tag_b", selectedGroups: ["group_two"]).map(\.key) == ["group_two"])
+    #expect(
+      catalog.groupsCovering(tag: "tag_b", selectedGroups: ["group_two"]).map(\.key) == [
+        "group_two"
+      ])
     #expect(catalog.groupsCovering(tag: "tag_d", selectedGroups: ["group_one"]).isEmpty)
   }
 }

@@ -46,7 +46,8 @@ struct URLSessionAPIClientWatchZoneErrorMappingTests {
     let sut = makeSUT(responses: [(Data(body.utf8), httpResponse(url: baseURL, statusCode: 403))])
 
     await #expect(throws: DomainError.insufficientEntitlement(required: "pro")) {
-      let _: TestResponse = try await sut.request(.patch("/watch-zones/z", body: TestBody(title: "x")))
+      let _: TestResponse = try await sut.request(
+        .patch("/watch-zones/z", body: TestBody(title: "x")))
     }
   }
 
@@ -57,7 +58,8 @@ struct URLSessionAPIClientWatchZoneErrorMappingTests {
       let sut = makeSUT(responses: [(Data(body.utf8), httpResponse(url: baseURL, statusCode: 400))])
 
       await #expect(throws: DomainError.workTagsOutOfDate) {
-        let _: TestResponse = try await sut.request(.patch("/watch-zones/z", body: TestBody(title: "x")))
+        let _: TestResponse = try await sut.request(
+          .patch("/watch-zones/z", body: TestBody(title: "x")))
       }
     }
   }
