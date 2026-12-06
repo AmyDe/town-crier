@@ -50,6 +50,36 @@ describe('ApiWatchZoneRepository', () => {
     repository = new ApiWatchZoneRepository(stub);
   });
 
+  it('maps a zone response without work tag fields to empty lists', async () => {
+    const { workTags: _t, workTagGroups: _g, ...legacy } = aWatchZone();
+    stub.getResult = { zones: [legacy] };
+    stub.patchResult = legacy;
+    stub.postResult = legacy;
+
+    const [listed] = await repository.list();
+    const updated = await repository.updateZone('zone-1', { name: 'x' });
+    const created = await repository.create({
+      name: 'x',
+      latitude: 1,
+      longitude: 1,
+      radiusMetres: 1000,
+    });
+
+    for (const zone of [listed!, updated, created]) {
+      expect(zone.workTags).toEqual([]);
+      expect(zone.workTagGroups).toEqual([]);
+    }
+  });
+
+  it('keeps work tag fields the server sends', async () => {
+    stub.patchResult = { ...aWatchZone(), workTags: ['a'], workTagGroups: ['g'] };
+
+    const updated = await repository.updateZone('zone-1', { name: 'x' });
+
+    expect(updated.workTags).toEqual(['a']);
+    expect(updated.workTagGroups).toEqual(['g']);
+  });
+
   it('calls PATCH /v1/me/watch-zones/{zoneId} with the update data', async () => {
     const updated = aWatchZone({ name: 'Office' });
     stub.patchResult = updated;
