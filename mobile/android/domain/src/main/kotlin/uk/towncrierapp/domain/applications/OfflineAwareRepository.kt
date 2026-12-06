@@ -9,21 +9,11 @@ import java.time.Clock
 import java.time.Duration
 
 /**
- * A 900s TTL read-through cache in front of [remote]'s first-page (param-less,
- * `cursor == null`) fetch, keyed by [WatchZoneId] alone — regardless of which
- * [ApplicationSortOrder]/[ApplicationFilter] produced it: the
- * cache is "the last known good snapshot for this zone", not sort/filter-
- * aware. A non-null `cursor` (a pagination continuation) always bypasses the
- * cache entirely, going straight to [remote].
+ * A 900s TTL read-through cache for [remote]'s first-page (`cursor == null`) fetch, keyed by
+ * [WatchZoneId] alone regardless of sort or filter; continuation fetches bypass it.
  *
- * Failure handling: ANY [DomainError] from [remote] (not just
- * [DomainError.NetworkUnavailable]) falls back to a cached entry when one
- * exists, however stale — this is deliberately broader than "network errors
- * only". With no cached entry to fall
- * back to, the original error propagates unchanged (so a genuine offline
- * failure surfaces as [DomainError.NetworkUnavailable], not something
- * misleading). [detail] is a plain, uncached pass-through — only the zone
- * application list is cached.
+ * Any [DomainError] from [remote], not just [DomainError.NetworkUnavailable], falls back to a
+ * cached entry however stale; with none cached, the original error propagates unchanged.
  */
 public class OfflineAwareRepository(
     private val remote: PlanningApplicationRepository,
@@ -62,10 +52,7 @@ public class OfflineAwareRepository(
         ref: String,
     ): PlanningApplication = remote.detailBySlug(authoritySlug, ref)
 
-    // Plain, uncached pass-through — the map's cluster fetch is deliberately
-    // never cached (server-side clustering already keeps each call cheap,
-    // and caching a bbox/zoom/status-keyed result would need a very
-    // different cache shape than the zone-only page cache above).
+    // Deliberately uncached: clusters are keyed by bbox/zoom/status, unlike the zone-only page cache.
     override suspend fun fetchClusters(
         zoneId: WatchZoneId,
         viewport: MapViewport,
