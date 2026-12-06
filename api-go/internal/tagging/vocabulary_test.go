@@ -152,8 +152,9 @@ func TestGroups_InDisplayOrder(t *testing.T) {
 		}
 	}
 	want := []string{
-		"extensions_lofts", "new_homes_conversions", "roofs_windows_walls", "green_energy",
-		"gardens_driveways_trees", "commercial_farm", "listed_buildings",
+		"builders", "kitchen_bathroom", "scaffolders", "tree_surgeons", "developers", "landscapers",
+		"window_door_installers", "loft_roofers", "shopfitters_signs", "heritage", "renewables",
+		"agricultural_builders", "render_insulation",
 	}
 	if !slices.Equal(keys, want) {
 		t.Errorf("Groups() keys = %v, want %v", keys, want)
@@ -190,13 +191,70 @@ func TestGroups_KeysAreUniqueAndNeverTagKeys(t *testing.T) {
 	}
 }
 
-func TestGroups_GreenEnergyMembers(t *testing.T) {
+func TestGroups_RenewablesMembers(t *testing.T) {
 	t.Parallel()
 
-	got := ExpandGroups([]string{"green_energy"})
+	got := ExpandGroups([]string{"renewables"})
 	want := []string{"solar_pv", "heat_pump", "ev_charging", "battery_storage"}
 	if !slices.Equal(got, want) {
-		t.Errorf("ExpandGroups(green_energy) = %v, want %v", got, want)
+		t.Errorf("ExpandGroups(renewables) = %v, want %v", got, want)
+	}
+}
+
+func TestGroups_Members(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		key   string
+		label string
+		tags  []string
+	}{
+		{"builders", "Builders", []string{"rear_side_extension", "conservatory", "front_extension_porch", "loft_dormer", "garage_conversion", "outbuilding", "basement", "new_dwellings", "demolition"}},
+		{"kitchen_bathroom", "Kitchen and bathroom fitters", []string{"rear_side_extension", "loft_dormer", "garage_conversion", "basement", "new_dwellings", "flat_conversion", "internal_alterations"}},
+		{"scaffolders", "Scaffolders", []string{"rear_side_extension", "loft_dormer", "roof_works", "new_dwellings", "external_walls"}},
+		{"tree_surgeons", "Tree surgeons", []string{"trees"}},
+		{"developers", "Developers and investors", []string{"new_dwellings", "flat_conversion", "change_of_use", "demolition"}},
+		{"landscapers", "Landscapers and driveway contractors", []string{"outbuilding", "driveway_access", "boundary", "garden_landscaping"}},
+		{"window_door_installers", "Window, door and conservatory installers", []string{"conservatory", "front_extension_porch", "windows_doors"}},
+		{"loft_roofers", "Roofers and loft converters", []string{"loft_dormer", "roof_works"}},
+		{"shopfitters_signs", "Shopfitters and sign makers", []string{"shopfront", "commercial", "advertising"}},
+		{"heritage", "Heritage and conservation specialists", []string{"listed_building"}},
+		{"renewables", "Solar, heat pump and EV charger installers", []string{"solar_pv", "heat_pump", "ev_charging", "battery_storage"}},
+		{"agricultural_builders", "Agricultural builders", []string{"agricultural"}},
+		{"render_insulation", "Renderers and insulation installers", []string{"external_walls"}},
+	}
+	labels := map[string]string{}
+	for _, g := range Groups() {
+		labels[g.Key] = g.Label
+	}
+	for _, tt := range tests {
+		t.Run(tt.key, func(t *testing.T) {
+			t.Parallel()
+
+			if got := ExpandGroups([]string{tt.key}); !slices.Equal(got, tt.tags) {
+				t.Errorf("ExpandGroups(%s) = %v, want %v", tt.key, got, tt.tags)
+			}
+			if labels[tt.key] != tt.label {
+				t.Errorf("%s label = %q, want %q", tt.key, labels[tt.key], tt.label)
+			}
+		})
+	}
+}
+
+func TestGroups_UngroupedTags(t *testing.T) {
+	t.Parallel()
+
+	ungrouped := []string{"telecoms", "conditions", "amendment", "other"}
+	grouped := map[string]bool{}
+	for _, g := range Groups() {
+		for _, tag := range g.Tags {
+			grouped[tag] = true
+		}
+	}
+	for _, tag := range Tags() {
+		if want := !slices.Contains(ungrouped, tag.Key); grouped[tag.Key] != want {
+			t.Errorf("tag %q in a group = %t, want %t", tag.Key, grouped[tag.Key], want)
+		}
 	}
 }
 
@@ -219,8 +277,8 @@ func TestExpandGroups(t *testing.T) {
 	}{
 		{"nil", nil, nil},
 		{"unknown ignored", []string{"removed_group"}, nil},
-		{"duplicate groups deduplicated", []string{"listed_buildings", "listed_buildings"}, []string{"listed_building"}},
-		{"unknown mixed with known", []string{"nope", "listed_buildings"}, []string{"listed_building"}},
+		{"duplicate groups deduplicated", []string{"heritage", "heritage"}, []string{"listed_building"}},
+		{"unknown mixed with known", []string{"nope", "heritage"}, []string{"listed_building"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -235,8 +293,8 @@ func TestExpandGroups(t *testing.T) {
 func TestIsGroup(t *testing.T) {
 	t.Parallel()
 
-	if !IsGroup("green_energy") {
-		t.Error("IsGroup(green_energy) = false")
+	if !IsGroup("renewables") {
+		t.Error("IsGroup(renewables) = false")
 	}
 	if IsGroup("solar_pv") || IsGroup("") {
 		t.Error("IsGroup accepted a non-group key")
@@ -250,8 +308,8 @@ func TestNormalizeKeys_DeduplicatesInVocabularyOrder(t *testing.T) {
 	if want := []string{"conservatory", "solar_pv"}; !slices.Equal(got, want) {
 		t.Errorf("NormalizeTags = %v, want %v", got, want)
 	}
-	gotG := NormalizeGroups([]string{"listed_buildings", "extensions_lofts", "listed_buildings"})
-	if want := []string{"extensions_lofts", "listed_buildings"}; !slices.Equal(gotG, want) {
+	gotG := NormalizeGroups([]string{"heritage", "builders", "heritage"})
+	if want := []string{"builders", "heritage"}; !slices.Equal(gotG, want) {
 		t.Errorf("NormalizeGroups = %v, want %v", gotG, want)
 	}
 	if NormalizeTags(nil) != nil || NormalizeGroups([]string{}) != nil {

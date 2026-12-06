@@ -88,7 +88,7 @@ func TestCreate_WorkTags_NonProTierIs403(t *testing.T) {
 		fields  string
 	}{
 		{"personal tags", personalProfile, `,"workTags":["solar_pv"]`},
-		{"personal groups", personalProfile, `,"workTagGroups":["green_energy"]`},
+		{"personal groups", personalProfile, `,"workTagGroups":["renewables"]`},
 		{"free tags", freeProfile, `,"workTags":["solar_pv"]`},
 	}
 	for _, tc := range tests {
@@ -123,29 +123,29 @@ func TestCreate_WorkTags_NoLimitOnCount(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("got %d %s, want 201", rec.Code, rec.Body)
 	}
-	if len(store.saved.WorkTags) != 32 || len(store.saved.WorkTagGroups) != 7 {
-		t.Errorf("saved %d tags, %d groups, want 32 and 7", len(store.saved.WorkTags), len(store.saved.WorkTagGroups))
+	if len(store.saved.WorkTags) != 32 || len(store.saved.WorkTagGroups) != 13 {
+		t.Errorf("saved %d tags, %d groups, want 32 and 13", len(store.saved.WorkTags), len(store.saved.WorkTagGroups))
 	}
 }
 
 func TestCreate_WorkTags_DuplicatesRemovedStoredAsSentAndReturned(t *testing.T) {
 	t.Parallel()
 	rec, store := createWithTags(t, proProfile(t),
-		`,"workTags":["solar_pv","conservatory","solar_pv"],"workTagGroups":["green_energy","green_energy"]`)
+		`,"workTags":["solar_pv","conservatory","solar_pv"],"workTagGroups":["renewables","renewables"]`)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("got %d %s, want 201", rec.Code, rec.Body)
 	}
 	if want := []string{"conservatory", "solar_pv"}; !slices.Equal(store.saved.WorkTags, want) {
 		t.Errorf("saved tags = %v, want %v", store.saved.WorkTags, want)
 	}
-	if want := []string{"green_energy"}; !slices.Equal(store.saved.WorkTagGroups, want) {
+	if want := []string{"renewables"}; !slices.Equal(store.saved.WorkTagGroups, want) {
 		t.Errorf("saved groups = %v, want %v (never expanded)", store.saved.WorkTagGroups, want)
 	}
 	var got zoneTagsWire
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if !slices.Equal(got.WorkTags, []string{"conservatory", "solar_pv"}) || !slices.Equal(got.WorkTagGroups, []string{"green_energy"}) {
+	if !slices.Equal(got.WorkTags, []string{"conservatory", "solar_pv"}) || !slices.Equal(got.WorkTagGroups, []string{"renewables"}) {
 		t.Errorf("response = %+v", got)
 	}
 }
@@ -210,7 +210,7 @@ func TestPatch_WorkTags_UnknownKeysAre400(t *testing.T) {
 
 func TestPatch_WorkTags_NonProTierIs403(t *testing.T) {
 	t.Parallel()
-	for _, body := range []string{`{"workTags":["solar_pv"]}`, `{"workTagGroups":["green_energy"]}`} {
+	for _, body := range []string{`{"workTags":["solar_pv"]}`, `{"workTagGroups":["renewables"]}`} {
 		rec, store := patchTags(t, testZone(t), personalProfile(t), body)
 		if rec.Code != http.StatusForbidden || errorCode(t, rec) != "work_tags_require_pro" {
 			t.Fatalf("%s: got %d %s, want 403 work_tags_require_pro", body, rec.Code, rec.Body)
@@ -240,11 +240,11 @@ func TestPatch_WorkTags_ProSetsDeduplicatesAndNoLimit(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("got %d %s", rec.Code, rec.Body)
 	}
-	if len(store.saved.WorkTags) != 32 || len(store.saved.WorkTagGroups) != 7 {
-		t.Errorf("saved %d tags, %d groups, want 32 and 7", len(store.saved.WorkTags), len(store.saved.WorkTagGroups))
+	if len(store.saved.WorkTags) != 32 || len(store.saved.WorkTagGroups) != 13 {
+		t.Errorf("saved %d tags, %d groups, want 32 and 13", len(store.saved.WorkTags), len(store.saved.WorkTagGroups))
 	}
 	got := patchedTags(t, rec)
-	if len(got.WorkTags) != 32 || len(got.WorkTagGroups) != 7 {
+	if len(got.WorkTags) != 32 || len(got.WorkTagGroups) != 13 {
 		t.Errorf("response = %+v", got)
 	}
 }
@@ -253,7 +253,7 @@ func TestPatch_WorkTags_NullClears(t *testing.T) {
 	t.Parallel()
 	z := testZone(t)
 	z.WorkTags = []string{"solar_pv"}
-	z.WorkTagGroups = []string{"green_energy"}
+	z.WorkTagGroups = []string{"renewables"}
 	rec, store := patchTags(t, z, proProfile(t), `{"workTags":null,"workTagGroups":null}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("got %d %s", rec.Code, rec.Body)
@@ -270,7 +270,7 @@ func TestPatch_WorkTags_OmittedFieldIsUnchanged(t *testing.T) {
 	t.Parallel()
 	z := testZone(t)
 	z.WorkTags = []string{"solar_pv"}
-	z.WorkTagGroups = []string{"green_energy"}
+	z.WorkTagGroups = []string{"renewables"}
 	rec, store := patchTags(t, z, proProfile(t), `{"workTags":["conservatory"]}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("got %d %s", rec.Code, rec.Body)
@@ -278,7 +278,7 @@ func TestPatch_WorkTags_OmittedFieldIsUnchanged(t *testing.T) {
 	if !slices.Equal(store.saved.WorkTags, []string{"conservatory"}) {
 		t.Errorf("tags = %v", store.saved.WorkTags)
 	}
-	if !slices.Equal(store.saved.WorkTagGroups, []string{"green_energy"}) {
+	if !slices.Equal(store.saved.WorkTagGroups, []string{"renewables"}) {
 		t.Errorf("omitted groups changed: %v", store.saved.WorkTagGroups)
 	}
 }
@@ -328,4 +328,63 @@ func testZoneNamed(t *testing.T, id string) WatchZone {
 	z.ID = id
 	z.Name = id
 	return z
+}
+
+func TestPatch_WorkTags_PersonalResendsStoredUnchanged_OK(t *testing.T) {
+	t.Parallel()
+	z := testZone(t)
+	z.WorkTags = []string{"solar_pv"}
+	z.WorkTagGroups = []string{"renewables"}
+	rec, store := patchTags(t, z, personalProfile(t), `{"name":"Renamed","workTags":["solar_pv"],"workTagGroups":["renewables"]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got %d %s, want 200", rec.Code, rec.Body)
+	}
+	if store.saved.Name != "Renamed" {
+		t.Errorf("name = %q, want Renamed", store.saved.Name)
+	}
+	if !slices.Equal(store.saved.WorkTags, []string{"solar_pv"}) || !slices.Equal(store.saved.WorkTagGroups, []string{"renewables"}) {
+		t.Errorf("lists changed: %v %v", store.saved.WorkTags, store.saved.WorkTagGroups)
+	}
+}
+
+func TestPatch_WorkTags_PersonalResendsReordered_OK(t *testing.T) {
+	t.Parallel()
+	z := testZone(t)
+	z.WorkTags = []string{"conservatory", "solar_pv"}
+	z.WorkTagGroups = []string{"builders", "renewables"}
+	rec, store := patchTags(t, z, personalProfile(t),
+		`{"workTags":["solar_pv","conservatory","solar_pv"],"workTagGroups":["renewables","builders","renewables"]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got %d %s, want 200", rec.Code, rec.Body)
+	}
+	if !slices.Equal(store.saved.WorkTags, []string{"conservatory", "solar_pv"}) || !slices.Equal(store.saved.WorkTagGroups, []string{"builders", "renewables"}) {
+		t.Errorf("lists changed: %v %v", store.saved.WorkTags, store.saved.WorkTagGroups)
+	}
+}
+
+func TestPatch_WorkTags_PersonalChangesStored_403(t *testing.T) {
+	t.Parallel()
+	z := testZone(t)
+	z.WorkTags = []string{"solar_pv"}
+	rec, store := patchTags(t, z, personalProfile(t), `{"workTags":["heat_pump"]}`)
+	if rec.Code != http.StatusForbidden || errorCode(t, rec) != "work_tags_require_pro" {
+		t.Fatalf("got %d %s, want 403 work_tags_require_pro", rec.Code, rec.Body)
+	}
+	if store.saved != nil {
+		t.Error("zone must not be saved")
+	}
+}
+
+func TestPatch_WorkTags_PersonalClears_OK(t *testing.T) {
+	t.Parallel()
+	z := testZone(t)
+	z.WorkTags = []string{"solar_pv"}
+	z.WorkTagGroups = []string{"renewables"}
+	rec, store := patchTags(t, z, personalProfile(t), `{"workTags":[],"workTagGroups":[]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("got %d %s, want 200", rec.Code, rec.Body)
+	}
+	if len(store.saved.WorkTags) != 0 || len(store.saved.WorkTagGroups) != 0 {
+		t.Errorf("saved = %+v", store.saved)
+	}
 }

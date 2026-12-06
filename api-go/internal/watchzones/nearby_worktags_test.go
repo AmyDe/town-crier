@@ -20,7 +20,7 @@ func TestApplications_RejectsUnknownWorkTagKeys(t *testing.T) {
 	}{
 		{"list unknown tag", listPath + "?tags=solar_pv,nope", "work_tag_invalid"},
 		{"list unknown group", listPath + "?groups=nope", "work_tag_group_invalid"},
-		{"list group key in tags", listPath + "?tags=green_energy", "work_tag_invalid"},
+		{"list group key in tags", listPath + "?tags=renewables", "work_tag_invalid"},
 		{"clusters unknown tag", clustersPath + "&tags=nope", "work_tag_invalid"},
 		{"clusters unknown group", clustersPath + "&groups=nope", "work_tag_group_invalid"},
 	}
@@ -54,9 +54,9 @@ func TestApplications_WorkTagFilterReachesTheStore(t *testing.T) {
 		want  []string
 	}{
 		{"tags", "?tags=heat_pump,solar_pv", []string{"solar_pv", "heat_pump"}},
-		{"group", "?groups=green_energy", green},
+		{"group", "?groups=renewables", green},
 		{"group matches its tags", "?tags=" + "solar_pv,heat_pump,ev_charging,battery_storage", green},
-		{"tags and groups union without duplicates", "?groups=green_energy&tags=loft_dormer,solar_pv", append(slices.Clone(green), "loft_dormer")},
+		{"tags and groups union without duplicates", "?groups=renewables&tags=loft_dormer,solar_pv", append(slices.Clone(green), "loft_dormer")},
 		{"empty values ignored", "?tags=solar_pv,,heat_pump,", []string{"solar_pv", "heat_pump"}},
 		{"empty parameter is no filter", "?tags=&groups=", nil},
 	}
@@ -109,7 +109,7 @@ func TestApplications_CustomShapeZoneWorkTagFilterReachesTheBoundaryFinder(t *te
 	d.store = &fakeZoneStore{zones: []WatchZone{mustCustomShapeZone(t)}}
 	mux := newNearbyMux(t, d)
 
-	rec := doReq(t, mux, http.MethodGet, listPath+"?groups=green_energy", "")
+	rec := doReq(t, mux, http.MethodGet, listPath+"?groups=renewables", "")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status: got %d, want 200; body=%s", rec.Code, rec.Body.String())
@@ -118,7 +118,7 @@ func TestApplications_CustomShapeZoneWorkTagFilterReachesTheBoundaryFinder(t *te
 		t.Fatal("a tag filter on a custom-shape zone must use the sort-aware boundary finder")
 	}
 	if got := len(apps.lastBoundaryZoneQuery.Tags); got != 4 {
-		t.Errorf("boundary tags: got %v, want the 4 green_energy tags", apps.lastBoundaryZoneQuery.Tags)
+		t.Errorf("boundary tags: got %v, want the 4 renewables tags", apps.lastBoundaryZoneQuery.Tags)
 	}
 }
 
@@ -129,13 +129,13 @@ func TestClusters_WorkTagFilterReachesTheStore(t *testing.T) {
 		apps := &fakeAppFinder{}
 		mux := newNearbyMux(t, sortDeps(t, apps))
 
-		rec := doReq(t, mux, http.MethodGet, clustersPath+"&tags=heat_pump&groups=green_energy", "")
+		rec := doReq(t, mux, http.MethodGet, clustersPath+"&tags=heat_pump&groups=renewables", "")
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status: got %d, want 200; body=%s", rec.Code, rec.Body.String())
 		}
 		if got := apps.lastClusterQuery.Tags; len(got) != 4 {
-			t.Errorf("tags: got %v, want the 4 green_energy tags", got)
+			t.Errorf("tags: got %v, want the 4 renewables tags", got)
 		}
 	})
 	t.Run("boundary", func(t *testing.T) {

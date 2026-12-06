@@ -13,7 +13,7 @@ func tagZone(t *testing.T) WatchZone {
 		t.Fatalf("NewWatchZone: %v", err)
 	}
 	z.WorkTags = []string{"conservatory"}
-	z.WorkTagGroups = []string{"green_energy"}
+	z.WorkTagGroups = []string{"renewables"}
 	return z
 }
 
@@ -25,7 +25,7 @@ func TestWithUpdates_PreservesWorkTagsWhenOmitted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WithUpdates: %v", err)
 	}
-	if !slices.Equal(got.WorkTags, []string{"conservatory"}) || !slices.Equal(got.WorkTagGroups, []string{"green_energy"}) {
+	if !slices.Equal(got.WorkTags, []string{"conservatory"}) || !slices.Equal(got.WorkTagGroups, []string{"renewables"}) {
 		t.Errorf("tags = %v, groups = %v", got.WorkTags, got.WorkTagGroups)
 	}
 }
@@ -56,7 +56,7 @@ func TestWithBoundary_PreservesWorkTags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WithBoundary: %v", err)
 	}
-	if !slices.Equal(got.WorkTags, []string{"conservatory"}) || !slices.Equal(got.WorkTagGroups, []string{"green_energy"}) {
+	if !slices.Equal(got.WorkTags, []string{"conservatory"}) || !slices.Equal(got.WorkTagGroups, []string{"renewables"}) {
 		t.Errorf("tags = %v, groups = %v", got.WorkTags, got.WorkTagGroups)
 	}
 }
