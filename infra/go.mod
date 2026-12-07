@@ -21,7 +21,7 @@ require (
 	github.com/pulumi/pulumi-azure-native-sdk/storage/v3 v3.32.0
 	github.com/pulumi/pulumi-azure-native-sdk/web/v3 v3.32.0
 	github.com/pulumi/pulumi-random/sdk/v4 v4.21.6
-	github.com/pulumi/pulumi/sdk/v3 v3.277.0
+	github.com/pulumi/pulumi/sdk/v3 v3.278.0
 )
 
 require (
