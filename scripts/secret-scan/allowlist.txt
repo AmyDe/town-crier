@@ -141,3 +141,11 @@ b3cd1a51b8edfb72  # web/src/features/Settings/__tests__/WebhookSection.test.tsx:
 77a27a789829f726  # web/src/features/Settings/__tests__/spies/spy-webhook-repository.ts:24 secret-assignment: fake webhook secret in test fixture
 ef5c23e1bc135ee0  # web/src/features/Settings/__tests__/spies/spy-webhook-repository.ts:46 secret-assignment: fake webhook secret in test fixture
 8d6dcdff80db5287  # web/src/features/WebhookDocs/__tests__/WebhookDocsPage.test.tsx:17 secret-assignment: fake webhook secret in test fixture
+35d69409704f470d  # api-go/internal/auth/validator.go:100 secret-assignment: grant type name constant, not a credential
+2cb59c7b2248c7a0  # api-go/internal/auth/validator_test.go:143 high-entropy-string: sequential hex test signing key used only in tests
+fb8027b693df1d99  # api-go/internal/entitlements/store_postgres_integration_test.go:275 secret-assignment: fixture UUID in integration test
+1e07b8b0f4ccdf24  # api-go/internal/sesemail/token.go:13 secret-assignment: public Azure OAuth scope
+d555898e93d346fc  # api-go/internal/sesemail/token_test.go:31 secret-assignment: fake token in test
+95497cac7f1d99af  # api-go/internal/tagging/client.go:22 secret-assignment: public Azure OAuth scope
+dca39139ec093c9e  # api-go/internal/tagging/client_test.go:33 secret-assignment: fake token in test
+0d4c649681a8be24  # infra/backup_test.go:195 secret-assignment: fake placeholder value in test
