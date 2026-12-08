@@ -327,8 +327,8 @@ func (c *PushCoalescer) unreadBadge(ctx context.Context, userID string) int {
 }
 
 // zoneNames resolves the user's watch zone id -> name map used to title a zone
-// summary push. A lookup
-// failure logs and degrades to an empty map rather than aborting the flush.
+// summary push. A lookup failure logs and degrades to an empty map rather than
+// aborting the flush.
 func (c *PushCoalescer) zoneNames(ctx context.Context, userID string) map[string]string {
 	zones, err := c.zones.GetByUserID(ctx, userID)
 	if err != nil {
