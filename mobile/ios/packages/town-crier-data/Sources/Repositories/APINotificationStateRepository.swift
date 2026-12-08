@@ -57,8 +57,6 @@ public final class APINotificationStateRepository: NotificationStateRepository, 
 
 }
 
-// MARK: - DTOs
-
 /// Wire shape of `GET /v1/me/notification-state`. The server emits ISO-8601 for
 /// `lastReadAt`; we decode through a string and parse explicitly so the
 /// behaviour is independent of `JSONDecoder.dateDecodingStrategy` (which

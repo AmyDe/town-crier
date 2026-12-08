@@ -75,8 +75,6 @@ public struct NotificationPreferencesView: View {
     }
   }
 
-  // MARK: - Permission section
-
   @ViewBuilder
   private var permissionSection: some View {
     switch viewModel.authorizationStatus {
@@ -113,8 +111,6 @@ public struct NotificationPreferencesView: View {
       EmptyView()
     }
   }
-
-  // MARK: - Sections
 
   private var savedApplicationsSection: some View {
     Section {
