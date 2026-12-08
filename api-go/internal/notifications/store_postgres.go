@@ -368,10 +368,7 @@ const pgGetByUserAndApplicationQuery = "SELECT " + notifColumns +
 	" WHERE user_id = $1 AND application_uid = $2 AND authority_id = $3 AND event_type = $4 LIMIT 1"
 
 // GetByUserAndApplication returns the user's existing notification for the
-// (applicationUID, authorityID, eventType) tuple, or nil when none exists —
-// the "not yet notified" dedup signal the poll fan-out branches on. The UNIQUE
-// constraint on (user_id, application_uid, authority_id, event_type) ensures at
-// most one row matches; LIMIT 1 makes the planner's intent explicit.
+// (applicationUID, authorityID, eventType) tuple, or nil when none exists.
 func (s *PostgresStore) GetByUserAndApplication(ctx context.Context, userID, applicationUID string, authorityID int, eventType EventType) (*DigestNotification, error) {
 	rows, err := s.db.Query(ctx, pgGetByUserAndApplicationQuery,
 		userID, applicationUID, authorityID, string(eventType))
@@ -390,9 +387,8 @@ func (s *PostgresStore) GetByUserAndApplication(ctx context.Context, userID, app
 
 const pgDeleteAllByUserIDQuery = "DELETE FROM notifications WHERE user_id = $1"
 
-// DeleteAllByUserID removes every notification for the user — the GDPR
-// Art. 17 erasure cascade (erasure.ChildDeleter). Deleting zero rows is not
-// an error.
+// DeleteAllByUserID removes every notification for the user. Deleting zero
+// rows is not an error.
 func (s *PostgresStore) DeleteAllByUserID(ctx context.Context, userID string) error {
 	if _, err := s.db.Exec(ctx, pgDeleteAllByUserIDQuery, userID); err != nil {
 		return fmt.Errorf("delete all notifications for %q: %w", userID, err)
@@ -423,10 +419,8 @@ func scanUserCountRow(row pgx.CollectableRow) (userCountRow, error) {
 }
 
 // CountsByUsers returns, for each user id that has at least one notification,
-// the total and unread counts — in a single grouped query instead of N per-user
-// round trips. Users absent from the result are absent from the map; the caller
-// treats a missing key as {0, 0} via the map zero value. An empty user set
-// returns an empty map without issuing a query.
+// the total and unread counts. Users absent from the result are absent from
+// the map. An empty user set returns an empty map without issuing a query.
 func (s *PostgresStore) CountsByUsers(ctx context.Context, userIDs []string) (map[string]NotificationCounts, error) {
 	counts := make(map[string]NotificationCounts, len(userIDs))
 	if len(userIDs) == 0 {
@@ -452,9 +446,7 @@ func (s *PostgresStore) CountsByUsers(ctx context.Context, userIDs []string) (ma
 const pgTotalsQuery = "SELECT count(*) AS sent, " +
 	"count(*) FILTER (WHERE read_at IS NULL) AS unread FROM notifications"
 
-// Totals returns the global sent/unread notification tally across all users for
-// the admin stats "reach" block. It is a whole-table aggregate, distinct from
-// the per-user CountsByUsers tally used on the user list.
+// Totals returns the global sent/unread notification tally across all users.
 func (s *PostgresStore) Totals(ctx context.Context) (NotificationTotals, error) {
 	rows, err := s.db.Query(ctx, pgTotalsQuery)
 	if err != nil {

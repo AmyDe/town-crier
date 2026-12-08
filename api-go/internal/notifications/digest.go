@@ -28,7 +28,7 @@ type DigestNotification struct {
 }
 
 // HasSavedSource reports whether the notification was produced (in part) by the
-// user's Saved list, used to render the "★ saved" indicator on a zone card.
+// user's Saved list.
 func (n DigestNotification) HasSavedSource() bool {
 	for _, part := range strings.Split(n.Sources, ",") {
 		if strings.EqualFold(strings.TrimSpace(part), "Saved") {

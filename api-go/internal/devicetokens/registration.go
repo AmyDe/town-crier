@@ -43,9 +43,7 @@ func ParsePlatform(s string) (DevicePlatform, error) {
 	}
 }
 
-// DeviceRegistration is one (user, token) push registration. Exported fields
-// keep it a plain Go value; the constructor enforces the only real invariants
-// (non-blank user id and token).
+// DeviceRegistration is one (user, token) push registration.
 type DeviceRegistration struct {
 	UserID       string
 	Token        string

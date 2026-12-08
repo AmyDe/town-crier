@@ -61,8 +61,7 @@ func scanStateRow(row pgx.CollectableRow) (State, error) {
 
 const pgGetStateQuery = "SELECT user_id, last_read_at, version FROM notification_state WHERE user_id = $1"
 
-// Get point-reads the user's watermark. A missing row returns (nil, nil) —
-// the first-touch signal the handlers branch on.
+// Get point-reads the user's watermark. A missing row returns (nil, nil).
 func (s *PostgresStore) Get(ctx context.Context, userID string) (*State, error) {
 	rows, err := s.db.Query(ctx, pgGetStateQuery, userID)
 	if err != nil {
@@ -228,9 +227,7 @@ func (s *PostgresStore) MarkReadUpTo(ctx context.Context, userID string, asOf, n
 
 const pgDeleteStateQuery = "DELETE FROM notification_state WHERE user_id = $1"
 
-// DeleteByUserID removes the user's watermark — the GDPR Art. 17 erasure
-// cascade (bridged to erasure.ChildDeleter by erasure.NotificationStateChild).
-// A missing row is not an error.
+// DeleteByUserID removes the user's watermark. A missing row is not an error.
 func (s *PostgresStore) DeleteByUserID(ctx context.Context, userID string) error {
 	if _, err := s.db.Exec(ctx, pgDeleteStateQuery, userID); err != nil {
 		return fmt.Errorf("delete notification state %q: %w", userID, err)

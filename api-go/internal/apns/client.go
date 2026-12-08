@@ -108,8 +108,7 @@ func newTransport() *http.Transport {
 	}
 }
 
-// tracedPushClient applies the redaction-then-tracing chain NewClient uses, so
-// tests exercise the real construction seam against a stub transport.
+// tracedPushClient applies the redaction-then-tracing chain NewClient uses.
 func tracedPushClient(base http.RoundTripper, opts ...otelhttp.Option) *http.Client {
 	httpClient := &http.Client{
 		Timeout: requestTimeout,
@@ -238,7 +237,6 @@ func (c *Client) sendOne(ctx context.Context, token string, payload json.RawMess
 	}
 }
 
-// apnsResponse carries the parsed status and reason from one APNs request.
 type apnsResponse struct {
 	status int
 	reason string
