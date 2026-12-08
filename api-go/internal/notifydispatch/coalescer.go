@@ -92,9 +92,7 @@ func bucketFor(n notifications.DigestNotification) string {
 
 // PushCoalescer accumulates push-eligible notifications during a poll cycle and
 // flushes them at cycle end as at most one push per (user, watch zone), plus
-// one per-user "saved" bucket for zone-less notifications. It owns device
-// lookup, the unread badge, the platform dispatcher (APNs + FCM), and
-// zone-name resolution.
+// one per-user "saved" bucket for zone-less notifications.
 //
 // PushCoalescer is driven by the single-goroutine poll handler loop (Reset at
 // cycle start, Add during the authority walk, Flush at cycle end) and is not
@@ -185,9 +183,7 @@ func (c *PushCoalescer) Reset() {
 // Flush sends one push per accumulated (user, bucket) and then clears the
 // accumulator. Every per-user and per-bucket failure is logged and swallowed —
 // a push problem must never abort the flush or propagate to the poll cycle's
-// result. Flush itself always returns nil; the error return exists so the
-// polling handler's pushFlusher contract has somewhere to report a future
-// failure without a signature change.
+// result, so Flush always returns nil.
 func (c *PushCoalescer) Flush(ctx context.Context) error {
 	items, resend := c.items, c.resend
 	c.items = make(map[string]map[string][]notifications.DigestNotification)
@@ -208,11 +204,9 @@ func (c *PushCoalescer) Flush(ctx context.Context) error {
 	return nil
 }
 
-// flushUser loads the user's devices and badge once, then sends exactly one
-// push per bucket per platform (APNs for iOS tokens, FCM for Android tokens),
-// accumulating any invalid tokens either sender reports across all of this
-// user's sends and pruning the union once at the end. The per-platform payload
-// is built only when the user has tokens on that platform.
+// flushUser loads the user's devices and badge once, sends one push per bucket
+// per platform, and prunes the union of invalid tokens once at the end. A
+// platform's payload is built only when the user has tokens on it.
 func (c *PushCoalescer) flushUser(ctx context.Context, userID string, buckets []pushBucket) {
 	devices, err := c.devices.ListByUser(ctx, userID)
 	if err != nil {
@@ -333,7 +327,7 @@ func (c *PushCoalescer) unreadBadge(ctx context.Context, userID string) int {
 }
 
 // zoneNames resolves the user's watch zone id -> name map used to title a zone
-// summary push, the same GetByUserID pattern the digest handler uses. A lookup
+// summary push. A lookup
 // failure logs and degrades to an empty map rather than aborting the flush.
 func (c *PushCoalescer) zoneNames(ctx context.Context, userID string) map[string]string {
 	zones, err := c.zones.GetByUserID(ctx, userID)

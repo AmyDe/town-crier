@@ -153,11 +153,8 @@ func (s *spyPush) Send(_ context.Context, tokens []string, payload json.RawMessa
 	return s.invalid, nil
 }
 
-// fakeDispatcher mirrors the real *notifydispatch.PlatformDispatcher's token
-// split: it routes the iOS payload to ios and the Android payload to android,
-// unioning any invalid tokens. It lets the digest handler test assert
-// platform-aware delivery without importing notifydispatch — and lets the
-// pre-existing iOS-only weekly tests keep inspecting the ios spy unchanged.
+// fakeDispatcher mirrors *notifydispatch.PlatformDispatcher's token split
+// without importing notifydispatch.
 type fakeDispatcher struct {
 	ios     *spyPush
 	android *spyPush
@@ -217,9 +214,7 @@ func zoneNotif(uid, zoneID string) notifications.DigestNotification {
 }
 
 // newHandler wires a handler whose weekly push routes iOS tokens to the given
-// spy (the platform the pre-existing weekly tests exercise). The Android sender
-// is a throwaway spy those tests never reach; tests needing the FCM path build
-// their own fakeDispatcher via newHandlerWithDispatcher.
+// spy; tests needing the FCM path use newHandlerWithDispatcher.
 func newHandler(p *fakeProfiles, n *fakeNotifications, z *fakeZones, st *fakeState, d *fakeDevices, email emailSender, push *spyPush) *Handler {
 	return newHandlerWithDispatcher(p, n, z, st, d, email, &fakeDispatcher{ios: push, android: &spyPush{}})
 }
@@ -656,12 +651,9 @@ func contains(haystack, needle string) bool {
 
 func TestRunHourly_DuplicateNewApplicationAndDecisionUpdate_RendersOnceAndMarksBothSent(t *testing.T) {
 	t.Parallel()
-	// Root cause: the poll cycle can dispatch BOTH a NewApplication and a
-	// DecisionUpdate record for the same application in one cycle (an
-	// already-decided application seen for the first time). The rendered email
-	// must collapse them to one card carrying the decision stamp, but BOTH
-	// pre-dedup records must still be marked emailSent — otherwise the
-	// suppressed NewApplication row resurfaces in a later hourly cycle.
+	// A NewApplication and a DecisionUpdate for one application render as one
+	// card, but both records must be marked emailSent or the suppressed one
+	// resurfaces in a later cycle.
 	prefs := profiles.DefaultPreferences()
 	prefs.EmailDigestEnabled = true
 	p := mkProfile(t, profiles.TierPro, prefs)

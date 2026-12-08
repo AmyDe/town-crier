@@ -43,11 +43,9 @@ type profileReader interface {
 	Get(ctx context.Context, userID string) (*profiles.UserProfile, error)
 }
 
-// zoneRanker is the consumer-side slice of the watch-zone store the enqueuer
-// needs: zoneMatcher's point-in-zone lookup plus GetByUserID, which the pause
-// check uses to rank a user's zones oldest-first by (CreatedAt, ID)
-// against their effective-tier watch-zone limit. *watchzones.PostgresStore
-// (and the watchzones.Store interface cmd/worker wires) satisfy both.
+// zoneRanker is zoneMatcher plus GetByUserID, which the pause check uses to rank
+// a user's zones oldest-first by (CreatedAt, ID) against their tier's
+// watch-zone limit.
 type zoneRanker interface {
 	zoneMatcher
 	GetByUserID(ctx context.Context, userID string) ([]watchzones.WatchZone, error)
@@ -73,8 +71,7 @@ type notificationMetricsRecorder interface {
 // Enqueuer handles new-application zone fan-out: for a new application that
 // matched a watch zone, it dedups, creates the notification record (which feeds
 // the digest pipeline), and — for paid tiers with push enabled — queues an
-// instant push for the poll cycle's coalescer to flush. The higher-level
-// EnqueueForApplication runs the per-app zone fan-out the poll handler calls.
+// instant push for the poll cycle's coalescer to flush.
 type Enqueuer struct {
 	notifications notificationWriter
 	zones         zoneRanker
@@ -239,12 +236,9 @@ func skipForWorkTags(zone watchzones.WatchZone, tier profiles.SubscriptionTier, 
 	return !slices.ContainsFunc(app.WorkTags, func(t string) bool { return slices.Contains(wanted, t) })
 }
 
-// isPaused reports whether the zone identified by zoneID is paused:
-// ranked oldest-first by (CreatedAt, ID) among zones (the owning user's full
-// zone set), its rank exceeds limit. The caller only invokes this once it has
-// already confirmed the tier is not unlimited. A zoneID absent from zones
-// (should not happen — the caller passes the user's own zone) fails open
-// (unpaused) rather than blocking a fan-out on a lookup mismatch.
+// isPaused reports whether zoneID ranks beyond limit when the user's zones are
+// ordered oldest-first by (CreatedAt, ID). A zoneID absent from zones fails
+// open (unpaused) rather than blocking a fan-out on a lookup mismatch.
 func isPaused(zones []watchzones.WatchZone, zoneID string, limit int) bool {
 	sorted := make([]watchzones.WatchZone, len(zones))
 	copy(sorted, zones)
