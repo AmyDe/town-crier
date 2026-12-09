@@ -5,7 +5,7 @@ import Testing
 @testable import TownCrierPresentation
 
 @MainActor
-@Suite("WatchZoneEditorViewModel — application filters")
+@Suite("WatchZoneEditorViewModel — trade filters")
 struct WatchZoneEditorViewModelWorkTagTests {
   private let spyGeocoder = SpyPostcodeGeocoder()
   private let spyRepository = SpyWatchZoneRepository()
@@ -39,8 +39,6 @@ struct WatchZoneEditorViewModelWorkTagTests {
     await sut.submitPostcode()
   }
 
-  // MARK: - Row value and footer
-
   @Test func proRowShowsSummaryOnceLoaded() async throws {
     let sut = makeViewModel(tier: .pro, editing: try zone(groups: ["group_one"]))
     #expect(sut.workFilterRowValue == "Loading")
@@ -65,8 +63,9 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(sut.workFilterRowValue == "Pro")
     #expect(
       sut.workFilterFooter
-        == "Find leads without the flood. Only get alerts for the planning applications "
-          + "that match your trade, such as extensions or solar panels. Part of Pro.")
+        == "Find leads without the flood. Pick your trade, such as extensions or solar panels, "
+          + "and only get alerts for applications that could be a lead. "
+          + "Pick nothing and you get everything. Part of Pro.")
   }
 
   @Test(arguments: [SubscriptionTier.free, .personal])
@@ -77,7 +76,7 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(sut.workFilterRowValue == "Delta works")
     #expect(
       sut.workFilterFooter
-        == "Your application filters are saved but switched off. Upgrade to Pro to use them again.")
+        == "Your trade filters are saved but switched off. Upgrade to Pro to use them again.")
   }
 
   @Test func nonProStoredFilterBeforeCatalogShowsRawCount() throws {
@@ -92,8 +91,6 @@ struct WatchZoneEditorViewModelWorkTagTests {
     sut.viewPlans()
     #expect(fired)
   }
-
-  // MARK: - Catalog loading
 
   @Test func catalogFailureShowsUnavailableAndRetryReloads() async {
     catalogStub.loadResult = .failure(DomainError.networkUnavailable)
@@ -118,7 +115,11 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(sut.catalogState == .failed)
   }
 
-  // MARK: - Create
+  @Test func missingCatalogRepositoryReportsTradeFiltersUnavailable() async {
+    await #expect(throws: DomainError.unexpected("Trade filters are unavailable")) {
+      try await UnavailableWorkTagCatalogRepository().load(bypassCache: false)
+    }
+  }
 
   @Test func createAsProWithSelectionSendsFilteredKeys() async {
     let sut = makeViewModel(tier: .pro)
@@ -163,8 +164,6 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(spyRepository.saveCalls.first?.workTags == ["tag_d"])
   }
 
-  // MARK: - Edit
-
   @Test func editWithoutChangeSendsUnchanged() async throws {
     let sut = makeViewModel(tier: .pro, editing: try zone(tags: ["tag_d"], groups: ["group_one"]))
     await sut.loadCatalog()
@@ -204,8 +203,6 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(spyRepository.lastWorkFilter == .unchanged)
   }
 
-  // MARK: - Errors
-
   @Test func outOfDateKeysShowInlineErrorAndRefetchBypassingCache() async throws {
     let sut = makeViewModel(tier: .pro, editing: try zone())
     await sut.loadCatalog()
@@ -218,7 +215,7 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(sut.error == .workTagsOutOfDate)
     #expect(
       sut.error?.userMessage
-        == "Those application filters are out of date. Open Application filters and pick again.")
+        == "Those trade filters are out of date. Open Trade filters and pick again.")
     #expect(catalogStub.loadCalls == [false, true])
   }
 
@@ -233,8 +230,6 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(fired)
     #expect(sut.error == nil)
   }
-
-  // MARK: - Row tap
 
   @Test func proTapWithLoadedCatalogOpensPicker() async {
     let sut = makeViewModel(tier: .pro)
@@ -276,6 +271,39 @@ struct WatchZoneEditorViewModelWorkTagTests {
 @Suite("WorkTagPickerCopy")
 struct WorkTagPickerCopyTests {
   private let otherDetail = "Anything that does not fit our other types."
+
+  @Test func featureIsNamedTradeFilters() {
+    #expect(WorkTagPickerCopy.title == "Trade filters")
+    #expect(WorkTagPickerCopy.openHint == "Opens the trade filters picker")
+  }
+
+  @Test func introExplainsPicking() {
+    #expect(
+      WorkTagPickerCopy.intro
+        == "Pick your trade and you'll only get alerts for applications that could be a lead. "
+          + "Tick as many as you like, in Simple and Advanced. "
+          + "Pick nothing and you get every application in this zone.")
+  }
+
+  @Test func modeCaptionExplainsSimpleAndAdvanced() {
+    #expect(
+      WorkTagPickerCopy.modeCaption
+        == "Simple picks whole trades. Advanced picks single types. You can mix both.")
+  }
+
+  @Test(arguments: [1, 3])
+  func extraAdvancedTagsAreCounted(count: Int) {
+    #expect(
+      WorkTagPickerCopy.extraAdvancedPicks(count) == "Plus \(count) more picked in Advanced.")
+  }
+
+  @Test func footerStatesScopeAndAccuracy() {
+    #expect(
+      WorkTagPickerCopy.footer
+        == "This applies to push alerts, emails and webhooks. "
+          + "We sort applications automatically, "
+          + "so the odd one gets missed or lands in the wrong group.")
+  }
 
   @Test func otherGroupShowsExplanation() {
     let group = WorkTagGroup(key: "other", label: "Other work", tags: ["tag_x"])
