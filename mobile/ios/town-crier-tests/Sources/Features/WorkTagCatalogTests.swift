@@ -7,7 +7,7 @@ struct WorkTagCatalogTests {
 
   @Test("summary of an empty selection is All")
   func summaryEmpty() {
-    #expect(catalog.summary(tags: [], groups: []) == "All")
+    #expect(catalog.summary(tags: [], groups: []) == "All applications")
   }
 
   @Test("summary of one tag is its label")
@@ -30,7 +30,7 @@ struct WorkTagCatalogTests {
 
   @Test("summary drops unknown keys")
   func summaryUnknownDropped() {
-    #expect(catalog.summary(tags: ["nope"], groups: ["missing"]) == "All")
+    #expect(catalog.summary(tags: ["nope"], groups: ["missing"]) == "All applications")
     #expect(catalog.summary(tags: ["nope", "tag_a"], groups: ["missing"]) == "Alpha works")
   }
 
@@ -50,7 +50,7 @@ struct WorkTagCatalogTests {
 
   @Test("uncatalogedSummary shows a count or All")
   func uncatalogedSummary() {
-    #expect(WorkTagCatalog.uncatalogedSummary(tags: [], groups: []) == "All")
+    #expect(WorkTagCatalog.uncatalogedSummary(tags: [], groups: []) == "All applications")
     #expect(WorkTagCatalog.uncatalogedSummary(tags: ["a"], groups: ["b", "c"]) == "3 picked")
   }
 

@@ -26,9 +26,11 @@ extension WatchZoneEditorViewModel {
   public var workFilterFooter: String? {
     guard isWorkFilterLocked else { return nil }
     if hasStoredWorkFilter {
-      return "Your types of work are saved but switched off. Upgrade to Pro to use them again."
+      return "Your application filters are saved but switched off. Upgrade to Pro to use them again."
     }
-    return "Only get alerts for the work you do, such as extensions or solar panels. Part of Pro."
+    return
+      "Find leads without the flood. Only get alerts for the planning applications "
+      + "that match your trade, such as extensions or solar panels. Part of Pro."
   }
 
   /// The loaded catalog, or `nil` while loading or after a failure.

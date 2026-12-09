@@ -5,7 +5,7 @@ import Testing
 @testable import TownCrierPresentation
 
 @MainActor
-@Suite("WatchZoneEditorViewModel — types of work")
+@Suite("WatchZoneEditorViewModel — application filters")
 struct WatchZoneEditorViewModelWorkTagTests {
   private let spyGeocoder = SpyPostcodeGeocoder()
   private let spyRepository = SpyWatchZoneRepository()
@@ -53,7 +53,7 @@ struct WatchZoneEditorViewModelWorkTagTests {
   @Test func proRowShowsAllWhenNothingPicked() async {
     let sut = makeViewModel(tier: .pro)
     await sut.loadCatalog()
-    #expect(sut.workFilterRowValue == "All")
+    #expect(sut.workFilterRowValue == "All applications")
   }
 
   @Test(arguments: [SubscriptionTier.free, .personal])
@@ -65,7 +65,8 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(sut.workFilterRowValue == "Pro")
     #expect(
       sut.workFilterFooter
-        == "Only get alerts for the work you do, such as extensions or solar panels. Part of Pro.")
+        == "Find leads without the flood. Only get alerts for the planning applications "
+          + "that match your trade, such as extensions or solar panels. Part of Pro.")
   }
 
   @Test(arguments: [SubscriptionTier.free, .personal])
@@ -76,7 +77,7 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(sut.workFilterRowValue == "Delta works")
     #expect(
       sut.workFilterFooter
-        == "Your types of work are saved but switched off. Upgrade to Pro to use them again.")
+        == "Your application filters are saved but switched off. Upgrade to Pro to use them again.")
   }
 
   @Test func nonProStoredFilterBeforeCatalogShowsRawCount() throws {
@@ -217,7 +218,7 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(sut.error == .workTagsOutOfDate)
     #expect(
       sut.error?.userMessage
-        == "Those types of work are out of date. Open Types of work and pick again.")
+        == "Those application filters are out of date. Open Application filters and pick again.")
     #expect(catalogStub.loadCalls == [false, true])
   }
 
@@ -269,5 +270,34 @@ struct WatchZoneEditorViewModelWorkTagTests {
     await sut.tapWorkTypesRow()
     #expect(fired)
     #expect(!sut.isWorkTagPickerPresented)
+  }
+}
+
+@Suite("WorkTagPickerCopy")
+struct WorkTagPickerCopyTests {
+  private let otherDetail = "Anything that does not fit our other types."
+
+  @Test func otherGroupShowsExplanation() {
+    let group = WorkTagGroup(key: "other", label: "Other work", tags: ["tag_x"])
+    let tags = [WorkTag(key: "tag_x", label: "Misc")]
+    #expect(WorkTagPickerCopy.groupDetail(for: group, tags: tags) == otherDetail)
+  }
+
+  @Test func ordinaryGroupJoinsMemberLabels() {
+    let group = WorkTagGroup(key: "group_one", label: "Group One", tags: ["a", "b"])
+    let tags = [WorkTag(key: "a", label: "Alpha"), WorkTag(key: "b", label: "Beta")]
+    #expect(WorkTagPickerCopy.groupDetail(for: group, tags: tags) == "Alpha, Beta")
+  }
+
+  @Test func otherTagShowsExplanationWhenUnlocked() {
+    #expect(WorkTagPickerCopy.tagDetail(key: "other", lockedBy: nil) == otherDetail)
+  }
+
+  @Test func otherTagShowsLockWhenLocked() {
+    #expect(WorkTagPickerCopy.tagDetail(key: "other", lockedBy: ["Other work"]) == "From Other work")
+  }
+
+  @Test func ordinaryTagHasNoDetailWhenUnlocked() {
+    #expect(WorkTagPickerCopy.tagDetail(key: "tag_a", lockedBy: nil) == nil)
   }
 }

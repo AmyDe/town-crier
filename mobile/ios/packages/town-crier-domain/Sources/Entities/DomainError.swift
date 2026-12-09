@@ -163,7 +163,7 @@ public enum DomainError: Error, Equatable, Sendable {
         "The subscription on this Apple ID is already linked to a different Town Crier account. "
         + "Sign in with that account to use it, or get in touch and we'll sort it out."
     case .workTagsOutOfDate:
-      return "Those types of work are out of date. Open Types of work and pick again."
+      return "Those application filters are out of date. Open Application filters and pick again."
     case .webhookURLInvalid:
       return "Enter a public https address. Only port 443 works."
     case .webhookFormatInvalid:

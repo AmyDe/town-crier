@@ -1,7 +1,7 @@
 import SwiftUI
 import TownCrierDomain
 
-/// The "Types of work" row of the watch zone editor. Pro opens the picker.
+/// The "Application filters" row of the watch zone editor. Pro opens the picker.
 /// Other tiers open the subscription plans.
 struct WorkTypesSection: View {
   @ObservedObject var viewModel: WatchZoneEditorViewModel
@@ -12,7 +12,7 @@ struct WorkTypesSection: View {
         Task { await viewModel.tapWorkTypesRow() }
       } label: {
         HStack(spacing: TCSpacing.small) {
-          Text("Types of work")
+          Text("Application filters")
             .foregroundStyle(Color.tcTextPrimary)
           Spacer(minLength: 0)
           Text(viewModel.workFilterRowValue)
@@ -27,10 +27,10 @@ struct WorkTypesSection: View {
       .buttonStyle(.plain)
       .accessibilityIdentifier("watchZoneEditor.workTypesRow")
       .accessibilityHint(
-        viewModel.isWorkFilterLocked ? "Opens subscription plans" : "Opens the types of work picker"
+        viewModel.isWorkFilterLocked ? "Opens subscription plans" : "Opens the application filters picker"
       )
     } header: {
-      Text("Types of work")
+      Text("Application filters")
     } footer: {
       if let footer = viewModel.workFilterFooter {
         Text(footer)

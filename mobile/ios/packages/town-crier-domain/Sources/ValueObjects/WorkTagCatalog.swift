@@ -56,7 +56,7 @@ public struct WorkTagCatalog: Equatable, Sendable {
     return groups.filter { selected.contains($0.key) && $0.tags.contains(tag) }
   }
 
-  /// "All" when nothing known is selected. Otherwise the labels of the selected
+  /// "All applications" when nothing known is selected. Otherwise the labels of the selected
   /// groups (display order) then the selected tags no selected group covers
   /// (catalog order). More than two labels show the first two and " +N".
   public func summary(tags selectedTags: [String], groups selectedGroups: [String]) -> String {
@@ -68,7 +68,7 @@ public struct WorkTagCatalog: Equatable, Sendable {
     let labels = activeGroups.map(\.label) + looseTags.map(\.label)
     switch labels.count {
     case 0:
-      return "All"
+      return "All applications"
     case 1, 2:
       return labels.joined(separator: ", ")
     default:
@@ -76,9 +76,9 @@ public struct WorkTagCatalog: Equatable, Sendable {
     }
   }
 
-  /// The summary when no catalog is loaded: a raw count, or "All" when empty.
+  /// The summary when no catalog is loaded: a raw count, or "All applications" when empty.
   public static func uncatalogedSummary(tags: [String], groups: [String]) -> String {
     let count = tags.count + groups.count
-    return count == 0 ? "All" : "\(count) picked"
+    return count == 0 ? "All applications" : "\(count) picked"
   }
 }
