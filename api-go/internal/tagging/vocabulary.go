@@ -134,6 +134,7 @@ var groups = []Group{
 	{"renewables", "Solar, heat pump and EV charger installers", []string{"solar_pv", "heat_pump", "ev_charging", "battery_storage"}},
 	{"agricultural_builders", "Agricultural builders", []string{"agricultural"}},
 	{"render_insulation", "Renderers and insulation installers", []string{"external_walls"}},
+	{"other", "Other work", []string{"other"}},
 }
 
 // Groups returns the tag groups in display order. The result is a copy.

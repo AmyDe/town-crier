@@ -123,8 +123,8 @@ func TestCreate_WorkTags_NoLimitOnCount(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("got %d %s, want 201", rec.Code, rec.Body)
 	}
-	if len(store.saved.WorkTags) != 32 || len(store.saved.WorkTagGroups) != 13 {
-		t.Errorf("saved %d tags, %d groups, want 32 and 13", len(store.saved.WorkTags), len(store.saved.WorkTagGroups))
+	if len(store.saved.WorkTags) != 32 || len(store.saved.WorkTagGroups) != 14 {
+		t.Errorf("saved %d tags, %d groups, want 32 and 14", len(store.saved.WorkTags), len(store.saved.WorkTagGroups))
 	}
 }
 
@@ -240,11 +240,11 @@ func TestPatch_WorkTags_ProSetsDeduplicatesAndNoLimit(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("got %d %s", rec.Code, rec.Body)
 	}
-	if len(store.saved.WorkTags) != 32 || len(store.saved.WorkTagGroups) != 13 {
-		t.Errorf("saved %d tags, %d groups, want 32 and 13", len(store.saved.WorkTags), len(store.saved.WorkTagGroups))
+	if len(store.saved.WorkTags) != 32 || len(store.saved.WorkTagGroups) != 14 {
+		t.Errorf("saved %d tags, %d groups, want 32 and 14", len(store.saved.WorkTags), len(store.saved.WorkTagGroups))
 	}
 	got := patchedTags(t, rec)
-	if len(got.WorkTags) != 32 || len(got.WorkTagGroups) != 13 {
+	if len(got.WorkTags) != 32 || len(got.WorkTagGroups) != 14 {
 		t.Errorf("response = %+v", got)
 	}
 }

@@ -154,7 +154,7 @@ func TestGroups_InDisplayOrder(t *testing.T) {
 	want := []string{
 		"builders", "kitchen_bathroom", "scaffolders", "tree_surgeons", "developers", "landscapers",
 		"window_door_installers", "loft_roofers", "shopfitters_signs", "heritage", "renewables",
-		"agricultural_builders", "render_insulation",
+		"agricultural_builders", "render_insulation", "other",
 	}
 	if !slices.Equal(keys, want) {
 		t.Errorf("Groups() keys = %v, want %v", keys, want)
@@ -176,7 +176,7 @@ func TestGroups_EveryTagIsKnown(t *testing.T) {
 	}
 }
 
-func TestGroups_KeysAreUniqueAndNeverTagKeys(t *testing.T) {
+func TestGroups_KeysAreUniqueAndNeverTagKeysExceptOther(t *testing.T) {
 	t.Parallel()
 
 	seen := map[string]bool{}
@@ -185,8 +185,8 @@ func TestGroups_KeysAreUniqueAndNeverTagKeys(t *testing.T) {
 			t.Errorf("group key %q is duplicated", g.Key)
 		}
 		seen[g.Key] = true
-		if IsTag(g.Key) {
-			t.Errorf("group key %q equals a tag key", g.Key)
+		if IsTag(g.Key) && g.Key != otherTag {
+			t.Errorf("group key %q equals a tag key; only the Other work group may", g.Key)
 		}
 	}
 }
@@ -222,6 +222,7 @@ func TestGroups_Members(t *testing.T) {
 		{"renewables", "Solar, heat pump and EV charger installers", []string{"solar_pv", "heat_pump", "ev_charging", "battery_storage"}},
 		{"agricultural_builders", "Agricultural builders", []string{"agricultural"}},
 		{"render_insulation", "Renderers and insulation installers", []string{"external_walls"}},
+		{"other", "Other work", []string{"other"}},
 	}
 	labels := map[string]string{}
 	for _, g := range Groups() {
@@ -244,7 +245,7 @@ func TestGroups_Members(t *testing.T) {
 func TestGroups_UngroupedTags(t *testing.T) {
 	t.Parallel()
 
-	ungrouped := []string{"telecoms", "conditions", "amendment", "other"}
+	ungrouped := []string{"telecoms", "conditions", "amendment"}
 	grouped := map[string]bool{}
 	for _, g := range Groups() {
 		for _, tag := range g.Tags {
