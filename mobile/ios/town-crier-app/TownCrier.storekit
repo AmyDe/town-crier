@@ -123,7 +123,11 @@
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "21020",
-          "introductoryOffer" : null,
+          "introductoryOffer" : {
+            "internalID" : "21021",
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
           "localizations" : [
             {
               "description" : "Unlimited watch zones, all alert types, and an hourly digest.",
@@ -148,7 +152,11 @@
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "21030",
-          "introductoryOffer" : null,
+          "introductoryOffer" : {
+            "internalID" : "21031",
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
           "localizations" : [
             {
               "description" : "Unlimited watch zones, all alert types, and an hourly digest.",

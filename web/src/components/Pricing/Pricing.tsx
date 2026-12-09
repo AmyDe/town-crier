@@ -14,13 +14,8 @@ export function Pricing() {
       <h2 className={styles.heading}>Pricing</h2>
       <div className={styles.grid} style={gridRows}>
         {TIERS.map((tier) => (
-          <article
-            key={tier.name}
-            className={`${styles.card} ${tier.recommended ? styles.recommended : ''}`}
-          >
-            {tier.recommended && (
-              <span className={styles.badge}>Recommended</span>
-            )}
+          <article key={tier.name} className={styles.card}>
+            {tier.persona && <span className={styles.badge}>{tier.persona}</span>}
             <div className={styles.header}>
               <h3 className={styles.tierName}>{tier.name}</h3>
               <p className={styles.price}>
