@@ -5,7 +5,7 @@ import Testing
 @testable import TownCrierPresentation
 
 @MainActor
-@Suite("WatchZoneListViewModel — application filters line")
+@Suite("WatchZoneListViewModel — trade filters line")
 struct WatchZoneListViewModelWorkTagTests {
   private let catalogStub = StubWorkTagCatalogRepository()
 
@@ -36,7 +36,7 @@ struct WatchZoneListViewModelWorkTagTests {
   @Test func lineShowsSummaryForPro() async throws {
     let sut = makeViewModel(tier: .pro)
     await sut.loadCatalog()
-    #expect(sut.workFilterLine(for: try zone(groups: ["group_one"])) == "Application filters: Group One")
+    #expect(sut.workFilterLine(for: try zone(groups: ["group_one"])) == "Trade filters: Group One")
   }
 
   @Test(arguments: [SubscriptionTier.free, .personal])
@@ -45,7 +45,7 @@ struct WatchZoneListViewModelWorkTagTests {
     await sut.loadCatalog()
     #expect(
       sut.workFilterLine(for: try zone(groups: ["group_one"]))
-        == "Application filters: Group One (off)")
+        == "Trade filters: Group One (off)")
   }
 
   @Test func lineShowsRawCountWithoutCatalog() async throws {
@@ -54,14 +54,14 @@ struct WatchZoneListViewModelWorkTagTests {
     await sut.loadCatalog()
     #expect(
       sut.workFilterLine(for: try zone(tags: ["tag_a"], groups: ["group_one"]))
-        == "Application filters: 2 picked")
+        == "Trade filters: 2 picked")
   }
 
   @Test func lineShowsRawCountBeforeCatalogLoads() throws {
     let sut = makeViewModel(tier: .pro)
     #expect(
       sut.workFilterLine(for: try zone(tags: ["tag_a"], groups: ["group_one"]))
-        == "Application filters: 2 picked")
+        == "Trade filters: 2 picked")
   }
 
   @Test func loadCatalogFetchesOnce() async {
