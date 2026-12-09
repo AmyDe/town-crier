@@ -22,7 +22,8 @@ struct WorkTagPickerView: View {
     List {
       Section {
         Text(
-          "Get alerts only for applications that match. "
+          "Use Town Crier to find leads. Pick the types of work you take on, "
+            + "and we alert you only about matching planning applications. "
             + "Nothing picked means every application in this zone."
         )
         .font(TCTypography.body)
@@ -46,14 +47,14 @@ struct WorkTagPickerView: View {
       } footer: {
         Text(
           "This applies to push alerts, emails and webhooks. "
-            + "Types of work are added automatically and can be wrong. "
-            + "If we can't tell the type of work, you still get the alert."
+            + "Work types are added automatically, "
+            + "so some applications can be missed or wrongly sorted."
         )
         .font(TCTypography.caption)
         .foregroundStyle(Color.tcTextSecondary)
       }
     }
-    .navigationTitle("Types of work")
+    .navigationTitle("Application filters")
     #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
     #endif
@@ -72,7 +73,7 @@ struct WorkTagPickerView: View {
         let isSelected = viewModel.workSelection.groups.contains(group.key)
         pickerRow(
           title: group.label,
-          detail: memberLabels(of: group),
+          detail: WorkTagPickerCopy.groupDetail(for: group, tags: catalog.tags),
           isSelected: isSelected,
           isLocked: false
         ) {
@@ -101,7 +102,7 @@ struct WorkTagPickerView: View {
         let fromLabels = selection.lockingGroupLabels(tag: tag.key, in: catalog)
         pickerRow(
           title: tag.label,
-          detail: locked ? "From \(fromLabels.joined(separator: ", "))" : nil,
+          detail: WorkTagPickerCopy.tagDetail(key: tag.key, lockedBy: locked ? fromLabels : nil),
           isSelected: locked || selection.tags.contains(tag.key),
           isLocked: locked
         ) {
@@ -146,9 +147,21 @@ struct WorkTagPickerView: View {
     .disabled(isLocked)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }
+}
 
-  private func memberLabels(of group: WorkTagGroup) -> String {
-    let labels = Dictionary(uniqueKeysWithValues: catalog.tags.map { ($0.key, $0.label) })
+/// Detail lines for picker rows.
+enum WorkTagPickerCopy {
+  static let otherKey = "other"
+  static let otherDetail = "Anything that does not fit our other types."
+
+  static func groupDetail(for group: WorkTagGroup, tags: [WorkTag]) -> String {
+    if group.key == otherKey { return otherDetail }
+    let labels = Dictionary(uniqueKeysWithValues: tags.map { ($0.key, $0.label) })
     return group.tags.compactMap { labels[$0] }.joined(separator: ", ")
+  }
+
+  static func tagDetail(key: String, lockedBy groupLabels: [String]?) -> String? {
+    if let groupLabels { return "From \(groupLabels.joined(separator: ", "))" }
+    return key == otherKey ? otherDetail : nil
   }
 }

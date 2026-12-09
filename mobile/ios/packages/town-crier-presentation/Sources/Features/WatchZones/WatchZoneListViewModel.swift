@@ -172,7 +172,7 @@ public final class WatchZoneListViewModel: ObservableObject, ErrorHandlingViewMo
     catalog = try? await catalogRepository.load(bypassCache: false)
   }
 
-  /// "Types of work: <summary>", with " (off)" when the tier is not Pro.
+  /// "Application filters: <summary>", with " (off)" when the tier is not Pro.
   /// `nil` when the zone has no stored filter.
   public func workFilterLine(for zone: WatchZone) -> String? {
     guard !zone.workTags.isEmpty || !zone.workTagGroups.isEmpty else { return nil }
@@ -180,7 +180,7 @@ public final class WatchZoneListViewModel: ObservableObject, ErrorHandlingViewMo
       catalog?.summary(tags: zone.workTags, groups: zone.workTagGroups)
       ?? WorkTagCatalog.uncatalogedSummary(tags: zone.workTags, groups: zone.workTagGroups)
     let suffix = featureGate.tier == .pro ? "" : " (off)"
-    return "Types of work: \(summary)\(suffix)"
+    return "Application filters: \(summary)\(suffix)"
   }
 
   public func deleteZone(_ zone: WatchZone) async {
