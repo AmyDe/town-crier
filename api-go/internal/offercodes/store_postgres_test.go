@@ -15,8 +15,6 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 )
 
-// testLogger discards every record: these tests exercise store logic, not
-// logging output, and none of them assert on rollback-failure log lines.
 func testLogger() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
 }
@@ -135,7 +133,6 @@ func (f *fakeTx) Prepare(_ context.Context, _, _ string) (*pgconn.StatementDescr
 }
 func (f *fakeTx) Conn() *pgx.Conn { return nil }
 
-// fakeErrorRow returns a pre-configured error from Scan.
 type fakeErrorRow struct{ err error }
 
 func (r *fakeErrorRow) Scan(_ ...any) error { return r.err }
@@ -153,7 +150,6 @@ func (r *fakeCodeRow) Scan(dest ...any) error {
 	return nil
 }
 
-// fakeIntRow scans a single int value (the offer-code existence check).
 type fakeIntRow struct{ value int }
 
 func (r *fakeIntRow) Scan(dest ...any) error {
@@ -209,8 +205,6 @@ func (r *fakeEmptyRows) TypeMap() *pgtype.Map                         { return n
 
 var _ codeStore = (*PostgresStore)(nil)
 
-// TestPostgresStore_Get_Miss confirms that a pgx.ErrNoRows from the point-read
-// query surfaces as ErrNotFound (not a raw pgx error).
 func TestPostgresStore_Get_Miss(t *testing.T) {
 	t.Parallel()
 	store := NewPostgresStore(&fakeOfferCodeQuerier{
@@ -222,8 +216,6 @@ func TestPostgresStore_Get_Miss(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Get_DatabaseError confirms that a non-ErrNoRows query error
-// is wrapped and returned.
 func TestPostgresStore_Get_DatabaseError(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("connection refused")
@@ -236,8 +228,6 @@ func TestPostgresStore_Get_DatabaseError(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Get_Hit confirms a successful full-row scan returns a
-// correctly hydrated OfferCode, including the multi-redemption fields.
 func TestPostgresStore_Get_Hit(t *testing.T) {
 	t.Parallel()
 	created := time.Date(2026, 6, 1, 9, 0, 0, 0, time.UTC)
@@ -275,9 +265,6 @@ func TestPostgresStore_Get_Hit(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Get_NullLabelCoalescesToEmpty confirms a NULL label column
-// (a row that predates the label feature) hydrates as an empty string, not a
-// nil-pointer panic.
 func TestPostgresStore_Get_NullLabelCoalescesToEmpty(t *testing.T) {
 	t.Parallel()
 	store := NewPostgresStore(&fakeOfferCodeQuerier{
@@ -295,8 +282,6 @@ func TestPostgresStore_Get_NullLabelCoalescesToEmpty(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Save_DatabaseError confirms that an Exec error is wrapped
-// and returned.
 func TestPostgresStore_Save_DatabaseError(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("deadlock detected")
@@ -308,9 +293,6 @@ func TestPostgresStore_Save_DatabaseError(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_RedeemWithCAS_Success confirms that when the insert
-// succeeds and the atomic UPDATE matches and returns a row, RedeemWithCAS
-// returns nil and commits the transaction.
 func TestPostgresStore_RedeemWithCAS_Success(t *testing.T) {
 	t.Parallel()
 	tx := &fakeTx{
@@ -331,9 +313,6 @@ func TestPostgresStore_RedeemWithCAS_Success(t *testing.T) {
 	// rolledBack being true here is expected and not asserted against.
 }
 
-// TestPostgresStore_RedeemWithCAS_AlreadyRedeemedByUser confirms that a unique
-// violation on the offer_code_redemptions insert (the caller has already
-// redeemed this code) surfaces as ErrAlreadyRedeemedByUser and rolls back.
 func TestPostgresStore_RedeemWithCAS_AlreadyRedeemedByUser(t *testing.T) {
 	t.Parallel()
 	tx := &fakeTx{
@@ -352,10 +331,6 @@ func TestPostgresStore_RedeemWithCAS_AlreadyRedeemedByUser(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_RedeemWithCAS_AlreadyRedeemed confirms that when the insert
-// succeeds but the UPDATE matches no rows (ErrNoRows) and the follow-up
-// existence check finds the code, ErrAlreadyRedeemed is returned and the
-// transaction rolls back (undoing the wasted insert).
 func TestPostgresStore_RedeemWithCAS_AlreadyRedeemed(t *testing.T) {
 	t.Parallel()
 	tx := &fakeTx{
@@ -375,9 +350,6 @@ func TestPostgresStore_RedeemWithCAS_AlreadyRedeemed(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_RedeemWithCAS_NotFound confirms that a foreign-key
-// violation on the offer_code_redemptions insert — the code does not exist,
-// so it can't be referenced — surfaces as ErrNotFound and rolls back.
 func TestPostgresStore_RedeemWithCAS_NotFound(t *testing.T) {
 	t.Parallel()
 	tx := &fakeTx{
@@ -414,8 +386,6 @@ func TestPostgresStore_RedeemWithCAS_UpdateFindsNoCode(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_RedeemWithCAS_BeginError confirms a failure to start the
-// transaction is wrapped and returned.
 func TestPostgresStore_RedeemWithCAS_BeginError(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("connection pool exhausted")
@@ -469,8 +439,6 @@ func (r *fakeRedeemedRows) CommandTag() pgconn.CommandTag                { retur
 func (r *fakeRedeemedRows) Conn() *pgx.Conn                              { return nil }
 func (r *fakeRedeemedRows) TypeMap() *pgtype.Map                         { return nil }
 
-// TestPostgresStore_RedeemedByUserID_QueryError confirms that a Query error is
-// wrapped and returned.
 func TestPostgresStore_RedeemedByUserID_QueryError(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("db down")
@@ -481,9 +449,6 @@ func TestPostgresStore_RedeemedByUserID_QueryError(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_RedeemedByUserID_EmptyReturnsNonNilSlice confirms that a
-// user who has redeemed nothing gets an empty, non-nil slice (not nil), as the
-// GDPR export relies on.
 func TestPostgresStore_RedeemedByUserID_EmptyReturnsNonNilSlice(t *testing.T) {
 	t.Parallel()
 	store := NewPostgresStore(&fakeOfferCodeQuerier{}, testLogger()) // Query returns emptyRows
@@ -499,8 +464,6 @@ func TestPostgresStore_RedeemedByUserID_EmptyReturnsNonNilSlice(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_RedeemedByUserID_Hit confirms a redemption row joined with
-// its code's tier/duration hydrates correctly.
 func TestPostgresStore_RedeemedByUserID_Hit(t *testing.T) {
 	t.Parallel()
 	redeemedAt := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
@@ -525,8 +488,6 @@ func TestPostgresStore_RedeemedByUserID_Hit(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_RedeemedByUsers_Empty short-circuits an empty user set with
-// no query and an empty, non-nil map.
 func TestPostgresStore_RedeemedByUsers_Empty(t *testing.T) {
 	t.Parallel()
 	q := &fakeOfferCodeQuerier{}
@@ -541,7 +502,6 @@ func TestPostgresStore_RedeemedByUsers_Empty(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_RedeemedByUsers_PropagatesQueryError wraps a Query failure.
 func TestPostgresStore_RedeemedByUsers_PropagatesQueryError(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("redemptions boom")
@@ -554,8 +514,6 @@ func TestPostgresStore_RedeemedByUsers_PropagatesQueryError(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_RedeemedByUsers_GroupsByUser groups the flat result by each
-// row's UserID so each user gets exactly their own redemptions.
 func TestPostgresStore_RedeemedByUsers_GroupsByUser(t *testing.T) {
 	t.Parallel()
 	u1 := "auth0|u1"
@@ -602,8 +560,6 @@ func TestPostgresStore_RedeemedByUsers_IgnoresNilUserID(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_AnonymiseRedemptionsByUserID_Success confirms both scrub
-// statements run and the transaction commits.
 func TestPostgresStore_AnonymiseRedemptionsByUserID_Success(t *testing.T) {
 	t.Parallel()
 	tx := &fakeTx{execResults: []error{nil, nil}}
@@ -619,8 +575,6 @@ func TestPostgresStore_AnonymiseRedemptionsByUserID_Success(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_AnonymiseRedemptionsByUserID_ChildExecError confirms that a
-// failure on the child-table scrub is wrapped, returned, and rolled back.
 func TestPostgresStore_AnonymiseRedemptionsByUserID_ChildExecError(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("db timeout")
@@ -703,7 +657,6 @@ func (r *fakeListedRows) CommandTag() pgconn.CommandTag                { return 
 func (r *fakeListedRows) Conn() *pgx.Conn                              { return nil }
 func (r *fakeListedRows) TypeMap() *pgtype.Map                         { return nil }
 
-// TestPostgresStore_List_QueryError wraps a Query failure.
 func TestPostgresStore_List_QueryError(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("db down")
@@ -714,8 +667,6 @@ func TestPostgresStore_List_QueryError(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_List_EmptyReturnsNonNilSlice confirms an empty result set
-// returns an empty, non-nil slice.
 func TestPostgresStore_List_EmptyReturnsNonNilSlice(t *testing.T) {
 	t.Parallel()
 	store := NewPostgresStore(&fakeOfferCodeQuerier{}, testLogger())
@@ -728,8 +679,6 @@ func TestPostgresStore_List_EmptyReturnsNonNilSlice(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_List_Hit confirms a row hydrates with its LastRedeemedAt
-// projection.
 func TestPostgresStore_List_Hit(t *testing.T) {
 	t.Parallel()
 	created := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
