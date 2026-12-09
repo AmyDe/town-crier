@@ -144,7 +144,7 @@ describe('Pricing', () => {
     const cards = screen.getAllByRole('article');
     const valueFor = (tier: string) => {
       const card = cards.find((c) => within(c).queryByText(tier));
-      const row = within(card!).getByText('Alerts filtered to your trade').closest('li');
+      const row = within(card!).getByText('Optionally filter alerts to your trade').closest('li');
       return within(row!).getByText(/^(Yes|No)$/).textContent;
     };
 

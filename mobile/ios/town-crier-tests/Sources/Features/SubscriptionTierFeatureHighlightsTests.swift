@@ -32,7 +32,7 @@ struct SubscriptionTierFeatureHighlightsTests {
         "Unlimited watch zones",
         "Zones up to 10 km radius",
         "Status & decision alerts by push and email",
-        "Only the applications that matter to your trade",
+        "Filter alerts to your trade, or keep them all",
         "Webhooks (JSON, Slack or Discord)",
       ]
     )
