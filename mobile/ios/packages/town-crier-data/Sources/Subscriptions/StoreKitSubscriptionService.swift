@@ -3,7 +3,6 @@ import StoreKit
 import TownCrierDomain
 import os
 
-/// StoreKit 2 adapter implementing the SubscriptionService domain protocol.
 public final class StoreKitSubscriptionService: SubscriptionService, @unchecked Sendable {
   static let productIds = [
     "uk.towncrierapp.personal.monthly",

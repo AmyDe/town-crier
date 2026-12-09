@@ -887,12 +887,9 @@ func spanStarter(next http.Handler) http.Handler {
 	})
 }
 
-// serveWithSpan wraps d.mux in spanStarter, swaps in an in-memory SDK
-// TracerProvider for the duration of the call, restores the previous global
-// provider on cleanup, and returns both the recorded response and the single
-// recorded request span. Deliberately not t.Parallel(): mutating the global
-// TracerProvider is safe only while no sibling test's body is concurrently
-// executing (the existing middleware span tests use the same convention).
+// serveWithSpan swaps in an in-memory global TracerProvider for one request.
+// Callers must not use t.Parallel(): mutating the global provider is safe only
+// while no sibling test body runs concurrently.
 func (d *testDeps) serveWithSpan(t *testing.T, path, body string) (*httptest.ResponseRecorder, sdktrace.ReadOnlySpan) {
 	t.Helper()
 
@@ -1231,10 +1228,8 @@ func TestVerify_AllowsFirstTimeClaim(t *testing.T) {
 	}
 }
 
-// TestWebhook_RejectsMalformedPayloadBeforeVerify asserts that a SignedPayload
-// that is not a valid compact JWS (header.payload.signature) is rejected with
-// 400 malformed_request WITHOUT the JWS verifier being invoked at all. The
-// verifier call count proves the expensive crypto path is never entered.
+// TestWebhook_RejectsMalformedPayloadBeforeVerify uses the verifier call count
+// to prove the expensive crypto path is never entered.
 func TestWebhook_RejectsMalformedPayloadBeforeVerify(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -1268,10 +1263,8 @@ func TestWebhook_RejectsMalformedPayloadBeforeVerify(t *testing.T) {
 	}
 }
 
-// TestWebhook_RejectsOversizedPayloadBeforeVerify asserts that a SignedPayload
-// exceeding maxWebhookPayloadBytes is rejected with 400 malformed_request
-// WITHOUT invoking the JWS verifier. The verifier call count proves the
-// expensive crypto path is never entered.
+// TestWebhook_RejectsOversizedPayloadBeforeVerify uses the verifier call count
+// to prove the expensive crypto path is never entered.
 func TestWebhook_RejectsOversizedPayloadBeforeVerify(t *testing.T) {
 	t.Parallel()
 	d := newTestDeps()

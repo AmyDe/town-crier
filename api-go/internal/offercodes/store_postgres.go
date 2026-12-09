@@ -20,14 +20,10 @@ import (
 const pgUniqueViolationCode = "23505"
 
 // pgForeignKeyViolationCode is the Postgres SQLSTATE for a foreign-key
-// violation. RedeemWithCAS uses it to detect that the code does not exist at
-// all: the offer_code_redemptions.code column references offer_codes(code),
-// so inserting a redemption for an unknown code fails here rather than at the
-// later UPDATE step.
+// violation. RedeemWithCAS uses it to detect an unknown code: the redemption
+// insert fails on offer_code_redemptions.code before the UPDATE runs.
 const pgForeignKeyViolationCode = "23503"
 
-// querier is the subset of *pgxpool.Pool (and pgx.Tx) the store uses for
-// single-statement operations.
 type querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
@@ -55,10 +51,7 @@ type Store interface {
 
 var _ Store = (*PostgresStore)(nil)
 
-// PostgresStore reads and writes offer codes in Postgres: the parent
-// offer_codes table (one row per code, keyed by the canonical 12-character
-// Crockford code) and the child offer_code_redemptions table (one row per
-// user who has redeemed a code).
+// PostgresStore reads and writes offer codes in Postgres.
 //
 // Every code carries a MaxRedemptions cap and a RedemptionCount tombstone
 // counter that is never decremented. A redemption inserts a row into offer_code_redemptions —
@@ -162,9 +155,6 @@ func (s *PostgresStore) Save(ctx context.Context, c OfferCode) error {
 	return nil
 }
 
-// pgInsertRedemptionQuery inserts the child redemption row. A unique
-// violation on (code, user_id) — the partial unique index — means userID has
-// already redeemed this code.
 const pgInsertRedemptionQuery = `
 INSERT INTO offer_code_redemptions (code, user_id, redeemed_at)
 VALUES ($1, $2, $3)`
@@ -223,8 +213,6 @@ func (s *PostgresStore) RedeemWithCAS(ctx context.Context, canonical, userID str
 		return fmt.Errorf("redeem offer code %q: %w", canonical, err)
 	}
 
-	// UPDATE matched no rows: either the code does not exist or every slot is
-	// already consumed. Run a lightweight existence check to decide.
 	var exists int
 	checkErr := tx.QueryRow(ctx, pgCodeExistsQuery, canonical).Scan(&exists)
 	if errors.Is(checkErr, pgx.ErrNoRows) {
@@ -302,9 +290,8 @@ WHERE r.user_id = $1
 ORDER BY r.id`
 
 // RedeemedByUserID returns every redemption the user has made, joined with
-// each code's tier/duration, for the GDPR data export (GET /v1/me/data). The
-// common case — the user never redeemed a code — returns an empty, non-nil
-// slice.
+// each code's tier/duration, for the GDPR data export (GET /v1/me/data). A
+// user who never redeemed a code gets an empty, non-nil slice.
 func (s *PostgresStore) RedeemedByUserID(ctx context.Context, userID string) ([]RedeemedOfferCode, error) {
 	rows, err := s.db.Query(ctx, pgRedeemedByUserIDQuery, userID)
 	if err != nil {
@@ -371,9 +358,7 @@ WHERE redeemed_by_user_id = $1`
 // AnonymiseRedemptionsByUserID scrubs the redeemer PII (user_id + redeemed_at)
 // from every redemption the user made, for UK GDPR Art. 17 account erasure —
 // both on the authoritative child table and the dual-written legacy columns on
-// offer_codes. RedemptionCount is never decremented, so a consumed slot can
-// never be reclaimed after erasure. The common case (the user never redeemed a
-// code) matches zero rows in both statements and is a no-op. Both writes run
+// offer_codes. RedemptionCount is never decremented. Both writes run
 // in one transaction so a failure never leaves the child table scrubbed while
 // the legacy dual-write is stale, or vice versa.
 func (s *PostgresStore) AnonymiseRedemptionsByUserID(ctx context.Context, userID string) error {

@@ -13,13 +13,10 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 )
 
-// NotificationProcessor applies one already-fetched, not-yet-verified App
-// Store Server Notification JWS: verify (outer + inner), dedupe, apply the
-// lifecycle event, save, sync Auth0, and mark processed. Both the live
-// POST /v1/webhooks/appstore handler and the appstorereconcile worker call
-// this — the single choke point where idempotency is enforced, so recovering
-// a missed notification through reconciliation can never double-apply it
-// against a concurrent live delivery.
+// NotificationProcessor verifies, dedupes and applies one App Store Server
+// Notification JWS. It is the single idempotency choke point shared by the
+// live webhook and the appstorereconcile worker, so a reconciled notification
+// can never double-apply against a concurrent live delivery.
 type NotificationProcessor struct {
 	verifier            jwsVerifier
 	profilesByTxn       profileByTxn

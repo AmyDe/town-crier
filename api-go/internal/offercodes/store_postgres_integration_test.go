@@ -42,8 +42,6 @@ func testCodeWithCap(t *testing.T, code string, maxRedemptions int) OfferCode {
 	return c
 }
 
-// TestPostgresStore_RoundTrip writes an unredeemed code and reads it back,
-// asserting that all fields survive the Postgres round-trip intact.
 func TestPostgresStore_RoundTrip(t *testing.T) {
 	ctx := context.Background()
 	store := newPGStore(t)
@@ -77,8 +75,6 @@ func TestPostgresStore_RoundTrip(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Get_Miss_Integration confirms that reading a code that was
-// never saved returns ErrNotFound.
 func TestPostgresStore_Get_Miss_Integration(t *testing.T) {
 	ctx := context.Background()
 	store := newPGStore(t)
@@ -129,9 +125,6 @@ func TestPostgresStore_RedeemRoundTrip(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_RedeemWithCAS_AlreadyRedeemed_Integration confirms that a
-// second distinct user redeeming an already-fully-consumed single-use code
-// returns ErrAlreadyRedeemed.
 func TestPostgresStore_RedeemWithCAS_AlreadyRedeemed_Integration(t *testing.T) {
 	ctx := context.Background()
 	store := newPGStore(t)
@@ -180,8 +173,6 @@ func TestPostgresStore_RedeemWithCAS_AlreadyRedeemedByUser_Integration(t *testin
 	}
 }
 
-// TestPostgresStore_RedeemWithCAS_NotFound_Integration confirms that calling
-// RedeemWithCAS on a non-existent code returns ErrNotFound.
 func TestPostgresStore_RedeemWithCAS_NotFound_Integration(t *testing.T) {
 	ctx := context.Background()
 	store := newPGStore(t)
@@ -444,14 +435,9 @@ func TestPostgresStore_RedeemedByUsers_Integration(t *testing.T) {
 }
 
 // TestPostgresStore_LegacyCoalesceBackfill_Integration mirrors migration
-// 0019's backfill statements against three manually-seeded "pre-migration"
-// rows — fresh, redeemed, and already-anonymised — each with
-// redemption_count/child rows still at their post-ALTER-TABLE defaults (0 /
-// none), exactly the state pre-0019 rows would have been in immediately after
-// the schema change but before the backfill UPDATE/INSERT executed. This
-// exercises the legacy-coalesce rule the migration documents: a row counts as
-// redeemed if `redeemed = true` OR `redeemed_by_user_id IS NOT NULL` (the
-// latter predates the boolean column).
+// 0019's backfill against seeded pre-backfill rows (fresh, redeemed, and
+// already-anonymised). A row counts as redeemed if `redeemed = true` OR
+// `redeemed_by_user_id IS NOT NULL`, since the latter predates the boolean.
 func TestPostgresStore_LegacyCoalesceBackfill_Integration(t *testing.T) {
 	ctx := context.Background()
 	pool := pgtest.New(t)

@@ -45,8 +45,6 @@ func newTestProcessorWithLogger(allowedEnvs []string, logger *slog.Logger) *proc
 	return d
 }
 
-// TestNotificationProcessor_Process_SubscribedActivatesProfile pins wasNew=true
-// for a SUBSCRIBED notification against a known subscriber.
 func TestNotificationProcessor_Process_SubscribedActivatesProfile(t *testing.T) {
 	t.Parallel()
 	d := newTestProcessor(testAllowedEnvs)
@@ -73,8 +71,6 @@ func TestNotificationProcessor_Process_SubscribedActivatesProfile(t *testing.T) 
 	}
 }
 
-// TestNotificationProcessor_Process_DidRenewIsWasNewTrue pins wasNew=true for a
-// DID_RENEW event against a known subscriber.
 func TestNotificationProcessor_Process_DidRenewIsWasNewTrue(t *testing.T) {
 	t.Parallel()
 	d := newTestProcessor(testAllowedEnvs)
@@ -92,8 +88,6 @@ func TestNotificationProcessor_Process_DidRenewIsWasNewTrue(t *testing.T) {
 	}
 }
 
-// TestNotificationProcessor_Process_UpgradeIsWasNewTrue pins wasNew=true for a
-// DID_CHANGE_RENEWAL_PREF/UPGRADE event.
 func TestNotificationProcessor_Process_UpgradeIsWasNewTrue(t *testing.T) {
 	t.Parallel()
 	d := newTestProcessor(testAllowedEnvs)
@@ -138,8 +132,6 @@ func TestNotificationProcessor_Process_DowngradeIsWasNewFalse(t *testing.T) {
 	}
 }
 
-// TestNotificationProcessor_Process_DuplicateIsWasNewFalse pins wasNew=false
-// for an already-processed notification (dedup).
 func TestNotificationProcessor_Process_DuplicateIsWasNewFalse(t *testing.T) {
 	t.Parallel()
 	d := newTestProcessor(testAllowedEnvs)
@@ -164,8 +156,6 @@ func TestNotificationProcessor_Process_DuplicateIsWasNewFalse(t *testing.T) {
 	}
 }
 
-// TestNotificationProcessor_Process_UnknownSubscriberIsWasNewFalse pins
-// wasNew=false when no profile owns the transaction's original transaction id.
 func TestNotificationProcessor_Process_UnknownSubscriberIsWasNewFalse(t *testing.T) {
 	t.Parallel()
 	d := newTestProcessor(testAllowedEnvs)
@@ -186,9 +176,6 @@ func TestNotificationProcessor_Process_UnknownSubscriberIsWasNewFalse(t *testing
 	}
 }
 
-// TestNotificationProcessor_Process_EnvironmentMismatchIsWasNewFalse pins
-// wasNew=false when the inner transaction's environment is outside the
-// allowlist.
 func TestNotificationProcessor_Process_EnvironmentMismatchIsWasNewFalse(t *testing.T) {
 	t.Parallel()
 	d := newTestProcessor(testAllowedEnvs) // allowedEnvs = ["Production"]
@@ -252,8 +239,6 @@ func TestNotificationProcessor_Process_OtherBundleIsIgnored(t *testing.T) {
 	}
 }
 
-// TestNotificationProcessor_Process_VerifierErrorPropagates asserts a JWS
-// verification failure surfaces as an error with wasNew=false.
 func TestNotificationProcessor_Process_VerifierErrorPropagates(t *testing.T) {
 	t.Parallel()
 	d := newTestProcessor(testAllowedEnvs)

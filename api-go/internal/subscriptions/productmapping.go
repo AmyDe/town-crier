@@ -36,8 +36,7 @@ func (e *UnknownProductError) Error() string {
 }
 
 // TierForProduct maps a canonical App Store product ID to its subscription
-// tier. An unrecognised ID — including the legacy typo IDs — yields an
-// *UnknownProductError and the Free tier.
+// tier. An unrecognised ID yields an *UnknownProductError and the Free tier.
 func TierForProduct(productID string) (profiles.SubscriptionTier, error) {
 	switch productID {
 	case ProductPersonalMonthly:

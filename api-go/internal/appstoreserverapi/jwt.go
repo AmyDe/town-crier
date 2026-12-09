@@ -48,7 +48,6 @@ func parseP8Key(pemBytes []byte) (*ecdsa.PrivateKey, error) {
 	return key, nil
 }
 
-// mintJWT signs a fresh ES256 JWT for one App Store Server API call.
 func mintJWT(key *ecdsa.PrivateKey, keyID, issuerID, bundleID string, now time.Time) (string, error) {
 	headerJSON, err := json.Marshal(jwtHeader{Alg: "ES256", Kid: keyID, Typ: "JWT"})
 	if err != nil {
