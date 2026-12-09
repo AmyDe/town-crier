@@ -32,6 +32,7 @@ struct SubscriptionTierFeatureHighlightsTests {
         "Unlimited watch zones",
         "Zones up to 10 km radius",
         "Status & decision alerts by push and email",
+        "Application filters by type of work",
         "Webhooks (JSON, Slack or Discord)",
       ]
     )

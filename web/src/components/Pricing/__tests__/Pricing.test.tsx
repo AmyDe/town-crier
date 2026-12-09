@@ -138,6 +138,21 @@ describe('Pricing', () => {
     expect(screen.getAllByText('Notifications')).toHaveLength(3);
   });
 
+  it('lists application filters as a Pro-only feature', () => {
+    render(<Pricing />);
+
+    const cards = screen.getAllByRole('article');
+    const valueFor = (tier: string) => {
+      const card = cards.find((c) => within(c).queryByText(tier));
+      const row = within(card!).getByText(/Application filters/).closest('li');
+      return within(row!).getByText(/^(Yes|No)$/).textContent;
+    };
+
+    expect(valueFor('Free')).toBe('No');
+    expect(valueFor('Personal')).toBe('No');
+    expect(valueFor('Pro')).toBe('Yes');
+  });
+
   it('does not list search or history as tier features', () => {
     render(<Pricing />);
 
