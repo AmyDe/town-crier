@@ -37,11 +37,9 @@ type IdempotencyChecker interface {
 	IsProcessed(ctx context.Context, notificationUUID string) (bool, error)
 }
 
-// Applier applies one already-fetched, not-yet-verified notification JWS —
-// the same choke point the live webhook uses. *subscriptions.NotificationProcessor
-// satisfies it. Process re-verifies and re-checks idempotency internally, so
-// calling it here can never double-apply a notification a concurrent live
-// webhook delivery is also handling.
+// Applier applies one not-yet-verified notification JWS through the live
+// webhook's idempotency choke point. *subscriptions.NotificationProcessor
+// satisfies it.
 type Applier interface {
 	Process(ctx context.Context, signedPayload string) (wasNew bool, err error)
 }

@@ -44,7 +44,7 @@ type JWSVerifier struct {
 
 // NewJWSVerifier returns a verifier trusting the given root certificate(s). At
 // least one root is required. now supplies the current time for certificate
-// validity checks (injected for deterministic tests).
+// validity checks.
 func NewJWSVerifier(trustedRoots []*x509.Certificate, now func() time.Time) (*JWSVerifier, error) {
 	if len(trustedRoots) == 0 {
 		return nil, errors.New("at least one trusted root certificate is required")

@@ -20,7 +20,6 @@ const maxBodyBytes = 1 << 20
 
 var errGrantNotHealable = errors.New("offer-code grant cannot be re-applied")
 
-// codeStore is the consumer-side offer-code store the redeem handler needs.
 type codeStore interface {
 	Get(ctx context.Context, canonical string) (OfferCode, error)
 	// RedeemWithCAS atomically redeems the code for userID at now. Returns
@@ -33,8 +32,6 @@ type codeStore interface {
 	RedemptionTime(ctx context.Context, canonical, userID string) (time.Time, error)
 }
 
-// profileStore is the consumer-side profile store: the redeem path loads the
-// caller's profile, activates the granted tier, and saves it back.
 type profileStore interface {
 	Get(ctx context.Context, userID string) (*profiles.UserProfile, error)
 	Save(ctx context.Context, p *profiles.UserProfile) error

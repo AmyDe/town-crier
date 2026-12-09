@@ -7,12 +7,9 @@ import (
 	"time"
 )
 
-// parseRetryAfter parses an HTTP Retry-After header value, supporting both the
-// delta-seconds form ("120") and the HTTP-date form
-// ("Wed, 21 Oct 2015 07:28:00 GMT", parsed via the stdlib http.ParseTime).
-// Malformed, negative, or absent values report ok=false so the caller falls
-// back to a default wait; a past HTTP-date clamps to zero. now anchors the
-// HTTP-date delta computation.
+// parseRetryAfter accepts the delta-seconds and HTTP-date forms. Malformed,
+// negative or absent values report ok=false so the caller falls back to a
+// default wait; a past HTTP-date clamps to zero.
 func parseRetryAfter(header string, now time.Time) (time.Duration, bool) {
 	header = strings.TrimSpace(header)
 	if header == "" {

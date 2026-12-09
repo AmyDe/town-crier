@@ -8,11 +8,9 @@ import (
 	"strings"
 )
 
-// canonicalLength is the number of characters in a canonical offer code.
 const canonicalLength = 12
 
-// alphabet is the Crockford base32 alphabet the codes are drawn from (excludes
-// I, L, O, U to avoid ambiguity).
+// alphabet is Crockford base32, which excludes I, L, O and U to avoid ambiguity.
 const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 // InvalidFormatError signals a malformed offer code. Its message is surfaced
@@ -71,8 +69,6 @@ func IsValidCanonical(value string) bool {
 	return true
 }
 
-// isWhitespace reports whether c is an ASCII whitespace character that can appear
-// in user-entered codes (space, tab, newlines).
 func isWhitespace(c rune) bool {
 	switch c {
 	case ' ', '\t', '\n', '\v', '\f', '\r':

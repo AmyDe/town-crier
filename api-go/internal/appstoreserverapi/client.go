@@ -212,9 +212,7 @@ func (c *Client) fetchPage(ctx context.Context, jwtToken string, start, end time
 	}
 }
 
-// doOnce performs a single HTTP attempt and returns the status code, the raw
-// Retry-After header value (empty when absent), and the response body
-// (bounded by maxRespBytes).
+// doOnce performs a single HTTP attempt; respBody is bounded by maxRespBytes.
 func (c *Client) doOnce(ctx context.Context, jwtToken string, body []byte) (status int, retryAfter string, respBody []byte, err error) {
 	reqCtx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
