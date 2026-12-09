@@ -223,10 +223,10 @@ func (e *Enqueuer) Enqueue(ctx context.Context, app applications.PlanningApplica
 }
 
 // skipForWorkTags reports whether the zone's work tag filter excludes app. The
-// filter applies only to Pro, and an untagged application (WorkTags nil) fails
-// open because a missed lead cannot be recovered and an extra alert can.
+// filter applies only to Pro, and an untagged application (WorkTags nil) is
+// excluded because a missed application is preferred to noise.
 func skipForWorkTags(zone watchzones.WatchZone, tier profiles.SubscriptionTier, app applications.PlanningApplication) bool {
-	if !tier.IsPaidPro() || app.WorkTags == nil {
+	if !tier.IsPaidPro() {
 		return false
 	}
 	wanted := zone.EffectiveWorkTags()

@@ -21,7 +21,10 @@ func TestEnqueuer_ZoneTagFilter(t *testing.T) {
 	}{
 		{"pro, disjoint tags skip", profiles.TierPro, []string{"solar_pv"}, nil, []string{"rear_side_extension"}, false},
 		{"pro, overlapping tags alert", profiles.TierPro, []string{"solar_pv"}, nil, []string{"solar_pv", "rear_side_extension"}, true},
-		{"pro, untagged app fails open", profiles.TierPro, []string{"solar_pv"}, nil, nil, true},
+		{"pro, untagged app is excluded", profiles.TierPro, []string{"solar_pv"}, nil, nil, false},
+		{"pro, untagged app with group filter is excluded", profiles.TierPro, nil, []string{"renewables"}, nil, false},
+		{"pro, untagged app with no filter alerts", profiles.TierPro, nil, nil, nil, true},
+		{"free tier ignores filter for untagged app", profiles.TierFree, []string{"solar_pv"}, nil, nil, true},
 		{"pro, empty tag list is tagged and skips", profiles.TierPro, []string{"solar_pv"}, nil, []string{}, false},
 		{"personal tier ignores the filter", profiles.TierPersonal, []string{"solar_pv"}, nil, []string{"rear_side_extension"}, true},
 		{"free tier ignores the filter", profiles.TierFree, []string{"solar_pv"}, nil, []string{"rear_side_extension"}, true},
@@ -30,6 +33,7 @@ func TestEnqueuer_ZoneTagFilter(t *testing.T) {
 		{"group skips non-member tag", profiles.TierPro, nil, []string{"renewables"}, []string{"loft_dormer"}, false},
 		{"unknown group alone alerts", profiles.TierPro, nil, []string{"removed_group"}, []string{"loft_dormer"}, true},
 		{"unknown group plus tag still filters", profiles.TierPro, []string{"solar_pv"}, []string{"removed_group"}, []string{"loft_dormer"}, false},
+		{"other group matches other tag", profiles.TierPro, nil, []string{"other"}, []string{"other"}, true},
 		{"tag outside group still matches", profiles.TierPro, []string{"conservatory"}, []string{"renewables"}, []string{"conservatory"}, true},
 	}
 	for _, tc := range tests {
