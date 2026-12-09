@@ -47,8 +47,8 @@ describe('WorkTypesField', () => {
     it('shows All as the value of an empty selection, with no footer', () => {
       render(<Harness tier="Pro" />);
 
-      expect(screen.getByRole('heading', { name: 'Types of work' })).toBeInTheDocument();
-      const row = screen.getByRole('button', { name: /types of work/i });
+      expect(screen.getByRole('heading', { name: 'Trade filters' })).toBeInTheDocument();
+      const row = screen.getByRole('button', { name: /trade filters/i });
       expect(row).toHaveTextContent('All');
       expect(screen.queryByText(/part of pro/i)).not.toBeInTheDocument();
     });
@@ -56,7 +56,7 @@ describe('WorkTypesField', () => {
     it('shows the summary of the stored selection', () => {
       render(<Harness tier="Pro" initial={{ tags: [], groups: ['builders', 'tree_surgeons'] }} />);
 
-      expect(screen.getByRole('button', { name: /types of work/i })).toHaveTextContent(
+      expect(screen.getByRole('button', { name: /trade filters/i })).toHaveTextContent(
         'Builders, Tree surgeons',
       );
     });
@@ -64,7 +64,7 @@ describe('WorkTypesField', () => {
     it('shows Loading while the catalog loads and does not open a dialog', async () => {
       render(<Harness tier="Pro" status="loading" />);
 
-      const row = screen.getByRole('button', { name: /types of work/i });
+      const row = screen.getByRole('button', { name: /trade filters/i });
       expect(row).toHaveTextContent('Loading');
       await userEvent.click(row);
 
@@ -83,19 +83,19 @@ describe('WorkTypesField', () => {
           }}
         />,
       );
-      const row = screen.getByRole('button', { name: /types of work/i });
+      const row = screen.getByRole('button', { name: /trade filters/i });
       expect(row).toHaveTextContent('Unavailable');
 
       await userEvent.click(row);
 
       expect(retries).toHaveLength(1);
-      expect(await screen.findByRole('dialog', { name: 'Types of work' })).toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: 'Trade filters' })).toBeInTheDocument();
     });
 
     it('does not open the picker when the retry fails', async () => {
       render(<Harness tier="Pro" status="failed" retry={async () => null} />);
 
-      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+      await userEvent.click(screen.getByRole('button', { name: /trade filters/i }));
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
@@ -103,17 +103,17 @@ describe('WorkTypesField', () => {
     it('opens the picker dialog on Simple with the intro, footer and group rows', async () => {
       render(<Harness tier="Pro" />);
 
-      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+      await userEvent.click(screen.getByRole('button', { name: /trade filters/i }));
 
-      const dialog = screen.getByRole('dialog', { name: 'Types of work' });
+      const dialog = screen.getByRole('dialog', { name: 'Trade filters' });
       expect(
         within(dialog).getByText(
-          'Get alerts only for applications that match. Nothing picked means every application in this zone.',
+          "Pick your trade and you'll only get alerts for applications that could be a lead. Tick as many as you like, in Simple and Advanced. Pick nothing and you get every application in this zone.",
         ),
       ).toBeInTheDocument();
       expect(
         within(dialog).getByText(
-          "This applies to push alerts, emails and webhooks. Types of work are added automatically and can be wrong. If we can't tell the type of work, you still get the alert.",
+          'This applies to push alerts, emails and webhooks. We sort applications automatically, so the odd one gets missed or lands in the wrong group.',
         ),
       ).toBeInTheDocument();
       expect(within(dialog).getByRole('tab', { name: 'Simple' })).toHaveAttribute(
@@ -131,10 +131,23 @@ describe('WorkTypesField', () => {
       );
     });
 
+    it('explains Simple and Advanced under the mode switch in both modes', async () => {
+      const hint =
+        'Simple picks whole trades. Advanced picks single types. You can mix both.';
+      render(<Harness tier="Pro" />);
+      await userEvent.click(screen.getByRole('button', { name: /trade filters/i }));
+
+      expect(screen.getByRole('tablist').nextElementSibling).toHaveTextContent(hint);
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Advanced' }));
+
+      expect(screen.getByRole('tablist').nextElementSibling).toHaveTextContent(hint);
+    });
+
     it('moves focus to the selected tab on open so the top of the dialog is in view', async () => {
       render(<Harness tier="Pro" />);
 
-      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+      await userEvent.click(screen.getByRole('button', { name: /trade filters/i }));
 
       expect(screen.getByRole('tab', { name: 'Simple' })).toHaveFocus();
     });
@@ -142,40 +155,40 @@ describe('WorkTypesField', () => {
     it('focuses the Advanced tab on open when the zone has uncovered tags', async () => {
       render(<Harness tier="Pro" initial={{ tags: ['tree_work'], groups: [] }} />);
 
-      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+      await userEvent.click(screen.getByRole('button', { name: /trade filters/i }));
 
       expect(screen.getByRole('tab', { name: 'Advanced' })).toHaveFocus();
     });
 
     it('ticking a group updates the selection and the row summary after Done', async () => {
       render(<Harness tier="Pro" />);
-      const row = screen.getByRole('button', { name: /types of work/i });
+      const row = screen.getByRole('button', { name: /trade filters/i });
       await userEvent.click(row);
 
       await userEvent.click(screen.getByRole('checkbox', { name: 'Builders' }));
       await userEvent.click(screen.getByRole('button', { name: 'Done' }));
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /types of work/i })).toHaveTextContent('Builders');
-      expect(screen.getByRole('button', { name: /types of work/i })).toHaveFocus();
+      expect(screen.getByRole('button', { name: /trade filters/i })).toHaveTextContent('Builders');
+      expect(screen.getByRole('button', { name: /trade filters/i })).toHaveFocus();
     });
 
     it('Escape closes the dialog and keeps the selection', async () => {
       render(<Harness tier="Pro" />);
-      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+      await userEvent.click(screen.getByRole('button', { name: /trade filters/i }));
       await userEvent.click(screen.getByRole('checkbox', { name: 'Tree surgeons' }));
 
       fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /types of work/i })).toHaveTextContent(
+      expect(screen.getByRole('button', { name: /trade filters/i })).toHaveTextContent(
         'Tree surgeons',
       );
     });
 
     it('shows locked tags in Advanced as disabled and checked with a From description', async () => {
       render(<Harness tier="Pro" initial={{ tags: [], groups: ['builders', 'solar_installers'] }} />);
-      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+      await userEvent.click(screen.getByRole('button', { name: /trade filters/i }));
 
       await userEvent.click(screen.getByRole('tab', { name: 'Advanced' }));
 
@@ -191,7 +204,7 @@ describe('WorkTypesField', () => {
     it('ticking an advanced tag adds it to the selection', async () => {
       const changes: WorkSelection[] = [];
       render(<Harness tier="Pro" onChangeSpy={(s) => changes.push(s)} />);
-      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+      await userEvent.click(screen.getByRole('button', { name: /trade filters/i }));
       await userEvent.click(screen.getByRole('tab', { name: 'Advanced' }));
 
       await userEvent.click(screen.getByRole('checkbox', { name: 'Tree work' }));
@@ -201,13 +214,13 @@ describe('WorkTypesField', () => {
 
     it('opens on Advanced when a tag is not covered by a selected group, and notes it in Simple', async () => {
       render(<Harness tier="Pro" initial={{ tags: ['tree_work'], groups: [] }} />);
-      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+      await userEvent.click(screen.getByRole('button', { name: /trade filters/i }));
       expect(screen.getByRole('tab', { name: 'Advanced' })).toHaveAttribute('aria-selected', 'true');
 
       await userEvent.click(screen.getByRole('tab', { name: 'Simple' }));
 
       expect(
-        screen.getByText('Plus 1 specific types of work. Switch to Advanced to change them.'),
+        screen.getByText('Plus 1 more picked in Advanced.'),
       ).toBeInTheDocument();
     });
 
@@ -220,7 +233,7 @@ describe('WorkTypesField', () => {
           onChangeSpy={(s) => changes.push(s)}
         />,
       );
-      await userEvent.click(screen.getByRole('button', { name: /types of work/i }));
+      await userEvent.click(screen.getByRole('button', { name: /trade filters/i }));
 
       await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
 
@@ -235,25 +248,25 @@ describe('WorkTypesField', () => {
       (tier) => {
         render(<Harness tier={tier} />);
 
-        const link = screen.getByRole('link', { name: /types of work/i });
+        const link = screen.getByRole('link', { name: /trade filters/i });
         expect(link).toHaveAttribute('href', appStoreUrl('web-watch-zone-work-tags'));
         expect(link).toHaveTextContent('Pro');
         expect(
           screen.getByText(
-            'Only get alerts for the work you do, such as extensions or solar panels. Part of Pro.',
+            'Find leads without the flood. Pick your trade, such as extensions or solar panels, and only get alerts for applications that could be a lead. Pick nothing and you get everything. Part of Pro.',
           ),
         ).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /types of work/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /trade filters/i })).not.toBeInTheDocument();
       },
     );
 
     it('with a stored filter shows the summary and the switched-off footer', () => {
       render(<Harness tier="Personal" initial={{ tags: [], groups: ['builders'] }} />);
 
-      expect(screen.getByRole('link', { name: /types of work/i })).toHaveTextContent('Builders');
+      expect(screen.getByRole('link', { name: /trade filters/i })).toHaveTextContent('Builders');
       expect(
         screen.getByText(
-          'Your types of work are saved but switched off. Upgrade to Pro to use them again.',
+          'Your trade filters are saved but switched off. Upgrade to Pro to use them again.',
         ),
       ).toBeInTheDocument();
     });

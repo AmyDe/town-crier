@@ -5,7 +5,7 @@ export const MISSING_BOUNDARY_ERROR =
   'Draw a shape with at least 3 points, then close it by clicking the first point again.';
 
 const OUT_OF_DATE_WORK_TYPES =
-  'Those types of work are out of date. Open Types of work and pick again.';
+  'Those trade filters are out of date. Open Trade filters and pick again.';
 
 const MESSAGES_BY_CODE: Readonly<Record<string, string>> = {
   zone_name_taken: 'You already have a watch zone with that name. Pick a different one.',

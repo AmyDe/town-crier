@@ -26,7 +26,7 @@ const MODES: ReadonlyArray<{ mode: PickerMode; label: string }> = [
   { mode: 'advanced', label: 'Advanced' },
 ];
 
-/** Modal picker for a zone's work types. Mount it to open it; it edits only the passed selection. */
+/** Modal picker for a zone's trade filters. Mount it to open it; it edits only the passed selection. */
 export function WorkTagPickerDialog({ catalog, selection, onChange, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const selectedTabRef = useRef<HTMLButtonElement>(null);
@@ -64,9 +64,9 @@ export function WorkTagPickerDialog({ catalog, selection, onChange, onClose }: P
   const uncovered = uncoveredTagCount(selection, catalog);
 
   return (
-    <dialog ref={dialogRef} className={styles.dialog} aria-modal="true" aria-label="Types of work">
+    <dialog ref={dialogRef} className={styles.dialog} aria-modal="true" aria-label="Trade filters">
       <div className={styles.header}>
-        <h2 className={styles.title}>Types of work</h2>
+        <h2 className={styles.title}>Trade filters</h2>
         <button
           type="button"
           className={styles.clearButton}
@@ -78,8 +78,9 @@ export function WorkTagPickerDialog({ catalog, selection, onChange, onClose }: P
       </div>
 
       <p className={styles.intro}>
-        Get alerts only for applications that match. Nothing picked means every application in
-        this zone.
+        Pick your trade and you&apos;ll only get alerts for applications that could be a lead.
+        Tick as many as you like, in Simple and Advanced. Pick nothing and you get every
+        application in this zone.
       </p>
 
       <div className={styles.tabs} role="tablist" aria-label="Picker mode">
@@ -99,6 +100,10 @@ export function WorkTagPickerDialog({ catalog, selection, onChange, onClose }: P
           </button>
         ))}
       </div>
+
+      <p className={styles.modeHint}>
+        Simple picks whole trades. Advanced picks single types. You can mix both.
+      </p>
 
       <div
         className={styles.panel}
@@ -142,7 +147,7 @@ export function WorkTagPickerDialog({ catalog, selection, onChange, onClose }: P
             </ul>
             {hasUncoveredTags(selection, catalog) && (
               <p className={styles.note}>
-                Plus {uncovered} specific types of work. Switch to Advanced to change them.
+                Plus {uncovered} more picked in Advanced.
               </p>
             )}
           </>
@@ -183,8 +188,8 @@ export function WorkTagPickerDialog({ catalog, selection, onChange, onClose }: P
       </div>
 
       <p className={styles.footer}>
-        This applies to push alerts, emails and webhooks. Types of work are added automatically
-        and can be wrong. If we can&apos;t tell the type of work, you still get the alert.
+        This applies to push alerts, emails and webhooks. We sort applications automatically, so
+        the odd one gets missed or lands in the wrong group.
       </p>
 
       <div className={styles.actions}>

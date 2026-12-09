@@ -424,7 +424,7 @@ describe('WatchZoneCreatePage', () => {
       repoSpy.createResult = aWatchZone();
       const user = await reachDetails('Pro');
 
-      const row = await screen.findByRole('button', { name: /types of work/i });
+      const row = await screen.findByRole('button', { name: /trade filters/i });
       expect(row).toHaveTextContent('All');
       await user.click(row);
       await user.click(screen.getByRole('checkbox', { name: 'Builders' }));
@@ -439,7 +439,7 @@ describe('WatchZoneCreatePage', () => {
     it.each(['Free', 'Personal'] as const)('shows %s the locked link and upsell footer', async (tier) => {
       await reachDetails(tier);
 
-      const link = screen.getByRole('link', { name: /types of work/i });
+      const link = screen.getByRole('link', { name: /trade filters/i });
       expect(link).toHaveAttribute('href', appStoreUrl('web-watch-zone-work-tags'));
       expect(screen.getByText(/part of pro\./i)).toBeInTheDocument();
     });

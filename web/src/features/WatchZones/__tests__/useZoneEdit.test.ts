@@ -652,7 +652,7 @@ describe('useZoneEdit', () => {
         await saveWith(result);
 
         expect(result.current.error).toBe(
-          'Those types of work are out of date. Open Types of work and pick again.',
+          'Those trade filters are out of date. Open Trade filters and pick again.',
         );
         expect(reloads).toEqual([{ bypassCache: true }]);
       },

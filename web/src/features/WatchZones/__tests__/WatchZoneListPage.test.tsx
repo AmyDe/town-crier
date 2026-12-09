@@ -168,7 +168,7 @@ describe('WatchZoneListPage', () => {
       );
 
       expect(
-        await screen.findByText('Types of work: Builders, Tree work'),
+        await screen.findByText('Trade filters: Builders, Tree work'),
       ).toBeInTheDocument();
     });
 
@@ -179,7 +179,7 @@ describe('WatchZoneListPage', () => {
         <WatchZoneListPage repository={spy} workTagCatalog={workTagSpy} tier="Personal" />,
       );
 
-      expect(await screen.findByText('Types of work: Builders (off)')).toBeInTheDocument();
+      expect(await screen.findByText('Trade filters: Builders (off)')).toBeInTheDocument();
     });
 
     it('shows no extra line for a zone without a filter', async () => {
@@ -190,7 +190,7 @@ describe('WatchZoneListPage', () => {
       );
 
       await screen.findByText('Home');
-      expect(screen.queryByText(/types of work/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/trade filters/i)).not.toBeInTheDocument();
     });
 
     it('shares one catalog fetch with the rest of the page', async () => {
@@ -200,7 +200,7 @@ describe('WatchZoneListPage', () => {
         <WatchZoneListPage repository={spy} workTagCatalog={workTagSpy} tier="Pro" />,
       );
 
-      await screen.findByText('Types of work: Tree surgeons');
+      await screen.findByText('Trade filters: Tree surgeons');
       expect(workTagSpy.fetchCatalogCalls).toBe(1);
     });
   });

@@ -7,7 +7,7 @@
   max-width: 480px;
   width: calc(100% - 2 * var(--tc-space-md));
   max-height: calc(100dvh - 2 * var(--tc-space-md));
-  overflow: hidden;
+  overflow-y: auto;
   box-shadow: var(--tc-shadow-elevated);
   color: var(--tc-text-primary);
 }
@@ -63,7 +63,8 @@
 
 .intro,
 .footer,
-.note {
+.note,
+.modeHint {
   margin: 0 0 var(--tc-space-md);
   font-size: var(--tc-text-caption);
   color: var(--tc-text-secondary);
@@ -74,7 +75,7 @@
   flex: none;
   display: flex;
   gap: var(--tc-space-sm);
-  margin-bottom: var(--tc-space-md);
+  margin-bottom: var(--tc-space-sm);
 }
 
 .tab {
@@ -104,7 +105,7 @@
 
 .panel {
   flex: 1 1 auto;
-  min-height: 0;
+  min-height: calc(3 * 44px);
   overflow-y: auto;
   margin-bottom: var(--tc-space-sm);
 }
