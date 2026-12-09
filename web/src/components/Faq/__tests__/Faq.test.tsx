@@ -18,11 +18,11 @@ describe('Faq', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders five details/summary elements', () => {
+  it('renders six details/summary elements', () => {
     const { container } = render(<Faq />);
 
     const details = container.querySelectorAll('details');
-    expect(details).toHaveLength(5);
+    expect(details).toHaveLength(6);
   });
 
   it('renders question about data source', () => {
@@ -52,6 +52,23 @@ describe('Faq', () => {
     render(<Faq />);
 
     expect(screen.getByText(/is there a free tier/i)).toBeInTheDocument();
+  });
+
+  it('answers the leads question directly after the free tier question', () => {
+    const { container } = render(<Faq />);
+
+    const details = Array.from(container.querySelectorAll('details'));
+    const freeTier = details.findIndex(
+      (detail) => detail.querySelector('summary')?.textContent === 'Is there a free tier?',
+    );
+    const leads = details[freeTier + 1];
+
+    expect(leads?.querySelector('summary')?.textContent).toBe(
+      'Can I use Town Crier to find leads?',
+    );
+    expect(leads?.querySelector('p')?.textContent).toBe(
+      'Yes. Pro has trade filters. Pick your trade, such as extensions, roofing or solar panels, and you only get alerts for applications in your zones that could be a lead. Pick nothing and you get everything. Alerts can also go to Slack, Discord or your own system by webhook.',
+    );
   });
 
   it('renders question about community use', () => {
