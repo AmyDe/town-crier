@@ -122,6 +122,11 @@ struct WorkTagPickerView: View {
   ) -> some View {
     Button(action: action) {
       HStack(spacing: TCSpacing.medium) {
+        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+          .font(TCTypography.body)
+          .imageScale(.large)
+          .foregroundStyle(isSelected && !isLocked ? Color.tcAmber : Color.tcTextTertiary)
+          .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: TCSpacing.extraSmall) {
           Text(title)
             .font(TCTypography.body)
@@ -135,11 +140,6 @@ struct WorkTagPickerView: View {
           }
         }
         Spacer(minLength: 0)
-        if isSelected {
-          Image(systemName: "checkmark")
-            .foregroundStyle(isLocked ? Color.tcTextTertiary : Color.tcAmber)
-            .accessibilityHidden(true)
-        }
       }
       .contentShape(Rectangle())
     }
