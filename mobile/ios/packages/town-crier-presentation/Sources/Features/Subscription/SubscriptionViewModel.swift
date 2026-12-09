@@ -109,7 +109,6 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
     self.locale = locale
   }
 
-  /// Loads available subscription products and current entitlement.
   public func loadProducts() async {
     isLoading = true
     error = nil
@@ -123,7 +122,6 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
     isLoading = false
   }
 
-  /// Initiates purchase of the given product.
   public func purchase(productId: String) async {
     isPurchasing = true
     error = nil
@@ -168,7 +166,6 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
     isRestoring = false
   }
 
-  /// Opens Apple's Manage Subscriptions sheet.
   public func showManageSubscriptions() {
     isManageSubscriptionsPresented = true
   }

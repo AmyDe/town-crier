@@ -6,7 +6,6 @@ import TownCrierDomain
 /// Wraps a ``SubscriptionTier`` and delegates to ``EntitlementMap`` for all
 /// business logic.
 public struct FeatureGate: Equatable, Sendable {
-  /// The subscription tier this gate was initialised with.
   public let tier: SubscriptionTier
 
   public init(tier: SubscriptionTier) {
