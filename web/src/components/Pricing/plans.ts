@@ -10,7 +10,7 @@ export const FEATURES: Feature[] = [
   { label: 'Radius', free: '2km', personal: '5km', pro: '10km' },
   { label: 'Custom Shapes', free: 'Circle only', personal: 'Yes', pro: 'Yes' },
   { label: 'Notifications', free: 'Weekly digest', personal: 'Instant', pro: 'Instant' },
-  { label: 'Optionally filter alerts to your trade', free: 'No', personal: 'No', pro: 'Yes' },
+  { label: 'Trade filters', free: 'No', personal: 'No', pro: 'Yes' },
   { label: 'Webhooks (JSON, Slack or Discord)', free: 'No', personal: 'No', pro: 'Yes' },
 ];
 
