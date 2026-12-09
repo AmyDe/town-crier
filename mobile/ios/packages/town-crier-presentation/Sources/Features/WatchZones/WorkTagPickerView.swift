@@ -1,8 +1,7 @@
 import SwiftUI
 import TownCrierDomain
 
-/// Picks the types of work a watch zone alerts about. Edits the editor's
-/// in-memory selection only; the editor's Save persists it.
+/// Edits the editor's in-memory selection only; the editor's Save persists it.
 struct WorkTagPickerView: View {
   @ObservedObject var viewModel: WatchZoneEditorViewModel
   let catalog: WorkTagCatalog
@@ -21,19 +20,20 @@ struct WorkTagPickerView: View {
   var body: some View {
     List {
       Section {
-        Text(
-          "Use Town Crier to find leads. Pick the types of work you take on, "
-            + "and we alert you only about matching planning applications. "
-            + "Nothing picked means every application in this zone."
-        )
-        .font(TCTypography.body)
-        .foregroundStyle(Color.tcTextSecondary)
-        Picker("Mode", selection: $mode) {
-          Text("Simple").tag(WorkTagPickerMode.simple)
-          Text("Advanced").tag(WorkTagPickerMode.advanced)
+        Text(WorkTagPickerCopy.intro)
+          .font(TCTypography.body)
+          .foregroundStyle(Color.tcTextSecondary)
+        VStack(alignment: .leading, spacing: TCSpacing.small) {
+          Picker("Mode", selection: $mode) {
+            Text("Simple").tag(WorkTagPickerMode.simple)
+            Text("Advanced").tag(WorkTagPickerMode.advanced)
+          }
+          .pickerStyle(.segmented)
+          .accessibilityIdentifier("workTagPicker.modePicker")
+          Text(WorkTagPickerCopy.modeCaption)
+            .font(TCTypography.caption)
+            .foregroundStyle(Color.tcTextSecondary)
         }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier("workTagPicker.modePicker")
       }
 
       switch mode {
@@ -45,16 +45,12 @@ struct WorkTagPickerView: View {
 
       Section {
       } footer: {
-        Text(
-          "This applies to push alerts, emails and webhooks. "
-            + "Work types are added automatically, "
-            + "so some applications can be missed or wrongly sorted."
-        )
-        .font(TCTypography.caption)
-        .foregroundStyle(Color.tcTextSecondary)
+        Text(WorkTagPickerCopy.footer)
+          .font(TCTypography.caption)
+          .foregroundStyle(Color.tcTextSecondary)
       }
     }
-    .navigationTitle("Application filters")
+    .navigationTitle(WorkTagPickerCopy.title)
     #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
     #endif
@@ -84,12 +80,9 @@ struct WorkTagPickerView: View {
     } footer: {
       let extra = viewModel.workSelection.uncoveredTagCount(in: catalog)
       if extra > 0 {
-        Text(
-          "Plus \(extra) specific \(extra == 1 ? "type" : "types") of work. "
-            + "Switch to Advanced to change \(extra == 1 ? "it" : "them")."
-        )
-        .font(TCTypography.caption)
-        .foregroundStyle(Color.tcTextSecondary)
+        Text(WorkTagPickerCopy.extraAdvancedPicks(extra))
+          .font(TCTypography.caption)
+          .foregroundStyle(Color.tcTextSecondary)
       }
     }
   }
@@ -149,10 +142,25 @@ struct WorkTagPickerView: View {
   }
 }
 
-/// Detail lines for picker rows.
 enum WorkTagPickerCopy {
+  static let title = "Trade filters"
+  static let openHint = "Opens the trade filters picker"
+  static let intro =
+    "Pick your trade and you'll only get alerts for applications that could be a lead. "
+    + "Tick as many as you like, in Simple and Advanced. "
+    + "Pick nothing and you get every application in this zone."
+  static let modeCaption =
+    "Simple picks whole trades. Advanced picks single types. You can mix both."
+  static let footer =
+    "This applies to push alerts, emails and webhooks. "
+    + "We sort applications automatically, "
+    + "so the odd one gets missed or lands in the wrong group."
   static let otherKey = "other"
   static let otherDetail = "Anything that does not fit our other types."
+
+  static func extraAdvancedPicks(_ count: Int) -> String {
+    "Plus \(count) more picked in Advanced."
+  }
 
   static func groupDetail(for group: WorkTagGroup, tags: [WorkTag]) -> String {
     if group.key == otherKey { return otherDetail }

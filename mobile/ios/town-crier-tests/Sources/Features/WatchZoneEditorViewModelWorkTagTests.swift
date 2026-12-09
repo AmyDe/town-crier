@@ -64,8 +64,8 @@ struct WatchZoneEditorViewModelWorkTagTests {
     #expect(
       sut.workFilterFooter
         == "Find leads without the flood. Pick your trade, such as extensions or solar panels, "
-          + "and only get alerts for applications that could be a lead. "
-          + "Pick nothing and you get everything. Part of Pro.")
+        + "and only get alerts for applications that could be a lead. "
+        + "Pick nothing and you get everything. Part of Pro.")
   }
 
   @Test(arguments: [SubscriptionTier.free, .personal])
@@ -281,8 +281,8 @@ struct WorkTagPickerCopyTests {
     #expect(
       WorkTagPickerCopy.intro
         == "Pick your trade and you'll only get alerts for applications that could be a lead. "
-          + "Tick as many as you like, in Simple and Advanced. "
-          + "Pick nothing and you get every application in this zone.")
+        + "Tick as many as you like, in Simple and Advanced. "
+        + "Pick nothing and you get every application in this zone.")
   }
 
   @Test func modeCaptionExplainsSimpleAndAdvanced() {
@@ -301,8 +301,8 @@ struct WorkTagPickerCopyTests {
     #expect(
       WorkTagPickerCopy.footer
         == "This applies to push alerts, emails and webhooks. "
-          + "We sort applications automatically, "
-          + "so the odd one gets missed or lands in the wrong group.")
+        + "We sort applications automatically, "
+        + "so the odd one gets missed or lands in the wrong group.")
   }
 
   @Test func otherGroupShowsExplanation() {
@@ -322,7 +322,8 @@ struct WorkTagPickerCopyTests {
   }
 
   @Test func otherTagShowsLockWhenLocked() {
-    #expect(WorkTagPickerCopy.tagDetail(key: "other", lockedBy: ["Other work"]) == "From Other work")
+    #expect(
+      WorkTagPickerCopy.tagDetail(key: "other", lockedBy: ["Other work"]) == "From Other work")
   }
 
   @Test func ordinaryTagHasNoDetailWhenUnlocked() {
