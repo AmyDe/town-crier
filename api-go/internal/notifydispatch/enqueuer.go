@@ -188,6 +188,11 @@ func (e *Enqueuer) Enqueue(ctx context.Context, app applications.PlanningApplica
 	}
 
 	if skipForWorkTags(zone, profile.EffectiveTier(e.now()), app) {
+		if app.WorkTags == nil {
+			e.logger.InfoContext(ctx, "enqueue: untagged application skipped by zone work filter",
+				"uid", app.UID, "zone", zone.ID)
+			return nil
+		}
 		e.logger.DebugContext(ctx, "enqueue: zone tag filter, skipping",
 			"user", zone.UserID, "zone", zone.ID, "uid", app.UID)
 		return nil

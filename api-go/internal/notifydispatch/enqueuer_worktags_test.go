@@ -1,7 +1,10 @@
 package notifydispatch
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -54,6 +57,42 @@ func TestEnqueuer_ZoneTagFilter(t *testing.T) {
 			}
 			if !tc.wantRecord && len(queue.queued) != 0 {
 				t.Errorf("skipped application queued %d pushes", len(queue.queued))
+			}
+		})
+	}
+}
+
+func TestEnqueuer_UntaggedSkipLogsAtInfoOnly(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		appTags  []string
+		wantInfo bool
+	}{
+		{"untagged application logs", nil, true},
+		{"tagged no-match does not log at info", []string{"rear_side_extension"}, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var logs bytes.Buffer
+			enq, _, _ := newEnqueuerHarness(t, profiles.TierPro)
+			enq.logger = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
+			app := testApplication(t, time.Date(2026, 6, 13, 8, 0, 0, 0, time.UTC))
+			app.WorkTags = tc.appTags
+			zone := testZoneAt(t, "zone-1", "auth0|alice", time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC))
+			zone.WorkTags = []string{"solar_pv"}
+
+			if err := enq.Enqueue(context.Background(), app, zone); err != nil {
+				t.Fatalf("Enqueue: %v", err)
+			}
+			out := logs.String()
+			if got := strings.Contains(out, "untagged application skipped by zone work filter"); got != tc.wantInfo {
+				t.Errorf("info log present = %v, want %v; logs: %s", got, tc.wantInfo, out)
+			}
+			if tc.wantInfo && strings.Contains(out, "auth0|alice") {
+				t.Errorf("log leaks user id: %s", out)
 			}
 		})
 	}

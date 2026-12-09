@@ -176,7 +176,7 @@ func TestGroups_EveryTagIsKnown(t *testing.T) {
 	}
 }
 
-func TestGroups_KeysAreUniqueAndNeverTagKeys(t *testing.T) {
+func TestGroups_KeysAreUniqueAndNeverTagKeysExceptOther(t *testing.T) {
 	t.Parallel()
 
 	seen := map[string]bool{}
@@ -186,7 +186,7 @@ func TestGroups_KeysAreUniqueAndNeverTagKeys(t *testing.T) {
 		}
 		seen[g.Key] = true
 		if IsTag(g.Key) && g.Key != otherTag {
-			t.Errorf("group key %q equals a tag key", g.Key)
+			t.Errorf("group key %q equals a tag key; only the Other work group may", g.Key)
 		}
 	}
 }
