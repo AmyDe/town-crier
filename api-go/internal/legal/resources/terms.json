@@ -1,7 +1,7 @@
 {
   "documentType": "terms",
   "title": "Terms of Service",
-  "lastUpdated": "2026-12-05",
+  "lastUpdated": "2026-12-09",
   "sections": [
     {
       "heading": "Acceptance of Terms",
@@ -9,11 +9,11 @@
     },
     {
       "heading": "Service Description",
-      "body": "Town Crier provides notifications about UK local authority planning applications based on your chosen locations. Planning data is sourced from PlanIt (planit.org.uk) and local authority public registers. While we strive for accuracy, we do not guarantee the completeness or timeliness of planning data. We sort applications into types of work automatically, using an AI model. These work tags, and any filters that use them, can be wrong or miss applications."
+      "body": "Town Crier provides notifications about UK local authority planning applications based on your chosen locations. Planning data is sourced from PlanIt (planit.org.uk) and local authority public registers. While we strive for accuracy, we do not guarantee the completeness or timeliness of planning data. We sort applications by trade automatically, using an AI model, and trade filters use that sorting. It can be wrong. If you set trade filters, you won't get alerts for applications we haven't sorted yet, so filters can miss applications."
     },
     {
       "heading": "Subscriptions",
-      "body": "Town Crier offers both free and premium subscription tiers. Premium subscriptions are billed through the Apple App Store and renew automatically each month, or each year for Pro annual, until you cancel. Personal monthly starts with a 7-day free trial if you haven't had one, and it becomes paid unless you cancel at least 24 hours before the trial ends. The same 24 hours applies to every renewal. You can manage or cancel your subscription at any time through your App Store account settings, and you keep your plan until the end of the period you've paid for. You can also cancel and get a refund within 14 days of the first payment after your free trial ends, and within 14 days of each Pro annual renewal. The refund covers the part of the period you haven't used. Apple takes the payment, so ask Apple first at reportaproblem.apple.com. If Apple says no, email support@towncrierapp.uk within those 14 days and we'll refund you ourselves. Any other refund is handled by Apple under its own refund policy. Pro is also available as a one-off lifetime purchase. It is not a subscription and does not renew. It gives you Pro for as long as Town Crier runs. If we ever close Town Crier, lifetime access ends with it. Buying it doesn't cancel a subscription you already have, so cancel that yourself."
+      "body": "Town Crier offers both free and premium subscription tiers. Premium subscriptions are billed through the Apple App Store and renew automatically each month, or each year for Pro annual, until you cancel. Personal monthly, Pro monthly and Pro annual each start with a 7-day free trial if you haven't had one, and become paid unless you cancel at least 24 hours before the trial ends. The same 24 hours applies to every renewal. You can manage or cancel your subscription at any time through your App Store account settings, and you keep your plan until the end of the period you've paid for. You can also cancel and get a refund within 14 days of the first payment after your free trial ends, and within 14 days of each Pro annual renewal. The refund covers the part of the period you haven't used. Apple takes the payment, so ask Apple first at reportaproblem.apple.com. If Apple says no, email support@towncrierapp.uk within those 14 days and we'll refund you ourselves. Any other refund is handled by Apple under its own refund policy. Pro is also available as a one-off lifetime purchase. It is not a subscription and does not renew. It gives you Pro for as long as Town Crier runs. If we ever close Town Crier, lifetime access ends with it. Buying it doesn't cancel a subscription you already have, so cancel that yourself."
     },
     {
       "heading": "Acceptable Use",
@@ -21,7 +21,7 @@
     },
     {
       "heading": "Limitation of Liability",
-      "body": "Planning data comes from councils and PlanIt and can be late, incomplete, or wrong. The work tags we add to it can be wrong too. We are not liable for decisions made based on planning data or work tags shown in the app. Always verify critical planning information directly with your local authority. Otherwise, our total liability is limited to the amount you have paid for the service in the preceding 12 months. None of this limits our liability for death or personal injury caused by our negligence, for fraud, or for anything else the law doesn't let us limit, and it doesn't affect your rights under the Consumer Rights Act 2015."
+      "body": "Planning data comes from councils and PlanIt and can be late, incomplete, or wrong. The trades we tag applications with can be wrong too. We are not liable for decisions made based on planning data or trade tags shown in the app, or for applications a trade filter leaves out. Always verify critical planning information directly with your local authority. Otherwise, our total liability is limited to the amount you have paid for the service in the preceding 12 months. None of this limits our liability for death or personal injury caused by our negligence, for fraud, or for anything else the law doesn't let us limit, and it doesn't affect your rights under the Consumer Rights Act 2015."
     },
     {
       "heading": "Governing Law",
