@@ -650,17 +650,17 @@ describe('WatchZoneEditPage', () => {
       const user = userEvent.setup();
       renderEdit(aWatchZone({ workTagGroups: ['builders'] }), 'Pro');
 
-      const row = await screen.findByRole('button', { name: /types of work.*builders/i });
+      const row = await screen.findByRole('button', { name: /trade filters.*builders/i });
       await user.click(row);
 
-      expect(screen.getByRole('dialog', { name: 'Types of work' })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Trade filters' })).toBeInTheDocument();
     });
 
     it('shows locked tags in Advanced as disabled and checked with From text', async () => {
       const user = userEvent.setup();
       renderEdit(aWatchZone({ workTagGroups: ['builders'] }), 'Pro');
 
-      await user.click(await screen.findByRole('button', { name: /types of work/i }));
+      await user.click(await screen.findByRole('button', { name: /trade filters/i }));
       await user.click(screen.getByRole('tab', { name: 'Advanced' }));
 
       const locked = screen.getByRole('checkbox', { name: 'Rear extensions' });
@@ -674,7 +674,7 @@ describe('WatchZoneEditPage', () => {
       spy.updateZoneResult = aWatchZone({ workTagGroups: ['tree_surgeons'] });
       renderEdit(aWatchZone(), 'Pro');
 
-      await user.click(await screen.findByRole('button', { name: /types of work/i }));
+      await user.click(await screen.findByRole('button', { name: /trade filters/i }));
       await user.click(screen.getByRole('checkbox', { name: 'Tree surgeons' }));
       await user.click(screen.getByRole('button', { name: 'Done' }));
       await user.click(screen.getByRole('button', { name: /save zone changes/i }));
@@ -690,7 +690,7 @@ describe('WatchZoneEditPage', () => {
       async (tier) => {
         renderEdit(aWatchZone(), tier);
 
-        const link = await screen.findByRole('link', { name: /types of work/i });
+        const link = await screen.findByRole('link', { name: /trade filters/i });
         expect(link).toHaveAttribute('href', appStoreUrl('web-watch-zone-work-tags'));
         expect(screen.getByText(/part of pro\./i)).toBeInTheDocument();
       },
@@ -701,7 +701,7 @@ describe('WatchZoneEditPage', () => {
       spy.updateZoneResult = aWatchZone({ name: 'Renamed', workTagGroups: ['builders'] });
       renderEdit(aWatchZone({ workTagGroups: ['builders'] }), 'Personal');
 
-      expect(await screen.findByRole('link', { name: /types of work.*builders/i })).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: /trade filters.*builders/i })).toBeInTheDocument();
       expect(screen.getByText(/saved but switched off/i)).toBeInTheDocument();
 
       const nameInput = screen.getByRole('textbox', { name: /zone name/i });

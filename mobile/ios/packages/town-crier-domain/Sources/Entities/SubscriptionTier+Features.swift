@@ -14,6 +14,7 @@ extension SubscriptionTier {
     }
     // The API gates webhooks on the Pro tier itself, not on an entitlement.
     if self == .pro {
+      highlights.append("Trade filters")
       highlights.append("Webhooks (JSON, Slack or Discord)")
     }
     return highlights

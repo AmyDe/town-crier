@@ -12,6 +12,6 @@ public struct UnavailableWorkTagCatalogRepository: WorkTagCatalogRepository {
   public init() {}
 
   public func load(bypassCache: Bool) async throws -> WorkTagCatalog {
-    throw DomainError.unexpected("Types of work are unavailable")
+    throw DomainError.unexpected("Trade filters are unavailable")
   }
 }

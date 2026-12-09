@@ -103,7 +103,7 @@ export function WatchZoneListPage({ repository, workTagCatalog, tier }: Props) {
                 </p>
                 {(zone.workTags.length > 0 || zone.workTagGroups.length > 0) && (
                   <p className={styles.zoneWorkTypes}>
-                    Types of work:{' '}
+                    Trade filters:{' '}
                     {workFilterSummary(zone.workTags, zone.workTagGroups, workTags.catalog)}
                     {tier !== undefined && tier !== 'Pro' && ' (off)'}
                   </p>

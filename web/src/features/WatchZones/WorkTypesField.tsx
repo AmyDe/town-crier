@@ -17,9 +17,9 @@ interface Props {
 }
 
 const UPSELL_FOOTER =
-  'Only get alerts for the work you do, such as extensions or solar panels. Part of Pro.';
+  'Find leads without the flood. Pick your trade, such as extensions or solar panels, and only get alerts for applications that could be a lead. Pick nothing and you get everything. Part of Pro.';
 const SWITCHED_OFF_FOOTER =
-  'Your types of work are saved but switched off. Upgrade to Pro to use them again.';
+  'Your trade filters are saved but switched off. Upgrade to Pro to use them again.';
 
 function Chevron() {
   return (
@@ -47,7 +47,7 @@ export function WorkTypesField({ tier, selection, catalogStatus, catalog, retry,
     return (
       <section className={styles.section} aria-labelledby="work-types-heading">
         <h2 id="work-types-heading" className={styles.heading}>
-          Types of work
+          Trade filters
         </h2>
         <a
           className={styles.row}
@@ -55,7 +55,7 @@ export function WorkTypesField({ tier, selection, catalogStatus, catalog, retry,
           target="_blank"
           rel="noopener noreferrer"
         >
-          <span className={styles.rowLabel}>Types of work</span>
+          <span className={styles.rowLabel}>Trade filters</span>
           <span className={styles.rowValue}>{hasStoredFilter ? summary : 'Pro'}</span>
           <Lock />
         </a>
@@ -80,10 +80,10 @@ export function WorkTypesField({ tier, selection, catalogStatus, catalog, retry,
   return (
     <section className={styles.section} aria-labelledby="work-types-heading">
       <h2 id="work-types-heading" className={styles.heading}>
-        Types of work
+        Trade filters
       </h2>
       <button type="button" className={styles.row} onClick={handleClick} aria-haspopup="dialog">
-        <span className={styles.rowLabel}>Types of work</span>
+        <span className={styles.rowLabel}>Trade filters</span>
         <span className={styles.rowValue}>{value}</span>
         <Chevron />
       </button>

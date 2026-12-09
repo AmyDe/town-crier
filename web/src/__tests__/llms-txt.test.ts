@@ -22,9 +22,9 @@ describe('llms.txt product copy', () => {
     expect(llms).toContain('https://towncrierapp.uk/planning');
   });
 
-  it('says under the Pro plan that Pro can send alerts to a webhook, with the docs URL', () => {
+  it('lists webhooks with the docs URL, then trade filters, under the Pro plan', () => {
     expect(llms).toMatch(
-      /\n- Pro, [^\n]*\n {2}- Pro can send alerts to a webhook \(JSON, Slack or Discord\): https:\/\/towncrierapp\.uk\/developers\/webhooks\n/,
+      /\n- Pro, [^\n]*\n {2}- Pro can send alerts to a webhook \(JSON, Slack or Discord\): https:\/\/towncrierapp\.uk\/developers\/webhooks\n {2}- Pro has trade filters: pick your trade, such as extensions, roofing or solar panels, and only get alerts for applications that could be a lead\. Pick nothing and you get everything\.\n/,
     );
   });
 

@@ -10,6 +10,7 @@ export const FEATURES: Feature[] = [
   { label: 'Radius', free: '2km', personal: '5km', pro: '10km' },
   { label: 'Custom Shapes', free: 'Circle only', personal: 'Yes', pro: 'Yes' },
   { label: 'Notifications', free: 'Weekly digest', personal: 'Instant', pro: 'Instant' },
+  { label: 'Trade filters', free: 'No', personal: 'No', pro: 'Yes' },
   { label: 'Webhooks (JSON, Slack or Discord)', free: 'No', personal: 'No', pro: 'Yes' },
 ];
 
@@ -27,7 +28,7 @@ export interface Tier {
   name: string;
   price: string;
   period?: string;
-  recommended?: boolean;
+  persona?: string;
   tagline: string;
   altPrices?: AltPrice[];
   cta: TierCta;
@@ -44,7 +45,7 @@ export const TIERS: Tier[] = [
     name: 'Personal',
     price: '£1.99',
     period: '/mo',
-    recommended: true,
+    persona: 'For neighbours',
     tagline: '7-day free trial',
     cta: { label: 'Start your trial', variant: 'primary' },
   },
@@ -52,11 +53,12 @@ export const TIERS: Tier[] = [
     name: 'Pro',
     price: '£4.99',
     period: '/mo',
+    persona: 'For trades',
     altPrices: [
       { amount: '£29.99', period: '/yr' },
       { amount: '£69.99', period: 'once, for life' },
     ],
-    tagline: 'Or £29.99 a year, or £69.99 once. Both in the iOS app.',
-    cta: { label: 'Get Pro', variant: 'secondary' },
+    tagline: '7-day free trial. Or £29.99 a year, or £69.99 once, in the iOS app.',
+    cta: { label: 'Start your trial', variant: 'primary' },
   },
 ];
