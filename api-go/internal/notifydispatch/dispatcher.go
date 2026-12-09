@@ -10,14 +10,11 @@ import (
 
 // PlatformDispatcher delivers a recipient bucket's pushes across both platforms:
 // the iOS payload to the iOS tokens via APNs, the Android payload to the Android
-// tokens via FCM. It holds both senders and returns the union of tokens either
-// reported invalid so a caller loads devices once and prunes once — preserving
-// the coalescer's load-devices-once / single-union-prune properties while adding
-// the platform split.
+// tokens via FCM. It returns the union of tokens either reported invalid so a
+// caller loads devices once and prunes once.
 //
 // A per-platform send error is logged and skipped: one platform's failure must
-// never block the other's delivery or the union prune. Both apns.PushSender and
-// fcm.PushSender satisfy the (structurally identical) pushSender contract.
+// never block the other's delivery or the union prune.
 type PlatformDispatcher struct {
 	apns   collapsingSender
 	fcm    pushSender
@@ -32,10 +29,9 @@ func NewPlatformDispatcher(apnsSender collapsingSender, fcmSender pushSender, lo
 
 // Send delivers iosPayload to iosTokens (via APNs) and androidPayload to
 // androidTokens (via FCM), returning the union of tokens either sender reported
-// invalid. A platform with no tokens or a nil payload is skipped, so a caller
-// need only build the payload for a platform it actually has tokens for. Send
-// always returns a nil error: per-platform faults are swallowed (logged) so the
-// union prune still runs for the platform that succeeded.
+// invalid. A platform with no tokens or a nil payload is skipped. Send always
+// returns a nil error: per-platform faults are logged so the union prune still
+// runs for the platform that succeeded.
 func (d *PlatformDispatcher) Send(
 	ctx context.Context,
 	iosTokens []string, iosPayload json.RawMessage,

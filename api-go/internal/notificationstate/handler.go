@@ -57,8 +57,7 @@ type advanceRequest struct {
 	AsOf platform.DotNetTime `json:"asOf"`
 }
 
-// Routes registers the notification read-state endpoints on mux. All are
-// authenticated: the auth middleware guarantees a subject in context.
+// Routes registers the notification read-state endpoints on mux.
 func Routes(mux *http.ServeMux, store stateStore, now func() time.Time, logger *slog.Logger) {
 	h := handler{store: store, now: now, logger: logger}
 	mux.HandleFunc("GET /v1/me/notification-state", h.get)
@@ -123,11 +122,9 @@ func (h handler) markAllRead(w http.ResponseWriter, r *http.Request) {
 }
 
 // markRead clears the caller's unread notifications for the requested
-// applications (scoped by the composite case reference + authorityId; the store
-// matches the reference against application_name, not application_uid — see
-// applicationRef). It is idempotent — 204 even when zero rows changed — and an
-// empty array marks nothing. A malformed body or an over-cap array returns a
-// bodyless 400.
+// (case reference, authorityId) pairs. It is idempotent (204 even when zero
+// rows changed) and an empty array marks nothing. A malformed body or an
+// over-cap array returns a bodyless 400.
 func (h handler) markRead(w http.ResponseWriter, r *http.Request) {
 	userID := auth.Subject(r.Context())
 

@@ -19,18 +19,14 @@ const (
 )
 
 // NotificationCounts is a per-user notification tally: the total number of
-// notifications and how many are still unread (read_at IS NULL). It backs the
-// admin user list's "unread/total" column and is deliberately kept off
-// UserProfile — it is a list-view aggregate, not a profile property.
+// notifications and how many are still unread (read_at IS NULL).
 type NotificationCounts struct {
 	Total  int
 	Unread int
 }
 
 // NotificationTotals is the global notification tally across all users: the
-// number sent and how many are still unread (read_at IS NULL). It backs the
-// admin stats "reach" block — a whole-table aggregate, distinct from the
-// per-user NotificationCounts used on the user list.
+// number sent and how many are still unread (read_at IS NULL).
 type NotificationTotals struct {
 	Sent   int
 	Unread int

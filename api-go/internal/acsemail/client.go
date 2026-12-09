@@ -106,10 +106,7 @@ func NewClient(connectionString string, logger *slog.Logger, now func() time.Tim
 		return nil, err
 	}
 	httpClient := &http.Client{Timeout: requestTimeout}
-	// Wrap the transport so every ACS send/poll emits an OTel client span
-	// (Type=HTTP in AppDependencies) named "ACS email send". The ACS host lands
-	// in server.address; the static span name keeps cardinality low (no recipient
-	// or operation ID in the name).
+	// The static span name keeps cardinality low (no recipient or operation ID).
 	httpClient = platform.WrapHTTPClient(httpClient, func(string, *http.Request) string { return "ACS email send" })
 	return newClientWithCreds(creds, httpClient, logger, now), nil
 }
@@ -311,9 +308,8 @@ func (c *Client) signedRequest(ctx context.Context, method, rawURL string, body 
 	}
 
 	reqCtx, cancel := context.WithTimeout(ctx, requestTimeout)
-	// NewRequestWithContext copies the deadline into the request; the response
-	// body must outlive this function, so cancel is deferred onto the response
-	// via a wrapped close rather than here.
+	// The response body outlives this function, so cancel runs on body close
+	// rather than here.
 	req, err := http.NewRequestWithContext(reqCtx, method, rawURL, bytes.NewReader(body))
 	if err != nil {
 		cancel()

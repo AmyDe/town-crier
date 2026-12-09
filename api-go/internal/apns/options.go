@@ -2,8 +2,6 @@ package apns
 
 import "fmt"
 
-// APNs publishes two fixed endpoints: production and sandbox. They are
-// well-known Apple URLs, not configurable infrastructure.
 const (
 	productionURL = "https://api.push.apple.com"
 	sandboxURL    = "https://api.sandbox.push.apple.com"
@@ -32,7 +30,6 @@ type Options struct {
 	UseSandbox bool
 }
 
-// baseURL resolves the APNs endpoint for the configured environment.
 func (o Options) baseURL() string {
 	if o.UseSandbox {
 		return sandboxURL

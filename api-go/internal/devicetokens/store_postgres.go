@@ -43,8 +43,7 @@ const pgGetByTokenQuery = "SELECT user_id, token, platform, registered_at " +
 	"FROM device_registrations WHERE user_id = $1 AND token = $2"
 
 // GetByToken point-reads the registration for (userID, token). A missing row
-// returns (nil, nil) — the "not registered yet" signal the PUT handler branches on;
-// any other failure is wrapped.
+// returns (nil, nil); any other failure is wrapped.
 func (s *PostgresStore) GetByToken(ctx context.Context, userID, token string) (*DeviceRegistration, error) {
 	var (
 		uid          string
@@ -139,19 +138,14 @@ func (s *PostgresStore) ListByUser(ctx context.Context, userID string) ([]Device
 	return regs, nil
 }
 
-// pgDeviceCountsByUsersQuery tallies each user's live device-registration count
-// in one grouped pass. The (user_id, token) primary key makes each row a
-// distinct live token, so count(*) per user is already deduped on (user_id,
-// token). Users with no rows produce no row; the caller defaults them to 0.
+// pgDeviceCountsByUsersQuery tallies each user's device-registration count;
+// the (user_id, token) primary key already makes each row a distinct token.
 const pgDeviceCountsByUsersQuery = "SELECT user_id, count(*) FROM device_registrations " +
 	"WHERE user_id = ANY($1) GROUP BY user_id"
 
-// CountsByUsers returns each user's live device-token count in a single grouped
-// query, mirroring notifications.PostgresStore.CountsByUsers. The count reflects
-// live (non-TTL-purged) tokens, deduped on (user_id, token) by the primary key.
-// Users absent from the result are absent from the map; the caller treats a
-// missing key as 0 via the map zero value. An empty user set returns an empty
-// map without issuing a query.
+// CountsByUsers returns each user's live device-token count. Users absent from
+// the result are absent from the map. An empty user set returns an empty map
+// without issuing a query.
 func (s *PostgresStore) CountsByUsers(ctx context.Context, userIDs []string) (map[string]int, error) {
 	counts := make(map[string]int, len(userIDs))
 	if len(userIDs) == 0 {
@@ -192,8 +186,7 @@ func (s *PostgresStore) Count(ctx context.Context) (int, error) {
 
 const pgDeleteAllDevicesQuery = "DELETE FROM device_registrations WHERE user_id = $1"
 
-// DeleteAllByUserID removes every device registration for the user. Used by the
-// GDPR erasure cascade (dormant cleanup and DELETE /v1/me).
+// DeleteAllByUserID removes every device registration for the user.
 func (s *PostgresStore) DeleteAllByUserID(ctx context.Context, userID string) error {
 	if _, err := s.db.Exec(ctx, pgDeleteAllDevicesQuery, userID); err != nil {
 		return fmt.Errorf("delete all device tokens for %q: %w", userID, err)

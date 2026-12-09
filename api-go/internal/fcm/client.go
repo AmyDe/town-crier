@@ -16,10 +16,8 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 )
 
-// tracerName labels the "FCM delivery" wrapper span this package emits,
-// distinct from the transport-level "FCM push" HTTP client spans
-// platform.WrapHTTPClient attaches to each individual request (both the
-// token exchange and the actual send).
+// tracerName labels the "FCM delivery" wrapper span, distinct from the
+// per-request "FCM push" HTTP client spans.
 const tracerName = "github.com/AmyDe/town-crier/api-go/internal/fcm"
 
 const (
@@ -81,9 +79,7 @@ func NewClient(opts Options, logger *slog.Logger, now func() time.Time) (*Client
 	}
 
 	httpClient := &http.Client{Timeout: requestTimeout}
-	// Wrap the transport so every FCM push emits an OTel client span (Type=HTTP
-	// in AppDependencies) named "FCM push". The static span name keeps
-	// cardinality low (no per-device token in the name), matching the APNs client.
+	// The static span name keeps cardinality low (no per-device token).
 	httpClient = platform.WrapHTTPClient(httpClient, func(string, *http.Request) string { return "FCM push" })
 	return newClientWithBaseURL(opts, productionBaseURL, httpClient, logger, now)
 }
@@ -194,12 +190,9 @@ func (c *Client) sendOne(ctx context.Context, token string, payload json.RawMess
 	return false, nil
 }
 
-// isInvalidToken reports whether an FCM error identifies the device token itself
-// as permanently invalid (so it should be pruned), as opposed to a transient or
-// server-side fault. UNREGISTERED (device uninstalled / token rotated) and
-// INVALID_ARGUMENT (malformed token) are terminal; a NOT_FOUND canonical status
-// (HTTP 404) covers the same "token gone" case when no FcmError detail is
-// present.
+// isInvalidToken reports whether an FCM error marks the device token as
+// permanently invalid. UNREGISTERED and INVALID_ARGUMENT are terminal; a
+// NOT_FOUND status (HTTP 404) covers a gone token with no FcmError detail.
 func isInvalidToken(httpStatus int, status, errorCode string) bool {
 	switch errorCode {
 	case "UNREGISTERED", "INVALID_ARGUMENT":

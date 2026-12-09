@@ -2,12 +2,8 @@ import Foundation
 import TownCrierDomain
 import os
 
-/// Coordinates APNs device token registration with the backend.
-///
-/// Owns the queue/flush behaviour required when a device token arrives before
-/// the user has authenticated: tokens are held until `flushPendingRegistration()`
-/// is called (typically after a successful login). Once authenticated, tokens
-/// are forwarded to `NotificationService.registerDeviceToken(_:)` immediately.
+/// Coordinates APNs device token registration with the backend. A token that
+/// arrives before authentication is held until `flushPendingRegistration()`.
 public actor PushNotificationRegistrar {
   private static let logger = Logger(
     subsystem: "uk.towncrierapp", category: "PushNotificationRegistrar"

@@ -104,16 +104,10 @@ type watchZoneDigest struct {
 	notifications []notifications.DigestNotification
 }
 
-// buildDigestSubject renders the digest email subject line: the count leads,
-// with no "Planning update:" boilerplate (the sender is already "Town
-// Crier", so the prefix is dead text in an inbox preview), followed by the
-// zone(s) the updates fall in. A single zone with no saved-only
-// notifications names it directly. Saved-only notifications with no zone at
-// all (WatchZoneID == nil) get their own fallback, since "near {zone}"
-// doesn't apply to them. Anything spanning more than one group — multiple
-// zones, or a zone plus a saved-only group — leads with the first zone name
-// and folds the remaining groups into "+K more" rather than trying to list
-// them all and risk truncation in a notification/inbox preview.
+// buildDigestSubject leads with the count, then names the zone: a single zone
+// directly, zone-less saved notifications with their own fallback, and anything
+// spanning more than one group as the first zone name plus "+K more" so an
+// inbox preview is not truncated.
 func buildDigestSubject(totalCount int, sections []watchZoneDigest, saved []notifications.DigestNotification) string {
 	plural := pluralSuffix(totalCount)
 

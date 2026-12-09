@@ -215,9 +215,9 @@ func (h *Handler) RunWeekly(ctx context.Context) error {
 // sendWeeklyPush builds and sends the weekly digest push across both platforms
 // (APNs for iOS tokens, FCM for Android tokens), then prunes any device tokens
 // either sender reports invalid. It reports whether a send succeeded; a user
-// with no devices is a no-op that reports false. The badge is
-// the total unread count (read_at IS NULL, ADR 0035), distinct from the digest
-// application count; FCM carries no badge (Android badges are channel-driven).
+// with no devices is a no-op that reports false. The badge is the total unread
+// count (read_at IS NULL), distinct from the digest application count; FCM
+// carries no badge (Android badges are channel-driven).
 func (h *Handler) sendWeeklyPush(ctx context.Context, profile *profiles.UserProfile, applicationCount int) bool {
 	devices, err := h.devices.ListByUser(ctx, profile.UserID)
 	if err != nil {

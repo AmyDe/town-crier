@@ -30,8 +30,7 @@ type removeRequest struct {
 	Token string `json:"token"`
 }
 
-// Routes registers the device-token endpoints on mux. All are authenticated:
-// the auth middleware guarantees a subject in context before these run.
+// Routes registers the device-token endpoints on mux.
 func Routes(mux *http.ServeMux, store registrationStore, now func() time.Time, logger *slog.Logger) {
 	h := handler{store: store, now: now, logger: logger}
 	mux.HandleFunc("PUT /v1/me/device-token", h.register)
