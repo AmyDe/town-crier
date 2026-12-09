@@ -12,13 +12,11 @@ describe('Pricing.module.css (filed-notice tiers + rationed amber upsell)', () =
     expect(block).toContain('border-top: 2px solid var(--tc-text-primary)');
   });
 
-  it('gives the recommended tier a 1.5px amber border, not a filled background', () => {
-    const block = css.match(/\.recommended\s*\{[^}]*\}/s)?.[0] ?? '';
-    expect(block).toContain('border: 1.5px solid var(--tc-amber)');
-    expect(block).not.toContain('background: var(--tc-amber)');
+  it('highlights no single tier card, because each paid tier serves its own persona', () => {
+    expect(css).not.toMatch(/\.recommended\s*\{/);
   });
 
-  it('sits the Recommended badge on the top border as an outline pill, not a filled one', () => {
+  it('sits the persona badge on the top border as an outline pill, not a filled one', () => {
     const block = css.match(/\.badge\s*\{[^}]*\}/s)?.[0] ?? '';
     expect(block).toContain('position: absolute');
     expect(block).toContain('text-transform: uppercase');

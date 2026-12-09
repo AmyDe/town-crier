@@ -57,7 +57,9 @@ describe('Pricing', () => {
     expect(proCard).toBeDefined();
 
     expect(
-      within(proCard!).getByText('Or £29.99 a year, or £69.99 once. Both in the iOS app.'),
+      within(proCard!).getByText(
+        '7-day free trial. Or £29.99 a year, or £69.99 once, in the iOS app.',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -91,32 +93,28 @@ describe('Pricing', () => {
     expect(perMonthTexts).toHaveLength(2);
   });
 
-  it('shows Recommended badge only on Personal tier', () => {
+  it('labels each paid tier with its persona instead of recommending one', () => {
     render(<Pricing />);
-
-    const badges = screen.getAllByText('Recommended');
-    expect(badges).toHaveLength(1);
 
     const cards = screen.getAllByRole('article');
-    const personalCard = cards.find((card) =>
-      within(card).queryByText('Personal'),
-    );
-    expect(personalCard).toBeDefined();
-    expect(within(personalCard!).getByText('Recommended')).toBeInTheDocument();
+    const cardFor = (tier: string) => cards.find((c) => within(c).queryByText(tier))!;
+
+    expect(screen.queryByText('Recommended')).not.toBeInTheDocument();
+    expect(within(cardFor('Personal')).getByText('For neighbours')).toBeInTheDocument();
+    expect(within(cardFor('Pro')).getByText('For trades')).toBeInTheDocument();
+    expect(within(cardFor('Free')).queryByText(/^For /)).not.toBeInTheDocument();
   });
 
-  it('shows trial text for Personal tier', () => {
+  it('advertises the 7-day free trial on both paid tiers', () => {
     render(<Pricing />);
 
-    expect(screen.getByText(/free trial/i)).toBeInTheDocument();
+    const cards = screen.getAllByRole('article');
+    const cardFor = (tier: string) => cards.find((c) => within(c).queryByText(tier))!;
+
+    expect(within(cardFor('Personal')).getByText(/7-day free trial/)).toBeInTheDocument();
+    expect(within(cardFor('Pro')).getByText(/7-day free trial/)).toBeInTheDocument();
+    expect(within(cardFor('Free')).queryByText(/free trial/i)).not.toBeInTheDocument();
   });
-
-  it('shows 7-day free trial (not 14-day) on Personal tier', () => {
-    render(<Pricing />);
-
-    expect(screen.getByText('7-day free trial')).toBeInTheDocument();
-  });
-
   it('shows Personal watch zone quota as 3 (matching EntitlementMap)', () => {
     render(<Pricing />);
 
@@ -197,7 +195,7 @@ describe('Pricing', () => {
     const expected: Record<string, string> = {
       Free: 'Get the app',
       Personal: 'Start your trial',
-      Pro: 'Get Pro',
+      Pro: 'Start your trial',
     };
 
     for (const [tier, label] of Object.entries(expected)) {
@@ -209,11 +207,9 @@ describe('Pricing', () => {
     }
   });
 
-  it('marks only the recommended card button as primary', () => {
-    render(<Pricing />);
-
+  it('marks both paid tier buttons as primary', () => {
     const primary = TIERS.filter((tier) => tier.cta.variant === 'primary');
-    expect(primary.map((tier) => tier.name)).toEqual(['Personal']);
+    expect(primary.map((tier) => tier.name)).toEqual(['Personal', 'Pro']);
   });
 
   it('offers webhooks on Pro only', () => {
