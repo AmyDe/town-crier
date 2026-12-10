@@ -10,9 +10,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
 )
 
-// zonePreferencesRequest is the PUT body. The four channel flags are plain
-// bools: an omitted field decodes to false (JSON zero-value decoding for
-// non-nullable bool fields).
+// zonePreferencesRequest is the PUT body; an omitted flag decodes to false.
 type zonePreferencesRequest struct {
 	NewApplicationPush  bool `json:"newApplicationPush"`
 	NewApplicationEmail bool `json:"newApplicationEmail"`
