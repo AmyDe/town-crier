@@ -82,3 +82,23 @@ func TestBuildFilteredZoneQuery_OffPathTextIsUnchanged(t *testing.T) {
 		t.Errorf("query changed:\n got  %s\n want %s", got, want)
 	}
 }
+
+func TestThinRecentNearPointQuery_ReadsThinTableNewestFirstAndHidesAddresses(t *testing.T) {
+	t.Parallel()
+	q := thinRecentNearPointQuery
+	for _, want := range []string{
+		"FROM application_locations",
+		hideKeysFilter("$5", "$6"),
+		"ORDER BY start_date DESC NULLS LAST, authority_code, planit_name LIMIT $4",
+	} {
+		if !strings.Contains(q, want) {
+			t.Errorf("query missing %q:\n%s", want, q)
+		}
+	}
+	if strings.Contains(q, "FROM applications") {
+		t.Errorf("query reads the wide table:\n%s", q)
+	}
+	if strings.Index(q, hideKeysFilter("$5", "$6")) > strings.Index(q, "ORDER BY") {
+		t.Errorf("hide filter must precede ORDER BY:\n%s", q)
+	}
+}
