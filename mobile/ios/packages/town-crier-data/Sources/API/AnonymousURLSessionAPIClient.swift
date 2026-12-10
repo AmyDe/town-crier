@@ -47,6 +47,9 @@ public final class AnonymousURLSessionAPIClient: Sendable {
       (data, response) = try await transport.data(for: urlRequest)
     } catch  where error.isCancellation {
       throw error
+    } catch let urlError as URLError where urlError.code == .timedOut {
+      // Left unmapped so callers can retry a timeout but not an offline failure.
+      throw urlError
     } catch is URLError {
       throw DomainError.networkUnavailable
     }

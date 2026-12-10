@@ -7,10 +7,12 @@ final class StubHTTPTransport: HTTPTransport, @unchecked Sendable {
   private var callIndex = 0
   private(set) var requests: [URLRequest] = []
   var error: (any Error)?
+  var leadingErrors: [any Error] = []
 
   func data(for request: URLRequest) async throws -> (Data, URLResponse) {
     requests.append(request)
     if let error { throw error }
+    if !leadingErrors.isEmpty { throw leadingErrors.removeFirst() }
     guard callIndex < responses.count else {
       throw URLError(.badServerResponse)
     }
