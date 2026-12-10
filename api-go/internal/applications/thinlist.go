@@ -155,6 +155,11 @@ func thinQuery(sort Sort, query string) string {
 	}
 }
 
+// thinRecentNearPointQuery is the public newest-first page on the thin table:
+// the signed-in "Newest" zone query plus the hidden-address exclusion ($5
+// codes, $6 names), applied in SQL so the page still fills to the limit.
+var thinRecentNearPointQuery = thinQuery(SortNewest, dateFromWhere+" AND "+hideKeysFilter("$5", "$6")+newestOrderBy)
+
 // nearbyQueries returns the first-page and keyset nearest-first queries over
 // table, selecting columns and the distance.
 // With hide set, both steps of each query also exclude the hidden keys bound as
