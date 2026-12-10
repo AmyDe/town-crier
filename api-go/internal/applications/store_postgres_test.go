@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AmyDe/town-crier/api-go/internal/platform/postgres/pgtest"
@@ -796,11 +797,14 @@ func TestPostgresStore_RecentNearPoint_DateWindowsMatchUnboundedOrder(t *testing
 		return a
 	}
 	apps := []PlanningApplication{
+		daysAgo("D3", 50, 3),
 		daysAgo("D10", 100, 10),
+		daysAgo("D20", 150, 20),
 		daysAgo("D40", 200, 40),
 		daysAgo("D200", 300, 200),
 		daysAgo("D500", 400, 500),
 		daysAgo("D900", 500, 900),
+		daysAgo("D1500", 550, 1500),
 		at(pgApp("NO-DATES", 100), 600),
 	}
 	for _, a := range apps {
@@ -809,13 +813,72 @@ func TestPostgresStore_RecentNearPoint_DateWindowsMatchUnboundedOrder(t *testing
 		}
 	}
 
-	all := []string{"D10", "D40", "D200", "D500", "D900", "NO-DATES"}
+	all := []string{"D3", "D10", "D20", "D40", "D200", "D500", "D900", "D1500", "NO-DATES"}
 	for limit := 1; limit <= len(all)+1; limit++ {
 		got, err := store.RecentNearPoint(ctx, pgCentreLat, pgCentreLon, 6000, limit)
 		if err != nil {
 			t.Fatalf("RecentNearPoint limit=%d: %v", limit, err)
 		}
 		assertNames(t, appNames(got), all[:min(limit, len(all))])
+	}
+}
+
+type recentQueryRecorder struct {
+	querier
+	windows []string
+}
+
+func (r *recentQueryRecorder) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	switch sql {
+	case pgRecentNearPointSinceQuery:
+		r.windows = append(r.windows, fmt.Sprint(args[5]))
+	case pgRecentNearPointQuery:
+		r.windows = append(r.windows, "unbounded")
+	}
+	return r.querier.Query(ctx, sql, args...)
+}
+
+func TestPostgresStore_RecentNearPoint_StopsAtNarrowestWindowThatFillsLimit(t *testing.T) {
+	tests := []struct {
+		name    string
+		ageDays int
+		want    []int
+	}{
+		{"last week", 3, []int{7}},
+		{"last fortnight", 10, []int{7, 14}},
+		{"last three years", 700, []int{7, 14, 30, 90, 365, 1095}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			pool := pgtest.New(t)
+			pgtest.Truncate(t, pool, "applications", "address_hides")
+			recorder := &recentQueryRecorder{querier: pool}
+			store := NewPostgresStore(recorder)
+
+			today := time.Now().UTC().Truncate(24 * time.Hour)
+			for i, name := range []string{"A", "B"} {
+				a := at(pgApp(name, 100), float64(100*(i+1)))
+				a.StartDate = pgPtr(today.AddDate(0, 0, -tc.ageDays))
+				if err := store.Upsert(ctx, a); err != nil {
+					t.Fatalf("Upsert %s: %v", name, err)
+				}
+			}
+
+			got, err := store.RecentNearPoint(ctx, pgCentreLat, pgCentreLon, 6000, 2)
+			if err != nil {
+				t.Fatalf("RecentNearPoint: %v", err)
+			}
+			assertNames(t, appNames(got), []string{"A", "B"})
+
+			want := make([]string, len(tc.want))
+			for i, days := range tc.want {
+				want[i] = today.AddDate(0, 0, -days).Format(time.DateOnly)
+			}
+			if !reflect.DeepEqual(recorder.windows, want) {
+				t.Errorf("queried windows %v, want %v", recorder.windows, want)
+			}
+		})
 	}
 }
 
