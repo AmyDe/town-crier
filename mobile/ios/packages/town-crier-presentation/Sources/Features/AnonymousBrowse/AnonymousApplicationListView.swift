@@ -114,11 +114,8 @@ public struct AnonymousApplicationListView: View {
       .listRowBackground(Color.tcBackground)
     } else {
       ForEach(viewModel.applications) { application in
-        // Filed-notice card (GH#857/#896): `ApplicationListRow` already
-        // applies `NoticeCardStyle` internally — `cardRowInsets()` clears
-        // the List's own row padding/background/separator so the card's
-        // rounded corners and border actually show, mirroring the authed
-        // `ApplicationListView`.
+        // `ApplicationListRow` applies `NoticeCardStyle`; `cardRowInsets()`
+        // clears the List's row chrome so the card's corners and border show.
         ApplicationListRow(application: application)
           .cardRowInsets()
           .contentShape(Rectangle())

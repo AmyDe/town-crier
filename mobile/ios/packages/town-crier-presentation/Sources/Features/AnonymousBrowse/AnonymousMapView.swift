@@ -129,7 +129,7 @@ public struct AnonymousMapView: View {
                 // cell opens the disambiguation list; everything else
                 // point-reads its single member by slug. Splittable bubbles
                 // have no zoom-in affordance in this macOS fallback, so they
-                // no-op as before (mirrors `MapView.mapContent`).
+                // no-op (mirrors `MapView.mapContent`).
                 if cluster.isStacked {
                   Task { await viewModel.selectStack(cluster) }
                 } else {
