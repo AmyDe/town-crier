@@ -9,6 +9,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // nearPointDefaultRadiusMetres, nearPointMinRadiusMetres, and
@@ -73,6 +76,9 @@ func NearPointRoutes(mux *http.ServeMux, store nearPointStore, resolver authorit
 // bare JSON array of NearbyResult. Invalid lat/lng, sort or cursor is a
 // bodyless 400 and a store failure a bodyless 500 (envelopes backfilled by
 // middleware.ErrorBody). Only the distance sort sets X-Next-Cursor.
+//
+// The request span gets the near_point.* attributes. They must never carry
+// coordinates or anything derived from them other than the row count.
 func (h *nearPointHandler) nearPoint(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
@@ -99,6 +105,15 @@ func (h *nearPointHandler) nearPoint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Set before the query so that a timed-out request still shows its shape.
+	span := trace.SpanFromContext(r.Context())
+	span.SetAttributes(
+		attribute.String("near_point.sort", sort),
+		attribute.Float64("near_point.radius_metres", radius),
+		attribute.Int("near_point.limit", limit),
+		attribute.Bool("near_point.cursor_supplied", cursor != ""),
+	)
+
 	ctx, cancel := context.WithTimeout(r.Context(), nearPointTimeout)
 	defer cancel()
 
@@ -123,6 +138,7 @@ func (h *nearPointHandler) nearPoint(w http.ResponseWriter, r *http.Request) {
 		result.AuthoritySlug = resolveAuthoritySlugFor(r.Context(), h.resolver, h.logger, "near-point authority slug", a)
 		results = append(results, result)
 	}
+	span.SetAttributes(attribute.Int("near_point.result_count", len(results)))
 
 	// Must precede writeJSON, which calls WriteHeader.
 	if nextCursor != "" {
