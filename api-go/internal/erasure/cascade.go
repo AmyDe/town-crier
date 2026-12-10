@@ -91,7 +91,7 @@ func Cascade(ctx context.Context, userID string, d Deleters) error {
 	if err := d.OfferCodes.AnonymiseRedemptionsByUserID(ctx, userID); err != nil {
 		return fmt.Errorf("anonymise offer-code redemptions: %w", err)
 	}
-	if err := d.Profile.Delete(ctx, userID); err != nil && !(d.ProfileAbsent != nil && d.ProfileAbsent(err)) {
+	if err := d.Profile.Delete(ctx, userID); err != nil && (d.ProfileAbsent == nil || !d.ProfileAbsent(err)) {
 		return fmt.Errorf("delete profile: %w", err)
 	}
 	if err := d.Auth0.DeleteUser(ctx, userID); err != nil {
