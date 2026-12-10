@@ -5,9 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
 // fakeNearPointStore is a hand-written nearPointStore fake that records the
@@ -608,5 +612,77 @@ func TestNearPointHandler_SortRecentStoreError(t *testing.T) {
 	}
 	if rec.Body.Len() != 0 {
 		t.Errorf("body = %q, want empty (bodyless 500)", rec.Body.String())
+	}
+}
+
+func TestNearPointHandler_RecordsRequestShapeOnSpan(t *testing.T) {
+	t.Parallel()
+
+	cursor := encodeNearPointCursor("next")
+	twoApps := []PlanningApplication{{UID: "uid-1", AreaID: 471}, {UID: "uid-2", AreaID: 471}}
+
+	tests := []struct {
+		name  string
+		query string
+		store *fakeNearPointStore
+		want  map[string]any
+	}{
+		{
+			name:  "defaults",
+			query: "",
+			store: &fakeNearPointStore{},
+			want: map[string]any{
+				"near_point.sort": "distance", "near_point.radius_metres": float64(2000), "near_point.limit": int64(100),
+				"near_point.cursor_supplied": false, "near_point.result_count": int64(0),
+			},
+		},
+		{
+			name:  "clamped values with cursor",
+			query: "&radius=99999&limit=999&cursor=" + cursor,
+			store: &fakeNearPointStore{apps: twoApps},
+			want: map[string]any{
+				"near_point.sort": "distance", "near_point.radius_metres": float64(5000), "near_point.limit": int64(200),
+				"near_point.cursor_supplied": true, "near_point.result_count": int64(2),
+			},
+		},
+		{
+			name:  "recent sort",
+			query: "&sort=recent&radius=500&limit=10",
+			store: &fakeNearPointStore{recentApps: twoApps},
+			want: map[string]any{
+				"near_point.sort": "recent", "near_point.radius_metres": float64(500), "near_point.limit": int64(10),
+				"near_point.cursor_supplied": false, "near_point.result_count": int64(2),
+			},
+		},
+		{
+			name:  "store failure keeps the shape and has no result count",
+			query: "&sort=recent",
+			store: &fakeNearPointStore{recentErr: context.DeadlineExceeded},
+			want: map[string]any{
+				"near_point.sort": "recent", "near_point.radius_metres": float64(2000), "near_point.limit": int64(100),
+				"near_point.cursor_supplied": false,
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			recorder := tracetest.NewSpanRecorder()
+			tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+			ctx, span := tp.Tracer("test").Start(context.Background(), "request")
+			req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/applications/near-point?lat=51.5&lng=-0.1"+tc.query, nil)
+			newNearPointTestHandler(tc.store).ServeHTTP(httptest.NewRecorder(), req)
+			span.End()
+
+			got := map[string]any{}
+			for _, kv := range recorder.Ended()[0].Attributes() {
+				got[string(kv.Key)] = kv.Value.AsInterface()
+			}
+			// An exact match, so that no coordinate-bearing attribute can be added unnoticed.
+			if !maps.Equal(got, tc.want) {
+				t.Errorf("span attributes = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
