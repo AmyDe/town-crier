@@ -545,8 +545,9 @@ var pgRecentNearPointSinceQuery = "SELECT " + appColumns +
 
 // recentNearPointWindowDays are tried in order before the unbounded query. A
 // window that fills the limit returns exactly the unbounded top-N, because
-// every excluded row sorts after every included one.
-var recentNearPointWindowDays = []int{30, 90, 365}
+// every excluded row sorts after every included one. A wider window reads a
+// superset of a narrower one's heap pages, so a failed probe adds few cold reads.
+var recentNearPointWindowDays = []int{7, 14, 30, 90, 365, 1095}
 
 // RecentNearPoint returns up to limit applications within radiusMetres of
 // (latitude, longitude), ordered by RecentRealDateOrder, leaving out hidden
