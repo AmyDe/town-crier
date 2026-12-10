@@ -225,8 +225,8 @@ struct APIAnonymousApplicationsRepositoryTests {
   @Test("fetchNearby retries once after 503 or 504 and returns the data", arguments: [503, 504])
   func fetchNearby_gatewayFailureThenSuccess_retries(statusCode: Int) async throws {
     let delays = DelayRecorder()
-    let (sut, transport) = makeRetrySUT(statusCodes: [statusCode, 200]) {
-      await delays.record($0)
+    let (sut, transport) = makeRetrySUT(statusCodes: [statusCode, 200]) { delay in
+      await delays.record(delay)
     }
 
     let result = try await fetch(sut)

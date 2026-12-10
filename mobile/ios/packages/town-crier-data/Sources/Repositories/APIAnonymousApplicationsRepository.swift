@@ -11,10 +11,17 @@ import TownCrierDomain
 /// existing `toDomain()` mapping (date parsing, status mapping, history
 /// synthesis) rather than duplicating it.
 public final class APIAnonymousApplicationsRepository: AnonymousApplicationsRepository, Sendable {
-  private let apiClient: AnonymousURLSessionAPIClient
+  private static let retryDelay = Duration.milliseconds(500)
 
-  public init(apiClient: AnonymousURLSessionAPIClient) {
+  private let apiClient: AnonymousURLSessionAPIClient
+  private let sleep: @Sendable (Duration) async throws -> Void
+
+  public init(
+    apiClient: AnonymousURLSessionAPIClient,
+    sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) {
     self.apiClient = apiClient
+    self.sleep = sleep
   }
 
   public func fetchNearby(
@@ -24,22 +31,20 @@ public final class APIAnonymousApplicationsRepository: AnonymousApplicationsRepo
     limit: Int,
     sort: NearbyApplicationSortOrder
   ) async throws -> [PlanningApplication] {
+    let endpoint = APIEndpoint.get(
+      "/v1/applications/near-point",
+      query: [
+        // Swift's Double interpolation/String(_:) is locale-independent
+        // (always uses `.` for the decimal separator).
+        URLQueryItem(name: "lat", value: String(latitude)),
+        URLQueryItem(name: "lng", value: String(longitude)),
+        URLQueryItem(name: "radius", value: String(radiusMetres)),
+        URLQueryItem(name: "limit", value: String(limit)),
+        URLQueryItem(name: "sort", value: sort.rawValue),
+      ])
     let dtos: [PlanningApplicationDTO]
     do {
-      dtos = try await apiClient.request(
-        .get(
-          "/v1/applications/near-point",
-          query: [
-            // Swift's Double interpolation/String(_:) is locale-independent
-            // (always uses `.` for the decimal separator), mirroring
-            // APIPlanningApplicationRepository.bboxValue's precedent.
-            URLQueryItem(name: "lat", value: String(latitude)),
-            URLQueryItem(name: "lng", value: String(longitude)),
-            URLQueryItem(name: "radius", value: String(radiusMetres)),
-            URLQueryItem(name: "limit", value: String(limit)),
-            URLQueryItem(name: "sort", value: sort.rawValue),
-          ])
-      )
+      dtos = try await requestRetryingOnce(endpoint)
     } catch let domainError as DomainError {
       throw domainError
     } catch {
@@ -74,6 +79,27 @@ public final class APIAnonymousApplicationsRepository: AnonymousApplicationsRepo
       throw error.toThrowableDomainError()
     }
     return dtos.compactMap { $0.toDomain() }
+  }
+
+  private func requestRetryingOnce<T: Decodable & Sendable>(
+    _ endpoint: APIEndpoint
+  ) async throws -> T {
+    do {
+      return try await apiClient.request(endpoint)
+    } catch  where Self.isTransient(error) {
+      try await sleep(Self.retryDelay)
+      return try await apiClient.request(endpoint)
+    }
+  }
+
+  private static func isTransient(_ error: any Error) -> Bool {
+    switch error {
+    case APIError.serverError(statusCode: 503, message: _),
+      APIError.serverError(statusCode: 504, message: _):
+      return true
+    default:
+      return (error as? URLError)?.code == .timedOut
+    }
   }
 
   /// Renders the viewport as the `bbox=west,south,east,north` value the
