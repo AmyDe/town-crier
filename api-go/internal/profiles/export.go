@@ -126,12 +126,10 @@ type ExportedWebhook struct {
 	CreatedAt platform.DotNetTime `json:"createdAt"`
 }
 
-// newExportUserData builds the export contract for a profile, sourcing each child
-// collection from its reader and sorting it deterministically so two successive
-// exports of the same data are byte-identical (the iOS share fetches the export
-// repeatedly). A nil reader leaves that collection as an
-// empty, non-nil slice so it serialises as [] rather than null. A reader failure
-// is returned so the handler renders a 500 rather than a silently-empty section.
+// newExportUserData sorts every child collection so repeated exports of the same
+// data are byte-identical (the iOS share fetches the export repeatedly). A nil
+// reader yields an empty, non-nil slice so it serialises as [] rather than null; a
+// reader failure is returned so the handler renders a 500, not an empty section.
 func newExportUserData(ctx context.Context, p *UserProfile, readers ExportReaders) (exportUserData, error) {
 	zones := make([]exportedZonePreference, 0, len(p.ZonePreferences))
 	for id, z := range p.ZonePreferences {

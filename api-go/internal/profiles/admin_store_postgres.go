@@ -140,10 +140,9 @@ func (s *PostgresAdminStore) Dormant(ctx context.Context, cutoff time.Time) ([]*
 }
 
 // LapsedPaid returns every profile whose stored tier is paid but whose
-// entitlement has lapsed at now — i.e. EffectiveTier(now) has collapsed to
-// Free. It loads paid-tier candidates
-// server-side (WHERE tier != 'Free'), then filter in Go with the domain rule
-// so the expiry/grace-period logic is never re-expressed in SQL.
+// EffectiveTier(now) has collapsed to Free. It loads paid-tier rows in SQL, then
+// applies the domain rule in Go so the expiry/grace-period logic is never
+// re-expressed in SQL.
 func (s *PostgresAdminStore) LapsedPaid(ctx context.Context, now time.Time) ([]*UserProfile, error) {
 	rows, err := s.db.Query(ctx, pgAdminSelectCols+"WHERE tier != 'Free'")
 	if err != nil {

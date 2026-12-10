@@ -17,7 +17,6 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 
-/** Step 1 - branding + "Get started". No back navigation exists from here. */
 @Composable
 internal fun WelcomeStep(
     onGetStartedClick: () -> Unit,

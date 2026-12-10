@@ -56,16 +56,11 @@ type Deleters struct {
 	ProfileAbsent       func(error) bool
 }
 
-// profileAbsent reports whether err means the profile is already gone.
-func (d Deleters) profileAbsent(err error) bool {
-	return d.ProfileAbsent != nil && d.ProfileAbsent(err)
-}
-
 // Cascade runs the full GDPR Art. 17 erasure for one user in the fixed safety
 // order: every per-user child store first (notifications, watch zones, saved
 // applications, device registrations, notification-state watermark, webhook
-// endpoint and its deliveries), then the offer-code redemption back-reference is anonymised, then the profile document,
-// then — last — the Auth0 user.
+// endpoint and its deliveries), then offer-code redemption anonymisation, then
+// the profile document, then (last) the Auth0 user.
 //
 // Ordering is the safety contract: every personal-data scrub runs before the
 // profile, so a mid-cascade failure leaves the profile present (the account
@@ -96,7 +91,7 @@ func Cascade(ctx context.Context, userID string, d Deleters) error {
 	if err := d.OfferCodes.AnonymiseRedemptionsByUserID(ctx, userID); err != nil {
 		return fmt.Errorf("anonymise offer-code redemptions: %w", err)
 	}
-	if err := d.Profile.Delete(ctx, userID); err != nil && !d.profileAbsent(err) {
+	if err := d.Profile.Delete(ctx, userID); err != nil && (d.ProfileAbsent == nil || !d.ProfileAbsent(err)) {
 		return fmt.Errorf("delete profile: %w", err)
 	}
 	if err := d.Auth0.DeleteUser(ctx, userID); err != nil {

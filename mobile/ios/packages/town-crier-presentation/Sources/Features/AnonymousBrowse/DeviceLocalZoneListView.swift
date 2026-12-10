@@ -8,14 +8,10 @@ import TownCrierDomain
 /// below the zone: with the add path gone, it is the only remaining route to
 /// another area, so it is load-bearing rather than decorative — copy pitches
 /// more areas AND alerts, and (like every anonymous CTA) never says
-/// "instant", since instant alerts are a paid, server-enforced entitlement
-/// (#868/#879 precedent).
+/// "instant", since instant alerts are a paid, server-enforced entitlement.
 public struct DeviceLocalZoneListView: View {
-  /// Sign-up pitch copy not otherwise covered by an existing shared `Copy`
-  /// enum. The eyebrow is new microcopy introduced by the upsell-card
-  /// treatment (GH#857/#896); exposed here (rather than left inline) so it's
-  /// unit-testable, matching this codebase's convention for CTA-bearing
-  /// views (``AccountCTABanner/Copy``, ``DeviceLocalZoneSignUpCTAView/Copy``).
+  /// Sign-up pitch copy, exposed as constants so it is unit-testable, like
+  /// ``AccountCTABanner/Copy`` and ``DeviceLocalZoneSignUpCTAView/Copy``.
   enum Copy {
     static let eyebrow = "Free Account"
   }
@@ -74,7 +70,7 @@ public struct DeviceLocalZoneListView: View {
   /// Load-bearing sign-up pitch: this is the only remaining route to
   /// another area now the cap is one.
   ///
-  /// Public Notice (GH#857/#896): styled as the anonymous-mode analogue of
+  /// Styled as the anonymous-mode analogue of
   /// ``WatchZoneInlineUpsellCard`` — a brass small-caps eyebrow and a 1.5pt
   /// amber border, no fill. The "Create free account" `PrimaryButton` stays
   /// the only filled-amber container on this screen (amber-rationing rule).
@@ -147,9 +143,8 @@ private struct DeviceLocalZoneRow: View {
         .clipShape(RoundedRectangle(cornerRadius: TCCornerRadius.small))
 
       VStack(alignment: .leading, spacing: TCSpacing.extraSmall) {
-        // Mono header strip: radius reads as the zone's metadata line, ahead
-        // of its name (GH#857/#896) — mirrors the authed `WatchZoneRow`'s
-        // own strip.
+        // Mono header strip: radius reads as the metadata line ahead of the
+        // name, as in `WatchZoneRow`.
         Text(formatRadius(zone.radiusMetres))
           .font(TCTypography.mono)
           .foregroundStyle(Color.tcTextSecondary)

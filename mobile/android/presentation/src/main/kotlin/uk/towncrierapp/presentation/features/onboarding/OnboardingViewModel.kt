@@ -151,7 +151,6 @@ public class OnboardingViewModel(
         _uiState.update { it.enterBoundaryDrawingIfEligible() }
     }
 
-    /** Signals the in-wizard custom-shape paywall when a free-tier user taps the upsell CTA on the radius step. */
     public fun requestCustomShapeUpgrade() {
         _uiState.update { it.copy(navigateToPaywall = true) }
     }

@@ -158,14 +158,10 @@ public struct AnonymousSettingsView: View {
     }
   }
 
-  // MARK: - Section header styling (GH#857/#896)
+  // MARK: - Section header styling
 
-  /// Small-caps kerned section label — the same eyebrow/stamp text
-  /// treatment used elsewhere in the design language (``MastheadView``,
-  /// ``StatusBadgeView``), applied here to plain `List` section headers.
-  /// Scoped to this file only: the authenticated `SettingsView` shares row
-  /// chrome via `SettingsRowStyling`, but its section headers are untouched
-  /// by this bead (out of scope — that surface was #857's).
+  /// Small-caps kerned section label, matching the eyebrow/stamp text
+  /// treatment of ``MastheadView`` and ``StatusBadgeView``.
   private func sectionHeader(_ title: String) -> some View {
     Text(title)
       .font(TCTypography.captionEmphasis)

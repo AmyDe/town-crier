@@ -27,7 +27,6 @@ public class LoginViewModel(
 
     public var onAuthenticated: (() -> Unit)? = null
 
-    /** Presents Universal Login. */
     public fun login() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessageRes = null) }
@@ -43,7 +42,6 @@ public class LoginViewModel(
         }
     }
 
-    /** Clears the current session. */
     public fun logout() {
         viewModelScope.launch {
             try {

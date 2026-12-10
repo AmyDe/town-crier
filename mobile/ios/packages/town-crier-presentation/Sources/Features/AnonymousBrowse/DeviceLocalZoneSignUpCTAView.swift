@@ -8,8 +8,8 @@ import SwiftUI
 /// more on-device areas (the free tier is one server zone), and never says
 /// "instant" — instant alerts are a paid, server-enforced entitlement.
 ///
-/// Public Notice (GH#857/#896): this sheet is one of the two anonymous-mode
-/// surfaces that gets the upsell-card treatment (the other is
+/// This sheet is one of the two anonymous-mode surfaces that gets the
+/// upsell-card treatment (the other is
 /// ``DeviceLocalZoneListView``'s sign-up pitch section) — a brass small-caps
 /// eyebrow plus a 1.5pt amber border. Amber rationing still holds: the
 /// border + eyebrow are the sheet's only accent besides the "Create free

@@ -38,9 +38,7 @@ public class AuthCoordinator(
      * earlier reproduces a production bug.
      */
     @Suppress("SwallowedException")
-    // Both catches below are deliberate degrade paths: a refresh failure keeps
-    // the pre-refresh jwtTier; an ensure-profile failure yields "server tier
-    // unknown" to resolveTier.
+    // A refresh failure deliberately keeps the pre-refresh jwtTier.
     public suspend fun onSignedIn() {
         val cachedTier = tierCache.read() ?: SubscriptionTier.FREE
         val jwtTier = authService.currentSession()?.subscriptionTier ?: SubscriptionTier.FREE

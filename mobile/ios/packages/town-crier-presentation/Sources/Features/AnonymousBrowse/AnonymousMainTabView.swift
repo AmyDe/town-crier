@@ -3,9 +3,7 @@ import SwiftUI
 /// The anonymous (pre-signup) tab shell, parallel to the
 /// authenticated `MainTabView` (`town-crier-app/Sources/MainTabView.swift`):
 /// four tabs — Applications, Map, Zones, Settings.
-/// No Saved tab (saving is account-bound, ADR 0035). Replaces the bare
-/// `AnonymousMapView` as the post-postcode destination, and as what a
-/// persisted anonymous session relaunches into.
+/// No Saved tab (saving is account-bound, ADR 0035).
 ///
 /// The persistent ``AccountCTABanner`` appears over Applications and Map via
 /// the shared `View.accountCTABanner(onCreateAccount:onSignIn:)` modifier,

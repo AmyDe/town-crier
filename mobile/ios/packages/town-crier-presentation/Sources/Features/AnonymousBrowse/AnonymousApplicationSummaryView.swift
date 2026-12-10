@@ -32,7 +32,7 @@ struct AnonymousApplicationSummaryView: View {
     .presentationDragIndicator(.visible)
   }
 
-  // MARK: - Filed-notice card (GH#857/#896)
+  // MARK: - Filed-notice card
 
   private var noticeCard: some View {
     VStack(alignment: .leading, spacing: TCSpacing.small) {
@@ -48,8 +48,7 @@ struct AnonymousApplicationSummaryView: View {
       }
       .foregroundStyle(Color.tcTextSecondary)
 
-      // Stamp status — the same `StatusBadgeView` the R4 restyle
-      // built, never a forked copy.
+      // Reuse the shared `StatusBadgeView`, not a forked copy.
       StatusBadgeView(status: application.status)
 
       Text(application.description)

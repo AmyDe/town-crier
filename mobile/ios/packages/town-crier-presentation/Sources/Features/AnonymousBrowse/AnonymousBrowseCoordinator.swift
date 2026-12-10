@@ -19,7 +19,6 @@ public final class AnonymousBrowseCoordinator: ObservableObject {
     case welcome
     case postcodeEntry
     /// The anonymous tab shell — Applications, Map, Zones, Settings.
-    /// Replaces the bare map as the post-postcode destination.
     case tabs
   }
 
