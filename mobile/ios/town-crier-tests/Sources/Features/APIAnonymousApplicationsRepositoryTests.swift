@@ -199,4 +199,123 @@ struct APIAnonymousApplicationsRepositoryTests {
     let queryItems = try #require(components.queryItems)
     #expect(queryItems.contains(URLQueryItem(name: "sort", value: "distance")))
   }
+
+  // MARK: - retry
+
+  private func makeRetrySUT(
+    statusCodes: [Int],
+    leadingErrors: [any Error] = [],
+    sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in }
+  ) -> (APIAnonymousApplicationsRepository, StubHTTPTransport) {
+    let transport = StubHTTPTransport()
+    transport.responses = statusCodes.map { (Data("[]".utf8), httpResponse(statusCode: $0)) }
+    transport.leadingErrors = leadingErrors
+    let apiClient = AnonymousURLSessionAPIClient(baseURL: baseURL, transport: transport)
+    let sut = APIAnonymousApplicationsRepository(apiClient: apiClient, sleep: sleep)
+    return (sut, transport)
+  }
+
+  private func fetch(
+    _ sut: APIAnonymousApplicationsRepository
+  ) async throws -> [PlanningApplication] {
+    try await sut.fetchNearby(
+      latitude: 52.2053, longitude: 0.1218, radiusMetres: 2000, limit: 200)
+  }
+
+  @Test("fetchNearby retries once after 503 or 504 and returns the data", arguments: [503, 504])
+  func fetchNearby_gatewayFailureThenSuccess_retries(statusCode: Int) async throws {
+    let delays = DelayRecorder()
+    let (sut, transport) = makeRetrySUT(statusCodes: [statusCode, 200]) {
+      await delays.record($0)
+    }
+
+    let result = try await fetch(sut)
+
+    #expect(result.isEmpty)
+    #expect(transport.requests.count == 2)
+    #expect(await delays.delays == [.milliseconds(500)])
+  }
+
+  @Test("fetchNearby surfaces the error when the retry also returns 503")
+  func fetchNearby_503Twice_throwsAfterTwoCalls() async throws {
+    let (sut, transport) = makeRetrySUT(statusCodes: [503, 503, 200])
+
+    await #expect(throws: DomainError.serverError(statusCode: 503, message: "[]")) {
+      _ = try await fetch(sut)
+    }
+    #expect(transport.requests.count == 2)
+  }
+
+  @Test("fetchNearby retries once after a timeout and returns the data")
+  func fetchNearby_timeoutThenSuccess_retries() async throws {
+    let (sut, transport) = makeRetrySUT(
+      statusCodes: [200], leadingErrors: [URLError(.timedOut)])
+
+    _ = try await fetch(sut)
+
+    #expect(transport.requests.count == 2)
+  }
+
+  @Test("fetchNearby throws networkUnavailable when the retry also times out")
+  func fetchNearby_timeoutTwice_throwsNetworkUnavailable() async throws {
+    let (sut, transport) = makeRetrySUT(
+      statusCodes: [200], leadingErrors: [URLError(.timedOut), URLError(.timedOut)])
+
+    await #expect(throws: DomainError.networkUnavailable) {
+      _ = try await fetch(sut)
+    }
+    #expect(transport.requests.count == 2)
+  }
+
+  @Test("fetchNearby does not retry other HTTP failures", arguments: [400, 429, 500, 502])
+  func fetchNearby_otherStatus_doesNotRetry(statusCode: Int) async throws {
+    let (sut, transport) = makeRetrySUT(statusCodes: [statusCode, 200])
+
+    await #expect(throws: DomainError.serverError(statusCode: statusCode, message: "[]")) {
+      _ = try await fetch(sut)
+    }
+    #expect(transport.requests.count == 1)
+  }
+
+  @Test("fetchNearby does not retry when offline")
+  func fetchNearby_offline_doesNotRetry() async throws {
+    let (sut, transport) = makeRetrySUT(
+      statusCodes: [200], leadingErrors: [URLError(.notConnectedToInternet)])
+
+    await #expect(throws: DomainError.networkUnavailable) {
+      _ = try await fetch(sut)
+    }
+    #expect(transport.requests.count == 1)
+  }
+
+  @Test("fetchNearby does not retry a cancelled request")
+  func fetchNearby_cancelled_doesNotRetry() async throws {
+    let (sut, transport) = makeRetrySUT(
+      statusCodes: [200], leadingErrors: [URLError(.cancelled)])
+
+    await #expect(throws: URLError(.cancelled)) {
+      _ = try await fetch(sut)
+    }
+    #expect(transport.requests.count == 1)
+  }
+
+  @Test("fetchNearby cancelled during the delay does not send the retry")
+  func fetchNearby_cancelledDuringDelay_doesNotRetry() async throws {
+    let (sut, transport) = makeRetrySUT(statusCodes: [503, 200]) { _ in
+      throw CancellationError()
+    }
+
+    await #expect(throws: CancellationError.self) {
+      _ = try await fetch(sut)
+    }
+    #expect(transport.requests.count == 1)
+  }
+}
+
+private actor DelayRecorder {
+  private(set) var delays: [Duration] = []
+
+  func record(_ delay: Duration) {
+    delays.append(delay)
+  }
 }
