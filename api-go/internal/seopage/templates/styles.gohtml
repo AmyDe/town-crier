@@ -70,7 +70,7 @@
     }
     .ledger { list-style: none; margin: var(--tc-space-sm) 0 0; padding: 0; }
     .ledgerRow { border-bottom: 1px solid var(--tc-border); }
-    .ledgerRow__link {
+    .ledgerRow__link, .ledgerRow__plain {
       display: flex;
       flex-direction: column;
       gap: var(--tc-space-xs, 4px);
@@ -99,7 +99,7 @@
     .ledgerRow__desc { margin: var(--tc-space-xs, 4px) 0 0; color: var(--tc-text-secondary); }
     .ledgerRow__cta { display: inline-block; margin-top: var(--tc-space-xs, 4px); color: var(--tc-amber); font-weight: 600; }
     @media (min-width: 640px) {
-      .ledgerRow__link { flex-direction: row; align-items: flex-start; gap: var(--tc-space-md); }
+      .ledgerRow__link, .ledgerRow__plain { flex-direction: row; align-items: flex-start; gap: var(--tc-space-md); }
       .ledgerRow__meta { flex: 0 0 108px; }
       .ledgerRow__body { flex: 1 1 auto; }
     }

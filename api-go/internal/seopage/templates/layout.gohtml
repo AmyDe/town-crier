@@ -96,7 +96,7 @@
           {{- if .CTA}}
       <li class="ledgerCta">
         <h3 class="ledgerCta__heading">Get told when the next one lands</h3>
-        <p class="ledgerCta__body">Town Crier watches {{.CTA.Area}} and alerts you when a new application is submitted or decided. Free to download.</p>
+        <p class="ledgerCta__body">{{.CTA.Body}} Free to download.</p>
         <a class="ledgerCta__button" href="{{.CTA.Href}}" rel="noopener" target="_blank">Get the app</a>
       </li>
           {{- else}}
@@ -106,7 +106,9 @@
           {{- template "rowBody" .Row}}
         </a>
         {{- else}}
+        <div class="ledgerRow__plain">
           {{- template "rowBody" .Row}}
+        </div>
         {{- end}}
       </li>
           {{- end}}
@@ -129,7 +131,7 @@
 {{- end}}
 
 {{define "bottomCta"}}        <section class="cta">
-          <h2 class="cta__heading">Get push alerts for {{.Area}}</h2>
+          <h2 class="cta__heading">{{.BottomHeading}}</h2>
           <p>
             Draw a circle or your own shape on the map and Town Crier will notify you the moment a new
             planning application is submitted or decided inside it. Most councils

@@ -57,7 +57,7 @@ type appRow struct {
 }
 
 type midCTA struct {
-	Area string
+	Body string
 	Href string
 }
 
@@ -67,15 +67,16 @@ type ledgerItem struct {
 }
 
 type listing struct {
-	Layout      layout
-	Area        string
-	DataUpdated string
-	Lead        string
-	InlineHref  string
-	Summary     statusSummary
-	Items       []ledgerItem
-	BottomHref  string
-	QR          template.HTML
+	Layout        layout
+	Area          string
+	DataUpdated   string
+	Lead          string
+	InlineHref    string
+	BottomHeading string
+	Summary       statusSummary
+	Items         []ledgerItem
+	BottomHref    string
+	QR            template.HTML
 }
 
 type authorityView struct {
@@ -223,13 +224,17 @@ func applicationDateLine(app *applications.PlanningApplication) string {
 	if app.DecidedDate != nil {
 		return "Decided " + formatDate(*app.DecidedDate)
 	}
-	if app.StartDate != nil {
-		return "Started " + formatDate(*app.StartDate) + " · Awaiting decision"
+	if app.StartDate == nil {
+		return ""
 	}
-	return ""
+	started := "Started " + formatDate(*app.StartDate)
+	if app.AppState != nil && *app.AppState != "" && *app.AppState != "Undecided" {
+		return started
+	}
+	return started + " · Awaiting decision"
 }
 
-func buildLedger(apps []applications.PlanningApplication, slugFor slugFunc, area, midHref string) []ledgerItem {
+func buildLedger(apps []applications.PlanningApplication, slugFor slugFunc, midBody, midHref string) []ledgerItem {
 	items := make([]ledgerItem, 0, len(apps)+1)
 	for i := range apps {
 		app := &apps[i]
@@ -244,7 +249,7 @@ func buildLedger(apps []applications.PlanningApplication, slugFor slugFunc, area
 		}})
 	}
 	if len(apps) >= midListCTAMinApplications {
-		cta := ledgerItem{CTA: &midCTA{Area: area, Href: midHref}}
+		cta := ledgerItem{CTA: &midCTA{Body: midBody, Href: midHref}}
 		items = append(items[:midListCTAAfter], append([]ledgerItem{cta}, items[midListCTAAfter:]...)...)
 	}
 	return items
@@ -263,15 +268,16 @@ func newListing(l layout, area, authoritySlug, campaignPrefix string, page seoca
 		return listing{}, err
 	}
 	return listing{
-		Layout:      l,
-		Area:        area,
-		DataUpdated: dataUpdatedLine(lastmod),
-		Lead:        leadLine(area, page.Total),
-		InlineHref:  appStoreURL(campaignPrefix + "-inline"),
-		Summary:     aggregateStatus(page.StatusBreakdown),
-		Items:       buildLedger(apps, fixedSlug(authoritySlug), area, appStoreURL(campaignPrefix+"-mid")),
-		BottomHref:  appStoreURL(campaignPrefix + "-btm"),
-		QR:          qrCode,
+		Layout:        l,
+		Area:          area,
+		BottomHeading: "Get push alerts for " + area,
+		DataUpdated:   dataUpdatedLine(lastmod),
+		Lead:          leadLine(area, page.Total),
+		InlineHref:    appStoreURL(campaignPrefix + "-inline"),
+		Summary:       aggregateStatus(page.StatusBreakdown),
+		Items:         buildLedger(apps, fixedSlug(authoritySlug), "Town Crier watches "+area+" and alerts you when a new application is submitted or decided.", appStoreURL(campaignPrefix+"-mid")),
+		BottomHref:    appStoreURL(campaignPrefix + "-btm"),
+		QR:            qrCode,
 	}, nil
 }
 

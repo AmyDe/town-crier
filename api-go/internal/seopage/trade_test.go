@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AmyDe/town-crier/api-go/internal/applications"
 	"github.com/AmyDe/town-crier/api-go/internal/seocatalog"
 	"github.com/AmyDe/town-crier/api-go/internal/tagging"
 )
@@ -73,7 +74,9 @@ func TestRoutes_TradePage(t *testing.T) {
 	}
 	for _, want := range []string{
 		`<p class="lead">28 new planning applications in the last 30 days that usually mean work for scaffolders. Most two-storey extensions, loft conversions and roof jobs need scaffolding.</p>`,
-		`>Get alerts for scaffolders work →</a>`,
+		`>Get these leads on your phone →</a>`,
+		`<h2 class="cta__heading">Hear about the next one first</h2>`,
+		`<p class="ledgerCta__body">Town Crier watches the area you cover and tells you when a matching application comes in. Free to download.</p>`,
 		`<h2>What counts</h2>`,
 		`We count applications tagged with any of these:`,
 		`<li>Rear and side extensions</li>`,
@@ -111,6 +114,35 @@ func TestRoutes_TradePage(t *testing.T) {
 	}
 	if strings.Contains(resp.Body, "/a//") {
 		t.Error("share link built without an authority slug")
+	}
+	if strings.Contains(resp.Body, "planning applications for scaffolders") {
+		t.Error("trade copy reuses the place-name CTA wording")
+	}
+	links := strings.Count(resp.Body, `class="ledgerRow__link"`)
+	plain := strings.Count(resp.Body, `class="ledgerRow__plain"`)
+	if links+plain != 25 || plain == 0 {
+		t.Errorf("rows: %d linked, %d plain; want 25 in total with the unknown-authority rows plain", links, plain)
+	}
+}
+
+func TestTradeSlugFor(t *testing.T) {
+	t.Parallel()
+	slugFor := tradeSlugFor([]seocatalog.Page{{Path: "cornwall", AuthorityCode: "52"}})
+	for _, tc := range []struct {
+		name   string
+		areaID int
+		want   string
+	}{
+		{"published authority page", 52, "cornwall"},
+		{"authority without a page", 384, "aberdeen"},
+		{"unknown authority", 999999, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := slugFor(&applications.PlanningApplication{AreaID: tc.areaID}); got != tc.want {
+				t.Errorf("slug = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 
