@@ -407,7 +407,9 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 				Identity: acrPullIdentityID,
 			},
 		},
-		Secrets: secrets,
+		Secrets:          secrets,
+		IdentitySettings: app.IdentitySettingsArray{},
+		TargetLabel:      pulumi.String(""),
 	}
 	minReplicas := 0
 	if env == "prod" {
