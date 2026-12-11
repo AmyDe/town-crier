@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/authorities"
+	"github.com/AmyDe/town-crier/api-go/internal/tagging"
 )
 
 // Page kinds stored in seo_pages.kind.
@@ -16,6 +17,8 @@ const (
 	KindTowns     = "towns"
 	KindAuthority = "authority"
 	KindTown      = "town"
+	KindLeads     = "leads"
+	KindTrade     = "trade"
 )
 
 // Page-set parameters.
@@ -33,11 +36,45 @@ const (
 	NeighbourAuthoritiesCount = 6
 	// TownsIndexSlug is the path segment owned by the towns index page.
 	TownsIndexSlug = "towns"
+	// LeadsIndexSlug is the path segment owned by the planning-leads index and
+	// the parent of every trade page.
+	LeadsIndexSlug = "leads"
+	// TradeWindowDays is how far back a trade count looks, by start_date.
+	TradeWindowDays = 30
+	// TradeListSize is the number of applications listed on a trade page.
+	TradeListSize = 25
+	// TradeTopAuthorities is the most councils a trade page lists.
+	TradeTopAuthorities = 20
 )
 
 // ErrTownsSlugCollision means an authority slug equals TownsIndexSlug, which the
 // towns index page owns.
 var ErrTownsSlugCollision = errors.New("authority slug collides with the towns index route")
+
+// ErrLeadsSlugCollision means an authority slug equals LeadsIndexSlug, which the
+// planning-leads index owns.
+var ErrLeadsSlugCollision = errors.New("authority slug collides with the planning leads route")
+
+// TradeCount is one trade_counts element: applications in the window that a
+// trade group covers, by group key.
+type TradeCount struct {
+	Group string `json:"group"`
+	Count int    `json:"count"`
+}
+
+// AuthorityCount is one authority_counts element: a published authority and how
+// many applications in the window a trade group covers there.
+type AuthorityCount struct {
+	Name  string `json:"name"`
+	Slug  string `json:"slug"`
+	Count int    `json:"count"`
+}
+
+// TagSetCount is the number of applications that carry exactly the tag set Tags.
+type TagSetCount struct {
+	Tags  []string
+	Count int
+}
 
 // StateCount is one status_breakdown element: applications with AppState (nil
 // for unknown). Elements are ordered by count descending, then state ascending,
@@ -65,7 +102,10 @@ type Neighbour struct {
 }
 
 // Page is one seo_pages row. Path is "" for the hub, "towns" for the towns
-// index, "<authority>" for an authority and "<authority>/<town>" for a town.
+// index, "<authority>" for an authority, "<authority>/<town>" for a town,
+// "leads" for the planning-leads index and "leads/<slug>" for a trade page.
+// TradeCounts is the per-trade breakdown (authority, town and leads pages);
+// AuthorityCounts is a trade page's top councils.
 // AuthorityCode and TownSlug are empty where not applicable (stored as NULL).
 type Page struct {
 	Path            string
@@ -78,6 +118,8 @@ type Page struct {
 	StatusBreakdown []StateCount
 	Children        []TownLink
 	Neighbours      []Neighbour
+	TradeCounts     []TradeCount
+	AuthorityCounts []AuthorityCount
 	Lat             *float64
 	Lng             *float64
 	Lastmod         *time.Time
@@ -137,6 +179,10 @@ type CatalogInput struct {
 	Towns          []Town
 	AuthorityStats map[string]AuthorityStats
 	TownStats      map[TownKey]TownStats
+	// AuthorityWork and TownWork hold the tag sets of the applications started
+	// within TradeWindowDays, keyed like AuthorityStats and TownStats.
+	AuthorityWork map[string][]TagSetCount
+	TownWork      map[TownKey][]TagSetCount
 }
 
 type townRecord struct {
@@ -146,6 +192,7 @@ type townRecord struct {
 	authorityName string
 	path          string
 	stats         TownStats
+	trades        []TradeCount
 }
 
 type authorityRecord struct {
@@ -154,6 +201,8 @@ type authorityRecord struct {
 	slug        string
 	displayName string
 	stats       AuthorityStats
+	trades      []TradeCount
+	groupCounts map[string]int
 }
 
 // BuildCatalog applies the page-set rules: an authority publishes when its area
@@ -164,6 +213,9 @@ func BuildCatalog(in CatalogInput) (Catalog, error) {
 	for _, a := range in.Authorities {
 		if authorities.Slugify(a.Name) == TownsIndexSlug {
 			return Catalog{}, fmt.Errorf("authority %q: %w", a.Name, ErrTownsSlugCollision)
+		}
+		if authorities.Slugify(a.Name) == LeadsIndexSlug {
+			return Catalog{}, fmt.Errorf("authority %q: %w", a.Name, ErrLeadsSlugCollision)
 		}
 	}
 
@@ -177,6 +229,10 @@ func BuildCatalog(in CatalogInput) (Catalog, error) {
 		return Catalog{}, err
 	}
 	authorityRecords := decideAuthorities(in)
+	for i := range townRecords {
+		r := &townRecords[i]
+		r.trades = sortedTradeCounts(groupCounts(in.TownWork[TownKey{AuthorityCode: r.authorityCode, Slug: r.town.Slug}]))
+	}
 
 	townsByAuthority := make(map[string][]TownLink)
 	townPoints := make(map[string][]geoPoint)
@@ -187,11 +243,14 @@ func BuildCatalog(in CatalogInput) (Catalog, error) {
 
 	authPages := authorityPages(authorityRecords, townsByAuthority, townPoints)
 	tPages := townPages(townRecords)
-	pages := make([]Page, 0, len(authPages)+len(tPages)+2)
+	national := nationalCounts(in.AuthorityWork)
+	published := publishedTrades(national)
+	pages := make([]Page, 0, len(authPages)+len(tPages)+len(published)+3)
 	pages = append(pages, Page{Path: "", Kind: KindHub, DisplayName: "Planning applications", StatusBreakdown: []StateCount{}, Children: []TownLink{}, Neighbours: []Neighbour{}})
 	pages = append(pages, authPages...)
 	pages = append(pages, tPages...)
 	pages = append(pages, Page{Path: TownsIndexSlug, Kind: KindTowns, DisplayName: "Towns", StatusBreakdown: []StateCount{}, Children: []TownLink{}, Neighbours: []Neighbour{}})
+	pages = append(pages, tradePages(published, national, authorityRecords)...)
 	for i := range pages {
 		pages[i].SortOrder = i
 	}
@@ -219,7 +278,11 @@ func decideAuthorities(in CatalogInput) []authorityRecord {
 		if display == "" {
 			display = a.Name
 		}
-		out = append(out, authorityRecord{authority: a, code: code, slug: slug, displayName: display, stats: stats})
+		counts := groupCounts(in.AuthorityWork[code])
+		out = append(out, authorityRecord{
+			authority: a, code: code, slug: slug, displayName: display, stats: stats,
+			trades: sortedTradeCounts(counts), groupCounts: counts,
+		})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].slug < out[j].slug })
 	return out
@@ -298,7 +361,7 @@ func authorityPages(records []authorityRecord, townsByAuthority map[string][]Tow
 			Path: r.slug, Kind: KindAuthority, AuthorityCode: r.code,
 			DisplayName: r.displayName, AuthorityName: r.authority.Name,
 			Total: r.stats.Total, StatusBreakdown: nonNilBreakdown(r.stats.Breakdown),
-			Children: children, Neighbours: neighbours,
+			Children: children, Neighbours: neighbours, TradeCounts: r.trades,
 		})
 	}
 	return pages
@@ -331,7 +394,7 @@ func townPages(records []townRecord) []Page {
 			Path: r.path, Kind: KindTown, AuthorityCode: r.authorityCode, TownSlug: r.town.Slug,
 			DisplayName: r.town.Name, AuthorityName: r.authorityName,
 			Total: r.stats.Total, StatusBreakdown: nonNilBreakdown(r.stats.Breakdown),
-			Children: []TownLink{}, Neighbours: neighbours, Lat: &lat, Lng: &lng, Lastmod: r.stats.Lastmod,
+			Children: []TownLink{}, Neighbours: neighbours, TradeCounts: r.trades, Lat: &lat, Lng: &lng, Lastmod: r.stats.Lastmod,
 		})
 	}
 	return pages
@@ -371,4 +434,90 @@ var qualifyingAreaTypes = map[string]bool{
 	"Welsh Principal Area":      true,
 	"National Park":             true,
 	"Northern Ireland District": true,
+}
+
+// groupCounts counts the applications each trade group covers. An application
+// counts once per group however many of the group's tags it carries.
+func groupCounts(sets []TagSetCount) map[string]int {
+	counts := map[string]int{}
+	for _, s := range sets {
+		for _, g := range GroupsMatching(s.Tags) {
+			counts[g] += s.Count
+		}
+	}
+	return counts
+}
+
+func nationalCounts(work map[string][]TagSetCount) map[string]int {
+	national := map[string]int{}
+	for _, sets := range work {
+		for g, n := range groupCounts(sets) {
+			national[g] += n
+		}
+	}
+	return national
+}
+
+// sortedTradeCounts lists the groups with a positive count, by count
+// descending then group order. The result is never nil.
+func sortedTradeCounts(counts map[string]int) []TradeCount {
+	out := []TradeCount{}
+	for _, g := range TradeGroupKeys() {
+		if counts[g] > 0 {
+			out = append(out, TradeCount{Group: g, Count: counts[g]})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Count > out[j].Count })
+	return out
+}
+
+func publishedTrades(national map[string]int) []TradeCount {
+	out := []TradeCount{}
+	for _, g := range TradeGroupKeys() {
+		if national[g] >= CoverageThreshold {
+			out = append(out, TradeCount{Group: g, Count: national[g]})
+		}
+	}
+	return out
+}
+
+func tradePages(published []TradeCount, national map[string]int, records []authorityRecord) []Page {
+	if len(published) == 0 {
+		return nil
+	}
+	pages := []Page{{
+		Path: LeadsIndexSlug, Kind: KindLeads, DisplayName: "Planning leads by trade",
+		StatusBreakdown: []StateCount{}, Children: []TownLink{}, Neighbours: []Neighbour{},
+		TradeCounts: published, AuthorityCounts: []AuthorityCount{},
+	}}
+	labels := map[string]string{}
+	for _, g := range tagging.Groups() {
+		labels[g.Key] = g.Label
+	}
+	for _, t := range published {
+		var top []AuthorityCount
+		for _, r := range records {
+			if n := r.groupCounts[t.Group]; n > 0 {
+				top = append(top, AuthorityCount{Name: r.displayName, Slug: r.slug, Count: n})
+			}
+		}
+		sort.SliceStable(top, func(i, j int) bool {
+			if top[i].Count != top[j].Count {
+				return top[i].Count > top[j].Count
+			}
+			return authorities.CompareOrdinalIgnoreCase(top[i].Name, top[j].Name) < 0
+		})
+		if len(top) > TradeTopAuthorities {
+			top = top[:TradeTopAuthorities]
+		}
+		if top == nil {
+			top = []AuthorityCount{}
+		}
+		pages = append(pages, Page{
+			Path: LeadsIndexSlug + "/" + TradeSlug(t.Group), Kind: KindTrade, DisplayName: labels[t.Group],
+			Total: national[t.Group], StatusBreakdown: []StateCount{}, Children: []TownLink{}, Neighbours: []Neighbour{},
+			TradeCounts: []TradeCount{}, AuthorityCounts: top,
+		})
+	}
+	return pages
 }
