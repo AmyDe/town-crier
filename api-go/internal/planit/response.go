@@ -185,7 +185,7 @@ func parseDateOnly(value *string) (*time.Time, error) {
 	if value == nil || *value == "" {
 		return nil, nil //nolint:nilnil // absent optional date is a valid nil, not an error
 	}
-	t, err := time.Parse("2006-01-02", *value)
+	t, err := time.Parse(time.DateOnly, *value)
 	if err != nil {
 		return nil, fmt.Errorf("parse date %q: %w", *value, err)
 	}
