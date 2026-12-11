@@ -94,10 +94,13 @@ describe('Footer', () => {
     const townLink = within(nav).getByRole('link', { name: /planning applications by town/i });
     expect(townLink).toHaveAttribute('href', '/planning/towns/');
 
+    const leadsLink = within(nav).getByRole('link', { name: 'Planning leads by trade' });
+    expect(leadsLink).toHaveAttribute('href', '/planning/leads/');
+
     const searchLink = within(nav).getByRole('link', { name: /search planning applications/i });
     expect(searchLink).toHaveAttribute('href', '/search');
 
-    expect(within(nav).getAllByRole('link')).toHaveLength(3);
+    expect(within(nav).getAllByRole('link')).toHaveLength(4);
   });
 
   describe('planning discovery links (GH #821 Phase 2)', () => {
@@ -128,7 +131,7 @@ describe('Footer', () => {
       expect(nav).toBeInTheDocument();
 
       const links = within(nav).getAllByRole('link');
-      expect(links).toHaveLength(3);
+      expect(links).toHaveLength(4);
     });
   });
 });
