@@ -203,7 +203,7 @@ func (h *handler) trade(ctx context.Context, page seocatalog.Page) (any, *time.T
 	if err != nil {
 		return nil, nil, err
 	}
-	v, err := buildTradeView(h.now(), page, apps, authoritySlugsByCode(authorityPages), tradePages)
+	v, err := buildTradeView(h.now(), page, apps, tradeSlugFor(authorityPages), tradePages)
 	return v, page.Lastmod, err
 }
 

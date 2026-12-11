@@ -5,11 +5,13 @@ import (
 	"html/template"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
+	"github.com/AmyDe/town-crier/api-go/internal/authorities"
 	"github.com/AmyDe/town-crier/api-go/internal/seocatalog"
 	"github.com/AmyDe/town-crier/api-go/internal/tagging"
 )
@@ -51,20 +53,20 @@ type tradeCouncil struct {
 }
 
 type tradeView struct {
-	Layout      layout
-	Trade       string
-	Area        string
-	DataUpdated string
-	Lead        string
-	Why         string
-	InlineHref  string
-	Tags        []string
-	ListHeading string
-	Items       []ledgerItem
-	Councils    []tradeCouncil
-	Others      []linkView
-	BottomHref  string
-	QR          template.HTML
+	Layout        layout
+	Trade         string
+	BottomHeading string
+	DataUpdated   string
+	Lead          string
+	Why           string
+	InlineHref    string
+	Tags          []string
+	ListHeading   string
+	Items         []ledgerItem
+	Councils      []tradeCouncil
+	Others        []linkView
+	BottomHref    string
+	QR            template.HTML
 }
 
 type leadsRow struct {
@@ -94,12 +96,23 @@ func groupsByKey() map[string]tagging.Group {
 	return out
 }
 
-func authoritySlugsByCode(pages []seocatalog.Page) map[string]string {
-	out := make(map[string]string, len(pages))
+var authorityLookup = sync.OnceValue(authorities.NewLookup)
+
+// tradeSlugFor prefers the published authority page's path and falls back to the
+// full authority list, because a trade page lists applications from councils
+// that have no page of their own.
+func tradeSlugFor(pages []seocatalog.Page) slugFunc {
+	published := make(map[string]string, len(pages))
 	for i := range pages {
-		out[pages[i].AuthorityCode] = pages[i].Path
+		published[pages[i].AuthorityCode] = pages[i].Path
 	}
-	return out
+	return func(app *applications.PlanningApplication) string {
+		if slug, ok := published[strconv.Itoa(app.AreaID)]; ok {
+			return slug
+		}
+		slug, _ := authorityLookup().SlugForAreaID(app.AreaID)
+		return slug
+	}
 }
 
 func buildBreakdown(heading string, counts []seocatalog.TradeCount, published map[string]bool, indexPublished bool) *tradeBreakdown {
@@ -125,7 +138,7 @@ func buildBreakdown(heading string, counts []seocatalog.TradeCount, published ma
 	return b
 }
 
-func buildTradeView(now time.Time, page seocatalog.Page, apps []applications.PlanningApplication, slugByCode map[string]string, tradePages []seocatalog.Page) (tradeView, error) {
+func buildTradeView(now time.Time, page seocatalog.Page, apps []applications.PlanningApplication, slugFor slugFunc, tradePages []seocatalog.Page) (tradeView, error) {
 	group, ok := seocatalog.TradeGroupForSlug(strings.TrimPrefix(page.Path, leadsPath+"/"))
 	if !ok {
 		return tradeView{}, fmt.Errorf("trade page %q: %w", page.Path, seocatalog.ErrUnknownTradePage)
@@ -136,7 +149,6 @@ func buildTradeView(now time.Time, page seocatalog.Page, apps []applications.Pla
 	leadsCanonical := pagePath(leadsPath)
 	count := page.Total
 	leadSentence := fmt.Sprintf("%d new planning applications in the last 30 days that usually mean work for %s.", count, trade)
-	slugFor := func(app *applications.PlanningApplication) string { return slugByCode[strconv.Itoa(app.AreaID)] }
 
 	ld, err := jsonLD(
 		itemListLD("Planning leads for "+trade, canonical, slugFor, apps),
@@ -161,19 +173,18 @@ func buildTradeView(now time.Time, page seocatalog.Page, apps []applications.Pla
 	if err != nil {
 		return tradeView{}, err
 	}
-	area := "planning applications for " + trade
 	v := tradeView{
-		Layout:      l,
-		Trade:       trade,
-		Area:        area,
-		DataUpdated: dataUpdatedLine(page.Lastmod),
-		Lead:        leadSentence,
-		Why:         tradeWhy[group],
-		InlineHref:  appStoreURL(prefix + "-inline"),
-		ListHeading: fmt.Sprintf("The latest %d", len(apps)),
-		Items:       buildLedger(apps, slugFor, area, appStoreURL(prefix+"-mid")),
-		BottomHref:  appStoreURL(prefix + "-btm"),
-		QR:          qrCode,
+		Layout:        l,
+		Trade:         trade,
+		BottomHeading: "Hear about the next one first",
+		DataUpdated:   dataUpdatedLine(page.Lastmod),
+		Lead:          leadSentence,
+		Why:           tradeWhy[group],
+		InlineHref:    appStoreURL(prefix + "-inline"),
+		ListHeading:   fmt.Sprintf("The latest %d", len(apps)),
+		Items:         buildLedger(apps, slugFor, "Town Crier watches the area you cover and tells you when a matching application comes in.", appStoreURL(prefix+"-mid")),
+		BottomHref:    appStoreURL(prefix + "-btm"),
+		QR:            qrCode,
 	}
 	tagLabels := map[string]string{}
 	for _, t := range tagging.Tags() {

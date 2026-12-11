@@ -135,7 +135,7 @@
     }
     .ledger { list-style: none; margin: var(--tc-space-sm) 0 0; padding: 0; }
     .ledgerRow { border-bottom: 1px solid var(--tc-border); }
-    .ledgerRow__link {
+    .ledgerRow__link, .ledgerRow__plain {
       display: flex;
       flex-direction: column;
       gap: var(--tc-space-xs, 4px);
@@ -164,7 +164,7 @@
     .ledgerRow__desc { margin: var(--tc-space-xs, 4px) 0 0; color: var(--tc-text-secondary); }
     .ledgerRow__cta { display: inline-block; margin-top: var(--tc-space-xs, 4px); color: var(--tc-amber); font-weight: 600; }
     @media (min-width: 640px) {
-      .ledgerRow__link { flex-direction: row; align-items: flex-start; gap: var(--tc-space-md); }
+      .ledgerRow__link, .ledgerRow__plain { flex-direction: row; align-items: flex-start; gap: var(--tc-space-md); }
       .ledgerRow__meta { flex: 0 0 108px; }
       .ledgerRow__body { flex: 1 1 auto; }
     }
@@ -333,7 +333,7 @@
         <p class="dataUpdated">Last application update 27 Jun 2026</p>
         <p class="lead">28 new planning applications in the last 30 days that usually mean work for scaffolders. Most two-storey extensions, loft conversions and roof jobs need scaffolding.</p>
         <p class="ctaInline">
-          <a class="ctaInline__button" href="https://apps.apple.com/gb/app/town-crier-planning-alerts/id6764095657?pt=128810278&amp;ct=seo-trd-scaffolders-inline&amp;mt=8" rel="noopener" target="_blank">Get alerts for scaffolders work →</a>
+          <a class="ctaInline__button" href="https://apps.apple.com/gb/app/town-crier-planning-alerts/id6764095657?pt=128810278&amp;ct=seo-trd-scaffolders-inline&amp;mt=8" rel="noopener" target="_blank">Get these leads on your phone →</a>
         </p>
 
         <section class="tradeTags">
@@ -354,7 +354,7 @@
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/cornwall/SC/26/00001/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00001/HOU</p>
-          <p class="ledgerRow__date">Started 27 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 27 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -370,7 +370,7 @@
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/basingstoke-and-deane/SC/26/00002/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00002/HOU</p>
-          <p class="ledgerRow__date">Started 26 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 26 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -399,9 +399,10 @@
         </a>
       </li>
       <li class="ledgerRow">
+        <div class="ledgerRow__plain">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00004/HOU</p>
-          <p class="ledgerRow__date">Started 24 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 24 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -411,12 +412,13 @@
           <p class="ledgerRow__desc">Application number 4 for a rear extension with scaffolding access.</p>
           
         </div>
+        </div>
       </li>
       <li class="ledgerRow">
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/cornwall/SC/26/00005/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00005/HOU</p>
-          <p class="ledgerRow__date">Started 23 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 23 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -432,7 +434,7 @@
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/basingstoke-and-deane/SC/26/00006/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00006/HOU</p>
-          <p class="ledgerRow__date">Started 22 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 22 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -461,9 +463,10 @@
         </a>
       </li>
       <li class="ledgerRow">
+        <div class="ledgerRow__plain">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00008/HOU</p>
-          <p class="ledgerRow__date">Started 20 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 20 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -473,17 +476,18 @@
           <p class="ledgerRow__desc">Application number 8 for a rear extension with scaffolding access.</p>
           
         </div>
+        </div>
       </li>
       <li class="ledgerCta">
         <h3 class="ledgerCta__heading">Get told when the next one lands</h3>
-        <p class="ledgerCta__body">Town Crier watches planning applications for scaffolders and alerts you when a new application is submitted or decided. Free to download.</p>
+        <p class="ledgerCta__body">Town Crier watches the area you cover and tells you when a matching application comes in. Free to download.</p>
         <a class="ledgerCta__button" href="https://apps.apple.com/gb/app/town-crier-planning-alerts/id6764095657?pt=128810278&amp;ct=seo-trd-scaffolders-mid&amp;mt=8" rel="noopener" target="_blank">Get the app</a>
       </li>
       <li class="ledgerRow">
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/cornwall/SC/26/00009/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00009/HOU</p>
-          <p class="ledgerRow__date">Started 19 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 19 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -499,7 +503,7 @@
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/basingstoke-and-deane/SC/26/00010/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00010/HOU</p>
-          <p class="ledgerRow__date">Started 18 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 18 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -528,9 +532,10 @@
         </a>
       </li>
       <li class="ledgerRow">
+        <div class="ledgerRow__plain">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00012/HOU</p>
-          <p class="ledgerRow__date">Started 16 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 16 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -540,12 +545,13 @@
           <p class="ledgerRow__desc">Application number 12 for a rear extension with scaffolding access.</p>
           
         </div>
+        </div>
       </li>
       <li class="ledgerRow">
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/cornwall/SC/26/00013/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00013/HOU</p>
-          <p class="ledgerRow__date">Started 15 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 15 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -561,7 +567,7 @@
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/basingstoke-and-deane/SC/26/00014/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00014/HOU</p>
-          <p class="ledgerRow__date">Started 14 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 14 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -590,9 +596,10 @@
         </a>
       </li>
       <li class="ledgerRow">
+        <div class="ledgerRow__plain">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00016/HOU</p>
-          <p class="ledgerRow__date">Started 12 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 12 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -602,12 +609,13 @@
           <p class="ledgerRow__desc">Application number 16 for a rear extension with scaffolding access.</p>
           
         </div>
+        </div>
       </li>
       <li class="ledgerRow">
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/cornwall/SC/26/00017/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00017/HOU</p>
-          <p class="ledgerRow__date">Started 11 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 11 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -623,7 +631,7 @@
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/basingstoke-and-deane/SC/26/00018/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00018/HOU</p>
-          <p class="ledgerRow__date">Started 10 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 10 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -652,9 +660,10 @@
         </a>
       </li>
       <li class="ledgerRow">
+        <div class="ledgerRow__plain">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00020/HOU</p>
-          <p class="ledgerRow__date">Started 8 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 8 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -664,12 +673,13 @@
           <p class="ledgerRow__desc">Application number 20 for a rear extension with scaffolding access.</p>
           
         </div>
+        </div>
       </li>
       <li class="ledgerRow">
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/cornwall/SC/26/00021/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00021/HOU</p>
-          <p class="ledgerRow__date">Started 7 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 7 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -685,7 +695,7 @@
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/basingstoke-and-deane/SC/26/00022/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00022/HOU</p>
-          <p class="ledgerRow__date">Started 6 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 6 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -714,9 +724,10 @@
         </a>
       </li>
       <li class="ledgerRow">
+        <div class="ledgerRow__plain">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00024/HOU</p>
-          <p class="ledgerRow__date">Started 4 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 4 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -726,12 +737,13 @@
           <p class="ledgerRow__desc">Application number 24 for a rear extension with scaffolding access.</p>
           
         </div>
+        </div>
       </li>
       <li class="ledgerRow">
         <a class="ledgerRow__link" href="https://share.towncrierapp.uk/a/cornwall/SC/26/00025/HOU">
         <div class="ledgerRow__meta">
           <p class="ledgerRow__ref">SC/26/00025/HOU</p>
-          <p class="ledgerRow__date">Started 3 Jun 2026 · Awaiting decision</p>
+          <p class="ledgerRow__date">Started 3 Jun 2026</p>
         </div>
         <div class="ledgerRow__body">
           <div class="ledgerRow__head">
@@ -772,7 +784,7 @@
           </ul>
         </section>
         <section class="cta">
-          <h2 class="cta__heading">Get push alerts for planning applications for scaffolders</h2>
+          <h2 class="cta__heading">Hear about the next one first</h2>
           <p>
             Draw a circle or your own shape on the map and Town Crier will notify you the moment a new
             planning application is submitted or decided inside it. Most councils
