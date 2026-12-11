@@ -11,6 +11,10 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/AmyDe/town-crier/api-go/internal/platform/postgres/pgtest"
 )
 
 // TestNearPointHandler_Integration_RealPostGIS drives the full HTTP handler —
@@ -143,4 +147,79 @@ func TestNearPointHandler_Integration_SortRecent(t *testing.T) {
 	if got := rec.Header().Get("X-Next-Cursor"); got != "" {
 		t.Fatalf("expected no X-Next-Cursor for sort=recent, got %q", got)
 	}
+}
+
+func seedThinRecent(t *testing.T) (*pgxpool.Pool, map[string]*PostgresStore) {
+	t.Helper()
+	pool := thinPool(t)
+	pgtest.Truncate(t, pool, "address_hides")
+	setThinSync(t, pool, true)
+	ctx := context.Background()
+	writer := NewPostgresStore(pool)
+
+	day := func(m time.Month, d int) *time.Time { return pgPtr(time.Date(2026, m, d, 0, 0, 0, 0, time.UTC)) }
+	seed := func(name string, authority int, metres float64, start *time.Time, decided *time.Time, address string) {
+		t.Helper()
+		a := at(pgApp(name, authority), metres)
+		a.StartDate, a.DecidedDate, a.Address = start, decided, address
+		if err := writer.Upsert(ctx, a); err != nil {
+			t.Fatalf("Upsert %s: %v", name, err)
+		}
+	}
+	seed("NEW-B", 100, 10, day(time.June, 1), nil, "1 Road")
+	seed("NEW-A", 100, 20, day(time.June, 1), nil, "2 Road")
+	seed("MID", 100, 30, day(time.March, 1), nil, "3 Road")
+	seed("OLD-DECIDED-RECENTLY", 100, 40, day(time.January, 1), day(time.December, 1), "4 Road")
+	seed("NO-START", 100, 50, nil, nil, "5 Road")
+	seed("HIDDEN-NEWEST", 100, 60, day(time.July, 1), nil, "9 Hidden Lane")
+	seed("FAR", 100, 50000, day(time.August, 1), nil, "6 Road")
+
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO address_hides (authority_code, address, address_key) VALUES ('100', $1, address_key($1))",
+		"9 Hidden Lane"); err != nil {
+		t.Fatalf("seed hide: %v", err)
+	}
+	return pool, map[string]*PostgresStore{
+		"thin":         NewPostgresStore(pool).WithReadPath(fixedReadPath{list: true}),
+		"applications": NewPostgresStore(pool),
+	}
+}
+
+func TestRecentNearPoint_ThinOrdersByStartDateNullsLastIgnoringDecidedDate(t *testing.T) {
+	_, stores := seedThinRecent(t)
+	got, err := stores["thin"].RecentNearPoint(context.Background(), pgCentreLat, pgCentreLon, 6000, 10)
+	if err != nil {
+		t.Fatalf("RecentNearPoint: %v", err)
+	}
+	assertNames(t, appNames(got), []string{"NEW-A", "NEW-B", "MID", "OLD-DECIDED-RECENTLY", "NO-START"})
+}
+
+func TestRecentNearPoint_ThinExcludesHiddenAndFillsToLimit(t *testing.T) {
+	_, stores := seedThinRecent(t)
+	got, err := stores["thin"].RecentNearPoint(context.Background(), pgCentreLat, pgCentreLon, 6000, 2)
+	if err != nil {
+		t.Fatalf("RecentNearPoint: %v", err)
+	}
+	assertNames(t, appNames(got), []string{"NEW-A", "NEW-B"})
+}
+
+func TestRecentNearPoint_ThinReadsOnlyApplicationLocationsToChooseRows(t *testing.T) {
+	pool, stores := seedThinRecent(t)
+	if _, err := pool.Exec(context.Background(), "DELETE FROM application_locations WHERE planit_name = 'MID'"); err != nil {
+		t.Fatalf("delete thin row: %v", err)
+	}
+	got, err := stores["thin"].RecentNearPoint(context.Background(), pgCentreLat, pgCentreLon, 6000, 10)
+	if err != nil {
+		t.Fatalf("RecentNearPoint: %v", err)
+	}
+	assertNames(t, appNames(got), []string{"NEW-A", "NEW-B", "OLD-DECIDED-RECENTLY", "NO-START"})
+}
+
+func TestRecentNearPoint_FlagOffKeepsDecidedDateOrder(t *testing.T) {
+	_, stores := seedThinRecent(t)
+	got, err := stores["applications"].RecentNearPoint(context.Background(), pgCentreLat, pgCentreLon, 6000, 10)
+	if err != nil {
+		t.Fatalf("RecentNearPoint: %v", err)
+	}
+	assertNames(t, appNames(got), []string{"OLD-DECIDED-RECENTLY", "NEW-A", "NEW-B", "MID", "NO-START"})
 }

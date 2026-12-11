@@ -550,12 +550,23 @@ var pgRecentNearPointSinceQuery = "SELECT " + appColumns +
 var recentNearPointWindowDays = []int{7, 14, 30, 90, 365, 1095}
 
 // RecentNearPoint returns up to limit applications within radiusMetres of
-// (latitude, longitude), ordered by RecentRealDateOrder, leaving out hidden
-// addresses. It does not paginate; see pgRecentNearPointQuery.
+// (latitude, longitude), leaving out hidden addresses. It does not paginate; see
+// pgRecentNearPointQuery. With the thin list read path on, rows are chosen from
+// application_locations ordered start_date DESC NULLS LAST, authority_code,
+// planit_name; otherwise by RecentRealDateOrder on applications.
 func (s *PostgresStore) RecentNearPoint(ctx context.Context, latitude, longitude, radiusMetres float64, limit int) ([]PlanningApplication, error) {
 	keys, err := s.hidden(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("recent applications near (%v, %v): %w", latitude, longitude, err)
+	}
+	if s.thinList(ctx) {
+		wrap := func(err error) error {
+			return fmt.Errorf("recent applications near (%v, %v): %w", latitude, longitude, err)
+		}
+		args := []any{longitude, latitude, radiusMetres, limit, keys.codes, keys.names}
+		apps, _, err := s.pageThin(ctx, nil, thinRecentNearPointQuery, args, SortNewest, limit,
+			func(thinRow) (string, error) { return "", nil }, wrap)
+		return apps, err
 	}
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	for _, days := range recentNearPointWindowDays {
