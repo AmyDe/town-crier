@@ -4,6 +4,7 @@ package seopage
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"testing"
 	"time"
@@ -26,12 +27,27 @@ func newIntegrationStore(t *testing.T) (*PostgresStore, *pgxpool.Pool) {
 
 func seedPage(t *testing.T, pool *pgxpool.Pool, p seocatalog.Page, breakdown, children, neighbours string) {
 	t.Helper()
+	trades, authorities := "[]", "[]"
+	if len(p.TradeCounts) > 0 {
+		raw, err := json.Marshal(p.TradeCounts)
+		if err != nil {
+			t.Fatalf("marshal trade counts: %v", err)
+		}
+		trades = string(raw)
+	}
+	if len(p.AuthorityCounts) > 0 {
+		raw, err := json.Marshal(p.AuthorityCounts)
+		if err != nil {
+			t.Fatalf("marshal authority counts: %v", err)
+		}
+		authorities = string(raw)
+	}
 	_, err := pool.Exec(context.Background(), `
 		INSERT INTO seo_pages (path, kind, authority_code, town_slug, display_name, authority_name, total,
-		                       status_breakdown, children, neighbours, lat, lng, lastmod, sort_order)
-		VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), $5, NULLIF($6, ''), $7, $8::jsonb, $9::jsonb, $10::jsonb, $11, $12, $13, $14)`,
+		                       status_breakdown, children, neighbours, lat, lng, lastmod, sort_order, trade_counts, authority_counts)
+		VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), $5, NULLIF($6, ''), $7, $8::jsonb, $9::jsonb, $10::jsonb, $11, $12, $13, $14, $15::jsonb, $16::jsonb)`,
 		p.Path, p.Kind, p.AuthorityCode, p.TownSlug, p.DisplayName, p.AuthorityName, p.Total,
-		breakdown, children, neighbours, p.Lat, p.Lng, p.Lastmod, p.SortOrder)
+		breakdown, children, neighbours, p.Lat, p.Lng, p.Lastmod, p.SortOrder, trades, authorities)
 	if err != nil {
 		t.Fatalf("seed page %q: %v", p.Path, err)
 	}
@@ -89,7 +105,8 @@ func TestPostgresStore_PageRoundTripsJSONColumns(t *testing.T) {
 		StatusBreakdown: []seocatalog.StateCount{{AppState: &permitted, Count: 10}, {AppState: nil, Count: 2}},
 		Children:        []seocatalog.TownLink{},
 		Neighbours:      []seocatalog.Neighbour{{Name: "Falmouth", Slug: "falmouth", AuthoritySlug: "cornwall", AuthorityName: "Cornwall"}},
-		Lat:             &lat, Lng: &lng, SortOrder: 3,
+		TradeCounts:     []seocatalog.TradeCount{}, AuthorityCounts: []seocatalog.AuthorityCount{},
+		Lat: &lat, Lng: &lng, SortOrder: 3,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Page = %+v, want %+v", got, want)
@@ -241,5 +258,47 @@ func TestPostgresStore_SitemapInSortOrderWithLastmods(t *testing.T) {
 			(want[i].Lastmod != nil && !got[i].Lastmod.Equal(*want[i].Lastmod)) {
 			t.Errorf("entry %d = %v %v, want %v %v", i, got[i].Path, got[i].Lastmod, want[i].Path, want[i].Lastmod)
 		}
+	}
+}
+
+func TestPostgresStore_TradePageRoundTripsCountColumns(t *testing.T) {
+	store, pool := newIntegrationStore(t)
+	seedPage(t, pool, seocatalog.Page{
+		Path: "leads/scaffolders", Kind: seocatalog.KindTrade, DisplayName: "Scaffolders", Total: 28,
+		TradeCounts:     []seocatalog.TradeCount{{Group: "scaffolders", Count: 28}},
+		AuthorityCounts: []seocatalog.AuthorityCount{{Name: "Cornwall", Slug: "cornwall", Count: 8}},
+	}, `[]`, `[]`, `[]`)
+
+	got, found, err := store.Page(context.Background(), "leads/scaffolders")
+	if err != nil || !found {
+		t.Fatalf("Page = found %t, err %v", found, err)
+	}
+	if want := []seocatalog.TradeCount{{Group: "scaffolders", Count: 28}}; !reflect.DeepEqual(got.TradeCounts, want) {
+		t.Errorf("TradeCounts = %v, want %v", got.TradeCounts, want)
+	}
+	if want := []seocatalog.AuthorityCount{{Name: "Cornwall", Slug: "cornwall", Count: 8}}; !reflect.DeepEqual(got.AuthorityCounts, want) {
+		t.Errorf("AuthorityCounts = %v, want %v", got.AuthorityCounts, want)
+	}
+	trades, err := store.Pages(context.Background(), seocatalog.KindTrade)
+	if err != nil || len(trades) != 1 {
+		t.Errorf("Pages(trade) = %d pages, err %v, want 1", len(trades), err)
+	}
+}
+
+func TestPostgresStore_SitemapUsesStoredLastmodForTradePages(t *testing.T) {
+	store, pool := newIntegrationStore(t)
+	tradeLM := baseTime.Add(48 * time.Hour)
+	seedPage(t, pool, seocatalog.Page{Path: "leads", Kind: seocatalog.KindLeads, DisplayName: "Planning leads by trade", SortOrder: 0}, `[]`, `[]`, `[]`)
+	seedPage(t, pool, seocatalog.Page{Path: "leads/scaffolders", Kind: seocatalog.KindTrade, DisplayName: "Scaffolders", Lastmod: &tradeLM, SortOrder: 1}, `[]`, `[]`, `[]`)
+
+	entries, err := store.Sitemap(context.Background())
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("Sitemap = %d entries, err %v, want 2", len(entries), err)
+	}
+	if entries[0].Lastmod != nil {
+		t.Errorf("leads lastmod = %v, want nil before the rollup", entries[0].Lastmod)
+	}
+	if entries[1].Lastmod == nil || !entries[1].Lastmod.Equal(tradeLM) {
+		t.Errorf("trade lastmod = %v, want %v", entries[1].Lastmod, tradeLM)
 	}
 }

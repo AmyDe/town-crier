@@ -85,8 +85,8 @@ func SitemapPairs(ctx context.Context, r SitemapReader) ([]SitemapPair, error) {
 	return pairs, nil
 }
 
-// rolledUpSitemap reads the entries and gives the hub and towns-index rows the
-// newest lastmod of the pages they list.
+// rolledUpSitemap reads the entries and gives the hub, towns-index and leads-index
+// rows the newest lastmod of the pages they list.
 func rolledUpSitemap(ctx context.Context, r SitemapReader) ([]SitemapEntry, error) {
 	entries, err := r.Sitemap(ctx)
 	if err != nil {
@@ -98,6 +98,8 @@ func rolledUpSitemap(ctx context.Context, r SitemapReader) ([]SitemapEntry, erro
 			entries[i].Lastmod = newest(entries, "")
 		case seocatalog.KindTowns:
 			entries[i].Lastmod = newest(entries, seocatalog.KindTown)
+		case seocatalog.KindLeads:
+			entries[i].Lastmod = newest(entries, seocatalog.KindTrade)
 		}
 	}
 	return append(entries, staticSitemapEntries()...), nil

@@ -1,0 +1,25 @@
+{{define "leads"}}{{template "head" .Layout}}      <main>
+        <h1>Planning leads by trade</h1>
+        <p class="lead">New planning applications sorted by the trades they usually need. Counts cover the last 30 days.</p>
+        <p class="ctaInline">
+          <a class="ctaInline__button" href="{{.StoreHref}}" rel="noopener" target="_blank">Get push alerts for your trade →</a>
+        </p>
+        <ul class="hubList">
+          {{- range .Rows}}
+          <li class="hubList__item">
+            <a class="hubList__link" href="{{.Href}}">{{.Label}}</a>
+            <span class="hubList__meta">{{.Meta}}</span>
+          </li>
+          {{- end}}
+        </ul>
+
+        <section class="cta">
+          <h2 class="cta__heading">Get push alerts for your trade</h2>
+          <p>
+            Draw a circle or your own shape on the map and Town Crier will notify you the moment a new
+            planning application is submitted or decided inside it.
+          </p>
+          <a class="cta__button" href="{{.StoreHref}}" rel="noopener" target="_blank">Download on the App Store</a>
+        </section>
+      </main>
+{{template "foot" .Layout}}{{end}}

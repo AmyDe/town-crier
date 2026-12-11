@@ -89,7 +89,9 @@
     </section>{{end}}
 
 {{define "ledger"}}        <h2 class="ledger__heading">Latest notices</h2>
-        <ul class="ledger">
+{{template "ledgerList" .}}{{end}}
+
+{{define "ledgerList"}}        <ul class="ledger">
           {{- range .Items}}
           {{- if .CTA}}
       <li class="ledgerCta">
@@ -139,3 +141,17 @@
             <p class="cta__qrCaption">Or scan with your phone camera to get the app.</p>
           </div>
         </section>{{end}}
+
+{{define "tradeBreakdown"}}{{with .}}        <section class="tradeBreakdown">
+          <h2>{{.Heading}}</h2>
+          <p>New applications in the last 30 days, by the trade they usually need.</p>
+          <ul class="tradeList">
+            {{- range .Rows}}
+            <li>{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}: {{.Count}}</li>
+            {{- end}}
+          </ul>
+          {{- if .AllTradesHref}}
+          <p class="crossLinks"><a class="crossLinks__link" href="{{.AllTradesHref}}">All trades →</a></p>
+          {{- end}}
+        </section>
+{{end}}{{end}}

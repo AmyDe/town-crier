@@ -1,0 +1,55 @@
+{{define "trade"}}{{template "head" .Layout}}      <main>
+        <h1>Planning leads for {{.Trade}}</h1>
+        {{if .DataUpdated}}<p class="dataUpdated">{{.DataUpdated}}</p>{{end}}
+        <p class="lead">{{.Lead}} {{.Why}}</p>
+        <p class="ctaInline">
+          <a class="ctaInline__button" href="{{.InlineHref}}" rel="noopener" target="_blank">Get alerts for {{.Trade}} work →</a>
+        </p>
+
+        <section class="tradeTags">
+          <h2>What counts</h2>
+          <p>We count applications tagged with any of these:</p>
+          <ul class="tradeList">
+            {{- range .Tags}}
+            <li>{{.}}</li>
+            {{- end}}
+          </ul>
+        </section>
+
+        <h2 class="ledger__heading">{{.ListHeading}}</h2>
+{{template "ledgerList" .}}
+{{- if .Councils}}
+
+        <section class="tradeCouncils">
+          <h2>Where the work is</h2>
+          <p>The councils with the most of these in the last 30 days.</p>
+          <ul class="tradeList">
+            {{- range .Councils}}
+            <li><a href="{{.Href}}">{{.Name}}</a>: {{.Count}}</li>
+            {{- end}}
+          </ul>
+        </section>
+{{- end}}
+
+        <section class="explainer">
+          <h2>How this works</h2>
+          <p>
+            Town Crier reads the description on every planning application and tags it by the type of work. A computer model does the tagging, so now and then it gets one wrong. Work that doesn't need planning permission never reaches the council, so it won't show up here.
+          </p>
+          <p>
+            With Town Crier Pro you draw the area you cover, pick your trades, and get a notification when a matching application comes in. The full list for your area is in the app.
+          </p>
+        </section>
+{{- if .Others}}
+        <section class="otherTrades">
+          <h2>Other trades</h2>
+          <ul class="otherTrades__list">
+            {{- range .Others}}
+            <li><a href="{{.Href}}">{{.Text}}</a></li>
+            {{- end}}
+          </ul>
+        </section>
+{{- end}}
+{{template "bottomCta" .}}
+      </main>
+{{template "foot" .Layout}}{{end}}
