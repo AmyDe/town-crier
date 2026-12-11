@@ -463,10 +463,7 @@ func windowStateFor(state WindowPlanState, item *PlannedWork) WindowState {
 // alertBandComplete reports whether it is night and every alert-band window
 // has completed since the night began.
 func alertBandComplete(state WindowPlanState, now time.Time) bool {
-	if isDay(now.In(budgetLocation)) {
-		return false
-	}
-	return unverifiedWindows(state.Windows, now) == 0
+	return !isDay(now.In(budgetLocation)) && unverifiedWindows(state.Windows, now) == 0
 }
 
 func (r *Runner) health(ctx context.Context, counts RunCounts) Health {

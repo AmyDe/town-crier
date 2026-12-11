@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -179,11 +181,7 @@ func (o *RunObserver) FullReadComplete(ctx context.Context, ref WindowRef, start
 		o.record(ctx, PollEvent{Kind: EventWindowMissed, Axis: ref.Axis, Day: &ref.Day, Detail: missed})
 	}
 	if o.members != nil {
-		keys := make([]AppKey, 0, len(read))
-		for k := range read {
-			keys = append(keys, k)
-		}
-		if err := o.members.Replace(ctx, ref, completedAt, keys); err != nil {
+		if err := o.members.Replace(ctx, ref, completedAt, slices.Collect(maps.Keys(read))); err != nil {
 			return fmt.Errorf("replace poll_window_member: %w", err)
 		}
 	}
