@@ -1,9 +1,15 @@
 package watchzones
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/AmyDe/town-crier/api-go/internal/applications"
+	"github.com/AmyDe/town-crier/api-go/internal/profiles"
+	"github.com/AmyDe/town-crier/api-go/internal/tagging"
 )
 
 const (
@@ -165,4 +171,248 @@ func TestClusters_WorkTagFilterReachesTheStore(t *testing.T) {
 			t.Errorf("tags: got %v, want nil", apps.lastClusterQuery.Tags)
 		}
 	})
+}
+
+func lapsedProProfile(t *testing.T) *profiles.UserProfile {
+	t.Helper()
+	p := proProfile(t)
+	expired := nearbyNow.Add(-24 * time.Hour)
+	p.SubscriptionExpiry = &expired
+	return p
+}
+
+func savedFilterZone(t *testing.T, custom bool, tags, groups []string) WatchZone {
+	t.Helper()
+	z := mustZone(t, "zone-1")
+	if custom {
+		z = mustCustomShapeZone(t)
+	}
+	z.WorkTags = tags
+	z.WorkTagGroups = groups
+	return z
+}
+
+func savedFilterDeps(apps *fakeAppFinder, zone WatchZone, profile *fakeProfileReader) nearbyDeps {
+	return nearbyDeps{
+		store:    &fakeZoneStore{zones: []WatchZone{zone}},
+		apps:     apps,
+		profiles: profile,
+		unread:   &fakeUnread{},
+	}
+}
+
+func TestApplications_SavedZoneFilterAppliesOnlyToPaidPro(t *testing.T) {
+	t.Parallel()
+	zoneTags := tagging.NormalizeTags(tagging.ExpandGroups([]string{"renewables"}))
+	tiers := []struct {
+		name    string
+		profile func(*testing.T) *profiles.UserProfile
+		active  bool
+	}{
+		{"free", freeProfile, false},
+		{"personal", personalProfile, false},
+		{"pro", proProfile, true},
+		{"lapsed pro", lapsedProProfile, false},
+	}
+	for _, tier := range tiers {
+		for _, custom := range []bool{false, true} {
+			shape := "circle"
+			if custom {
+				shape = "custom"
+			}
+			t.Run(tier.name+"/"+shape+"/paramless", func(t *testing.T) {
+				t.Parallel()
+				apps := &fakeAppFinder{}
+				zone := savedFilterZone(t, custom, nil, []string{"renewables"})
+				mux := newNearbyMux(t, savedFilterDeps(apps, zone, &fakeProfileReader{profile: tier.profile(t)}))
+
+				rec := doReq(t, mux, http.MethodGet, listPath, "")
+
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status: got %d, want 200; body=%s", rec.Code, rec.Body.String())
+				}
+				switch {
+				case tier.active && custom:
+					if !apps.boundaryZoneCalled || apps.boundaryCalled {
+						t.Fatal("active filter must use the sort-aware boundary finder")
+					}
+					q := apps.lastBoundaryZoneQuery
+					if !slices.Equal(q.Tags, zoneTags) || q.Sort != applications.SortDistance || q.Limit != defaultNearbyLimit {
+						t.Errorf("query: tags=%v sort=%v limit=%d", q.Tags, q.Sort, q.Limit)
+					}
+				case tier.active:
+					if !apps.inZoneCalled || apps.called {
+						t.Fatal("active filter must use the sort-aware finder")
+					}
+					if !slices.Equal(apps.lastTags, zoneTags) || apps.lastSort != applications.SortDistance || apps.lastLimit != defaultNearbyLimit {
+						t.Errorf("query: tags=%v sort=%v limit=%d", apps.lastTags, apps.lastSort, apps.lastLimit)
+					}
+				case custom:
+					if !apps.boundaryCalled || apps.boundaryZoneCalled {
+						t.Error("inactive filter must keep the legacy boundary finder")
+					}
+				default:
+					if !apps.called || apps.inZoneCalled || apps.lastTags != nil {
+						t.Error("inactive filter must keep the legacy finder with no tags")
+					}
+				}
+			})
+			t.Run(tier.name+"/"+shape+"/clusters", func(t *testing.T) {
+				t.Parallel()
+				apps := &fakeAppFinder{}
+				zone := savedFilterZone(t, custom, nil, []string{"renewables"})
+				mux := newNearbyMux(t, savedFilterDeps(apps, zone, &fakeProfileReader{profile: tier.profile(t)}))
+
+				rec := doReq(t, mux, http.MethodGet, clustersPath, "")
+
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status: got %d, want 200; body=%s", rec.Code, rec.Body.String())
+				}
+				got := apps.lastClusterQuery.Tags
+				if custom {
+					got = apps.lastBoundaryClusterQuery.Tags
+				}
+				want := []string(nil)
+				if tier.active {
+					want = zoneTags
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("cluster tags: got %v, want %v", got, want)
+				}
+			})
+		}
+	}
+}
+
+func TestApplications_SavedZoneFilterWithSortUsesDefaultSortedLimit(t *testing.T) {
+	t.Parallel()
+	apps := &fakeAppFinder{}
+	zone := savedFilterZone(t, false, nil, []string{"renewables"})
+	mux := newNearbyMux(t, savedFilterDeps(apps, zone, &fakeProfileReader{profile: proProfile(t)}))
+
+	rec := doReq(t, mux, http.MethodGet, listPath+"?sort=newest", "")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d, want 200", rec.Code)
+	}
+	if apps.lastLimit != defaultSortedLimit {
+		t.Errorf("limit: got %d, want %d", apps.lastLimit, defaultSortedLimit)
+	}
+	if want := tagging.NormalizeTags(tagging.ExpandGroups([]string{"renewables"})); !slices.Equal(apps.lastTags, want) {
+		t.Errorf("tags: got %v, want %v", apps.lastTags, want)
+	}
+}
+
+func TestApplications_SavedZoneFilterUnionsTagsAndGroups(t *testing.T) {
+	t.Parallel()
+	apps := &fakeAppFinder{}
+	zone := savedFilterZone(t, false, []string{"loft_dormer"}, []string{"renewables"})
+	mux := newNearbyMux(t, savedFilterDeps(apps, zone, &fakeProfileReader{profile: proProfile(t)}))
+
+	doReq(t, mux, http.MethodGet, listPath, "")
+
+	want := tagging.NormalizeTags(append(tagging.ExpandGroups([]string{"renewables"}), "loft_dormer"))
+	if len(want) != 5 {
+		t.Fatalf("fixture must union to 5 tags: %v", want)
+	}
+	if !slices.Equal(apps.lastTags, want) {
+		t.Errorf("tags: got %v, want %v", apps.lastTags, want)
+	}
+}
+
+func TestApplications_UnfilteredZoneNeverReadsTheProfile(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		groups []string
+	}{
+		{"no saved filter", nil},
+		{"group outside the vocabulary", []string{"left_the_vocabulary"}},
+	}
+	for _, tc := range cases {
+		for _, path := range []string{listPath, clustersPath} {
+			t.Run(tc.name+" "+path, func(t *testing.T) {
+				t.Parallel()
+				apps := &fakeAppFinder{}
+				reader := &fakeProfileReader{profile: proProfile(t)}
+				zone := savedFilterZone(t, false, nil, tc.groups)
+				mux := newNearbyMux(t, savedFilterDeps(apps, zone, reader))
+
+				rec := doReq(t, mux, http.MethodGet, path, "")
+
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status: got %d, want 200", rec.Code)
+				}
+				if got := reader.calls.Load(); got != 0 {
+					t.Errorf("profile reads: got %d, want 0", got)
+				}
+				if apps.lastTags != nil || apps.lastClusterQuery.Tags != nil {
+					t.Error("no tags expected")
+				}
+			})
+		}
+	}
+}
+
+func TestApplications_SavedZoneFilterIgnoresQueryTagsForPro(t *testing.T) {
+	t.Parallel()
+	apps := &fakeAppFinder{}
+	zone := savedFilterZone(t, false, nil, []string{"renewables"})
+	mux := newNearbyMux(t, savedFilterDeps(apps, zone, &fakeProfileReader{profile: proProfile(t)}))
+
+	doReq(t, mux, http.MethodGet, listPath+"?tags=loft_dormer", "")
+
+	want := tagging.NormalizeTags(tagging.ExpandGroups([]string{"renewables"}))
+	if !slices.Equal(apps.lastTags, want) {
+		t.Errorf("tags: got %v, want %v", apps.lastTags, want)
+	}
+}
+
+func TestApplications_QueryTagsStillApplyWhenSavedFilterInactive(t *testing.T) {
+	t.Parallel()
+	apps := &fakeAppFinder{}
+	zone := savedFilterZone(t, false, nil, []string{"renewables"})
+	mux := newNearbyMux(t, savedFilterDeps(apps, zone, &fakeProfileReader{profile: freeProfile(t)}))
+
+	doReq(t, mux, http.MethodGet, listPath+"?tags=loft_dormer", "")
+
+	if !slices.Equal(apps.lastTags, []string{"loft_dormer"}) {
+		t.Errorf("tags: got %v, want [loft_dormer]", apps.lastTags)
+	}
+}
+
+func TestApplications_UnknownGroupOnSavedFilterZoneStill400(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{listPath + "?groups=nope", clustersPath + "&groups=nope"} {
+		apps := &fakeAppFinder{}
+		zone := savedFilterZone(t, false, nil, []string{"renewables"})
+		mux := newNearbyMux(t, savedFilterDeps(apps, zone, &fakeProfileReader{profile: proProfile(t)}))
+
+		rec := doReq(t, mux, http.MethodGet, path, "")
+
+		if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "work_tag_group_invalid" {
+			t.Errorf("%s: got %d %q", path, rec.Code, errorCode(t, rec))
+		}
+	}
+}
+
+func TestApplications_ProfileReadErrorOnSavedFilterZoneIs500(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{listPath, clustersPath} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			apps := &fakeAppFinder{}
+			zone := savedFilterZone(t, false, nil, []string{"renewables"})
+			mux := newNearbyMux(t, savedFilterDeps(apps, zone, &fakeProfileReader{err: errors.New("db down")}))
+
+			rec := doReq(t, mux, http.MethodGet, path, "")
+
+			if rec.Code != http.StatusInternalServerError {
+				t.Fatalf("status: got %d, want 500", rec.Code)
+			}
+			if apps.called || apps.inZoneCalled || apps.clustersCalled {
+				t.Error("a profile failure must not reach the store")
+			}
+		})
+	}
 }

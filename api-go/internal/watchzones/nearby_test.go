@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,9 +27,11 @@ var nearbyNow = time.Date(2026, 6, 14, 9, 0, 0, 0, time.UTC)
 type fakeProfileReader struct {
 	profile *profiles.UserProfile
 	err     error
+	calls   atomic.Int32
 }
 
 func (f *fakeProfileReader) Get(_ context.Context, _ string) (*profiles.UserProfile, error) {
+	f.calls.Add(1)
 	return f.profile, f.err
 }
 
