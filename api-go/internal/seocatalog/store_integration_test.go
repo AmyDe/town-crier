@@ -35,7 +35,7 @@ func (d fakeDirectory) All() []authorities.Authority { return d }
 func newPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	pool := pgtest.New(t)
-	pgtest.Truncate(t, pool, "applications", "seo_towns", "seo_town_applications", "seo_pages", "seo_redirects", "address_hides")
+	pgtest.Truncate(t, pool, "applications", "seo_towns", "seo_town_applications", "seo_pages", "seo_redirects", "address_hides", "application_locations")
 	return pool
 }
 
@@ -671,5 +671,157 @@ func TestCatalog_TownStatsQueryScansApplicationsOnce(t *testing.T) {
 		strings.Contains(got, "Bitmap Heap Scan on applications") ||
 		strings.Contains(got, "Index Scan using applications_location_gist") {
 		t.Errorf("plan does not read applications once in a sequential scan:\n%s", got)
+	}
+}
+
+func seedTagged(t *testing.T, pool *pgxpool.Pool, authorityID int, name string, northMetres float64, start time.Time, address string, tags ...string) {
+	t.Helper()
+	ctx := context.Background()
+	code := strconv.Itoa(authorityID)
+	point := "ST_SetSRID(ST_MakePoint($5::float8, $6::float8), 4326)::geography"
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO applications (planit_name, authority_code, uid, area_name, area_id, address, app_state, location, start_date, work_tags, last_different)
+		VALUES ($1, $2, $3, 'Area', $4, $9, 'Undecided', `+point+`, $7, $8, $10)`,
+		name, code, "uid-"+name, authorityID, baseLng, latNorth(northMetres), start, tags, address, start.Add(time.Hour)); err != nil {
+		t.Fatalf("seed tagged application %s: %v", name, err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO application_locations (authority_code, planit_name, uid, area_id, location, app_state, start_date, work_tags)
+		VALUES ($1, $2, $3, $4, `+point+`, 'Undecided', $7, $8)
+		ON CONFLICT (authority_code, planit_name) DO UPDATE SET work_tags = EXCLUDED.work_tags, start_date = EXCLUDED.start_date`,
+		code, name, "uid-"+name, authorityID, baseLng, latNorth(northMetres), start, tags); err != nil {
+		t.Fatalf("seed thin application %s: %v", name, err)
+	}
+}
+
+type tradeRow struct {
+	Kind            string
+	Total           int
+	TradeCounts     []seocatalog.TradeCount
+	AuthorityCounts []seocatalog.AuthorityCount
+	Lastmod         *time.Time
+}
+
+func readTradeRow(t *testing.T, pool *pgxpool.Pool, path string) tradeRow {
+	t.Helper()
+	var r tradeRow
+	var trades, auths []byte
+	err := pool.QueryRow(context.Background(),
+		"SELECT kind, total, trade_counts, authority_counts, lastmod FROM seo_pages WHERE path = $1", path).
+		Scan(&r.Kind, &r.Total, &trades, &auths, &r.Lastmod)
+	if err != nil {
+		t.Fatalf("read page %q: %v", path, err)
+	}
+	if err := json.Unmarshal(trades, &r.TradeCounts); err != nil {
+		t.Fatalf("decode trade_counts: %v", err)
+	}
+	if err := json.Unmarshal(auths, &r.AuthorityCounts); err != nil {
+		t.Fatalf("decode authority_counts: %v", err)
+	}
+	return r
+}
+
+func TestCatalog_TradeCountsRespectWindowAndTownRadius(t *testing.T) {
+	pool := newPool(t)
+	s := newStore(t, pool, fakeDirectory{district(1, "Shire")}, town(1, "alpha", 0))
+	now := time.Now().UTC()
+	for i := range 12 {
+		seedTagged(t, pool, 1, fmt.Sprintf("NEAR-%02d", i), 100, now.AddDate(0, 0, -5), "", "trees")
+	}
+	for i := range 3 {
+		seedTagged(t, pool, 1, fmt.Sprintf("FAR-%02d", i), 6000, now.AddDate(0, 0, -5), "", "trees")
+	}
+	for i := range 5 {
+		seedTagged(t, pool, 1, fmt.Sprintf("OLD-%02d", i), 100, now.AddDate(0, 0, -seocatalog.TradeWindowDays-10), "", "trees")
+	}
+	for i := range 2 {
+		seedTagged(t, pool, 1, fmt.Sprintf("UNTAGGED-%02d", i), 100, now.AddDate(0, 0, -5), "")
+	}
+	for i := range 11 {
+		seedTagged(t, pool, 1, fmt.Sprintf("LOFT-%02d", i), 100, now.AddDate(0, 0, -5), "", "loft_dormer", "roof_works")
+	}
+
+	mustRebuild(t, s)
+
+	trade := readTradeRow(t, pool, "leads/tree-surgeons")
+	if trade.Kind != "trade" || trade.Total != 15 {
+		t.Errorf("tree surgeons page = %+v, want kind trade total 15", trade)
+	}
+	if want := []seocatalog.AuthorityCount{{Name: "Shire", Slug: "shire", Count: 15}}; fmt.Sprint(trade.AuthorityCounts) != fmt.Sprint(want) {
+		t.Errorf("authority counts = %v, want %v", trade.AuthorityCounts, want)
+	}
+	if roofers := readTradeRow(t, pool, "leads/roofers-and-loft-converters"); roofers.Total != 11 {
+		t.Errorf("roofers total = %d, want 11 (two tags in one group count once)", roofers.Total)
+	}
+	authority := readTradeRow(t, pool, "shire")
+	if len(authority.TradeCounts) == 0 || authority.TradeCounts[0] != (seocatalog.TradeCount{Group: "tree_surgeons", Count: 15}) {
+		t.Errorf("authority trade counts = %v, want tree_surgeons 15 first", authority.TradeCounts)
+	}
+	townRow := readTradeRow(t, pool, "shire/alpha")
+	if len(townRow.TradeCounts) == 0 || townRow.TradeCounts[0] != (seocatalog.TradeCount{Group: "tree_surgeons", Count: 12}) {
+		t.Errorf("town trade counts = %v, want tree_surgeons 12 first (radius excludes FAR)", townRow.TradeCounts)
+	}
+	if leads := readTradeRow(t, pool, "leads"); leads.Kind != "leads" || len(leads.TradeCounts) != 2 {
+		t.Errorf("leads page = %+v, want two published trades", leads)
+	}
+	for _, c := range authority.TradeCounts {
+		if c.Group == "other" {
+			t.Error("other group listed in the breakdown")
+		}
+	}
+}
+
+func TestCatalog_TradePageBelowThresholdIsNotPublished(t *testing.T) {
+	pool := newPool(t)
+	s := newStore(t, pool, fakeDirectory{district(1, "Shire")})
+	now := time.Now().UTC()
+	for i := range 9 {
+		seedTagged(t, pool, 1, fmt.Sprintf("T-%02d", i), 0, now.AddDate(0, 0, -2), "", "trees")
+	}
+
+	mustRebuild(t, s)
+
+	if pageExists(t, pool, "leads/tree-surgeons") || pageExists(t, pool, "leads") {
+		t.Error("trade or leads page published below the coverage threshold")
+	}
+}
+
+func TestCatalog_TradeListNewestFirstCappedAndExcludesHiddenAddress(t *testing.T) {
+	pool := newPool(t)
+	ctx := context.Background()
+	s := newStore(t, pool, fakeDirectory{district(1, "Shire"), district(2, "Other")})
+	now := time.Now().UTC().Truncate(24 * time.Hour)
+	for i := range 28 {
+		address := ""
+		if i == 0 {
+			address = "12 Example Road"
+		}
+		seedTagged(t, pool, 1, fmt.Sprintf("S-%02d", i), 0, now.AddDate(0, 0, -i/2), address, "rear_side_extension")
+	}
+	seedTagged(t, pool, 2, "OTHER-00", 0, now.AddDate(0, 0, -20), "", "rear_side_extension")
+	if _, err := pool.Exec(ctx,
+		"INSERT INTO address_hides (authority_code, address, address_key) VALUES ('1', $1, address_key($1))",
+		"12 example road."); err != nil {
+		t.Fatalf("seed hide: %v", err)
+	}
+
+	mustRebuild(t, s)
+
+	got := townList(t, pool, "leads/scaffolders")
+	if len(got) != seocatalog.TradeListSize {
+		t.Fatalf("list length = %d, want %d", len(got), seocatalog.TradeListSize)
+	}
+	for _, name := range got {
+		if name == "S-00" {
+			t.Fatal("hidden address S-00 appears in the trade page's seo_town_applications rows")
+		}
+	}
+	if got[0] != "S-01" {
+		t.Errorf("first = %s, want S-01 (newest start_date, then name)", got[0])
+	}
+	row := readTradeRow(t, pool, "leads/scaffolders")
+	want := now.Add(time.Hour)
+	if row.Lastmod == nil || !row.Lastmod.Equal(want) {
+		t.Errorf("lastmod = %v, want %v (newest listed last_different)", row.Lastmod, want)
 	}
 }

@@ -246,10 +246,10 @@ func BuildCatalog(in CatalogInput) (Catalog, error) {
 	national := nationalCounts(in.AuthorityWork)
 	published := publishedTrades(national)
 	pages := make([]Page, 0, len(authPages)+len(tPages)+len(published)+3)
-	pages = append(pages, Page{Path: "", Kind: KindHub, DisplayName: "Planning applications", StatusBreakdown: []StateCount{}, Children: []TownLink{}, Neighbours: []Neighbour{}})
+	pages = append(pages, Page{Path: "", Kind: KindHub, DisplayName: "Planning applications", StatusBreakdown: []StateCount{}, Children: []TownLink{}, Neighbours: []Neighbour{}, TradeCounts: []TradeCount{}, AuthorityCounts: []AuthorityCount{}})
 	pages = append(pages, authPages...)
 	pages = append(pages, tPages...)
-	pages = append(pages, Page{Path: TownsIndexSlug, Kind: KindTowns, DisplayName: "Towns", StatusBreakdown: []StateCount{}, Children: []TownLink{}, Neighbours: []Neighbour{}})
+	pages = append(pages, Page{Path: TownsIndexSlug, Kind: KindTowns, DisplayName: "Towns", StatusBreakdown: []StateCount{}, Children: []TownLink{}, Neighbours: []Neighbour{}, TradeCounts: []TradeCount{}, AuthorityCounts: []AuthorityCount{}})
 	pages = append(pages, tradePages(published, national, authorityRecords)...)
 	for i := range pages {
 		pages[i].SortOrder = i
@@ -361,7 +361,7 @@ func authorityPages(records []authorityRecord, townsByAuthority map[string][]Tow
 			Path: r.slug, Kind: KindAuthority, AuthorityCode: r.code,
 			DisplayName: r.displayName, AuthorityName: r.authority.Name,
 			Total: r.stats.Total, StatusBreakdown: nonNilBreakdown(r.stats.Breakdown),
-			Children: children, Neighbours: neighbours, TradeCounts: r.trades,
+			Children: children, Neighbours: neighbours, TradeCounts: r.trades, AuthorityCounts: []AuthorityCount{},
 		})
 	}
 	return pages
@@ -394,7 +394,7 @@ func townPages(records []townRecord) []Page {
 			Path: r.path, Kind: KindTown, AuthorityCode: r.authorityCode, TownSlug: r.town.Slug,
 			DisplayName: r.town.Name, AuthorityName: r.authorityName,
 			Total: r.stats.Total, StatusBreakdown: nonNilBreakdown(r.stats.Breakdown),
-			Children: []TownLink{}, Neighbours: neighbours, TradeCounts: r.trades, Lat: &lat, Lng: &lng, Lastmod: r.stats.Lastmod,
+			Children: []TownLink{}, Neighbours: neighbours, TradeCounts: r.trades, AuthorityCounts: []AuthorityCount{}, Lat: &lat, Lng: &lng, Lastmod: r.stats.Lastmod,
 		})
 	}
 	return pages
