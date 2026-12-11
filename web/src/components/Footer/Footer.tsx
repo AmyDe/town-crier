@@ -22,11 +22,12 @@ export function Footer() {
           </a>
         </div>
 
-        {/* Plain <a>, not <Link>: /planning/ and /planning/towns/ are static pages outside the SPA. */}
+        {/* Plain <a>, not <Link>: /planning/ pages are static pages outside the SPA. */}
         <p className={styles.sectionLabel}>Explore</p>
         <nav aria-label="Explore" className={styles.explore}>
           <a href="/planning/" className={styles.exploreLink}>Planning applications by council</a>
           <a href="/planning/towns/" className={styles.exploreLink}>Planning applications by town</a>
+          <a href="/planning/leads/" className={styles.exploreLink}>Planning leads by trade</a>
           <a href="/search" className={styles.exploreLink}>Search planning applications</a>
         </nav>
 
