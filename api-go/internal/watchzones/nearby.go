@@ -340,7 +340,7 @@ func (h *handler) applications(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tags, ok := h.parseBrowseTags(w, r)
+	tags, ok := h.browseTags(w, r, userID, zone)
 	if !ok {
 		return
 	}
@@ -405,17 +405,24 @@ func (h *handler) applications(w http.ResponseWriter, r *http.Request) {
 }
 
 // findZonePage keeps the legacy nearest-first finder at the 500 default only for
-// a truly param-less request (no ?sort=, status or unread filter), preserving
-// that contract byte for byte; any sort or filter uses the sort-aware finder at
-// the 150 default. Custom-shape zones branch the same way on the boundary finders.
+// a truly param-less request (no ?sort=, status, unread or tag filter),
+// preserving that contract byte for byte. A param-less request that carries only
+// the zone's saved tag filter uses the sort-aware finder (distance order) at the
+// same 500 default; any other sort or filter uses it at the 150 default.
+// Custom-shape zones branch the same way on the boundary finders.
 func (h *handler) findZonePage(ctx context.Context, userID string, zone WatchZone, sort applications.Sort, sortPresent bool, status string, unread bool, tags []string, rawLimit, cursor string) ([]applications.PlanningApplication, string, error) {
-	legacy := !sortPresent && status == "" && !unread && len(tags) == 0
+	paramless := !sortPresent && status == "" && !unread
+	legacy := paramless && len(tags) == 0
+	defaultLimit := defaultSortedLimit
+	if paramless {
+		defaultLimit = defaultNearbyLimit
+	}
 	if zone.IsCustomShape() {
 		if legacy {
 			limit := parseLimit(rawLimit, defaultNearbyLimit)
 			return h.apps.FindInBoundaryPage(ctx, zone.Latitude, zone.Longitude, boundaryCoordinates(zone.Boundary), limit, cursor)
 		}
-		limit := parseLimit(rawLimit, defaultSortedLimit)
+		limit := parseLimit(rawLimit, defaultLimit)
 		return h.apps.FindInBoundaryZonePage(ctx, applications.InBoundaryQuery{
 			UserID:    userID,
 			Latitude:  zone.Latitude,
@@ -433,7 +440,7 @@ func (h *handler) findZonePage(ctx context.Context, userID string, zone WatchZon
 		limit := parseLimit(rawLimit, defaultNearbyLimit)
 		return h.apps.FindNearbyPage(ctx, zone.Latitude, zone.Longitude, zone.RadiusMetres, limit, cursor)
 	}
-	limit := parseLimit(rawLimit, defaultSortedLimit)
+	limit := parseLimit(rawLimit, defaultLimit)
 	return h.apps.FindInZonePage(ctx, applications.InZoneQuery{
 		UserID:       userID,
 		Latitude:     zone.Latitude,
@@ -487,7 +494,7 @@ func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tags, ok := h.parseBrowseTags(w, r)
+	tags, ok := h.browseTags(w, r, userID, zone)
 	if !ok {
 		return
 	}
@@ -725,6 +732,31 @@ func (h *handler) parseBrowseTags(w http.ResponseWriter, r *http.Request) ([]str
 		return nil, false
 	}
 	return tagging.NormalizeTags(append(tagging.ExpandGroups(groups), tags...)), true
+}
+
+// browseTags resolves the tag filter for a zone browse request. The query
+// parameters are always validated; they are used only when the zone's saved
+// filter is inactive. The saved filter is active for an effective paid Pro caller
+// on a zone with a non-empty effective filter, and then replaces them. The
+// profile is read only for such zones.
+func (h *handler) browseTags(w http.ResponseWriter, r *http.Request, userID string, zone WatchZone) ([]string, bool) {
+	queryTags, ok := h.parseBrowseTags(w, r)
+	if !ok {
+		return nil, false
+	}
+	zoneTags := zone.EffectiveWorkTags()
+	if len(zoneTags) == 0 {
+		return queryTags, true
+	}
+	profile, err := h.profiles.Get(r.Context(), userID)
+	if err != nil {
+		h.serverError(w, r, "load profile for work filter", err)
+		return nil, false
+	}
+	if profile == nil || !profile.EffectiveTier(h.now()).IsPaidPro() {
+		return queryTags, true
+	}
+	return tagging.NormalizeTags(zoneTags), true
 }
 
 func splitKeys(raw string) []string {
