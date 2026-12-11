@@ -47,7 +47,21 @@
           "slug": "cornwall"
         }
       ],
-      "sortOrder": 1
+      "sortOrder": 1,
+      "tradeCounts": [
+        {
+          "group": "scaffolders",
+          "count": 9
+        },
+        {
+          "group": "builders",
+          "count": 5
+        },
+        {
+          "group": "tree_surgeons",
+          "count": 3
+        }
+      ]
     },
     {
       "path": "cornwall",
@@ -98,7 +112,21 @@
           "slug": "basingstoke-and-deane"
         }
       ],
-      "sortOrder": 2
+      "sortOrder": 2,
+      "tradeCounts": [
+        {
+          "group": "builders",
+          "count": 14
+        },
+        {
+          "group": "scaffolders",
+          "count": 8
+        },
+        {
+          "group": "tree_surgeons",
+          "count": 3
+        }
+      ]
     },
     {
       "path": "kings-lynn-and-west-norfolk",
@@ -200,7 +228,17 @@
       ],
       "lat": 51.2665,
       "lng": -1.0924,
-      "sortOrder": 5
+      "sortOrder": 5,
+      "tradeCounts": [
+        {
+          "group": "builders",
+          "count": 4
+        },
+        {
+          "group": "scaffolders",
+          "count": 2
+        }
+      ]
     },
     {
       "path": "basingstoke-and-deane/tadley",
@@ -416,13 +454,97 @@
       ],
       "lat": 50.2632,
       "lng": -5.051,
-      "sortOrder": 9
+      "sortOrder": 9,
+      "tradeCounts": [
+        {
+          "group": "builders",
+          "count": 6
+        }
+      ]
     },
     {
       "path": "towns",
       "kind": "towns",
       "displayName": "Towns",
       "sortOrder": 10
+    },
+    {
+      "path": "leads",
+      "kind": "leads",
+      "displayName": "Planning leads by trade",
+      "total": 0,
+      "sortOrder": 11,
+      "tradeCounts": [
+        {
+          "group": "builders",
+          "count": 60
+        },
+        {
+          "group": "kitchen_bathroom",
+          "count": 30
+        },
+        {
+          "group": "scaffolders",
+          "count": 28
+        }
+      ]
+    },
+    {
+      "path": "leads/builders",
+      "kind": "trade",
+      "displayName": "Builders",
+      "total": 60,
+      "sortOrder": 12,
+      "authorityCounts": [
+        {
+          "name": "Cornwall",
+          "slug": "cornwall",
+          "count": 14
+        },
+        {
+          "name": "Basingstoke and Deane",
+          "slug": "basingstoke-and-deane",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "path": "leads/kitchen-and-bathroom-fitters",
+      "kind": "trade",
+      "displayName": "Kitchen and bathroom fitters",
+      "total": 30,
+      "sortOrder": 13,
+      "authorityCounts": [
+        {
+          "name": "Cornwall",
+          "slug": "cornwall",
+          "count": 9
+        }
+      ]
+    },
+    {
+      "path": "leads/scaffolders",
+      "kind": "trade",
+      "displayName": "Scaffolders",
+      "total": 28,
+      "sortOrder": 14,
+      "authorityCounts": [
+        {
+          "name": "Basingstoke and Deane",
+          "slug": "basingstoke-and-deane",
+          "count": 9
+        },
+        {
+          "name": "Cornwall",
+          "slug": "cornwall",
+          "count": 8
+        },
+        {
+          "name": "Wrexham",
+          "slug": "wrexham",
+          "count": 8
+        }
+      ]
     }
   ],
   "redirects": [
@@ -440,7 +562,10 @@
     "basingstoke-and-deane/tadley": "2026-06-19",
     "cornwall/falmouth": "2026-06-22",
     "cornwall/st-austell": "2026-06-25",
-    "cornwall/truro": "2026-06-26"
+    "cornwall/truro": "2026-06-26",
+    "leads/builders": "2026-06-28",
+    "leads/kitchen-and-bathroom-fitters": "2026-06-24",
+    "leads/scaffolders": "2026-06-27"
   },
   "applications": {
     "basingstoke-and-deane": [
@@ -970,6 +1095,322 @@
         "lastDifferent": "2026-06-25T10:00:00+00:00",
         "link": "https://planit.org.uk/planapplic/CWT-1",
         "url": "https://council.example/CWT/1"
+      }
+    ],
+    "leads/scaffolders": [
+      {
+        "uid": "SC/2026/0001",
+        "areaId": 52,
+        "name": "SC/26/00001/HOU",
+        "address": "1 Trade Street, Testville, TV0 1AB",
+        "description": "Application number 1 for a rear extension with scaffolding access.",
+        "appState": "Permitted",
+        "startDate": "2026-06-27",
+        "lastDifferent": "2026-06-27T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0002",
+        "areaId": 100,
+        "name": "SC/26/00002/HOU",
+        "address": "2 Trade Street, Testville, TV1 1AB",
+        "description": "Application number 2 for a rear extension with scaffolding access.",
+        "appState": "Rejected",
+        "startDate": "2026-06-26",
+        "lastDifferent": "2026-06-26T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0003",
+        "areaId": 75,
+        "name": "SC/26/00003/HOU",
+        "address": "3 Trade Street, Testville, TV2 1AB",
+        "description": "Application number 3 for a rear extension with scaffolding access.",
+        "appState": "Undecided",
+        "startDate": "2026-06-25",
+        "lastDifferent": "2026-06-25T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0004",
+        "areaId": 999,
+        "name": "SC/26/00004/HOU",
+        "address": "4 Trade Street, Testville, TV3 1AB",
+        "description": "Application number 4 for a rear extension with scaffolding access.",
+        "appState": "Conditions",
+        "startDate": "2026-06-24",
+        "lastDifferent": "2026-06-24T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0005",
+        "areaId": 52,
+        "name": "SC/26/00005/HOU",
+        "address": "5 Trade Street, Testville, TV4 1AB",
+        "description": "Application number 5 for a rear extension with scaffolding access.",
+        "appState": "Permitted",
+        "startDate": "2026-06-23",
+        "lastDifferent": "2026-06-23T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0006",
+        "areaId": 100,
+        "name": "SC/26/00006/HOU",
+        "address": "6 Trade Street, Testville, TV5 1AB",
+        "description": "Application number 6 for a rear extension with scaffolding access.",
+        "appState": "Rejected",
+        "startDate": "2026-06-22",
+        "lastDifferent": "2026-06-22T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0007",
+        "areaId": 75,
+        "name": "SC/26/00007/HOU",
+        "address": "7 Trade Street, Testville, TV6 1AB",
+        "description": "Application number 7 for a rear extension with scaffolding access.",
+        "appState": "Undecided",
+        "startDate": "2026-06-21",
+        "lastDifferent": "2026-06-21T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0008",
+        "areaId": 999,
+        "name": "SC/26/00008/HOU",
+        "address": "8 Trade Street, Testville, TV7 1AB",
+        "description": "Application number 8 for a rear extension with scaffolding access.",
+        "appState": "Conditions",
+        "startDate": "2026-06-20",
+        "lastDifferent": "2026-06-20T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0009",
+        "areaId": 52,
+        "name": "SC/26/00009/HOU",
+        "address": "9 Trade Street, Testville, TV8 1AB",
+        "description": "Application number 9 for a rear extension with scaffolding access.",
+        "appState": "Permitted",
+        "startDate": "2026-06-19",
+        "lastDifferent": "2026-06-19T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0010",
+        "areaId": 100,
+        "name": "SC/26/00010/HOU",
+        "address": "10 Trade Street, Testville, TV9 1AB",
+        "description": "Application number 10 for a rear extension with scaffolding access.",
+        "appState": "Rejected",
+        "startDate": "2026-06-18",
+        "lastDifferent": "2026-06-18T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0011",
+        "areaId": 75,
+        "name": "SC/26/00011/HOU",
+        "address": "11 Trade Street, Testville, TV0 1AB",
+        "description": "Application number 11 for a rear extension with scaffolding access.",
+        "appState": "Undecided",
+        "startDate": "2026-06-17",
+        "lastDifferent": "2026-06-17T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0012",
+        "areaId": 999,
+        "name": "SC/26/00012/HOU",
+        "address": "12 Trade Street, Testville, TV1 1AB",
+        "description": "Application number 12 for a rear extension with scaffolding access.",
+        "appState": "Conditions",
+        "startDate": "2026-06-16",
+        "lastDifferent": "2026-06-16T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0013",
+        "areaId": 52,
+        "name": "SC/26/00013/HOU",
+        "address": "13 Trade Street, Testville, TV2 1AB",
+        "description": "Application number 13 for a rear extension with scaffolding access.",
+        "appState": "Permitted",
+        "startDate": "2026-06-15",
+        "lastDifferent": "2026-06-15T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0014",
+        "areaId": 100,
+        "name": "SC/26/00014/HOU",
+        "address": "14 Trade Street, Testville, TV3 1AB",
+        "description": "Application number 14 for a rear extension with scaffolding access.",
+        "appState": "Rejected",
+        "startDate": "2026-06-14",
+        "lastDifferent": "2026-06-14T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0015",
+        "areaId": 75,
+        "name": "SC/26/00015/HOU",
+        "address": "15 Trade Street, Testville, TV4 1AB",
+        "description": "Application number 15 for a rear extension with scaffolding access.",
+        "appState": "Undecided",
+        "startDate": "2026-06-13",
+        "lastDifferent": "2026-06-13T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0016",
+        "areaId": 999,
+        "name": "SC/26/00016/HOU",
+        "address": "16 Trade Street, Testville, TV5 1AB",
+        "description": "Application number 16 for a rear extension with scaffolding access.",
+        "appState": "Conditions",
+        "startDate": "2026-06-12",
+        "lastDifferent": "2026-06-12T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0017",
+        "areaId": 52,
+        "name": "SC/26/00017/HOU",
+        "address": "17 Trade Street, Testville, TV6 1AB",
+        "description": "Application number 17 for a rear extension with scaffolding access.",
+        "appState": "Permitted",
+        "startDate": "2026-06-11",
+        "lastDifferent": "2026-06-11T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0018",
+        "areaId": 100,
+        "name": "SC/26/00018/HOU",
+        "address": "18 Trade Street, Testville, TV7 1AB",
+        "description": "Application number 18 for a rear extension with scaffolding access.",
+        "appState": "Rejected",
+        "startDate": "2026-06-10",
+        "lastDifferent": "2026-06-10T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0019",
+        "areaId": 75,
+        "name": "SC/26/00019/HOU",
+        "address": "19 Trade Street, Testville, TV8 1AB",
+        "description": "Application number 19 for a rear extension with scaffolding access.",
+        "appState": "Undecided",
+        "startDate": "2026-06-09",
+        "lastDifferent": "2026-06-09T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0020",
+        "areaId": 999,
+        "name": "SC/26/00020/HOU",
+        "address": "20 Trade Street, Testville, TV9 1AB",
+        "description": "Application number 20 for a rear extension with scaffolding access.",
+        "appState": "Conditions",
+        "startDate": "2026-06-08",
+        "lastDifferent": "2026-06-08T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0021",
+        "areaId": 52,
+        "name": "SC/26/00021/HOU",
+        "address": "21 Trade Street, Testville, TV0 1AB",
+        "description": "Application number 21 for a rear extension with scaffolding access.",
+        "appState": "Permitted",
+        "startDate": "2026-06-07",
+        "lastDifferent": "2026-06-07T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0022",
+        "areaId": 100,
+        "name": "SC/26/00022/HOU",
+        "address": "22 Trade Street, Testville, TV1 1AB",
+        "description": "Application number 22 for a rear extension with scaffolding access.",
+        "appState": "Rejected",
+        "startDate": "2026-06-06",
+        "lastDifferent": "2026-06-06T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0023",
+        "areaId": 75,
+        "name": "SC/26/00023/HOU",
+        "address": "23 Trade Street, Testville, TV2 1AB",
+        "description": "Application number 23 for a rear extension with scaffolding access.",
+        "appState": "Undecided",
+        "startDate": "2026-06-05",
+        "lastDifferent": "2026-06-05T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0024",
+        "areaId": 999,
+        "name": "SC/26/00024/HOU",
+        "address": "24 Trade Street, Testville, TV3 1AB",
+        "description": "Application number 24 for a rear extension with scaffolding access.",
+        "appState": "Conditions",
+        "startDate": "2026-06-04",
+        "lastDifferent": "2026-06-04T10:00:00+00:00"
+      },
+      {
+        "uid": "SC/2026/0025",
+        "areaId": 52,
+        "name": "SC/26/00025/HOU",
+        "address": "25 Trade Street, Testville, TV4 1AB",
+        "description": "Application number 25 for a rear extension with scaffolding access.",
+        "appState": "Permitted",
+        "startDate": "2026-06-03",
+        "lastDifferent": "2026-06-03T10:00:00+00:00"
+      }
+    ],
+    "leads/builders": [
+      {
+        "uid": "BU/2026/0001",
+        "areaId": 52,
+        "name": "BU/26/00001/HOU",
+        "address": "1 Trade Street, Testville, TV0 1AB",
+        "description": "Application number 1 for a rear extension with scaffolding access.",
+        "appState": "Permitted",
+        "startDate": "2026-06-27",
+        "lastDifferent": "2026-06-27T10:00:00+00:00"
+      },
+      {
+        "uid": "BU/2026/0002",
+        "areaId": 100,
+        "name": "BU/26/00002/HOU",
+        "address": "2 Trade Street, Testville, TV1 1AB",
+        "description": "Application number 2 for a rear extension with scaffolding access.",
+        "appState": "Rejected",
+        "startDate": "2026-06-26",
+        "lastDifferent": "2026-06-26T10:00:00+00:00"
+      },
+      {
+        "uid": "BU/2026/0003",
+        "areaId": 75,
+        "name": "BU/26/00003/HOU",
+        "address": "3 Trade Street, Testville, TV2 1AB",
+        "description": "Application number 3 for a rear extension with scaffolding access.",
+        "appState": "Undecided",
+        "startDate": "2026-06-25",
+        "lastDifferent": "2026-06-25T10:00:00+00:00"
+      }
+    ],
+    "leads/kitchen-and-bathroom-fitters": [
+      {
+        "uid": "KB/2026/0001",
+        "areaId": 52,
+        "name": "KB/26/00001/HOU",
+        "address": "1 Trade Street, Testville, TV0 1AB",
+        "description": "Application number 1 for a rear extension with scaffolding access.",
+        "appState": "Permitted",
+        "startDate": "2026-06-27",
+        "lastDifferent": "2026-06-27T10:00:00+00:00"
+      },
+      {
+        "uid": "KB/2026/0002",
+        "areaId": 100,
+        "name": "KB/26/00002/HOU",
+        "address": "2 Trade Street, Testville, TV1 1AB",
+        "description": "Application number 2 for a rear extension with scaffolding access.",
+        "appState": "Rejected",
+        "startDate": "2026-06-26",
+        "lastDifferent": "2026-06-26T10:00:00+00:00"
+      },
+      {
+        "uid": "KB/2026/0003",
+        "areaId": 75,
+        "name": "KB/26/00003/HOU",
+        "address": "3 Trade Street, Testville, TV2 1AB",
+        "description": "Application number 3 for a rear extension with scaffolding access.",
+        "appState": "Undecided",
+        "startDate": "2026-06-25",
+        "lastDifferent": "2026-06-25T10:00:00+00:00"
       }
     ]
   }

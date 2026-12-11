@@ -106,9 +106,15 @@ func TestRender_HeadParityWithPrerender(t *testing.T) {
 			pairs = append(pairs, pair{"/planning/" + p.Path, "authority-" + p.Path + ".html"})
 		case "town":
 			pairs = append(pairs, pair{"/planning/" + p.Path, "town-" + strings.ReplaceAll(p.Path, "/", "-") + ".html"})
+		case "leads":
+			pairs = append(pairs, pair{"/planning/" + p.Path, "leads.html"})
+		case "trade":
+			if p.Path == "leads/scaffolders" {
+				pairs = append(pairs, pair{"/planning/" + p.Path, "trade-scaffolders.html"})
+			}
 		}
 	}
-	if len(pairs) < 8 {
+	if len(pairs) < 10 {
 		t.Fatalf("only %d golden pairs; expected hub, towns, authorities and towns", len(pairs))
 	}
 

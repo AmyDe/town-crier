@@ -80,6 +80,7 @@ type listing struct {
 
 type authorityView struct {
 	listing
+	Breakdown  *tradeBreakdown
 	Towns      []linkView
 	Neighbours []linkView
 }
@@ -88,6 +89,7 @@ type townView struct {
 	listing
 	AuthorityName string
 	AuthorityPath string
+	Breakdown     *tradeBreakdown
 	Nearby        []linkView
 }
 
@@ -107,6 +109,7 @@ type hubView struct {
 	Count     int
 	Noun      string
 	StoreHref string
+	LeadsLink bool
 	Groups    []hubGroup
 }
 
@@ -170,7 +173,14 @@ func datasetLD(name, description, canonical string) map[string]any {
 	}
 }
 
-func itemListLD(name, canonical, authoritySlug string, apps []applications.PlanningApplication) map[string]any {
+// slugFunc names the authority slug an application's share link uses.
+type slugFunc func(*applications.PlanningApplication) string
+
+func fixedSlug(slug string) slugFunc {
+	return func(*applications.PlanningApplication) string { return slug }
+}
+
+func itemListLD(name, canonical string, slugFor slugFunc, apps []applications.PlanningApplication) map[string]any {
 	elements := make([]any, len(apps))
 	for i := range apps {
 		app := &apps[i]
@@ -180,7 +190,7 @@ func itemListLD(name, canonical, authoritySlug string, apps []applications.Plann
 				label = append(label, s)
 			}
 		}
-		url := firstNonEmpty(sharelink.ApplicationURL(authoritySlug, app.Name), deref(app.URL), deref(app.Link), canonical)
+		url := firstNonEmpty(sharelink.ApplicationURL(slugFor(app), app.Name), deref(app.URL), deref(app.Link), canonical)
 		elements[i] = map[string]any{"@type": "ListItem", "position": i + 1, "name": strings.Join(label, " — "), "url": url}
 	}
 	return map[string]any{
@@ -219,7 +229,7 @@ func applicationDateLine(app *applications.PlanningApplication) string {
 	return ""
 }
 
-func buildLedger(apps []applications.PlanningApplication, authoritySlug, area, midHref string) []ledgerItem {
+func buildLedger(apps []applications.PlanningApplication, slugFor slugFunc, area, midHref string) []ledgerItem {
 	items := make([]ledgerItem, 0, len(apps)+1)
 	for i := range apps {
 		app := &apps[i]
@@ -230,7 +240,7 @@ func buildLedger(apps []applications.PlanningApplication, authoritySlug, area, m
 			DateLine:    applicationDateLine(app),
 			Modifier:    statusModifier(app.AppState),
 			Label:       statusDisplayLabel(app.AppState),
-			ShareURL:    sharelink.ApplicationURL(authoritySlug, app.Name),
+			ShareURL:    sharelink.ApplicationURL(slugFor(app), app.Name),
 		}})
 	}
 	if len(apps) >= midListCTAMinApplications {
@@ -259,19 +269,19 @@ func newListing(l layout, area, authoritySlug, campaignPrefix string, page seoca
 		Lead:        leadLine(area, page.Total),
 		InlineHref:  appStoreURL(campaignPrefix + "-inline"),
 		Summary:     aggregateStatus(page.StatusBreakdown),
-		Items:       buildLedger(apps, authoritySlug, area, appStoreURL(campaignPrefix+"-mid")),
+		Items:       buildLedger(apps, fixedSlug(authoritySlug), area, appStoreURL(campaignPrefix+"-mid")),
 		BottomHref:  appStoreURL(campaignPrefix + "-btm"),
 		QR:          qrCode,
 	}, nil
 }
 
-func buildAuthorityView(now time.Time, page seocatalog.Page, apps []applications.PlanningApplication, lastmod *time.Time) (authorityView, error) {
+func buildAuthorityView(now time.Time, page seocatalog.Page, apps []applications.PlanningApplication, lastmod *time.Time, breakdown *tradeBreakdown) (authorityView, error) {
 	slug := page.Path
 	area := page.DisplayName
 	canonical := pagePath(slug)
 	desc := fmt.Sprintf("Recent planning applications in %s. See what is being built nearby and get push alerts the moment an application is submitted or decided in your area.", area)
 	ld, err := jsonLD(
-		itemListLD("Planning applications in "+area, canonical, slug, apps),
+		itemListLD("Planning applications in "+area, canonical, fixedSlug(slug), apps),
 		datasetLD("Recent planning applications in "+area,
 			fmt.Sprintf("Recent local planning applications in %s, drawn from Town Crier's planning-application snapshot.", area), canonical),
 		breadcrumbLD(listItem(1, "Town Crier", siteOrigin+"/"), listItem(2, "Planning applications", siteOrigin+"/planning"), listItem(3, area, canonical)),
@@ -292,7 +302,7 @@ func buildAuthorityView(now time.Time, page seocatalog.Page, apps []applications
 	if err != nil {
 		return authorityView{}, err
 	}
-	v := authorityView{listing: li}
+	v := authorityView{listing: li, Breakdown: breakdown}
 	for _, t := range page.Children {
 		v.Towns = append(v.Towns, linkView{Href: "/planning/" + slug + "/" + t.Slug, Text: t.Name})
 	}
@@ -302,7 +312,7 @@ func buildAuthorityView(now time.Time, page seocatalog.Page, apps []applications
 	return v, nil
 }
 
-func buildTownView(now time.Time, page seocatalog.Page, apps []applications.PlanningApplication, lastmod *time.Time) (townView, error) {
+func buildTownView(now time.Time, page seocatalog.Page, apps []applications.PlanningApplication, lastmod *time.Time, breakdown *tradeBreakdown) (townView, error) {
 	authoritySlug, _, _ := strings.Cut(page.Path, "/")
 	town := page.DisplayName
 	authority := page.AuthorityName
@@ -310,7 +320,7 @@ func buildTownView(now time.Time, page seocatalog.Page, apps []applications.Plan
 	authorityCanonical := pagePath(authoritySlug)
 	desc := fmt.Sprintf("Recent planning applications in %s, %s. See what is being built nearby and get push alerts the moment an application is submitted or decided near you.", town, authority)
 	ld, err := jsonLD(
-		itemListLD("Planning applications in "+town, canonical, authoritySlug, apps),
+		itemListLD("Planning applications in "+town, canonical, fixedSlug(authoritySlug), apps),
 		datasetLD("Recent planning applications in "+town,
 			fmt.Sprintf("Recent local planning applications in and around %s, %s, drawn from Town Crier's planning-application snapshot.", town, authority), canonical),
 		breadcrumbLD(listItem(1, "Town Crier", siteOrigin+"/"), listItem(2, "Planning applications", siteOrigin+"/planning"),
@@ -333,14 +343,14 @@ func buildTownView(now time.Time, page seocatalog.Page, apps []applications.Plan
 	if err != nil {
 		return townView{}, err
 	}
-	v := townView{listing: li, AuthorityName: authority, AuthorityPath: authorityPath}
+	v := townView{listing: li, AuthorityName: authority, AuthorityPath: authorityPath, Breakdown: breakdown}
 	for _, n := range page.Neighbours {
 		v.Nearby = append(v.Nearby, linkView{Href: "/planning/" + n.AuthoritySlug + "/" + n.Slug, Text: n.Name + ", " + n.AuthorityName})
 	}
 	return v, nil
 }
 
-func buildHubView(now time.Time, authorityPages []seocatalog.Page) (hubView, error) {
+func buildHubView(now time.Time, authorityPages []seocatalog.Page, leadsLink bool) (hubView, error) {
 	pages := append([]seocatalog.Page(nil), authorityPages...)
 	sort.SliceStable(pages, func(i, j int) bool { return collate(pages[i].DisplayName, pages[j].DisplayName) < 0 })
 
@@ -386,7 +396,7 @@ func buildHubView(now time.Time, authorityPages []seocatalog.Page) (hubView, err
 	l.JSONLD = ld
 	l.HeaderCTA = store
 	l.Crumbs = []crumb{{"Town Crier", "/"}, {"Planning applications", ""}}
-	return hubView{Layout: l, Count: count, Noun: noun, StoreHref: store, Groups: groups}, nil
+	return hubView{Layout: l, Count: count, Noun: noun, StoreHref: store, LeadsLink: leadsLink, Groups: groups}, nil
 }
 
 func townIndexLetter(name string) string {

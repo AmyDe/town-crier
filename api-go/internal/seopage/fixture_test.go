@@ -22,6 +22,7 @@ var fixedNow = time.Date(2026, 10, 8, 12, 0, 0, 0, time.UTC)
 
 type fixtureApp struct {
 	UID           string  `json:"uid"`
+	AreaID        int     `json:"areaId"`
 	Name          string  `json:"name"`
 	Address       string  `json:"address"`
 	Description   string  `json:"description"`
@@ -34,17 +35,19 @@ type fixtureApp struct {
 }
 
 type fixturePage struct {
-	Path            string                  `json:"path"`
-	Kind            string                  `json:"kind"`
-	AuthorityCode   string                  `json:"authorityCode"`
-	TownSlug        string                  `json:"townSlug"`
-	DisplayName     string                  `json:"displayName"`
-	AuthorityName   string                  `json:"authorityName"`
-	Total           int                     `json:"total"`
-	StatusBreakdown []seocatalog.StateCount `json:"statusBreakdown"`
-	Children        []seocatalog.TownLink   `json:"children"`
-	Neighbours      []seocatalog.Neighbour  `json:"neighbours"`
-	SortOrder       int                     `json:"sortOrder"`
+	Path            string                      `json:"path"`
+	Kind            string                      `json:"kind"`
+	AuthorityCode   string                      `json:"authorityCode"`
+	TownSlug        string                      `json:"townSlug"`
+	DisplayName     string                      `json:"displayName"`
+	AuthorityName   string                      `json:"authorityName"`
+	Total           int                         `json:"total"`
+	StatusBreakdown []seocatalog.StateCount     `json:"statusBreakdown"`
+	Children        []seocatalog.TownLink       `json:"children"`
+	Neighbours      []seocatalog.Neighbour      `json:"neighbours"`
+	TradeCounts     []seocatalog.TradeCount     `json:"tradeCounts"`
+	AuthorityCounts []seocatalog.AuthorityCount `json:"authorityCounts"`
+	SortOrder       int                         `json:"sortOrder"`
 }
 
 type fixtureFile struct {
@@ -89,7 +92,7 @@ func loadFixture(t *testing.T) *fakeStore {
 		s.pages = append(s.pages, seocatalog.Page{
 			Path: p.Path, Kind: p.Kind, AuthorityCode: p.AuthorityCode, TownSlug: p.TownSlug, DisplayName: p.DisplayName,
 			AuthorityName: p.AuthorityName, Total: p.Total, StatusBreakdown: p.StatusBreakdown, Children: p.Children,
-			Neighbours: p.Neighbours, SortOrder: p.SortOrder,
+			Neighbours: p.Neighbours, TradeCounts: p.TradeCounts, AuthorityCounts: p.AuthorityCounts, SortOrder: p.SortOrder,
 		})
 	}
 	for _, r := range f.Redirects {
@@ -99,7 +102,7 @@ func loadFixture(t *testing.T) *fakeStore {
 		s.lastmod[path] = parseDate(t, &day)
 	}
 	for i := range s.pages {
-		if s.pages[i].Kind == seocatalog.KindTown {
+		if k := s.pages[i].Kind; k == seocatalog.KindTown || k == seocatalog.KindTrade {
 			s.pages[i].Lastmod = s.lastmod[s.pages[i].Path]
 		}
 	}
@@ -110,7 +113,7 @@ func loadFixture(t *testing.T) *fakeStore {
 				t.Fatalf("parse lastDifferent %q: %v", a.LastDifferent, err)
 			}
 			s.apps[path] = append(s.apps[path], applications.PlanningApplication{
-				UID: a.UID, Name: a.Name, Address: a.Address, Description: a.Description, AppState: a.AppState,
+				UID: a.UID, AreaID: a.AreaID, Name: a.Name, Address: a.Address, Description: a.Description, AppState: a.AppState,
 				StartDate: parseDate(t, a.StartDate), DecidedDate: parseDate(t, a.DecidedDate), LastDifferent: ld,
 				Link: a.Link, URL: a.URL,
 			})

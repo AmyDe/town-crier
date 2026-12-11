@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
 	"github.com/AmyDe/town-crier/api-go/internal/authorities"
+	"github.com/AmyDe/town-crier/api-go/internal/tagging"
 )
 
 // authorityDirectory is the slice of the authority list the catalog needs.
@@ -55,6 +57,32 @@ CROSS JOIN LATERAL (
   OFFSET 0) t
 GROUP BY t.authority_code, t.slug, a.app_state`
 
+const authorityWorkQuery = `SELECT authority_code, work_tags, count(*)
+FROM application_locations
+WHERE start_date >= $1 AND cardinality(work_tags) > 0
+GROUP BY authority_code, work_tags`
+
+// townWorkQuery fences the LATERAL with OFFSET 0 for the same reason as
+// townStatsQuery.
+const townWorkQuery = `SELECT t.authority_code, t.slug, l.work_tags, count(*)
+FROM application_locations l
+CROSS JOIN LATERAL (
+  SELECT s.authority_code, s.slug FROM seo_towns s
+  WHERE s.authority_code = l.authority_code AND ST_DWithin(s.location, l.location, $2)
+  OFFSET 0) t
+WHERE l.start_date >= $1 AND cardinality(l.work_tags) > 0
+GROUP BY t.authority_code, t.slug, l.work_tags`
+
+// tradeListQuery returns the newest tagged applications of one trade group
+// nationally, leaving out hidden addresses.
+var tradeListQuery = `SELECT l.authority_code, l.planit_name, a.last_different
+FROM application_locations l
+JOIN applications a ON a.authority_code = l.authority_code AND a.planit_name = l.planit_name
+WHERE l.work_tags && $1::text[] AND l.start_date >= $2
+  AND ` + applications.NotHiddenPredicate + `
+ORDER BY l.start_date DESC, l.authority_code, l.planit_name
+LIMIT $3`
+
 // townListQuery returns each published town's newest TownListSize applications,
 // leaving out hidden addresses.
 // It tests ST_Distance, not ST_DWithin: with ST_DWithin the planner fetches
@@ -92,11 +120,22 @@ func (s *Store) Rebuild(ctx context.Context) (CatalogSummary, error) {
 	if err != nil {
 		return CatalogSummary{}, err
 	}
+	windowStart := time.Now().UTC().AddDate(0, 0, -TradeWindowDays)
+	authorityWork, err := s.loadAuthorityWork(ctx, windowStart)
+	if err != nil {
+		return CatalogSummary{}, err
+	}
+	townWork, err := s.loadTownWork(ctx, windowStart)
+	if err != nil {
+		return CatalogSummary{}, err
+	}
 	catalog, err := BuildCatalog(CatalogInput{
 		Authorities:    s.authorities.All(),
 		Towns:          s.gazetteer.Towns,
 		AuthorityStats: authorityStats,
 		TownStats:      townStats,
+		AuthorityWork:  authorityWork,
+		TownWork:       townWork,
 	})
 	if err != nil {
 		return CatalogSummary{}, fmt.Errorf("build seo catalog: %w", err)
@@ -105,6 +144,11 @@ func (s *Store) Rebuild(ctx context.Context) (CatalogSummary, error) {
 	if err != nil {
 		return CatalogSummary{}, err
 	}
+	tradeApplications, err := s.loadTradeApplications(ctx, catalog.Pages, windowStart)
+	if err != nil {
+		return CatalogSummary{}, err
+	}
+	catalog.TownApplications = append(catalog.TownApplications, tradeApplications...)
 	if err := s.replace(ctx, catalog); err != nil {
 		return CatalogSummary{}, err
 	}
@@ -193,6 +237,96 @@ func (s *Store) loadTownStats(ctx context.Context) (map[TownKey]TownStats, error
 	return stats, nil
 }
 
+func (s *Store) loadAuthorityWork(ctx context.Context, windowStart time.Time) (map[string][]TagSetCount, error) {
+	rows, err := s.pool.Query(ctx, authorityWorkQuery, windowStart)
+	if err != nil {
+		return nil, fmt.Errorf("query authority work tags: %w", err)
+	}
+	defer rows.Close()
+	work := make(map[string][]TagSetCount)
+	for rows.Next() {
+		var (
+			code string
+			set  TagSetCount
+		)
+		if err := rows.Scan(&code, &set.Tags, &set.Count); err != nil {
+			return nil, fmt.Errorf("scan authority work tags: %w", err)
+		}
+		work[code] = append(work[code], set)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read authority work tags: %w", err)
+	}
+	return work, nil
+}
+
+func (s *Store) loadTownWork(ctx context.Context, windowStart time.Time) (map[TownKey][]TagSetCount, error) {
+	rows, err := s.pool.Query(ctx, townWorkQuery, windowStart, float64(TownRadiusMetres))
+	if err != nil {
+		return nil, fmt.Errorf("query town work tags: %w", err)
+	}
+	defer rows.Close()
+	work := make(map[TownKey][]TagSetCount)
+	for rows.Next() {
+		var (
+			key TownKey
+			set TagSetCount
+		)
+		if err := rows.Scan(&key.AuthorityCode, &key.Slug, &set.Tags, &set.Count); err != nil {
+			return nil, fmt.Errorf("scan town work tags: %w", err)
+		}
+		work[key] = append(work[key], set)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read town work tags: %w", err)
+	}
+	return work, nil
+}
+
+// loadTradeApplications fills each trade page's application rows and sets its
+// Lastmod to the newest last_different among them.
+func (s *Store) loadTradeApplications(ctx context.Context, pages []Page, windowStart time.Time) ([]TownApplication, error) {
+	tagsByGroup := map[string][]string{}
+	for _, g := range tagging.Groups() {
+		tagsByGroup[g.Key] = g.Tags
+	}
+	var out []TownApplication
+	for i := range pages {
+		page := &pages[i]
+		if page.Kind != KindTrade {
+			continue
+		}
+		group, ok := TradeGroupForSlug(strings.TrimPrefix(page.Path, LeadsIndexSlug+"/"))
+		if !ok {
+			return nil, fmt.Errorf("trade page %q: %w", page.Path, ErrUnknownTradePage)
+		}
+		rows, err := s.pool.Query(ctx, tradeListQuery, tagsByGroup[group], windowStart, TradeListSize)
+		if err != nil {
+			return nil, fmt.Errorf("query trade application list %q: %w", page.Path, err)
+		}
+		rank := 0
+		for rows.Next() {
+			rank++
+			ta := TownApplication{Path: page.Path, Rank: rank}
+			var lastDifferent time.Time
+			if err := rows.Scan(&ta.AuthorityCode, &ta.PlanitName, &lastDifferent); err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("scan trade application list %q: %w", page.Path, err)
+			}
+			if page.Lastmod == nil || lastDifferent.After(*page.Lastmod) {
+				lm := lastDifferent
+				page.Lastmod = &lm
+			}
+			out = append(out, ta)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("read trade application list %q: %w", page.Path, err)
+		}
+	}
+	return out, nil
+}
+
 func (s *Store) loadTownApplications(ctx context.Context, pages []Page) ([]TownApplication, error) {
 	var paths, codes, slugs []string
 	for _, p := range pages {
@@ -222,8 +356,8 @@ func (s *Store) loadTownApplications(ctx context.Context, pages []Page) ([]TownA
 
 const insertPageSQL = `INSERT INTO seo_pages
 (path, kind, authority_code, town_slug, display_name, authority_name, total,
- status_breakdown, children, neighbours, lat, lng, lastmod, sort_order)
-VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), $5, NULLIF($6, ''), $7, $8, $9, $10, $11, $12, $13, $14)`
+ status_breakdown, children, neighbours, lat, lng, lastmod, sort_order, trade_counts, authority_counts)
+VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), $5, NULLIF($6, ''), $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`
 
 func (s *Store) replace(ctx context.Context, c Catalog) (err error) {
 	tx, err := s.pool.Begin(ctx)
@@ -256,8 +390,17 @@ func (s *Store) replace(ctx context.Context, c Catalog) (err error) {
 		if merr != nil {
 			return fmt.Errorf("encode neighbours for %q: %w", p.Path, merr)
 		}
+		tradeCounts, merr := json.Marshal(emptyIfNil(p.TradeCounts))
+		if merr != nil {
+			return fmt.Errorf("encode trade counts for %q: %w", p.Path, merr)
+		}
+		authorityCounts, merr := json.Marshal(emptyIfNil(p.AuthorityCounts))
+		if merr != nil {
+			return fmt.Errorf("encode authority counts for %q: %w", p.Path, merr)
+		}
 		batch.Queue(insertPageSQL, p.Path, p.Kind, p.AuthorityCode, p.TownSlug, p.DisplayName,
-			p.AuthorityName, p.Total, breakdown, children, neighbours, p.Lat, p.Lng, p.Lastmod, p.SortOrder)
+			p.AuthorityName, p.Total, breakdown, children, neighbours, p.Lat, p.Lng, p.Lastmod, p.SortOrder,
+			tradeCounts, authorityCounts)
 	}
 	for _, r := range c.Redirects {
 		batch.Queue("INSERT INTO seo_redirects (path, target) VALUES ($1, $2)", r.Path, r.Target)
@@ -273,6 +416,13 @@ func (s *Store) replace(ctx context.Context, c Catalog) (err error) {
 		return fmt.Errorf("commit catalog replace: %w", err)
 	}
 	return nil
+}
+
+func emptyIfNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
 }
 
 func sendBatch(ctx context.Context, tx pgx.Tx, batch *pgx.Batch) error {

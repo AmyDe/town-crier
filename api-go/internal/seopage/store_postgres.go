@@ -37,12 +37,12 @@ func NewPostgresStore(db querier, apps appReader) *PostgresStore {
 }
 
 const pageColumns = `path, kind, coalesce(authority_code, ''), coalesce(town_slug, ''), display_name,
-	coalesce(authority_name, ''), total, status_breakdown, children, neighbours, lat, lng, lastmod, sort_order`
+	coalesce(authority_name, ''), total, status_breakdown, children, neighbours, trade_counts, authority_counts, lat, lng, lastmod, sort_order`
 
 func scanPage(row pgx.Row) (seocatalog.Page, error) {
 	var p seocatalog.Page
 	err := row.Scan(&p.Path, &p.Kind, &p.AuthorityCode, &p.TownSlug, &p.DisplayName, &p.AuthorityName,
-		&p.Total, &p.StatusBreakdown, &p.Children, &p.Neighbours, &p.Lat, &p.Lng, &p.Lastmod, &p.SortOrder)
+		&p.Total, &p.StatusBreakdown, &p.Children, &p.Neighbours, &p.TradeCounts, &p.AuthorityCounts, &p.Lat, &p.Lng, &p.Lastmod, &p.SortOrder)
 	return p, err
 }
 
@@ -115,7 +115,7 @@ func (s *PostgresStore) AuthorityLastmod(ctx context.Context, authorityCode stri
 	return t, nil
 }
 
-const sitemapQuery = `SELECT p.path, p.kind, CASE WHEN p.kind = 'town' THEN p.lastmod ELSE a.last_different END
+const sitemapQuery = `SELECT p.path, p.kind, CASE WHEN p.kind IN ('town', 'trade') THEN p.lastmod ELSE a.last_different END
 FROM seo_pages p
 LEFT JOIN LATERAL (
 	SELECT last_different FROM applications
@@ -125,7 +125,7 @@ LEFT JOIN LATERAL (
 ORDER BY p.sort_order`
 
 // Sitemap returns every catalog page in sort order with its lastmod: live for
-// authorities, precomputed for towns. Hub and towns-index rows carry no lastmod of their own.
+// authorities, precomputed for towns and trade pages. Hub, towns-index and leads-index rows carry no lastmod of their own.
 func (s *PostgresStore) Sitemap(ctx context.Context) ([]SitemapEntry, error) {
 	rows, err := s.db.Query(ctx, sitemapQuery)
 	if err != nil {

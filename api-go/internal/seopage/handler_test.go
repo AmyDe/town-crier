@@ -180,8 +180,8 @@ func TestRoutes_Sitemap(t *testing.T) {
 			t.Errorf("url %d loc = %q, want %q (sort_order)", i, doc.URLs[i].Loc, want)
 		}
 	}
-	if last := doc.URLs[len(doc.URLs)-2]; last.Loc != "https://towncrierapp.uk/planning/towns" || last.Lastmod != "2026-06-28" {
-		t.Errorf("last url = %+v, want towns index with the newest town lastmod", last)
+	if idx := doc.URLs[10]; idx.Loc != "https://towncrierapp.uk/planning/towns" || idx.Lastmod != "2026-06-28" {
+		t.Errorf("url 10 = %+v, want towns index with the newest town lastmod", idx)
 	}
 	if got := resp.Header.Get("Last-Modified"); got != "Sun, 28 Jun 2026 00:00:00 GMT" {
 		t.Errorf("Last-Modified = %q", got)

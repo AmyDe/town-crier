@@ -1,5 +1,6 @@
 // Package seopage serves the programmatic SEO pages (/planning, /planning/towns,
-// /planning/<authority>, /planning/<authority>/<town>) and /sitemap.xml live from
+// /planning/leads, /planning/leads/<trade>, /planning/<authority>,
+// /planning/<authority>/<town>) and /sitemap.xml live from
 // Postgres. The routes sit behind the site build key: the public hostname is the
 // Cloudflare apex Worker, which sends the key, so the API host never exposes
 // duplicate content. Canonicals, JSON-LD URLs, sitemap locations and redirect
@@ -88,6 +89,12 @@ func (h *handler) servePage(w http.ResponseWriter, r *http.Request) {
 	case seocatalog.KindTown:
 		view = "town"
 		data, lastmod, err = h.town(ctx, page)
+	case seocatalog.KindLeads:
+		view = "leads"
+		data, lastmod, err = h.leads(ctx, page)
+	case seocatalog.KindTrade:
+		view = "trade"
+		data, lastmod, err = h.trade(ctx, page)
 	default:
 		h.renderNotFound(w, r)
 		return
@@ -123,7 +130,11 @@ func (h *handler) hub(ctx context.Context) (any, *time.Time, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	v, err := buildHubView(h.now(), pages)
+	_, indexPublished, err := h.publishedTrades(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	v, err := buildHubView(h.now(), pages, indexPublished)
 	return v, newest(entries, ""), err
 }
 
@@ -149,7 +160,11 @@ func (h *handler) authority(ctx context.Context, page seocatalog.Page) (any, *ti
 	if err != nil {
 		return nil, nil, err
 	}
-	v, err := buildAuthorityView(h.now(), page, apps, lastmod)
+	breakdown, err := h.breakdown(ctx, page, "Work by trade in "+page.DisplayName)
+	if err != nil {
+		return nil, nil, err
+	}
+	v, err := buildAuthorityView(h.now(), page, apps, lastmod, breakdown)
 	return v, lastmod, err
 }
 
@@ -158,8 +173,65 @@ func (h *handler) town(ctx context.Context, page seocatalog.Page) (any, *time.Ti
 	if err != nil {
 		return nil, nil, err
 	}
-	v, err := buildTownView(h.now(), page, apps, page.Lastmod)
+	breakdown, err := h.breakdown(ctx, page, "Work by trade in and around "+page.DisplayName)
+	if err != nil {
+		return nil, nil, err
+	}
+	v, err := buildTownView(h.now(), page, apps, page.Lastmod, breakdown)
 	return v, page.Lastmod, err
+}
+
+func (h *handler) leads(ctx context.Context, page seocatalog.Page) (any, *time.Time, error) {
+	entries, err := h.store.Sitemap(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	v, err := buildLeadsView(h.now(), page)
+	return v, newest(entries, seocatalog.KindTrade), err
+}
+
+func (h *handler) trade(ctx context.Context, page seocatalog.Page) (any, *time.Time, error) {
+	apps, err := h.store.TownApplications(ctx, page.Path)
+	if err != nil {
+		return nil, nil, err
+	}
+	authorityPages, err := h.store.Pages(ctx, seocatalog.KindAuthority)
+	if err != nil {
+		return nil, nil, err
+	}
+	tradePages, err := h.store.Pages(ctx, seocatalog.KindTrade)
+	if err != nil {
+		return nil, nil, err
+	}
+	v, err := buildTradeView(h.now(), page, apps, authoritySlugsByCode(authorityPages), tradePages)
+	return v, page.Lastmod, err
+}
+
+// publishedTrades returns the group keys that have a trade page and whether the
+// leads index is published, which it is exactly when any trade page is.
+func (h *handler) publishedTrades(ctx context.Context) (map[string]bool, bool, error) {
+	pages, err := h.store.Pages(ctx, seocatalog.KindTrade)
+	if err != nil {
+		return nil, false, err
+	}
+	published := make(map[string]bool, len(pages))
+	for i := range pages {
+		if group, ok := seocatalog.TradeGroupForSlug(strings.TrimPrefix(pages[i].Path, seocatalog.LeadsIndexSlug+"/")); ok {
+			published[group] = true
+		}
+	}
+	return published, len(pages) > 0, nil
+}
+
+func (h *handler) breakdown(ctx context.Context, page seocatalog.Page, heading string) (*tradeBreakdown, error) {
+	if len(page.TradeCounts) == 0 {
+		return nil, nil
+	}
+	published, indexPublished, err := h.publishedTrades(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return buildBreakdown(heading, page.TradeCounts, published, indexPublished), nil
 }
 
 // newest is the latest lastmod among entries of the given kind ("" = any kind).

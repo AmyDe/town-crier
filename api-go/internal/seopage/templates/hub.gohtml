@@ -6,6 +6,9 @@
         </p>
         <p class="crossLinks">
           <a class="crossLinks__link" href="/planning/towns">See planning applications by town →</a>
+          {{- if .LeadsLink}}
+          <a class="crossLinks__link" href="/planning/leads">See planning leads by trade →</a>
+          {{- end}}
         </p>
 {{- if .Groups}}
         <nav class="azNav" aria-label="Jump to letter">
