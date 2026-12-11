@@ -747,7 +747,7 @@ func TestCatalog_TradeCountsRespectWindowAndTownRadius(t *testing.T) {
 	if trade.Kind != "trade" || trade.Total != 15 {
 		t.Errorf("tree surgeons page = %+v, want kind trade total 15", trade)
 	}
-	if want := []seocatalog.AuthorityCount{{Name: "Shire", Slug: "shire", Count: 15}}; fmt.Sprint(trade.AuthorityCounts) != fmt.Sprint(want) {
+	if want := []seocatalog.AuthorityCount{{Name: "Area", Slug: "shire", Count: 15}}; fmt.Sprint(trade.AuthorityCounts) != fmt.Sprint(want) {
 		t.Errorf("authority counts = %v, want %v", trade.AuthorityCounts, want)
 	}
 	if roofers := readTradeRow(t, pool, "leads/roofers-and-loft-converters"); roofers.Total != 11 {
@@ -761,8 +761,8 @@ func TestCatalog_TradeCountsRespectWindowAndTownRadius(t *testing.T) {
 	if len(townRow.TradeCounts) == 0 || townRow.TradeCounts[0] != (seocatalog.TradeCount{Group: "tree_surgeons", Count: 12}) {
 		t.Errorf("town trade counts = %v, want tree_surgeons 12 first (radius excludes FAR)", townRow.TradeCounts)
 	}
-	if leads := readTradeRow(t, pool, "leads"); leads.Kind != "leads" || len(leads.TradeCounts) != 2 {
-		t.Errorf("leads page = %+v, want two published trades", leads)
+	if leads := readTradeRow(t, pool, "leads"); leads.Kind != "leads" || len(leads.TradeCounts) != 5 {
+		t.Errorf("leads page = %+v, want five published trades (tree surgeons plus the four loft groups)", leads)
 	}
 	for _, c := range authority.TradeCounts {
 		if c.Group == "other" {

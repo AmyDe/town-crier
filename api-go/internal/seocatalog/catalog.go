@@ -55,6 +55,9 @@ var ErrTownsSlugCollision = errors.New("authority slug collides with the towns i
 // planning-leads index owns.
 var ErrLeadsSlugCollision = errors.New("authority slug collides with the planning leads route")
 
+// ErrUnknownTradePage means a trade page has a path no group owns.
+var ErrUnknownTradePage = errors.New("trade page has no matching group")
+
 // TradeCount is one trade_counts element: applications in the window that a
 // trade group covers, by group key.
 type TradeCount struct {
