@@ -251,8 +251,7 @@ func TestBuildCatalog_AuthorityTradeCountsSortedCountThenGroupOrder(t *testing.T
 		t.Fatalf("BuildCatalog: %v", err)
 	}
 	page, _ := pageAt(t, c, "alpha")
-	var got []TradeCount
-	got = append(got, page.TradeCounts...)
+	got := page.TradeCounts
 	want := []TradeCount{
 		{Group: "agricultural_builders", Count: 9},
 		{Group: "builders", Count: 5},

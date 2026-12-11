@@ -34,8 +34,10 @@ var campaignToken = regexp.MustCompile(`[?&]ct=([^&"]+)`)
 
 func TestTradeCampaignTokens_AtMostFortyCharacters(t *testing.T) {
 	t.Parallel()
-	tokens := []string{"seo-trd-hdr", "seo-trd-index"}
-	for _, key := range seocatalog.TradeGroupKeys() {
+	keys := seocatalog.TradeGroupKeys()
+	tokens := make([]string, 0, 2+4*len(keys))
+	tokens = append(tokens, "seo-trd-hdr", "seo-trd-index")
+	for _, key := range keys {
 		for _, suffix := range []string{"-inline", "-mid", "-btm", "-qr"} {
 			tokens = append(tokens, tradeCampaign(key)+suffix)
 		}
