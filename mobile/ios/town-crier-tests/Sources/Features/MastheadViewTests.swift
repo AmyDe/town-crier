@@ -3,9 +3,8 @@ import Testing
 
 @testable import TownCrierPresentation
 
-/// ``MastheadView`` is the Public Notice masthead treatment (GH#857):
-/// wordmark small-caps title over a double rule, used on top-level screen
-/// titles — the Applications feed and Watch Zones screens definitely.
+/// ``MastheadView`` is the Public Notice masthead treatment: a wordmark
+/// small-caps title over a double rule.
 @Suite("MastheadView")
 @MainActor
 struct MastheadViewTests {

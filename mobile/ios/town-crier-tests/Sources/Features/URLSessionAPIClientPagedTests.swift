@@ -11,9 +11,8 @@ private struct PagedTestRow: Decodable, Equatable, Sendable {
 
 // MARK: - Tests
 
-/// Covers `requestPaged`, the variant of the API client used by the watch-zone
-/// applications list to page the full set: it returns the decoded body plus the
-/// opaque `X-Next-Cursor` continuation token from the response headers (GH#682).
+/// Covers `requestPaged`: the decoded body plus the opaque `X-Next-Cursor`
+/// continuation token from the response headers.
 @Suite("URLSessionAPIClient — paged requests (X-Next-Cursor)")
 struct URLSessionAPIClientPagedTests {
   // swiftlint:disable:next force_unwrapping
