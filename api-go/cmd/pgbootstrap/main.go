@@ -111,8 +111,7 @@ func (p bootstrapParams) validate() error {
 
 // buildPrincipalSQL validates identifiers and renders the Phase 1 template.
 // Phase 1 must run against the admin database (default: postgres) where the
-// pgaadauth extension is available. Returning the SQL keeps rendering fully
-// unit-testable without a live database.
+// pgaadauth extension is available.
 func buildPrincipalSQL(p bootstrapParams) (string, error) {
 	return renderTemplate("principal", principalSQLTemplate, p)
 }
@@ -120,8 +119,7 @@ func buildPrincipalSQL(p bootstrapParams) (string, error) {
 // buildGrantsSQL validates identifiers and renders the Phase 2 template.
 // Phase 2 must run against the app database (default: town_crier_dev).
 // When readonly is true, the SELECT-only grants_readonly.sql template is
-// rendered instead of the full-DML grants.sql. Returning the SQL keeps
-// rendering fully unit-testable without a live database.
+// rendered instead of the full-DML grants.sql.
 func buildGrantsSQL(p bootstrapParams, readonly bool) (string, error) {
 	if readonly {
 		return renderTemplate("grants_readonly", grantsReadonlySQLTemplate, p)

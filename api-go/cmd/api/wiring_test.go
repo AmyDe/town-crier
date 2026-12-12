@@ -38,10 +38,6 @@ func (v staticValidator) ValidateToken(context.Context, string) (auth.Claims, er
 	return v.claims, nil
 }
 
-// ── hand-written store fakes ──────────────────────────────────────────────────
-// The wiring tests drive the real router, handlers and post-auth middlewares
-// against these in-memory consumer-side fakes (no datastore dependency).
-
 // fakeProfileStore is a minimal profiles.Store with a Save/Get round-trip so the
 // authenticated-pipeline test can create then read a profile through the chain.
 type fakeProfileStore struct {
@@ -171,26 +167,18 @@ func (f foundAppStore) GetByAuthorityAndName(_ context.Context, authorityCode, _
 	return applications.PlanningApplication{}, false, nil
 }
 
-// Search unconditionally returns the fixture application, ignoring the query/
-// authority/lat/lon/limit args — this fake exists only to give the anonymous
-// search route's end-to-end wiring test a real record to render and
-// serialise.
+// Search unconditionally returns the fixture application, ignoring its args.
 func (f foundAppStore) Search(context.Context, string, string, float64, float64, int) ([]applications.PlanningApplication, bool, error) {
 	return []applications.PlanningApplication{f.app}, false, nil
 }
 
-// FindVisibleNearbyPage unconditionally returns the fixture application, ignoring the
-// lat/lng/radius/limit/cursor args — this fake exists only to give the
-// anonymous near-point route's end-to-end wiring test a real
-// record to render and serialise.
+// FindVisibleNearbyPage unconditionally returns the fixture application, ignoring its args.
 func (f foundAppStore) FindVisibleNearbyPage(context.Context, float64, float64, float64, int, string) ([]applications.PlanningApplication, string, error) {
 	return []applications.PlanningApplication{f.app}, "", nil
 }
 
 // FindClustersInZone unconditionally returns one single-member cluster carrying
-// the fixture application's identity, ignoring the query args — this fake
-// exists only to give the anonymous clusters route's end-to-end wiring test
-// a real record to render, serialise, and slug-enrich.
+// the fixture application's identity, ignoring the query args.
 func (f foundAppStore) FindClustersInZone(context.Context, applications.ClusterQuery) ([]applications.Cluster, error) {
 	return []applications.Cluster{
 		{
@@ -329,8 +317,8 @@ func newTestHandler(t *testing.T) http.Handler {
 	return newRouter(denyAllValidator{}, []string{"https://towncrierapp.uk"}, nil, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{}, nil, nil, nil, nil, nil, nil, testGeocodeClient(t), testDesignationClient(t), nil, nil, "", "", nil, nil, "", nil, nil, nil, 60, 60, pollingAdminDeps{}, nil, nil, nil, nil, webhookDeps{}, nil, slog.New(slog.DiscardHandler))
 }
 
-// TestRouter_AnonymousRoutesServedWithoutToken confirms the iteration-0/1
-// anonymous endpoints still serve once the auth fallback owns the chain.
+// TestRouter_AnonymousRoutesServedWithoutToken confirms the anonymous endpoints
+// still serve once the auth fallback owns the chain.
 func TestRouter_AnonymousRoutesServedWithoutToken(t *testing.T) {
 	t.Parallel()
 

@@ -251,7 +251,7 @@ type adminUserStore interface {
 //	    panic-recovery 500s produced further in.
 //	  - ErrorBody backfills the PascalCase envelope onto any bodyless >= 400.
 //	  - Recover converts a handler panic into a 500 + Detail, which ErrorBody
-//	    then renders — the Go equivalent of ErrorResponseMiddleware's try/catch.
+//	    then renders.
 //	  - RequireAuth applies the Auth0 bearer + fallback-deny policy, then
 //	    dispatches through AnonRateLimit, rate limiting and activity recording.
 //	  - AnonRateLimit is a no-op for authenticated requests (it
@@ -270,9 +270,7 @@ type adminUserStore interface {
 // stores. Each retains the nil-means-unwired convention so a store-less local
 // boot (no datastore) leaves the corresponding routes unwired — requests fall to
 // the 401 fallback — and the profile-backed rate-limit/activity middlewares are
-// skipped entirely. (The watch-zone preferences endpoints are served by
-// profiles.Routes off the profile store, so they come up with the /v1/me routes,
-// not the watch-zone store.)
+// skipped entirely.
 func newRouter(
 	validator auth.TokenValidator,
 	corsOrigins []string,
@@ -328,9 +326,6 @@ func newRouter(
 			middleware.RecordActivity(profiles.NewActivityRecorder(store), time.Now, logger)(mux),
 		)
 	}
-	// AnonRateLimit needs no profile store, so it wraps dispatch even on a
-	// store-less boot. Build-key requests are exempt because the SEO endpoints
-	// authenticate inside the handler, not via Auth0.
 	anonRefillPerSecond := float64(anonRateLimitRefillPerMinute) / 60
 	buildKeyExempt := func(r *http.Request) bool { return applications.BuildKeyMatches(r, siteBuildKey) }
 	dispatch = middleware.AnonRateLimit(middleware.NewAnonRateLimitStore(anonRefillPerSecond), anonRateLimitBurst, buildKeyExempt, logger)(dispatch)
