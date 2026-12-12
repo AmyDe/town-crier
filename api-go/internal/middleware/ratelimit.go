@@ -66,7 +66,6 @@ func RateLimit(store *rateLimitStore, tiers tierLookup, logger *slog.Logger) fun
 	}
 }
 
-// rateLimitResult is the outcome of one checkAndIncrement.
 type rateLimitResult struct {
 	allowed    bool
 	remaining  int
@@ -96,7 +95,6 @@ type rateLimitStore struct {
 	requests map[string][]time.Time
 }
 
-// newRateLimitStore builds a store using the given clock (injected for tests).
 func newRateLimitStore(now func() time.Time) *rateLimitStore {
 	return &rateLimitStore{now: now, requests: map[string][]time.Time{}}
 }

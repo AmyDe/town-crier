@@ -99,7 +99,6 @@ describe('Faq', () => {
   it('describes Free tier digest as weekly (not daily)', () => {
     render(<Faq />);
 
-    // The free tier FAQ answer must say weekly, not daily
     const freeAnswer = screen.getByText(/is there a free tier/i)
       .closest('details')!
       .querySelector('p')!;

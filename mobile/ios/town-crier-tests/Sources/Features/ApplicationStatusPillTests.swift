@@ -35,10 +35,7 @@ struct ApplicationStatusPillTests {
   // MARK: - Vocabulary delegation
 
   /// The pill must surface the same label as ``ApplicationStatus.displayLabel``
-  /// rather than carrying its own copy of the UK vocabulary. This guards
-  /// against the bug pattern that motivated this bead: ``NotificationDecisionBadge``
-  /// drifted by maintaining a private decision table parallel to the canonical
-  /// one on the domain enum.
+  /// rather than carrying its own copy of the UK vocabulary.
   @Test(arguments: [
     ApplicationStatus.permitted,
     ApplicationStatus.conditions,

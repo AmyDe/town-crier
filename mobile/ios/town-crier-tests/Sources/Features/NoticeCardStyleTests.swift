@@ -3,10 +3,9 @@ import Testing
 
 @testable import TownCrierPresentation
 
-/// ``NoticeCardStyle`` is the Public Notice filed-notice card treatment
-/// (GH#857): `tcSurface` background, 1px `tcBorder` outline, and a 2pt top
-/// rule that switches to `tcAmber` for unread content — wired to the
-/// existing per-application read-state signal (ADR 0035).
+/// ``NoticeCardStyle`` is the Public Notice filed-notice card treatment:
+/// `tcSurface` background, 1px `tcBorder` outline, and a 2pt top rule that
+/// switches to `tcAmber` for unread content.
 @Suite("NoticeCardStyle")
 @MainActor
 struct NoticeCardStyleTests {

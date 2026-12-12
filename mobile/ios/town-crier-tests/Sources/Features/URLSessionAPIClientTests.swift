@@ -265,7 +265,7 @@ struct URLSessionAPIClientTests {
   @Test("Network error maps to DomainError.networkUnavailable")
   func networkErrorMapping() async throws {
     let transport = StubHTTPTransport()
-    transport.responses = []  // will throw URLError
+    transport.responses = []
     let authService = SpyAuthenticationService()
     authService.currentSessionResult = .valid
 
