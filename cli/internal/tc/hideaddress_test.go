@@ -65,7 +65,6 @@ func (r *recorder) methods() []string {
 	return methods
 }
 
-// recordingServer answers each request by its method and records it.
 func recordingServer(t *testing.T, replies map[string]stubReply) (*httptest.Server, *recorder) {
 	t.Helper()
 	rec := &recorder{}

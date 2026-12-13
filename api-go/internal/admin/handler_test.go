@@ -18,12 +18,8 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptions"
 )
 
-// errBoom is a shared sentinel error for tests that just need "some failure".
 var errBoom = errors.New("boom")
 
-// fakeNotifCounts is a hand-written notificationCounts double: it records the
-// user ids it was asked about and returns pre-configured per-user tallies and
-// whole-table totals.
 type fakeNotifCounts struct {
 	counts map[string]notifications.NotificationCounts
 	totals notifications.NotificationTotals
@@ -39,8 +35,6 @@ func (f *fakeNotifCounts) Totals(_ context.Context) (notifications.NotificationT
 	return f.totals, nil
 }
 
-// fakeSavedCounts is a savedCountReader double: per-user saved counts plus a
-// global total. It records the user ids it was asked about.
 type fakeSavedCounts struct {
 	counts map[string]int
 	total  int
@@ -54,8 +48,6 @@ func (f *fakeSavedCounts) CountsByUsers(_ context.Context, userIDs []string) (ma
 
 func (f *fakeSavedCounts) Count(_ context.Context) (int, error) { return f.total, nil }
 
-// fakeDeviceCounts is a deviceCountReader double: per-user device counts plus a
-// global total. It records the user ids it was asked about.
 type fakeDeviceCounts struct {
 	counts map[string]int
 	total  int
@@ -69,8 +61,6 @@ func (f *fakeDeviceCounts) CountsByUsers(_ context.Context, userIDs []string) (m
 
 func (f *fakeDeviceCounts) Count(_ context.Context) (int, error) { return f.total, nil }
 
-// fakeRedemptions is an offerRedemptionReader double: it returns pre-configured
-// redemptions per user and records the user ids it was asked about.
 type fakeRedemptions struct {
 	byUser map[string][]offercodes.RedeemedOfferCode
 	gotIDs []string
@@ -220,8 +210,6 @@ func newTestHandler(store profileAdminStore, notifCounts notificationCounts, aut
 	}
 }
 
-// activeCode builds a redemption whose window is still open at the test's
-// clock, so RedeemedOfferCode.ActiveAt(now) is true.
 func activeCode(code string, redeemedAt time.Time) offercodes.RedeemedOfferCode {
 	at := redeemedAt
 	return offercodes.RedeemedOfferCode{
@@ -229,8 +217,6 @@ func activeCode(code string, redeemedAt time.Time) offercodes.RedeemedOfferCode 
 	}
 }
 
-// expiredCode builds a redemption whose window has closed at the test's
-// clock, so RedeemedOfferCode.ActiveAt(now) is false.
 func expiredCode(code string, redeemedAt time.Time) offercodes.RedeemedOfferCode {
 	at := redeemedAt
 	return offercodes.RedeemedOfferCode{
@@ -582,7 +568,6 @@ func TestGenerate_ValidationErrors(t *testing.T) {
 	}
 }
 
-// paidCandidate builds a paid-tier UserProfile for the stats classification test.
 func paidCandidate(userID string, tier profiles.SubscriptionTier, expiry *time.Time, grace *time.Time, otid *string) *profiles.UserProfile {
 	return &profiles.UserProfile{
 		UserID:                userID,
@@ -782,10 +767,6 @@ func TestStats_NoUsers_NullMostRecentAndNilStores(t *testing.T) {
 		t.Errorf("body =\n  %s\nwant\n  %s", got, want)
 	}
 }
-
-// ---------------------------------------------------------------------------
-// GET /v1/admin/offer-codes (listOfferCodes)
-// ---------------------------------------------------------------------------
 
 func TestListOfferCodes_ReturnsPinnedShape(t *testing.T) {
 	t.Parallel()
