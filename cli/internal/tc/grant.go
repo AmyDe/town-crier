@@ -3,7 +3,6 @@ package tc
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 )
 
@@ -46,8 +45,7 @@ func runGrantSubscription(ctx context.Context, client *Client, env Env, args *Pa
 		return exitRuntime
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxRespBytes))
-		fmt.Fprintf(env.Err, "API error (%d): %s\n", resp.StatusCode, body)
+		reportAPIStatus(env, resp)
 		return exitRuntime
 	}
 

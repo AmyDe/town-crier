@@ -50,7 +50,6 @@ func hasPixelUnlike(img image.Image, rect image.Rectangle, c color.RGBA) bool {
 	return false
 }
 
-// sameRGB reports whether the pixel at (x, y) matches c in RGB (ignoring alpha).
 func sameRGB(t *testing.T, img image.Image, x, y int, c color.RGBA) bool {
 	t.Helper()
 	r, g, b, _ := img.At(x, y).RGBA()
@@ -258,8 +257,6 @@ func TestGenerateCard_NoCoordinates_FallbackWithoutFetch(t *testing.T) {
 	}
 }
 
-// decodePNG is a shared test helper: it decodes b as a PNG and fails the test if
-// it is not a valid PNG, returning the image for dimension/pixel assertions.
 func decodePNG(t *testing.T, b []byte) image.Image {
 	t.Helper()
 	img, err := png.Decode(bytes.NewReader(b))

@@ -194,7 +194,6 @@ func classifyPaying(candidates []*profiles.UserProfile, now time.Time) statsPayi
 				p.InGrace++
 			}
 		case c.Tier.IsPaid():
-			// Stored paid but effective Free — the entitlement has lapsed.
 			p.Lapsed++
 		}
 	}

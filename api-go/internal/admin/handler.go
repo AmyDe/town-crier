@@ -15,7 +15,7 @@ import (
 
 const maxBodyBytes = 1 << 20
 
-// profileAdminStore is the cross-partition profile store the admin handlers use.
+// profileAdminStore is the profile store the admin handlers use.
 type profileAdminStore interface {
 	GetByEmail(ctx context.Context, email string) (*profiles.UserProfile, error)
 	Save(ctx context.Context, p *profiles.UserProfile) error
@@ -75,10 +75,9 @@ type handler struct {
 	logger       *slog.Logger
 }
 
-// Routes registers the admin endpoints on mux. The routes are anonymous to Auth0,
-// so the admin key gate is their only authentication. The notifCounts,
-// savedCounts, deviceCounts and redemptions readers may be nil; a nil reader
-// means "metric absent".
+// Routes registers the admin endpoints on mux. The notifCounts, savedCounts,
+// deviceCounts and redemptions readers may be nil; a nil reader means "metric
+// absent".
 func Routes(mux *http.ServeMux, adminKey string, profileStore profileAdminStore, notifCounts notificationCounts, savedCounts savedCountReader, deviceCounts deviceCountReader, redemptions offerRedemptionReader, auth0 tierSync, notifier subscriptionNotifier, codes offerCodeStore, generator codeGenerator, now func() time.Time, logger *slog.Logger) {
 	h := &handler{
 		profiles:     profileStore,

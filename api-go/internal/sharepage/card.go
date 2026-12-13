@@ -88,10 +88,8 @@ func projectToGlobalPixel(lat, lng float64, z int) (px, py float64) {
 	return x * tileSize, y * tileSize
 }
 
-// generateCard renders the 1200x630 og:image PNG for an application. With both
-// coordinates present it bakes an OSM map centred on the site with a pin; with
-// either coordinate absent it returns the branded fallback card WITHOUT touching
-// the tile client, so an uncoordinated application costs no OSM traffic.
+// With either coordinate absent generateCard returns the fallback card without
+// touching the tile client, so an uncoordinated application costs no OSM traffic.
 func generateCard(ctx context.Context, tiles tileClient, app applications.PlanningApplication) ([]byte, error) {
 	if app.Latitude == nil || app.Longitude == nil {
 		return fallbackCard()

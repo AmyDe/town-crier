@@ -57,8 +57,6 @@ func (f *fakeImageStore) Put(_ context.Context, key string, png []byte) error {
 	return nil
 }
 
-// coordApp is fullApp with coordinates set, so the map path (not the fallback)
-// runs.
 func coordApp(t *testing.T) applications.PlanningApplication {
 	t.Helper()
 	app := fullApp(t)
@@ -67,7 +65,6 @@ func coordApp(t *testing.T) applications.PlanningApplication {
 	return app
 }
 
-// serveOG drives a path through a pre-wired mux and returns the recorder.
 func serveOG(t *testing.T, mux *http.ServeMux, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
@@ -76,7 +73,6 @@ func serveOG(t *testing.T, mux *http.ServeMux, path string) *httptest.ResponseRe
 	return rec
 }
 
-// wireOG builds a mux with the og:image route wired to the given doubles.
 func wireOG(t *testing.T, store appStore, resolver slugResolver, tiles tileClient, cache imageStore) *http.ServeMux {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -441,7 +437,6 @@ func (c *scriptedCache) Put(_ context.Context, _ string, _ []byte) error {
 	return nil
 }
 
-// staticStore is a concurrency-safe appStore returning one application.
 type staticStore struct {
 	app applications.PlanningApplication
 }

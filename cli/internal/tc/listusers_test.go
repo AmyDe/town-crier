@@ -62,7 +62,6 @@ func TestPrintUsersTable_DynamicWidthsAndColumns(t *testing.T) {
 	row1 := lines[2]
 	row2 := lines[3]
 
-	// All column headers are present.
 	for _, col := range []string{"UserId", "Email", "Tier", "Offer", "WatchZones", "LastActive", "Created", "Notifs", "Saved", "Devices"} {
 		if !strings.Contains(header, col) {
 			t.Errorf("header missing column %q:\n%s", col, header)
@@ -110,7 +109,6 @@ func TestPrintUsersTable_DynamicWidthsAndColumns(t *testing.T) {
 	}
 }
 
-// TestOfferCell covers the nil-vs-present rendering directly.
 func TestOfferCell(t *testing.T) {
 	t.Parallel()
 	if got := offerCell(nil); got != "-" {
@@ -121,7 +119,6 @@ func TestOfferCell(t *testing.T) {
 	}
 }
 
-// TestWatchZonesCell covers the nil-vs-present rendering directly.
 func TestWatchZonesCell(t *testing.T) {
 	t.Parallel()
 	if got := watchZonesCell(nil); got != "-" {
@@ -132,7 +129,6 @@ func TestWatchZonesCell(t *testing.T) {
 	}
 }
 
-// TestDatePart trims an RFC3339 timestamp to its date, tolerating nil/short.
 func TestDatePart(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

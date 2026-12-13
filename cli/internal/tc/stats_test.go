@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// sampleStats builds a fully-populated statsResponse for render assertions.
 func sampleStats() *statsResponse {
 	return &statsResponse{
 		Users: statsUsers{
@@ -55,19 +54,14 @@ func TestRenderStats_ContainsAggregates(t *testing.T) {
 	out := sb.String()
 
 	for _, want := range []string{
-		// Headings.
 		"Users", "Paying", "Signups", "Activity", "Reach",
-		// Users.
 		"Total: 42", "Free 30, Personal 8, Pro 4",
 		// Paying: the headline paying number is App Store only.
 		"Paying (App Store): 9 (Personal 3, Pro 6)", "Est. MRR: £35.91/mo",
 		"Comped (offer/admin): 3", "Lapsed: 2", "In grace: 1",
-		// Signups.
 		"Last 24h: 3", "Last 7d: 11", "Last 30d: 28",
 		"auth0|u1 (alice@example.com) at 2026-07-01T09:00:00Z",
-		// Activity.
 		"Active 24h: 5", "Active 7d: 20", "Zero watch zones: 7", "No email: 2",
-		// Reach.
 		"Watch zones: 88", "Saved applications: 150", "Device registrations: 40",
 		"Notifications sent: 500", "Notifications unread: 45",
 	} {
@@ -335,7 +329,6 @@ func TestFormatMRR(t *testing.T) {
 	}
 }
 
-// TestStatsSummaryLine renders the one-line list-users header from the aggregate.
 func TestStatsSummaryLine(t *testing.T) {
 	t.Parallel()
 	got := statsSummaryLine(sampleStats())

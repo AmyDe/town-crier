@@ -36,7 +36,7 @@ type listResult struct {
 }
 
 // listUsers implements GET /v1/admin/users?search&pageSize&continuationToken: a
-// cross-partition page of profiles, optionally filtered by case-insensitive
+// page of profiles, optionally filtered by case-insensitive
 // email substring. An unparseable pageSize is a bodyless 400.
 func (h *handler) listUsers(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()

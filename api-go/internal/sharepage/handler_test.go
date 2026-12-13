@@ -18,8 +18,6 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
 )
 
-// capturingHandler is a hand-written slog.Handler that records emitted records so
-// a test can assert a specific log line (and its level) was, or was not, produced.
 type capturingHandler struct {
 	mu      sync.Mutex
 	records []slog.Record
@@ -37,7 +35,6 @@ func (h *capturingHandler) Handle(_ context.Context, r slog.Record) error {
 func (h *capturingHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h *capturingHandler) WithGroup(string) slog.Handler      { return h }
 
-// find reports whether a record at level matching msg was captured.
 func (h *capturingHandler) find(level slog.Level, msg string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -49,8 +46,6 @@ func (h *capturingHandler) find(level slog.Level, msg string) bool {
 	return false
 }
 
-// fakeStore is a hand-written double for the application point read. It records
-// how it was called so tests can assert the (authorityCode, ref) it received.
 type fakeStore struct {
 	app              applications.PlanningApplication
 	found            bool
@@ -70,7 +65,6 @@ func (f *fakeStore) GetByAuthorityAndName(_ context.Context, authorityCode, name
 	return f.app, f.found, nil
 }
 
-// fakeResolver is a hand-written double for the authority slug resolver.
 type fakeResolver struct {
 	slugs map[string]int
 }
@@ -113,17 +107,13 @@ func fullApp(t *testing.T) applications.PlanningApplication {
 	}
 }
 
-// serve wires Routes onto a real mux and drives the given path through it, so the
-// "GET /a/{authoritySlug}/{ref...}" pattern (and its slash-carrying ref capture)
-// is exercised, not just the handler in isolation. The request carries no bearer
-// token — the page is anonymous.
+// serve drives the path through a real mux so the "GET /a/{authoritySlug}/{ref...}"
+// pattern and its slash-carrying ref capture are exercised, not just the handler.
 func serve(t *testing.T, store appStore, resolver slugResolver, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	return serveWithLogger(t, store, resolver, path, slog.New(slog.DiscardHandler))
 }
 
-// serveWithLogger is serve with an injectable logger, so a test can substitute
-// a capturingHandler to assert on (or the absence of) a particular log line.
 func serveWithLogger(t *testing.T, store appStore, resolver slugResolver, path string, logger *slog.Logger) *httptest.ResponseRecorder {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -150,7 +140,6 @@ func TestServe_KnownApplication_RendersMetaAndVisibleContent(t *testing.T) {
 	if got := rec.Header().Get("Cache-Control"); got != "public, max-age=3600" {
 		t.Errorf("Cache-Control = %q, want public, max-age=3600", got)
 	}
-	// Anonymity: the page must set no cookies.
 	if cookies := rec.Header().Values("Set-Cookie"); len(cookies) != 0 {
 		t.Errorf("share page set cookies %v; must be anonymous", cookies)
 	}
@@ -161,7 +150,6 @@ func TestServe_KnownApplication_RendersMetaAndVisibleContent(t *testing.T) {
 
 	body := rec.Body.String()
 	wantContains := []string{
-		// HEAD / meta asserted by the acceptance criteria.
 		`<meta name="robots" content="noindex,follow">`,
 		`<link rel="canonical" href="https://share.towncrierapp.uk/a/croydon/23/03456/FUL">`,
 		// og:/twitter: titles and descriptions asserted by CONTENT, not mere
@@ -178,16 +166,12 @@ func TestServe_KnownApplication_RendersMetaAndVisibleContent(t *testing.T) {
 		`name="twitter:description" content="Erection of a two-storey rear extension."`,
 		`name="twitter:image"`,
 		`name="apple-itunes-app" content="app-id=6764095657`,
-		// og:image AND twitter:image both point at the generated OSM map-card route.
 		`property="og:image" content="https://share.towncrierapp.uk/og/croydon/23/03456/FUL.png"`,
 		`name="twitter:image" content="https://share.towncrierapp.uk/og/croydon/23/03456/FUL.png"`,
-		// Visible essentials.
 		"10 Downing Street, London",
 		"CR0 1AB",
 		"23/03456/FUL",
 		"Erection of a two-storey rear extension.",
-		// The reference leads the document-header strip, with the authority name
-		// on the right.
 		`<span class="doc-header-ref">No. 23/03456/FUL</span>`,
 		`<span class="doc-header-authority">Croydon</span>`,
 		`<span class="meta-label">Type</span><span class="meta-value">Full planning permission</span>`,
@@ -212,11 +196,8 @@ func TestServe_KnownApplication_RendersMetaAndVisibleContent(t *testing.T) {
 		"Contains public sector information licensed under the Open Government Licence. Crown Copyright.",
 		"Contains Ordnance Survey data © Crown Copyright and database right.",
 		"Map data © OpenStreetMap contributors.",
-		// Authority backlink: the SEO planning page for the same Slugify-derived slug.
 		`href="https://towncrierapp.uk/planning/croydon"`,
 		"More planning applications in Croydon",
-		// Sticky CTA: short verb-first label + supporting sentence, plus the
-		// first-party App Store redirect.
 		"Get the app",
 		"Instant notifications about planning updates like this one.",
 		`href="/go/app-store"`,
@@ -712,7 +693,6 @@ func TestServe_EscapesHostileRefInReflectionPoints(t *testing.T) {
 	}
 	body := buf.String()
 
-	// The raw break-out sequence must not survive into the output at all.
 	if strings.Contains(body, `"><script>`) {
 		t.Error(`raw "><script> break-out sequence present — attribute/URL escaping failed`)
 	}
@@ -751,7 +731,6 @@ func TestServe_NilOptionalFields_Renders200WithoutPanic(t *testing.T) {
 	if !strings.Contains(body, "24/0001/OUT") {
 		t.Error("ref missing")
 	}
-	// Omitted sections must be absent.
 	if strings.Contains(body, `class="stamp stamp--`) {
 		t.Error("status stamp rendered despite nil AppState")
 	}
@@ -761,7 +740,6 @@ func TestServe_NilOptionalFields_Renders200WithoutPanic(t *testing.T) {
 	if strings.Contains(body, ">Key dates<") {
 		t.Error("key-dates section rendered despite no dates")
 	}
-	// Attribution + CTA still present.
 	if !strings.Contains(body, "Get the app") {
 		t.Error("sticky CTA missing")
 	}
