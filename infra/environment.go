@@ -385,9 +385,8 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		)
 	}
 
-	// Container App (Go API), created for both dev and prod — the only environment stacks
-	// (shared is handled separately). The placeholder quickstart image listens on 80, so the
-	// first revision stays unhealthy until CD pushes the real town-crier-api-go image.
+	// The placeholder quickstart image listens on 80, so the first revision stays unhealthy
+	// until CD pushes the real town-crier-api-go image.
 	configuration := &app.ConfigurationArgs{
 		// Single in prod; Multiple in dev (pr-gate stages per-PR revisions).
 		ActiveRevisionsMode: pulumi.String(string(app.ActiveRevisionsModeMultiple)),

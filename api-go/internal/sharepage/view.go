@@ -33,13 +33,10 @@ const (
 	ogDescriptionMaxRunes = 200
 )
 
-// ctaURL is the sticky-CTA App Store link carrying the provider and share-page
-// campaign tokens.
 const ctaURL = appStoreBaseURL + "?pt=" + appStoreProviderToken +
 	"&ct=" + shareCampaignToken + "&mt=" + appStoreMediaType
 
-// pageView is the template-ready projection of a PlanningApplication; an empty
-// field means the template omits that section.
+// An empty pageView field means the template omits that section.
 type pageView struct {
 	Title         string
 	OGTitle       string
@@ -163,9 +160,8 @@ var statusModifiers = map[string]string{
 	"Rejected":   "refused",
 }
 
-// statusChip translates a raw PlanIt appState into its (label, CSS modifier)
-// pair. An unrecognised appState renders as itself with the neutral modifier,
-// so an unmapped PlanIt string is still visible rather than silently dropped.
+// An unrecognised appState renders as itself with the neutral modifier, so an
+// unmapped PlanIt string is still visible rather than silently dropped.
 func statusChip(appState string) (label, modifier string) {
 	if l, ok := statusLabels[appState]; ok {
 		return l, statusModifiers[appState]
