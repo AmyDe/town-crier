@@ -120,11 +120,9 @@ func run(args []string) int {
 		return 1
 	}
 
-	// Immediately re-grant the DML-only app role on everything the migrations
-	// just created, on the same privileged identity (the token already in dsn).
-	// New tables owned by the migrator would otherwise fall outside the app
-	// role's ALTER DEFAULT PRIVILEGES coverage and silently lose DML — the same
-	// drift class this whole change closes, one layer down. See ADR 0036.
+	// Re-grant the app role DML on everything the migrations just created: tables
+	// owned by the migrator fall outside the app role's ALTER DEFAULT PRIVILEGES
+	// and would silently lose DML (ADR 0036).
 	if err := grantAppRole(ctx, dsn, *grantRole); err != nil {
 		fmt.Fprintf(os.Stderr, "pgmigrate: grant sweep on %q: %v\n", *db, err)
 		return 1

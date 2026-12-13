@@ -5,12 +5,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
-/**
- * Exact hex assertions for the light/dark/OLED token tables (epic #770,
- * design-language skill). These are pure-JVM tests against
- * [androidx.compose.ui.graphics.Color] value equality — no Robolectric, no
- * device needed (android-coding-standards skill, testing.md).
- */
+/** Exact hex assertions for the light/dark/OLED token tables. */
 class ThemeMappingTest {
     @Nested
     inner class LightMapping {

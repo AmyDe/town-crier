@@ -8,11 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Pure-JVM tests for [CustomShapePolygonGeometry] — the vertex generator
- * behind the irregular "blob" half of [CustomShapeUpsellGraphic]. Mirrors
- * iOS `CustomShapePolygonGeometryTests`: vertex count, determinism, and
- * containment within the given size's inscribed radius, with no Compose
- * rendering involved (android-coding-standards skill, testing.md).
+ * Tests for [CustomShapePolygonGeometry]: vertex count, determinism, and
+ * containment within the given size's inscribed radius.
  */
 class CustomShapePolygonGeometryTest {
     private val size = Size(width = 100f, height = 100f)

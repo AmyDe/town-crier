@@ -6,12 +6,8 @@ import kotlin.test.assertEquals
 
 /**
  * [noticeCardTopRuleColor] is the pure decision behind [Modifier.noticeCard]'s
- * 2dp top rule (epic #848 R5, "filed-notice" card treatment): `onSurface`
- * normally, `amber` when the card represents new/unread content. Extracted
- * as a standalone function — mirroring iOS `NoticeCardStyle.topRuleColor` —
- * so the switch is testable without rendering Compose (android-coding-
- * standards skill, testing.md: "what not to test" carve-out for layout/
- * rendering doesn't apply to plain decision logic like this).
+ * 2dp top rule: `onSurface` normally, `amber` when the card represents
+ * new/unread content.
  */
 class NoticeCardTest {
     @Test

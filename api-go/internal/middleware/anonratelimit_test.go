@@ -179,8 +179,7 @@ func TestAnonRateLimit_ExemptPredicatePassesThroughUnmetered(t *testing.T) {
 
 // TestAnonRateLimit_ExemptPredicateFalseIsMeteredNormally confirms the
 // exemption is opt-in per request: traffic the predicate does not recognise
-// (wrong or absent build key) is metered exactly as it was before the
-// predicate existed.
+// (wrong or absent build key) is metered normally.
 func TestAnonRateLimit_ExemptPredicateFalseIsMeteredNormally(t *testing.T) {
 	t.Parallel()
 
@@ -299,10 +298,9 @@ func TestAnonRateLimit_HealthCheckPathsExempt(t *testing.T) {
 	}
 }
 
-// TestAnonRateLimit_PartialRefillRestoresPartialCapacity is the token-bucket
-// behaviour that replaces the old fixed-window's all-or-nothing reset: after
-// the burst is exhausted, a partial idle period restores only the tokens the
-// refill rate actually earned, not the full bucket.
+// TestAnonRateLimit_PartialRefillRestoresPartialCapacity confirms that after the
+// burst is exhausted, a partial idle period restores only the tokens the refill
+// rate actually earned, not the full bucket.
 func TestAnonRateLimit_PartialRefillRestoresPartialCapacity(t *testing.T) {
 	t.Parallel()
 

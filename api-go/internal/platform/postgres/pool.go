@@ -22,10 +22,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// POSTGRES_AUTH selects how NewPoolFromEnv authenticates. azureManagedIdentity
-// switches to passwordless Entra-token auth; any other value (unset or
-// "password") keeps the existing password/trust path so pgtest and
-// docker-compose are untouched.
+// POSTGRES_AUTH selects how NewPoolFromEnv authenticates: this value switches to
+// passwordless Entra-token auth; any other value uses the password/trust path.
 const (
 	authModeAzureManagedIdentity = "azure-managed-identity"
 )
@@ -43,8 +41,6 @@ const azurePostgresTokenScope = "https://ossrdbms-aad.database.windows.net/.defa
 // defaultDSN points at the docker-compose Postgres on host port 5433. It is used
 // when TEST_DATABASE_URL is unset so a developer with the compose stack up can
 // run the integration tests with no extra configuration.
-// G101 is a false positive here: these are throwaway local docker-compose
-// credentials for the test database, not a real secret.
 //
 //nolint:gosec // G101: local test credentials, not a production secret
 const defaultDSN = "postgres://towncrier:towncrier@localhost:5433/towncrier_test?sslmode=disable"

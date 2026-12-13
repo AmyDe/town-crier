@@ -12,10 +12,7 @@ private struct TestBody: Codable, Sendable {
   let title: String
 }
 
-/// 400/409 watch-zone error mapping (tc-9oyhw, GH#1085). Split out of
-/// `URLSessionAPIClientTests` to keep that file under the `file_length`
-/// SwiftLint threshold, mirroring the existing split into
-/// `URLSessionAPIClientTokenRefreshTests`/`URLSessionAPIClientPagedTests`.
+/// 400/409 watch-zone error mapping.
 @Suite("URLSessionAPIClient -- Watch-Zone Error Mapping")
 struct URLSessionAPIClientWatchZoneErrorMappingTests {
   // swiftlint:disable:next force_unwrapping
