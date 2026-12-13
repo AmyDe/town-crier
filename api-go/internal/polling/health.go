@@ -57,7 +57,9 @@ type HealthFacts struct {
 
 // HealthInputs is everything ComputeHealth reads. Windows holds the poll_window
 // rows for the alert band. The counters cover the last 24h, except
-// ShortWindows (windows short at least twice in the current budget day),
+// ShortWindows (windows short at least twice in the current budget day and not
+// completed since their latest short read; a window with no poll_window row
+// counts as unresolved),
 // NewAppDaily14 (the 14 rolling 24h buckets of new_application events before
 // the last 24h), OracleMisses7d and the pending counts, which are current.
 // SurgeThisRun is true only for the run that detected an event surge.

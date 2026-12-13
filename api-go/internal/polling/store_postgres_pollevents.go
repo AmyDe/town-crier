@@ -69,8 +69,12 @@ func NewPostgresHealthStore(pool *pgxpool.Pool) *PostgresHealthStore {
 
 const (
 	shortWindowsQuery = `SELECT count(*) FROM (
-	SELECT 1 FROM poll_event WHERE kind = 'window_short' AND at >= $1 AND at < $2
-	GROUP BY axis, day HAVING count(*) >= 2) s`
+	SELECT e.axis, e.day FROM poll_event e
+	WHERE e.kind = 'window_short' AND e.at >= $1 AND e.at < $2
+	GROUP BY e.axis, e.day HAVING count(*) >= 2
+	   AND NOT EXISTS (
+	       SELECT 1 FROM poll_window w
+	       WHERE w.axis = e.axis AND w.day = e.day AND w.last_complete_at >= max(e.at))) s`
 	eventCount24hQuery = "SELECT count(*) FROM poll_event WHERE kind = $1 AND at > $2"
 	dailyBucketsQuery  = `SELECT count(e.id) FROM generate_series(1, 14) g(i)
 LEFT JOIN application_event e ON e.kind = 'new_application'
