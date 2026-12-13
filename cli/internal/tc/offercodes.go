@@ -100,8 +100,7 @@ func runGenerateOfferCodes(ctx context.Context, client *Client, env Env, args *P
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxRespBytes))
-		fmt.Fprintf(env.Err, "API error (%d): %s\n", resp.StatusCode, body)
+		reportAPIStatus(env, resp)
 		return exitRuntime
 	}
 
@@ -157,14 +156,13 @@ func printOfferCodesTable(out io.Writer, items listOfferCodesResponse) {
 	}
 	rows := make([]cells, 0, len(items))
 	for _, item := range items {
-		created := item.CreatedAt
 		rows = append(rows, cells{
 			code:         item.Code,
 			label:        item.Label,
 			tier:         item.Tier,
 			duration:     strconv.Itoa(item.DurationDays) + "d",
 			redeemed:     fmt.Sprintf("%d/%d", item.RedemptionCount, item.MaxRedemptions),
-			created:      datePart(&created),
+			created:      datePart(&item.CreatedAt),
 			lastRedeemed: datePart(item.LastRedeemedAt),
 		})
 	}
