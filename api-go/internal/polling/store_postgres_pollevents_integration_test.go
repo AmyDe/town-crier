@@ -268,3 +268,50 @@ func TestPostgresPollEventStore_RecordsPushExpiredWithoutAxis(t *testing.T) {
 		t.Errorf("detail=%d axis=%v, want 7 and nil", detail, axis)
 	}
 }
+
+func TestPostgresHealthStore_ShortWindowsCountsOnlyUnresolved(t *testing.T) {
+	now := londonAt(6, 10, 9, 0)
+	day := utcDay(2026, 6, 9)
+	first, second := londonAt(6, 10, 1, 0), londonAt(6, 10, 2, 0)
+	between, after := londonAt(6, 10, 1, 30), londonAt(6, 10, 3, 0)
+
+	tests := []struct {
+		name     string
+		shorts   []time.Time
+		complete *time.Time
+		noRow    bool
+		want     int
+	}{
+		{"two shorts never completed", []time.Time{first, second}, nil, false, 1},
+		{"completed after latest short", []time.Time{first, second}, &after, false, 0},
+		{"completed between the shorts", []time.Time{first, second}, &between, false, 1},
+		{"one short only", []time.Time{first}, nil, false, 0},
+		{"shorts outside the budget day", []time.Time{londonAt(6, 9, 16, 0), londonAt(6, 9, 17, 0)}, nil, false, 0},
+		{"no poll_window row", []time.Time{first, second}, nil, true, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			pool := newPollEventPool(t)
+			pgtest.Truncate(t, pool, "poll_window")
+			events := NewPostgresPollEventStore(pool)
+			for _, at := range tt.shorts {
+				mustRecord(t, events, PollEvent{Kind: EventWindowShort, At: at, Axis: planit.AxisStart, Day: &day})
+			}
+			if !tt.noRow {
+				if _, err := pool.Exec(ctx, `INSERT INTO poll_window (axis, day, last_complete_at) VALUES ('start', $1, $2)`, day, tt.complete); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			in, err := NewPostgresHealthStore(pool).Inputs(ctx, now)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+			if in.ShortWindows != tt.want {
+				t.Errorf("ShortWindows = %d, want %d", in.ShortWindows, tt.want)
+			}
+		})
+	}
+}
