@@ -31,8 +31,6 @@ const quotaExceededMessage = "Watch zone quota exceeded. Upgrade your subscripti
 // unprotected quota check without the CAS-backed profile store.
 var errProfileCASNotWired = errors.New("profile CAS store not wired")
 
-// profileReader loads the caller's profile so the create handler can read the
-// subscription tier for the watch-zone quota check.
 type profileReader interface {
 	Get(ctx context.Context, userID string) (*profiles.UserProfile, error)
 }
@@ -106,8 +104,7 @@ type createRequest struct {
 }
 
 // maxRadiusMetres is the server-side ceiling for a watch-zone radius. It matches
-// the top-tier iOS UI ceiling (10 km). If a larger radius tier is ever offered,
-// bump this value server-side first before shipping the iOS change.
+// the top-tier iOS UI ceiling (10 km).
 const maxRadiusMetres = 10_000
 
 // Bounded so a dense urban zone cannot blow the server write timeout. The
@@ -651,7 +648,6 @@ func (h *handler) atomicQuotaIncrement(ctx context.Context, userID string, limit
 			return false, errors.New("profile not found for quota check")
 		}
 
-		// Unlimited tier: no slot to claim.
 		if limit >= math.MaxInt32 {
 			return true, nil
 		}
@@ -685,7 +681,6 @@ func (h *handler) atomicQuotaIncrement(ctx context.Context, userID string, limit
 		}
 		return false, fmt.Errorf("quota CAS replace: %w", err)
 	}
-	// Exhausted retries: conservative 403.
 	return false, nil
 }
 

@@ -92,7 +92,6 @@ func nonNilStrings(s []string) []string {
 	return s
 }
 
-// nullIfEmpty binds an empty list as SQL NULL.
 func nullIfEmpty(s []string) []string {
 	if len(s) == 0 {
 		return nil
@@ -158,9 +157,7 @@ func encodeBoundaryGeoJSON(b Boundary) (*string, error) {
 }
 
 // decodeBoundaryGeoJSON parses ST_AsGeoJSON(boundary)'s text back into a
-// Boundary, re-validating it through NewBoundary. raw is never the empty
-// string in practice -- scanZone only calls this when the boundary column
-// scanned non-NULL.
+// Boundary, re-validating it through NewBoundary.
 func decodeBoundaryGeoJSON(raw string) (Boundary, error) {
 	var g boundaryGeoJSON
 	if err := json.Unmarshal([]byte(raw), &g); err != nil {
@@ -291,8 +288,7 @@ const pgFindZonesContainingQuery = "SELECT " + pgZoneColumns +
 // ST_Contains, is deliberate: the application is a point, and ST_Covers includes a
 // point exactly on the boundary edge while being well-defined for geography. Each
 // branch is served by its own GiST index (watch_zones_location_gist,
-// watch_zones_boundary_gist) — the notify hot path. Zones are hydrated through
-// NewWatchZone.
+// watch_zones_boundary_gist) — the notify hot path.
 func (s *PostgresStore) FindZonesContaining(ctx context.Context, latitude, longitude float64) ([]WatchZone, error) {
 	rows, err := s.db.Query(ctx, pgFindZonesContainingQuery, longitude, latitude)
 	if err != nil {
