@@ -8,13 +8,7 @@ import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 
-// WatchZoneListScreen's previews, split out to keep WatchZoneListScreen.kt
-// under detekt's per-file function-count budget (same pattern as
-// WatchZoneEditorScreen.kt / WatchZoneEditorSections.kt).
-
-// Preview-only sample data — cannot reuse :domain's testFixtures from the
-// main source set (compose-ui.md: previews can't see test/testFixtures
-// source sets), so a small duplicate lives here instead.
+// Previews cannot see :domain's testFixtures from the main source set.
 private val previewHomeZone =
     WatchZone(
         id = WatchZoneId("preview-home"),

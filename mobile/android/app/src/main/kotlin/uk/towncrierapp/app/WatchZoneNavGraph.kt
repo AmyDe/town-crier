@@ -168,7 +168,6 @@ internal fun WatchZoneEditorDestinationContent(
     WatchZoneEditorRoute(
         viewModel = editorViewModel,
         onSaveSuccess = {
-            // Tell the Zones tab its data is stale; see ZONE_SAVED_RESULT_KEY.
             navController.previousBackStackEntry
                 ?.savedStateHandle
                 ?.set(ZONE_SAVED_RESULT_KEY, true)

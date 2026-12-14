@@ -34,13 +34,6 @@ import uk.towncrierapp.presentation.features.SlowLoadTracker
  * viewport, debounced camera-idle refetch, zone/status filtering, and tap
  * routing (single pin -> summary, splittable bubble -> client zoom-in,
  * stacked cell -> disambiguation list).
- *
- * The point-read helpers behind [onClusterTapped] ([pointReadOrNull],
- * [pointReadAllOrNull]) and the zone-resolution helper behind [load]
- * ([resolveInitialZone]) are top-level functions in this file rather than
- * members — they need only the values already in scope at their one call
- * site, and keeping them out of the class body is what keeps this class
- * under detekt's member-count budget without duplicating logic per caller.
  */
 public class MapViewModel(
     private val repository: PlanningApplicationRepository,
@@ -252,12 +245,10 @@ public class MapViewModel(
 }
 
 /**
- * Cancels-and-replaces are the caller's job (see [MapViewModel.fetchJob]) —
- * this just launches one candidate fetch and, once it actually starts running
- * (after the optional debounce, so a fetch cancelled mid-delay never touches
- * either), reports [onViewportSettled] before running [fetch]. Top-level (not
- * a [MapViewModel] member, see the class doc) since callers already hold
- * everything it needs.
+ * Cancel-and-replace is the caller's job (see [MapViewModel.fetchJob]). Once the
+ * fetch actually starts running (after the optional debounce, so a fetch
+ * cancelled mid-delay touches neither), it reports [onViewportSettled] before
+ * running [fetch].
  */
 private fun launchFetch(
     scope: CoroutineScope,
@@ -276,10 +267,8 @@ private fun launchFetch(
  * Fetches the cluster aggregates for a viewport at a zoom and publishes them
  * into [uiState]. A transient refetch failure keeps the last good clusters
  * rather than blanking the map; a screen-level error is surfaced only when
- * there is nothing to show yet — mirrors iOS `loadClusters(viewport:zoom:)`.
- * Top-level (not a [MapViewModel] member, see the class doc) — callers set
- * `lastViewport`/`lastZoom` themselves immediately before calling this, since
- * those two fields stay private `var`s on the ViewModel.
+ * there is nothing to show yet. Callers set `lastViewport`/`lastZoom`
+ * themselves immediately before calling this.
  */
 private suspend fun fetchClustersAndUpdateState(
     repository: PlanningApplicationRepository,
