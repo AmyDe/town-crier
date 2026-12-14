@@ -975,8 +975,8 @@ expected
 
 	// Service Health — replaces reliance on the auto-created azureapp-auto action group, which
 	// only pushes to the Azure mobile app and isn't itself managed anywhere.
-	_, err = monitor.NewActivityLogAlert(ctx, "alert-service-health-shared", &monitor.ActivityLogAlertArgs{
-		ActivityLogAlertName: pulumi.String("alert-service-health-shared"),
+	_, err = monitor.NewActivityLogAlert(ctx, serviceHealthAlertName, &monitor.ActivityLogAlertArgs{
+		ActivityLogAlertName: pulumi.String(serviceHealthAlertName),
 		ResourceGroupName:    resourceGroup.Name,
 		Location:             pulumi.String("Global"),
 		Description:          pulumi.String("Azure Service Health event (incident, maintenance, informational, or security advisory) affecting this subscription."),

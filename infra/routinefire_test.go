@@ -26,6 +26,9 @@ func TestRoutineFireWorkflowDefinition_PostsFiredAlertsToRoutine(t *testing.T) {
 			Expression struct {
 				And []struct {
 					Equals []string `json:"equals"`
+					Not    struct {
+						Equals []string `json:"equals"`
+					} `json:"not"`
 				} `json:"and"`
 			} `json:"expression"`
 			Actions map[string]struct {
@@ -59,12 +62,16 @@ func TestRoutineFireWorkflowDefinition_PostsFiredAlertsToRoutine(t *testing.T) {
 	}
 
 	cond, ok := def.Actions["If_fired"]
-	if !ok || cond.Type != "If" || len(cond.Expression.And) != 1 {
-		t.Fatalf("If_fired action = %+v, want a single-clause If", cond)
+	if !ok || cond.Type != "If" || len(cond.Expression.And) != 2 {
+		t.Fatalf("If_fired action = %+v, want a two-clause If", cond)
 	}
 	if got := cond.Expression.And[0].Equals; len(got) != 2 ||
 		got[0] != "@triggerBody()?['data']?['essentials']?['monitorCondition']" || got[1] != "Fired" {
 		t.Errorf("If_fired condition = %v, want monitorCondition == Fired", got)
+	}
+	if got := cond.Expression.And[1].Not.Equals; len(got) != 2 ||
+		got[0] != "@triggerBody()?['data']?['essentials']?['alertRule']" || got[1] != "alert-service-health-shared" {
+		t.Errorf("If_fired exclusion = %v, want alertRule != alert-service-health-shared", got)
 	}
 
 	fire, ok := cond.Actions["Fire_routine"]
