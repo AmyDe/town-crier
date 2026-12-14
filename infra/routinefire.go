@@ -11,6 +11,10 @@ const routineFireTriggerName = "manual"
 
 const essentialsPath = "triggerBody()?['data']?['essentials']?"
 
+// serviceHealthAlertName is excluded from the routine because Azure posts an update, and so
+// fires the alert again, for every step of a platform event; its email already covers it.
+const serviceHealthAlertName = "alert-service-health-shared"
+
 // routineFireText carries only the alert essentials, which are all values we
 // define on the alert rules, so the routine never receives log content.
 const routineFireText = "Azure Monitor alert fired.\n" +
@@ -43,6 +47,7 @@ func routineFireWorkflowDefinition() map[string]any {
 				"expression": map[string]any{
 					"and": []any{
 						map[string]any{"equals": []any{"@" + essentialsPath + "['monitorCondition']", "Fired"}},
+						map[string]any{"not": map[string]any{"equals": []any{"@" + essentialsPath + "['alertRule']", serviceHealthAlertName}}},
 					},
 				},
 				"actions": map[string]any{
