@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -115,4 +116,25 @@ func attrStr(span sdktrace.ReadOnlySpan, key string) string {
 		}
 	}
 	return ""
+}
+
+func TestRouter_ServerSpanDoesNotExportRawQuery(t *testing.T) {
+	h := newTestHandler(t)
+	spans := recordSpansFor(t, h, http.MethodGet, "/v1/health?search=someone@example.com&lat=51.5&lng=-0.1", "")
+
+	var req sdktrace.ReadOnlySpan
+	for _, s := range spans {
+		if s.SpanKind().String() == "server" {
+			req = s
+		}
+	}
+	if req == nil {
+		t.Fatalf("no server span recorded (got %d spans)", len(spans))
+	}
+	got := attrStr(req, "url.query")
+	for _, leak := range []string{"someone@example.com", "lat=51.5", "search="} {
+		if strings.Contains(got, leak) {
+			t.Errorf("url.query = %q leaks %q", got, leak)
+		}
+	}
 }
