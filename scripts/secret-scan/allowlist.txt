@@ -149,3 +149,4 @@ d555898e93d346fc  # api-go/internal/sesemail/token_test.go:31 secret-assignment:
 95497cac7f1d99af  # api-go/internal/tagging/client.go:22 secret-assignment: public Azure OAuth scope
 dca39139ec093c9e  # api-go/internal/tagging/client_test.go:33 secret-assignment: fake token in test
 0d4c649681a8be24  # infra/backup_test.go:195 secret-assignment: fake placeholder value in test
+4e87f0d0b5776d4a  # api-go/internal/seopage/trade_test.go:34 secret-assignment: regexp literal matching a query parameter, not a value
