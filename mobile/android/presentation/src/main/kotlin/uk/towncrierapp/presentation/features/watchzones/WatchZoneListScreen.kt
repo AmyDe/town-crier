@@ -312,5 +312,3 @@ private fun EmptyState(
         PrimaryButton(text = stringResource(R.string.watch_zones_empty_cta), onClick = onAddZoneClick)
     }
 }
-
-// Previews live in WatchZoneListPreviews.kt (detekt per-file function-count budget).

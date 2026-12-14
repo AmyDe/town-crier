@@ -1,4 +1,4 @@
-/// The visible map rectangle expressed as a WGS84 bounding box (GH#698). The map
+/// The visible map rectangle expressed as a WGS84 bounding box. The map
 /// sends this with an integer slippy zoom so the server returns only the cluster
 /// aggregates inside the current view, never the whole zone.
 ///

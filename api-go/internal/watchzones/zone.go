@@ -72,14 +72,8 @@ func (z WatchZone) EffectiveWorkTags() []string {
 
 // NewWatchZone validates and constructs a circle watch zone (Boundary nil).
 // id, user id and name must be non-blank and radius must be positive.
-// Coordinate range is deliberately NOT checked here — that is an HTTP-layer
-// validation, so the domain accepts any latitude/longitude. This is an
-// intentional asymmetry with custom-shape zones: NewBoundary DOES
-// range-check its vertices against UK bounds, because a hand-drawn polygon
-// with an out-of-range vertex is a client bug worth rejecting at construction
-// (the shape is meaningless outside the UK), whereas a circle's centre is a
-// single point whose plausibility is better judged with request context
-// (e.g. postcode lookup) at the HTTP layer.
+// Coordinate range is deliberately NOT checked here (the HTTP layer validates
+// it), unlike NewBoundary, which range-checks polygon vertices against UK bounds.
 func NewWatchZone(id, userID, name string, latitude, longitude, radiusMetres float64, createdAt time.Time, pushEnabled, emailInstantEnabled bool) (WatchZone, error) {
 	if strings.TrimSpace(id) == "" {
 		return WatchZone{}, errors.New("id is required")
@@ -116,8 +110,6 @@ func (z WatchZone) IsCustomShape() bool {
 // WithBoundary returns a copy of z converted to a custom-shape zone: vertices
 // is validated and normalised via NewBoundary, and Latitude, Longitude and
 // RadiusMetres are recomputed as the polygon's centroid and enclosing radius.
-// Deriving those three fields keeps every existing circle-shaped read path
-// working unchanged against a custom-shape zone underneath.
 func (z WatchZone) WithBoundary(vertices []Coordinate) (WatchZone, error) {
 	b, err := NewBoundary(vertices)
 	if err != nil {
@@ -153,16 +145,9 @@ type Coordinate struct {
 type Boundary []Coordinate
 
 // Equal reports whether b and other hold identical vertices in the same
-// order, by exact float64/struct equality (Coordinate is a plain comparable
-// struct, so slices.Equal is sufficient — no epsilon tolerance, and a nil
-// Boundary compares equal to an empty non-nil one, matching slices.Equal's
-// own nil-vs-empty handling). This is deliberately exact rather than
-// approximate: the only caller (the PATCH handler's boundary tier gate)
-// compares an incoming boundary against the zone's
-// currently-stored one to detect a client resending the SAME shape
-// unchanged, and the incoming value is always a JSON round-trip of a value
-// this server itself previously returned via boundaryToGeoJSON — so no
-// floating-point drift between the two is expected.
+// order, by exact float64 equality with no epsilon; a nil Boundary equals an
+// empty one. Exactness is safe because callers compare against a JSON
+// round-trip of a value this server returned, so no floating-point drift arises.
 func (b Boundary) Equal(other Boundary) bool {
 	return slices.Equal(b, other)
 }
@@ -242,8 +227,7 @@ func (b Boundary) signedArea() float64 {
 }
 
 // selfIntersects reports whether any two non-adjacent edges of the closed
-// ring cross. O(n²) over the edges; n is capped at 50 vertices by NewBoundary
-// so this is cheap and a sweep-line algorithm is not warranted.
+// ring cross. O(n²) over the edges; n is capped at 50 vertices by NewBoundary.
 func (b Boundary) selfIntersects() bool {
 	n := len(b) - 1 // number of edges (== number of distinct vertices) in the closed ring
 	if n < 3 {
@@ -360,10 +344,7 @@ func (b Boundary) Centroid() (latitude, longitude float64) {
 
 // EnclosingRadiusMetres returns the greatest great-circle distance from the
 // boundary's centroid to any vertex, in metres: the radius of the smallest
-// centroid-centred circle that fully encloses the shape. This, together with
-// the centroid, is what a polygon zone derives into the existing circle
-// columns (see WithBoundary) so every read path built for circles keeps
-// working unchanged.
+// centroid-centred circle that fully encloses the shape.
 func (b Boundary) EnclosingRadiusMetres() float64 {
 	n := len(b) - 1
 	if n < 1 {
@@ -392,10 +373,6 @@ func (b Boundary) EnclosingRadiusMetres() float64 {
 //     Latitude/Longitude/RadiusMetres also present on the same update — the
 //     derived geometry always wins so the circle fields stay consistent with
 //     the polygon.
-//
-// This is the domain-level representation of the tri-state; decoding the
-// HTTP PATCH body's `"boundary": null` vs absent vs a value into this shape
-// is a separate, JSON-layer concern (json.RawMessage) handled by the handler.
 type ZoneUpdate struct {
 	Name                *string
 	Latitude            *float64

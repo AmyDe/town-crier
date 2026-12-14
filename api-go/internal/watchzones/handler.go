@@ -62,7 +62,6 @@ func isBoundaryValidationError(err error) bool {
 		errors.Is(err, ErrBoundaryOutOfBounds)
 }
 
-// zoneStore is the consumer-side store the handlers use.
 type zoneStore interface {
 	GetByUserID(ctx context.Context, userID string) ([]WatchZone, error)
 	Get(ctx context.Context, userID, zoneID string) (WatchZone, error)
@@ -116,8 +115,6 @@ func WithProfileReader(pr profileReader) Option {
 	return func(h *handler) { h.profiles = pr }
 }
 
-// handler serves the /v1/me/watch-zones surface. Routes leaves the create and
-// applications dependencies nil; NearbyRoutes populates them.
 type handler struct {
 	store      zoneStore
 	profiles   profileReader

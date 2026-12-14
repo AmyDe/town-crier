@@ -31,7 +31,6 @@ import uk.towncrierapp.presentation.designsystem.components.CustomShapeUpsellGra
 import uk.towncrierapp.presentation.designsystem.components.GatedToggle
 import uk.towncrierapp.presentation.designsystem.components.UnlockLargerZonesChip
 
-/** The editor's per-section building blocks — split from `WatchZoneEditorScreen.kt` to keep both files under the file/class function-count budget. */
 @Composable
 internal fun NameSection(
     name: String,

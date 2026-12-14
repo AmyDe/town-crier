@@ -111,7 +111,7 @@ public struct WatchZoneListView: View {
     }
   }
 
-  // MARK: - Discard confirmation (tc-luq4u)
+  // MARK: - Discard confirmation
   //
   // An `.alert`, not a `.confirmationDialog` — on iOS 26 the dialog renders
   // as a compact anchored popover next to the "x" button, and popover

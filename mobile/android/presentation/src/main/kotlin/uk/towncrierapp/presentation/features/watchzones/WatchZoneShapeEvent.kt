@@ -5,9 +5,7 @@ import uk.towncrierapp.domain.watchzones.Coordinate
 /**
  * Every shape-mode/polygon-drawing interaction the editor screen can raise,
  * routed through the single [WatchZoneEditorViewModel.onShapeEvent] entry
- * point. One dispatch method rather than five separate
- * ones keeps the ViewModel under detekt's per-class function budget without
- * losing call-site clarity — each event still names exactly what happened.
+ * point.
  */
 public sealed interface WatchZoneShapeEvent {
     /** The user switched between [WatchZoneShapeMode.CIRCLE] and [WatchZoneShapeMode.CUSTOM]. */

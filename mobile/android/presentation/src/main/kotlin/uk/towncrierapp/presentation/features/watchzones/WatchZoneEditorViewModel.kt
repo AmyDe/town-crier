@@ -191,8 +191,6 @@ public class WatchZoneEditorViewModel(
     }
 }
 
-// Top-level (not a class member) purely to keep the class's own function
-// count under detekt's TooManyFunctions budget — it needs no instance state.
 private fun WatchZoneEditorUiState.withSaveEnabled(): WatchZoneEditorUiState =
     copy(isSaveEnabled = geocodedCoordinate != null && name.isNotBlank() && isShapeReady())
 

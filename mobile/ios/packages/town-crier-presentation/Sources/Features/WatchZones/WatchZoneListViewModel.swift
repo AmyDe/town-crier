@@ -16,7 +16,7 @@ public final class WatchZoneListViewModel: ObservableObject, ErrorHandlingViewMo
   /// Device-local zones not yet converted to a real
   /// `WatchZone` — populated by ``load()`` from the injected
   /// `deviceLocalZoneRepository`. Always empty when no repository was
-  /// injected (existing call sites/tests are unaffected).
+  /// injected.
   @Published public private(set) var unconvertedLocalZones: [DeviceLocalZone] = []
   /// Session-only dismissal of the unconverted-zones row.
   /// Never persisted — a fresh `WatchZoneListViewModel` (next app launch)

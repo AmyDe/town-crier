@@ -29,8 +29,7 @@ public class WatchZoneListViewModel(
     private val _uiState = MutableStateFlow(WatchZoneListUiState().deriveFromGate())
     public val uiState: StateFlow<WatchZoneListUiState> = _uiState.asStateFlow()
 
-    // Guards against the spurious refetch-on-every-tab-revisit —
-    // see SavedListViewModel's matching field doc for the full rationale.
+    // Guards against a spurious refetch on every tab revisit.
     private var hasLoadedSuccessfully = false
 
     public fun load() {
