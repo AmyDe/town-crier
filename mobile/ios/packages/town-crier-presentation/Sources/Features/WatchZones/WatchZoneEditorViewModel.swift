@@ -153,7 +153,7 @@ public final class WatchZoneEditorViewModel: ObservableObject, EntitlementGating
     }
   }
 
-  // MARK: - Shape mode (GH#1031)
+  // MARK: - Shape mode
 
   /// Whether the current tier may draw a custom-shape zone at all — gates
   /// showing the Circle/Custom segmented control in the View. Free tier is

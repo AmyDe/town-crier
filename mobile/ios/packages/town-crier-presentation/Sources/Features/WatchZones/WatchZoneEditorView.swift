@@ -151,7 +151,7 @@ public struct WatchZoneEditorView: View {
     }
   }
 
-  // MARK: - Shape mode (GH#1031)
+  // MARK: - Shape mode
 
   /// The Circle/Custom shape control, shown only once a coordinate exists
   /// (mirrors `radiusSection`/`mapPreviewSection`'s visibility gate). Paid

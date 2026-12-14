@@ -74,10 +74,8 @@ extension AppCoordinator {
     return viewModel
   }
 
-  /// Test-only synchronisation: await the most recently kicked-off post-save
-  /// watch-zone reload so assertions happen after the list view-model has
-  /// been refreshed against the latest repository state. Replaces flaky
-  /// `Task.sleep(...)` waits in tests.
+  /// Test-only synchronisation: awaits the most recently kicked-off post-save
+  /// watch-zone reload.
   public func waitForPendingWatchZoneRefresh() async {
     await pendingWatchZoneRefresh?.value
   }
