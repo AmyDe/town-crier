@@ -136,7 +136,7 @@ struct ApplicationDetailViewModelTests {
     #expect(dismissed)
   }
 
-  // MARK: - Stale-While-Revalidate refresh (tc-sslz)
+  // MARK: - Stale-While-Revalidate refresh
 
   @Test func refresh_updatesApplication_whenServerReturnsNewerPayload() async {
     let repo = SpyPlanningApplicationRepository()
@@ -189,7 +189,7 @@ struct ApplicationDetailViewModelTests {
     #expect(sut.reference == "2026/0042")
   }
 
-  // MARK: - Share URL (GH #738 Slice 4)
+  // MARK: - Share URL
 
   @Test func shareURL_whenAuthoritySlugPresent_buildsCanonicalShareURL() {
     let application = PlanningApplication(
@@ -216,7 +216,7 @@ struct ApplicationDetailViewModelTests {
     #expect(sut.shareURL == nil)
   }
 
-  // MARK: - Anonymous mode (GH#879 Phase 2)
+  // MARK: - Anonymous mode
 
   private var kingstonApplication: PlanningApplication {
     PlanningApplication(

@@ -270,7 +270,7 @@ struct ApplicationListViewModelTests {
     #expect(sut.selectedStatusFilter == nil)
   }
 
-  // MARK: - Zone Picker Visibility (tc-acf0: 'All' chip removed)
+  // MARK: - Zone Picker Visibility
 
   @Test func showZonePicker_trueWhenMultipleZones() async throws {
     let (sut, _, _, _) = try makeSUTWithZones()

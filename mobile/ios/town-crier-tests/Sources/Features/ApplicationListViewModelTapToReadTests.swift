@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// Tap-to-read wiring on `ApplicationListViewModel` (tc-0sfx.3, ADR 0035):
+/// Tap-to-read wiring on `ApplicationListViewModel` (ADR 0035):
 /// opening a row that shows an unread badge marks that application read via
 /// the composite `(applicationUid, authorityId)` and optimistically clears the
 /// badge locally; opening an already-read row issues no request. Navigation is
@@ -105,8 +105,6 @@ struct ApplicationListViewModelTapToReadTests {
 
     sut.selectApplication(unread.id)
 
-    // Synchronous, same as the per-row optimistic clear above — no relaunch
-    // or foreground transition required to move the OS badge (tc-4x8e0).
     #expect(sut.globalUnreadCount == 4)
     #expect(badgeSetter.setBadgeCalls == [4])
   }

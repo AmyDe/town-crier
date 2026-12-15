@@ -5,7 +5,7 @@ import TownCrierDomain
 @testable import TownCrierPresentation
 
 /// Tests for gating the Mark-All-Read toolbar button on the GLOBAL unread
-/// count rather than the per-zone chip (tc-c5m1, GH#793).
+/// count rather than the per-zone chip.
 ///
 /// The app-icon badge is set from the server's global
 /// `notification-state.totalUnreadCount`, but the Mark-All-Read button was

@@ -159,7 +159,7 @@ struct APIAnonymousApplicationsRepositoryTests {
     }
   }
 
-  // MARK: - sort (GH#912 Phase 3)
+  // MARK: - sort
 
   @Test("fetchNearby sends sort=recent when explicitly requested")
   func fetchNearby_sortRecent_sendsSortQueryParam() async throws {

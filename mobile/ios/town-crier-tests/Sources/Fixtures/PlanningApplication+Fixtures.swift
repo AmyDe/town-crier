@@ -119,7 +119,7 @@ extension WatchZone {
   )
 
   /// A zone paused because a subscription downgrade left the user over their
-  /// tier's quota (GH#889 P1/P2) — never deleted, purely a display flag.
+  /// tier's quota — never deleted, purely a display flag.
   static let cambridgePaused = try! WatchZone(
     id: WatchZoneId("zone-003"),
     postcode: .cambridge,
@@ -159,7 +159,7 @@ extension MapCluster {
   }
 
   /// An unsplittable (coincident) multi-member cell carrying its stacked
-  /// members' identities; a tap opens the disambiguation list (GH#722).
+  /// members' identities; a tap opens the disambiguation list.
   static func stacked(
     members: [PlanningApplicationId],
     latitude: Double = 51.5,

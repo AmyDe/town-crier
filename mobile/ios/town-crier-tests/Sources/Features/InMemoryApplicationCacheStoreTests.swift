@@ -84,7 +84,7 @@ struct InMemoryApplicationCacheStoreTests {
     #expect(result == nil)
   }
 
-  // MARK: - invalidateAll (tc-e3bu)
+  // MARK: - invalidateAll
 
   @Test func invalidateAll_clearsEveryCachedZone() async {
     let sut = InMemoryApplicationCacheStore()

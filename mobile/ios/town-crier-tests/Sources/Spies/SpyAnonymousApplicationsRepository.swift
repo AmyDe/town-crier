@@ -30,7 +30,7 @@ final class SpyAnonymousApplicationsRepository: AnonymousApplicationsRepository 
     return try fetchNearbyResult.get()
   }
 
-  // MARK: - Cluster fetch (GH#924 Phase 2)
+  // MARK: - Cluster fetch
 
   struct FetchClustersCall: Equatable {
     let latitude: Double

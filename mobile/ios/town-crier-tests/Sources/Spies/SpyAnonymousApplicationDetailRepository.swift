@@ -8,12 +8,8 @@ final class SpyAnonymousApplicationDetailRepository: AnonymousApplicationDetailR
     var linkCode: String?
   }
 
-  /// Guards ``fetchApplicationBySlugCalls``'s mutation below. Concurrent
-  /// callers are expected: `AnonymousMapViewModel.selectStack(_:)` point-reads
-  /// every stacked member via a `withThrowingTaskGroup`, so several test
-  /// cases call this spy from multiple tasks at once — a plain `Array.append`
-  /// with no synchronization intermittently dropped an entry under `swift
-  /// test`'s default parallel execution (GH#924 review).
+  /// Guards ``fetchApplicationBySlugCalls``: `AnonymousMapViewModel.selectStack(_:)`
+  /// calls this spy from several tasks at once, and an unsynchronised append drops entries.
   private let lock = NSLock()
 
   private var _fetchApplicationBySlugCalls: [RecordedBySlugRequest] = []

@@ -58,7 +58,7 @@ struct AnonymousApplicationListViewTests {
     #expect(captured == [.pendingReview])
   }
 
-  // MARK: - Zone picker chips (GH#879 Phase 4)
+  // MARK: - Zone picker chips
 
   @Test func body_renders_withZonePickerVisible() async throws {
     let (viewModel, repository) = makeViewModel()
