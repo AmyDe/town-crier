@@ -9,10 +9,11 @@ import { ApplicationsPage } from './ApplicationsPage';
 export function ConnectedApplicationsPage() {
   const client = useApiClient();
 
-  const browsePort: ApplicationsBrowsePort = useMemo(
-    () => ({
+  const browsePort: ApplicationsBrowsePort = useMemo(() => {
+    const api = applicationsApi(client);
+    return {
       fetchByZone: (query) =>
-        applicationsApi(client).getByZonePaged(query.zoneId, {
+        api.getByZonePaged(query.zoneId, {
           sort: query.sort,
           status: query.status,
           unread: query.unread,
@@ -25,7 +26,7 @@ export function ConnectedApplicationsPage() {
         let total = 0;
         let cursor: string | null = null;
         do {
-          const page = await applicationsApi(client).getByZonePaged(zoneId, {
+          const page = await api.getByZonePaged(zoneId, {
             sort: 'newest',
             status: null,
             unread: true,
@@ -36,9 +37,8 @@ export function ConnectedApplicationsPage() {
         } while (cursor !== null);
         return total;
       },
-    }),
-    [client],
-  );
+    };
+  }, [client]);
 
   const zonesPort = useMemo(
     () => ({
