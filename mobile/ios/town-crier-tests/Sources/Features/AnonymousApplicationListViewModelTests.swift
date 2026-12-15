@@ -140,7 +140,7 @@ struct AnonymousApplicationListViewModelTests {
     #expect(!sut.isEmpty)
   }
 
-  // MARK: - Row selection -> detail handoff (GH#879 Phase 2 established handoff)
+  // MARK: - Row selection -> detail handoff
 
   @Test func selectApplication_invokesOnShowApplicationDetail() {
     let (sut, _, _) = makeSUT()
@@ -152,7 +152,7 @@ struct AnonymousApplicationListViewModelTests {
     #expect(captured == [.pendingReview])
   }
 
-  // MARK: - Zone-driven browsing (GH#879 Phase 4)
+  // MARK: - Zone-driven browsing
 
   @Test func loadApplications_withActiveZone_fetchesAtZoneCoordinateAndRadius() async throws {
     let zone = try makeZone(radiusMetres: 3000)
@@ -211,7 +211,7 @@ struct AnonymousApplicationListViewModelTests {
     #expect(sut.showZonePicker)
   }
 
-  // MARK: - "Add area" chip -> sign-up CTA (GH#888)
+  // MARK: - "Add area" chip -> sign-up CTA
 
   @Test func requestAddArea_presentsSignUpCTA() {
     let (sut, _, _) = makeSUT()

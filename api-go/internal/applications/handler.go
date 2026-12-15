@@ -51,9 +51,10 @@ type handler struct {
 // wildcards match the remainder of the path so a PlanIt case reference containing
 // slashes (e.g. "24/0123/FUL") is captured whole. The refresher is optional (nil
 // disables refresh-on-tap); resolver is required (it computes authoritySlug and
-// resolves the by-slug route); the by-slug route is registered only when hides is non-nil, so it is never served without the hide check. The literal "by-slug" segment makes that pattern
-// strictly more specific than {authorityCode}, so Go 1.22's ServeMux accepts both
-// without a conflict panic.
+// resolves the by-slug route); the by-slug route is registered only when hides
+// is non-nil, so it is never served without the hide check. The literal
+// "by-slug" segment makes that pattern strictly more specific than
+// {authorityCode}, so Go 1.22's ServeMux accepts both without a conflict panic.
 func Routes(mux *http.ServeMux, store appStore, refresher snapshotRefresher, resolver authoritySlugResolver, hides hideChecker, logger *slog.Logger) {
 	h := &handler{store: store, refresher: refresher, resolver: resolver, hides: hides, logger: logger}
 	mux.HandleFunc("GET /v1/applications/{authorityCode}/{name...}", h.getByAuthorityAndName)
@@ -112,7 +113,8 @@ func (h *handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	app, found, err := h.store.GetByAuthorityAndName(r.Context(), strconv.Itoa(areaID), ref)
+	authorityCode := strconv.Itoa(areaID)
+	app, found, err := h.store.GetByAuthorityAndName(r.Context(), authorityCode, ref)
 	if err != nil {
 		serverError(w, r, h.logger, "read application by slug", err)
 		return
@@ -122,7 +124,7 @@ func (h *handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hidden, err := h.hides.Hidden(r.Context(), strconv.Itoa(areaID), app.Address, deref(app.Postcode))
+	hidden, err := h.hides.Hidden(r.Context(), authorityCode, app.Address, deref(app.Postcode))
 	if err != nil {
 		serverError(w, r, h.logger, "hide check for application by slug", err)
 		return

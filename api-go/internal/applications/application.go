@@ -56,10 +56,8 @@ type PlanningApplication struct {
 
 // CanonicalUID is the server-derived identity "{AreaID}/{Name}". PlanIt case
 // references are only unique within a council, so the authority must be part of
-// the key. This is deliberately independent of the raw UID field — a client may
-// send a stale-format uid, but two saves of the same (AreaID, Name) always
-// produce the same canonical uid, keeping the saved-application doc id stable
-// and re-saves idempotent.
+// the key. It is deliberately independent of the raw UID field, so re-saves of
+// the same (AreaID, Name) stay idempotent.
 func (a PlanningApplication) CanonicalUID() string {
 	return strconv.Itoa(a.AreaID) + "/" + a.Name
 }

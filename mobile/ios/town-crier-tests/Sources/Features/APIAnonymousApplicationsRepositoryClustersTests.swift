@@ -11,11 +11,8 @@ import TownCrierDomain
 /// an ``AnonymousMapCluster``. Mirrors `APIPlanningApplicationRepositoryClustersTests`.
 @Suite("APIAnonymousApplicationsRepository — clusters fetch")
 struct APIAnonymousApplicationsRepositoryClustersTests {
-  /// A `guard`/`fatalError` — not `URL(string:)!` — keeps this literal,
-  /// well-formed URL free of `force_unwrapping` regardless of which
-  /// SwiftLint version is enforcing the rule: local and CI swiftlint have
-  /// drifted on whether this exact `!` pattern triggers it (tc-2wu29 PR
-  /// review).
+  /// A `guard`/`fatalError` avoids `URL(string:)!` because local and CI
+  /// SwiftLint disagree on whether it trips `force_unwrapping`.
   private var baseURL: URL {
     guard let url = URL(string: "https://api-dev.towncrierapp.uk") else {
       fatalError("Invalid literal test API base URL")

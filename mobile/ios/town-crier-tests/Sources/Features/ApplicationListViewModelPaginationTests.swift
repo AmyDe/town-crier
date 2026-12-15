@@ -31,7 +31,7 @@ struct ApplicationListViewModelPaginationTests {
     return (vm, spy)
   }
 
-  // MARK: - status classification (GH#682 slice 2)
+  // MARK: - status classification
 
   @Test("status is a server-driven sort mapping to the '?sort=status' raw value")
   func status_isServerDriven() {
@@ -167,7 +167,7 @@ struct ApplicationListViewModelPaginationTests {
     #expect(spy.fetchApplicationsCalls.isEmpty)
   }
 
-  // MARK: - status is server-driven (GH#682 slice 2)
+  // MARK: - status is server-driven
 
   @Test("selecting status issues ?sort=status and paginates via the cursor")
   func statusSort_paginatesViaCursor() async throws {
@@ -249,7 +249,7 @@ struct ApplicationListViewModelPaginationTests {
     #expect(last.cursor == nil)
   }
 
-  // MARK: - recent-activity is server-driven (GH#682 slice 3)
+  // MARK: - recent-activity is server-driven
 
   @Test("selecting recent-activity issues ?sort=recent-activity and paginates via the cursor")
   func recentActivitySort_paginatesViaCursor() async throws {

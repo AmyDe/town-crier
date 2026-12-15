@@ -5,7 +5,7 @@ import Testing
 
 @Suite("PlanningApplication domain logic")
 struct PlanningApplicationTests {
-  // MARK: - latestUnreadEvent (tc-1nsa.8)
+  // MARK: - latestUnreadEvent
 
   @Test("latestUnreadEvent defaults to nil when not provided")
   func init_defaultsLatestUnreadEventToNil() {

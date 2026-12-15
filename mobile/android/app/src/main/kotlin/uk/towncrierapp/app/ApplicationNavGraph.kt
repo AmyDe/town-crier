@@ -100,7 +100,6 @@ private fun ApplicationDetailDestination.toInitialApplication(): PlanningApplica
     )
 }
 
-/** The Applications tab: the first bottom-nav destination. */
 @Composable
 internal fun ApplicationsTab(
     appGraph: AppGraph,
@@ -149,7 +148,6 @@ internal fun SavedTab(
     )
 }
 
-/** Application detail: a full navigation destination reachable from any tab. */
 @Composable
 internal fun ApplicationDetailDestinationContent(
     entry: NavBackStackEntry,

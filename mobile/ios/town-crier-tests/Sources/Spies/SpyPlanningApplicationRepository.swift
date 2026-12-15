@@ -14,7 +14,7 @@ final class SpyPlanningApplicationRepository: PlanningApplicationRepository, @un
   /// Optional gate that holds every fetch open until ``releaseGate()`` is
   /// called. Lets a test start a fetch, observe the in-flight load, issue a
   /// second concurrent call, then release both — proving (or disproving) the
-  /// ViewModel's re-entrancy guard (bd tc-eum5).
+  /// ViewModel's re-entrancy guard.
   ///
   /// Implemented as a cooperatively-polled flag rather than a continuation so
   /// it can never leak or double-resume a `CheckedContinuation` when a test
@@ -47,7 +47,7 @@ final class SpyPlanningApplicationRepository: PlanningApplicationRepository, @un
     return try fetchApplicationsResult.get()
   }
 
-  // MARK: - Paged fetch (GH#682)
+  // MARK: - Paged fetch
 
   /// A recorded `fetchApplicationsPage` invocation — lets tests assert the exact
   /// query params (sort + filter + cursor + limit) the ViewModel drove for each
@@ -71,7 +71,7 @@ final class SpyPlanningApplicationRepository: PlanningApplicationRepository, @un
   /// Per-call results for `fetchApplicationsPage`, dequeued one at a time. When
   /// non-empty this takes precedence over `pagedResponses` and lets a test
   /// sequence a mid-stream failure — e.g. page 1 succeeds, page 2 throws — to
-  /// prove the map's eager drain discards partial results (GH#682 slice 5).
+  /// prove the map's eager drain discards partial results.
   var pagedResults: [Result<ApplicationPage, Error>] = []
 
   /// When set, every paged fetch throws this error after recording the call —
@@ -126,7 +126,7 @@ final class SpyPlanningApplicationRepository: PlanningApplicationRepository, @un
     return try fetchApplicationResult.get()
   }
 
-  // MARK: - By-slug fetch (GH #738 Slice 4)
+  // MARK: - By-slug fetch
 
   /// A recorded `fetchApplication(bySlug:ref:)` invocation — lets tests assert the
   /// exact slug + ref the coordinator drove for an inbound share Universal Link.
@@ -148,7 +148,7 @@ final class SpyPlanningApplicationRepository: PlanningApplicationRepository, @un
     return try fetchApplicationBySlugResult.get()
   }
 
-  // MARK: - Cluster fetch (GH#698)
+  // MARK: - Cluster fetch
 
   /// A recorded `fetchClusters` invocation — lets tests assert the exact
   /// viewport, zoom, and filter the map drove for the current map rect.

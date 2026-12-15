@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// Guards against the client-side retry storm in bd tc-eum5: a single user
+/// Guards against a client-side retry storm: a single user
 /// action (`.task` firing alongside `.refreshable`, scenePhase changes, or a
 /// view re-appearing) must issue at most ONE in-flight repository fetch for the
 /// watch-zone applications list. Without the guard the same

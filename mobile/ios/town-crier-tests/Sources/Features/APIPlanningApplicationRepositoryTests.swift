@@ -105,7 +105,6 @@ struct APIPlanningApplicationRepositoryTests {
 
     #expect(result.count == 1)
     let app = result[0]
-    // DTO maps areaId=123 + name="2026/0042" into the new struct (tc-dzwo.1)
     #expect(app.id == PlanningApplicationId(authority: "123", name: "2026/0042"))
     #expect(app.reference == ApplicationReference("2026/0042"))
     #expect(app.authority.code == "123")
@@ -245,7 +244,6 @@ struct APIPlanningApplicationRepositoryTests {
     #expect(transport.requests.count == 1)
     let request = transport.requests[0]
     #expect(request.httpMethod == "GET")
-    // New partitioned endpoint: /v1/applications/{authorityCode}/{**name} (tc-dzwo.1)
     #expect(request.url?.path().contains("/v1/applications/123/2026/0042") == true)
   }
 
@@ -281,7 +279,6 @@ struct APIPlanningApplicationRepositoryTests {
       by: PlanningApplicationId(authority: "456", name: "2026/0099")
     )
 
-    // DTO maps areaId=456 + name="2026/0099" into the new struct (tc-dzwo.1)
     #expect(app.id == PlanningApplicationId(authority: "456", name: "2026/0099"))
     #expect(app.reference == ApplicationReference("2026/0099"))
     #expect(app.authority == LocalAuthority(code: "456", name: "Oxford"))

@@ -57,7 +57,7 @@ struct ApplicationListViewModelDistanceSortTests {
     #expect(ApplicationsSort.distance.displayLabel == "Distance")
   }
 
-  // MARK: - Sort behaviour (server-driven since GH#682 slice 1)
+  // MARK: - Sort behaviour (server-driven)
 
   @Test("distance sort preserves the server order — no local haversine re-sort")
   func sort_distance_preservesServerOrder() async throws {

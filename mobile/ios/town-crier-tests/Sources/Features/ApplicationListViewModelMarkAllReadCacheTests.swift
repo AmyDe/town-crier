@@ -5,7 +5,7 @@ import TownCrierDomain
 @testable import TownCrierPresentation
 
 /// Cache-invalidation contract for `ApplicationListViewModel.markAllRead`
-/// when backed by an `OfflineAwareRepository` (tc-e3bu).
+/// when backed by an `OfflineAwareRepository`.
 ///
 /// Mark-all-read is a global mutation: the server clears unread for every
 /// zone the user can see. The per-zone applications cache must be cleared
@@ -81,8 +81,7 @@ struct ApplicationListViewModelMarkAllReadCacheTests {
     #expect(cache.invalidateAllCallCount == 1)
   }
 
-  /// End-to-end behavioural assertion (tc-e3bu contract, preserved through the
-  /// GH#682 slice 3 paged migration): after mark-all-read the paged refetch goes
+  /// After mark-all-read the paged refetch goes
   /// to the network, returns rows with `latestUnreadEvent == nil`, and
   /// `unreadCount` drops to 0 so the `Unread (N)` chip clears.
   @Test func markAllRead_zeroesUnreadCount_viaPagedRefetch() async {

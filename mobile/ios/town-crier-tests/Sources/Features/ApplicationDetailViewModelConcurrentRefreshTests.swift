@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// Guards against the client-side retry storm in bd tc-eum5: a single detail
+/// Guards against a client-side retry storm: a single detail
 /// open (`.task` firing alongside scenePhase changes or a re-appear) must issue
 /// at most ONE in-flight `GET /v1/applications/{ref}` fetch. Without the guard
 /// the same request fired up to 6 times within seconds, all cancelled

@@ -495,9 +495,8 @@ func TestNearPointHandler_InvalidSortIsBadRequest(t *testing.T) {
 }
 
 // TestNearPointHandler_SortDistanceIsDefaultAndByteIdentical proves an omitted
-// ?sort= and an explicit ?sort=distance both take the legacy FindNearbyPage path
-// and produce byte-identical response bodies — the acceptance requirement that
-// the endpoint stays backward compatible for every existing caller.
+// ?sort= and an explicit ?sort=distance both take the FindNearbyPage path
+// and produce byte-identical response bodies.
 func TestNearPointHandler_SortDistanceIsDefaultAndByteIdentical(t *testing.T) {
 	t.Parallel()
 

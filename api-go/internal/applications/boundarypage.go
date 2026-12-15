@@ -9,14 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Coordinate is a single lon/lat vertex of a custom-shape watch-zone boundary
-// polygon, GeoJSON-ordered (longitude first) to match watchzones.Boundary's
-// wire/store encoding (watchzones/store_postgres.go's encodeBoundaryGeoJSON)
-// and what PostGIS's ST_GeomFromGeoJSON expects. It is this package's own
-// type -- applications cannot import watchzones, which already imports
-// applications -- so a caller (watchzones/nearby.go) converts its own
-// Boundary/Coordinate ring into a []Coordinate of this shape before calling
-// FindInBoundaryPage or FindClustersInBoundary.
+// Coordinate is a single vertex of a custom-shape watch-zone boundary polygon,
+// GeoJSON-ordered (longitude first) as ST_GeomFromGeoJSON expects. It is
+// declared here because watchzones already imports applications, so callers
+// convert their own ring into a []Coordinate.
 type Coordinate struct {
 	Longitude float64
 	Latitude  float64
@@ -72,8 +68,9 @@ var findBoundaryKeysetQuery = knnThenExact("ST_Covers("+boundaryPolygon+", locat
 	"AND (location <-> "+nearbyPoint+" > $5 "+
 	"OR (location <-> "+nearbyPoint+" = $5 AND planit_name > $6))", "$4")
 
-// FindInBoundaryPage is FindNearbyPage's custom-shape counterpart: one nearest-first page of up to limit applications ST_Covers-
-// contained in boundary (a closed polygon ring, [longitude, latitude]-ordered),
+// FindInBoundaryPage is FindNearbyPage's custom-shape counterpart: one
+// nearest-first page of up to limit applications ST_Covers-contained in
+// boundary (a closed polygon ring, [longitude, latitude]-ordered),
 // plus an opaque continuation cursor byte-identical in shape to
 // FindNearbyPage's. latitude and longitude are the zone's derived centroid
 // (see watchzones.WatchZone.WithBoundary) and are used ONLY to order the page
