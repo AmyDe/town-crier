@@ -18,7 +18,7 @@ import uk.towncrierapp.data.settings.DataStoreAppearanceStore
 import uk.towncrierapp.data.subscriptions.DataStoreSubscriptionTierCache
 import uk.towncrierapp.mobile.BuildConfig
 
-/** Auth0 tenant — same across flavors; only the audience (`BuildConfig.AUTH0_AUDIENCE`) differs per flavor (epic #770 D4). */
+/** Auth0 tenant — same across flavors; only the audience (`BuildConfig.AUTH0_AUDIENCE`) differs per flavor. */
 internal const val AUTH0_CLIENT_ID = "2HHUYWnJ3q37a6Elv0cqyFVGbGIbqx34"
 internal const val AUTH0_DOMAIN = "towncrierapp.uk.auth0.com"
 
@@ -50,7 +50,7 @@ public class TownCrierApplication : Application() {
         val tierCache = DataStoreSubscriptionTierCache(tierPreferencesDataStore)
         // Same shared "town_crier_preferences" DataStore file as tierCache —
         // DataStore Preferences is designed for several unrelated keys in one
-        // file; a second file per feature isn't warranted (GH#775 / tc-7ttz).
+        // file; a second file per feature isn't warranted.
         val applicationListPreferencesStore = DataStoreApplicationListPreferencesStore(tierPreferencesDataStore)
         val mapPreferencesStore = DataStoreMapPreferencesStore(tierPreferencesDataStore)
         val onboardingRepository = DataStoreOnboardingRepository(tierPreferencesDataStore)

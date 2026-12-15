@@ -1,6 +1,5 @@
 package uk.towncrierapp.domain.applications
 
-/** The legacy `/advance` endpoint is deliberately not represented here. */
 public interface NotificationStateRepository {
     public suspend fun state(): NotificationState
 
