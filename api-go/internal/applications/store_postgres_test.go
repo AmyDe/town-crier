@@ -18,7 +18,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/platform/postgres/pgtest"
 )
 
-// Deterministic fixture geometry, mirroring the Phase 0 spatial proof
+// Deterministic fixture geometry, mirroring the spatial proof
 // (internal/platform/postgres/spatial_integration_test.go): a fixed London
 // centre with applications offset due north by a known number of metres, so
 // PostGIS's spheroidal distances are exact to within a metre.
@@ -610,8 +610,7 @@ func TestPostgresStore_RecentByAuthority_OrdersByRealDateDescNullsLast(t *testin
 	startedOnly.StartDate = pgPtr(time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC))
 
 	// Stale application: real dates from 2021, but PlanIt re-indexed it, bumping
-	// LastDifferent to "now" — exactly the Croydon DISC bug (#819). It must NOT
-	// float to the top under the fixed ordering.
+	// LastDifferent to "now". It must NOT float to the top.
 	staleReindexed := pgApp("STALE-REINDEXED", 100)
 	staleReindexed.StartDate = pgPtr(time.Date(2021, 5, 28, 0, 0, 0, 0, time.UTC))
 	staleReindexed.DecidedDate = pgPtr(time.Date(2021, 7, 9, 0, 0, 0, 0, time.UTC))
@@ -751,8 +750,7 @@ func TestPostgresStore_RecentNearPoint_OrdersByRealDateDescNullsLast(t *testing.
 	startedOnly.StartDate = pgPtr(time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC))
 
 	// Decided but never dated by PlanIt's own re-index marker: must sort on its
-	// real decided_date, not float via LastDifferent (the #819 bug this
-	// ordering exists to avoid).
+	// real decided_date, not float via LastDifferent.
 	staleReindexed := at(pgApp("STALE-REINDEXED", 100), 300)
 	staleReindexed.StartDate = pgPtr(time.Date(2021, 5, 28, 0, 0, 0, 0, time.UTC))
 	staleReindexed.DecidedDate = pgPtr(time.Date(2021, 7, 9, 0, 0, 0, 0, time.UTC))
@@ -1084,7 +1082,7 @@ func sortFixture(t *testing.T, store *PostgresStore) {
 }
 
 // TestPostgresStore_FindInZonePage_Distance proves the sort-aware path reproduces
-// the legacy nearest-first ordering for SortDistance and pages without gaps.
+// nearest-first ordering for SortDistance and pages without gaps.
 func TestPostgresStore_FindInZonePage_Distance(t *testing.T) {
 	store := newAppPGStore(t)
 	sortFixture(t, store)
@@ -1285,10 +1283,8 @@ func newActivityPGStore(t *testing.T) (*PostgresStore, *pgxpool.Pool) {
 	return NewPostgresStore(pool), pool
 }
 
-// seedWatermark inserts the caller's notification_state row. Under read_at (ADR
-// 0035) the recent-activity/unread queries no longer JOIN this table; the row is
-// seeded so backfillReadAt can derive read_at from it, exactly reproducing the
-// old watermark semantics for the equivalence assertions.
+// seedWatermark inserts the caller's notification_state row so backfillReadAt
+// can derive read_at from it.
 func seedWatermark(t *testing.T, pool *pgxpool.Pool, userID string, lastReadAt time.Time) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
@@ -1463,8 +1459,7 @@ func TestPostgresStore_FindInZonePage_RecentActivity_ExistingNoWatermark(t *test
 // TestPostgresStore_FindInZonePage_RecentActivity_NewUnreadSurfaces proves the new
 // semantic: a genuinely-new caller (no watermark, no backfill) whose notification is
 // unread (read_at IS NULL) DOES surface it — the unread event floats the app above a
-// newer-start_date app with no unread. This is the behaviour change GET-no-seed
-// enables (ADR 0035).
+// newer-start_date app with no unread.
 func TestPostgresStore_FindInZonePage_RecentActivity_NewUnreadSurfaces(t *testing.T) {
 	store, pool := newActivityPGStore(t)
 	ctx := context.Background()

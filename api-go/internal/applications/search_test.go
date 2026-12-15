@@ -63,7 +63,7 @@ const (
 )
 
 // searchPath builds the search endpoint path with q query-escaped and valid
-// default lat/lon params (mandatory since GH#863 API section).
+// default lat/lon params (mandatory).
 func searchPath(q string) string {
 	return "/v1/applications/search?q=" + url.QueryEscape(q) +
 		"&lat=" + defaultSearchLat + "&lon=" + defaultSearchLon

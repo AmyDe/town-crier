@@ -437,10 +437,7 @@ func TestPostgresStore_Search_CrossTierDuplicateCountsOnce(t *testing.T) {
 // applications table grows. Two plan shapes are both correct and both
 // accepted: the tier's own text-match index (applications_uid_lower_pattern /
 // applications_address_trgm / applications_description_fts) with distance
-// sorted separately, OR — confirmed live against this suite's real Postgres,
-// and exactly the shape GH#863's validation spike documented as the expected
-// outcome ("Index Scan using applications_location_gist ... Filter: <tier
-// predicate> — no Sort node") — an ordered scan of the KNN GiST index
+// sorted separately, OR an ordered scan of the KNN GiST index
 // (applications_location_gist) that already satisfies ORDER BY location <->
 // point, with the tier's predicate applied as a Filter instead of via its own
 // index. Which one the planner picks is a cost-based, scale-and-cardinality-

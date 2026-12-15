@@ -7,8 +7,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// BoundaryClusterQuery is FindClustersInBoundary's request descriptor: the custom-shape zone's polygon (Boundary) replaces
-// ClusterQuery's membership circle (Latitude, Longitude, RadiusMetres); the
+// BoundaryClusterQuery is FindClustersInBoundary's request descriptor: the
+// custom-shape zone's polygon (Boundary) replaces ClusterQuery's membership circle (Latitude, Longitude, RadiusMetres); the
 // viewport, grid size, status filter and coalesce threshold carry the same
 // meaning as ClusterQuery's.
 type BoundaryClusterQuery struct {
