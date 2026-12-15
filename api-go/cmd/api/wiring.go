@@ -439,6 +439,7 @@ func newRouter(
 	// middleware so it observes the final status. It takes mux because r.Pattern
 	// is lost across the chain's context copies.
 	chain = middleware.RouteSpan(mux)(chain)
+	chain = middleware.RedactQuery(chain)
 	instrumented := otelhttp.NewHandler(chain, "town-crier-api-go", otelhttp.WithFilter(middleware.TraceFilter))
 	// StripForwardedFor must be outermost: otelhttp reads X-Forwarded-For when it
 	// starts the span, so the header must be gone by then or the caller's IP lands
