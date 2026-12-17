@@ -55,16 +55,14 @@ var (
 // planit_name), because a PlanIt case reference is only unique within an
 // authority.
 type PostgresStore struct {
-	db        querier
-	logger    *slog.Logger
-	readPath  readPathSwitch
-	hideCache hiddenKeyCache
-	now       func() time.Time
+	db       querier
+	logger   *slog.Logger
+	readPath readPathSwitch
 }
 
 // NewPostgresStore returns a store over the given pgx pool (or any querier).
 func NewPostgresStore(db querier) *PostgresStore {
-	return &PostgresStore{db: db, logger: slog.New(slog.DiscardHandler), now: time.Now}
+	return &PostgresStore{db: db, logger: slog.New(slog.DiscardHandler)}
 }
 
 // WithLogger sets the logger used for store warnings and returns the store.
@@ -356,40 +354,21 @@ func PostcodeCandidates(postcodeKey, address, postcode string) string {
 		" OR " + PostcodeFlat(postcode) + " = replace(" + postcodeKey + ", ' ', ''))"
 }
 
-// PostcodeRuleCovers returns the SQL condition that the postcode rule with key
-// expressions postcodeKey and numberKey covers an application with address and
-// postcode expressions. The postcode must equal the postcode column ignoring
-// case and spacing, or appear in the address text as whole tokens, so N1 1AA
-// does not match EN1 1AA; the text may omit the space. The number must be a
-// whole token of the address, so 22 does not cover 22a or 122, while 22a covers
-// "22a" and "22 a". A range such as "20-24" reads as the tokens 20 and 24, so
-// rules for 20 or 24 cover it and a rule for 22 does not.
-//
-// The key expressions are embedded in a regular expression, so they must hold
-// only validated keys: [a-z0-9] with one space in the postcode.
+// PostcodeRuleCovers returns the SQL call that is true when the postcode rule
+// with key expressions postcodeKey and numberKey covers an application with
+// address and postcode expressions. The postcode must equal the postcode column
+// ignoring case and spacing, or appear in the address text as whole tokens, so
+// N1 1AA does not match EN1 1AA. The number must be a whole token of the address,
+// so 22 does not cover 22a or 122, while 22a covers "22a" and "22 a". A range
+// such as "20-24" reads as the tokens 20 and 24. The rule is defined once, in the
+// postcode_rule_covers SQL function.
 func PostcodeRuleCovers(postcodeKey, numberKey, address, postcode string) string {
-	flatColumn := PostcodeFlat(postcode)
-	text := "address_key(coalesce(" + address + ", ''))"
-	return "((" + flatColumn + " = replace(" + postcodeKey + ", ' ', '')" +
-		" OR " + text + " ~ ('(^| )' || split_part(" + postcodeKey + ", ' ', 1) || ' ?' || split_part(" + postcodeKey + ", ' ', 2) || '( |$)'))" +
-		" AND " + text + " ~ ('(^| )' || regexp_replace(" + numberKey +
-		", '^([0-9]+)([a-z])$', '\\1 ?\\2') || '( |$)'))"
-}
-
-// HideCovers returns the SQL condition that the address_hides row aliased "h"
-// covers an application with authority, address and postcode expressions,
-// whichever kind of rule the row is.
-func HideCovers(authority, address, postcode string) string {
-	return "((h.authority_code = " + authority + " AND h.address_key = address_key(" + address + "))" +
-		" OR (h.postcode_key IS NOT NULL AND " + PostcodeRuleCovers("h.postcode_key", "h.number_key", address, postcode) + "))"
+	return "postcode_rule_covers(" + postcodeKey + ", " + numberKey + ", " + address + ", " + postcode + ")"
 }
 
 // NotHiddenPredicate rejects rows of the applications table, aliased "a", that
-// a rule in address_hides covers (see HideCovers). It is a correlated NOT EXISTS
-// so that a query ordered by RecentRealDateOrder can still walk its index and
-// stop at the limit.
-var NotHiddenPredicate = "NOT EXISTS (SELECT 1 FROM address_hides h WHERE " +
-	HideCovers("a.authority_code", "a.address", "a.postcode") + ")"
+// the stored hidden flag marks.
+const NotHiddenPredicate = "NOT a.hidden"
 
 var pgRecentByAuthorityQuery = "SELECT " + appColumns +
 	" FROM applications a WHERE authority_code = $1 AND " + NotHiddenPredicate +
@@ -397,7 +376,7 @@ var pgRecentByAuthorityQuery = "SELECT " + appColumns +
 
 // RecentByAuthority returns up to cap most-recently-active applications in the
 // authority, ordered by RecentRealDateOrder. It backs the live SEO authority page,
-// so it leaves out hidden addresses (see NotHiddenPredicate).
+// so it leaves out hidden addresses.
 func (s *PostgresStore) RecentByAuthority(ctx context.Context, authorityCode string, cap int) ([]PlanningApplication, error) {
 	apps, err := s.queryApps(ctx, pgRecentByAuthorityQuery, authorityCode, cap)
 	if err != nil {
@@ -457,7 +436,7 @@ func (s *PostgresStore) FindNearbyPage(ctx context.Context, latitude, longitude,
 }
 
 // FindVisibleNearbyPage is FindNearbyPage for the public endpoints: it leaves
-// out applications an address hide covers (see NotHiddenPredicate), and a page
+// out hidden applications, and a page
 // still fills to limit.
 func (s *PostgresStore) FindVisibleNearbyPage(ctx context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error) {
 	return s.findNearbyPage(ctx, true, latitude, longitude, radiusMetres, limit, cursor)
@@ -478,13 +457,6 @@ func (s *PostgresStore) findNearbyPage(ctx context.Context, visibleOnly bool, la
 	}
 	wrap := func(err error) error {
 		return fmt.Errorf("find applications near (%v, %v): %w", latitude, longitude, err)
-	}
-	if visibleOnly {
-		keys, err := s.hidden(ctx)
-		if err != nil {
-			return nil, "", wrap(err)
-		}
-		args = append(args, keys.codes, keys.names)
 	}
 	if s.thinList(ctx) {
 		thinQuery := thinFirst
@@ -530,7 +502,7 @@ func (s *PostgresStore) findNearbyPage(ctx context.Context, visibleOnly bool, la
 // so a keyset predicate would need a branch per NULL combination, and the only
 // consumer fetches one bounded page (<= nearPointMaxLimit).
 var pgRecentNearPointQuery = "SELECT " + appColumns +
-	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) AND " + hideKeysFilter("$5", "$6") + " " +
+	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) AND NOT hidden " +
 	"ORDER BY " + RecentRealDateOrder + " LIMIT $4"
 
 // pgRecentNearPointSinceQuery adds a lower bound on the sort key so the planner
@@ -539,7 +511,7 @@ var pgRecentNearPointQuery = "SELECT " + appColumns +
 // per in-radius row, which exceeds nearPointTimeout on a cold cache. $5 is cast
 // to date so the predicate matches the index expression.
 var pgRecentNearPointSinceQuery = "SELECT " + appColumns +
-	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) AND " + hideKeysFilter("$6", "$7") + " " +
+	" FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3) AND NOT hidden " +
 	"AND GREATEST(decided_date, start_date) >= $5::date " +
 	"ORDER BY " + RecentRealDateOrder + " LIMIT $4"
 
@@ -555,15 +527,11 @@ var recentNearPointWindowDays = []int{7, 14, 30, 90, 365, 1095}
 // application_locations ordered start_date DESC NULLS LAST, authority_code,
 // planit_name; otherwise by RecentRealDateOrder on applications.
 func (s *PostgresStore) RecentNearPoint(ctx context.Context, latitude, longitude, radiusMetres float64, limit int) ([]PlanningApplication, error) {
-	keys, err := s.hidden(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("recent applications near (%v, %v): %w", latitude, longitude, err)
-	}
 	if s.thinList(ctx) {
 		wrap := func(err error) error {
 			return fmt.Errorf("recent applications near (%v, %v): %w", latitude, longitude, err)
 		}
-		args := []any{longitude, latitude, radiusMetres, limit, keys.codes, keys.names}
+		args := []any{longitude, latitude, radiusMetres, limit}
 		apps, _, err := s.pageThin(ctx, nil, thinRecentNearPointQuery, args, SortNewest, limit,
 			func(thinRow) (string, error) { return "", nil }, wrap)
 		return apps, err
@@ -571,7 +539,7 @@ func (s *PostgresStore) RecentNearPoint(ctx context.Context, latitude, longitude
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	for _, days := range recentNearPointWindowDays {
 		since := today.AddDate(0, 0, -days).Format(time.DateOnly)
-		apps, err := s.queryApps(ctx, pgRecentNearPointSinceQuery, pgx.QueryExecModeExec, longitude, latitude, radiusMetres, limit, since, keys.codes, keys.names)
+		apps, err := s.queryApps(ctx, pgRecentNearPointSinceQuery, pgx.QueryExecModeExec, longitude, latitude, radiusMetres, limit, since)
 		if err != nil {
 			return nil, fmt.Errorf("recent applications near (%v, %v) since %s: %w", latitude, longitude, since, err)
 		}
@@ -579,7 +547,7 @@ func (s *PostgresStore) RecentNearPoint(ctx context.Context, latitude, longitude
 			return apps, nil
 		}
 	}
-	apps, err := s.queryApps(ctx, pgRecentNearPointQuery, pgx.QueryExecModeExec, longitude, latitude, radiusMetres, limit, keys.codes, keys.names)
+	apps, err := s.queryApps(ctx, pgRecentNearPointQuery, pgx.QueryExecModeExec, longitude, latitude, radiusMetres, limit)
 	if err != nil {
 		return nil, fmt.Errorf("recent applications near (%v, %v): %w", latitude, longitude, err)
 	}

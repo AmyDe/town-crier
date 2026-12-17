@@ -88,7 +88,7 @@ func TestThinRecentNearPointQuery_ReadsThinTableNewestFirstAndHidesAddresses(t *
 	q := thinRecentNearPointQuery
 	for _, want := range []string{
 		"FROM application_locations",
-		hideKeysFilter("$5", "$6"),
+		"AND NOT hidden",
 		"ORDER BY start_date DESC NULLS LAST, authority_code, planit_name LIMIT $4",
 	} {
 		if !strings.Contains(q, want) {
@@ -98,7 +98,7 @@ func TestThinRecentNearPointQuery_ReadsThinTableNewestFirstAndHidesAddresses(t *
 	if strings.Contains(q, "FROM applications") {
 		t.Errorf("query reads the wide table:\n%s", q)
 	}
-	if strings.Index(q, hideKeysFilter("$5", "$6")) > strings.Index(q, "ORDER BY") {
+	if strings.Index(q, "AND NOT hidden") > strings.Index(q, "ORDER BY") {
 		t.Errorf("hide filter must precede ORDER BY:\n%s", q)
 	}
 }

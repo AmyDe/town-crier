@@ -12,7 +12,7 @@ var pgCatalogTownQuery = "SELECT " + appColumns +
 // CatalogTownApplications returns the applications the seo-catalog job
 // precomputed for the town page at path ("<authority>/<town>"), in rank order,
 // with their current state. It backs the live SEO town page, so it leaves out
-// hidden addresses (see NotHiddenPredicate).
+// hidden addresses.
 func (s *PostgresStore) CatalogTownApplications(ctx context.Context, path string) ([]PlanningApplication, error) {
 	apps, err := s.queryApps(ctx, pgCatalogTownQuery, path)
 	if err != nil {

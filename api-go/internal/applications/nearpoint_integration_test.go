@@ -152,7 +152,7 @@ func TestNearPointHandler_Integration_SortRecent(t *testing.T) {
 func seedThinRecent(t *testing.T) (*pgxpool.Pool, map[string]*PostgresStore) {
 	t.Helper()
 	pool := thinPool(t)
-	pgtest.Truncate(t, pool, "address_hides")
+	pgtest.Truncate(t, pool, "applications", "address_hides")
 	setThinSync(t, pool, true)
 	ctx := context.Background()
 	writer := NewPostgresStore(pool)
