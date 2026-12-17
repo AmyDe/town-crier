@@ -358,10 +358,14 @@ func PostcodeCandidates(postcodeKey, address, postcode string) string {
 // with key expressions postcodeKey and numberKey covers an application with
 // address and postcode expressions. The postcode must equal the postcode column
 // ignoring case and spacing, or appear in the address text as whole tokens, so
-// N1 1AA does not match EN1 1AA. The number must be a whole token of the address,
-// so 22 does not cover 22a or 122, while 22a covers "22a" and "22 a". A range
-// such as "20-24" reads as the tokens 20 and 24. The rule is defined once, in the
-// postcode_rule_covers SQL function.
+// N1 1AA does not match EN1 1AA; the text may omit the space. The number must be
+// a whole token of the address, so 22 does not cover 22a or 122, while 22a covers
+// "22a" and "22 a". A range such as "20-24" reads as the tokens 20 and 24, so
+// rules for 20 or 24 cover it and a rule for 22 does not. The rule is defined
+// once, in the postcode_rule_covers SQL function.
+//
+// The key expressions are embedded in a regular expression, so they must hold
+// only validated keys: [a-z0-9] with one space in the postcode.
 func PostcodeRuleCovers(postcodeKey, numberKey, address, postcode string) string {
 	return "postcode_rule_covers(" + postcodeKey + ", " + numberKey + ", " + address + ", " + postcode + ")"
 }
@@ -436,8 +440,7 @@ func (s *PostgresStore) FindNearbyPage(ctx context.Context, latitude, longitude,
 }
 
 // FindVisibleNearbyPage is FindNearbyPage for the public endpoints: it leaves
-// out hidden applications, and a page
-// still fills to limit.
+// out hidden applications, and a page still fills to limit.
 func (s *PostgresStore) FindVisibleNearbyPage(ctx context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]PlanningApplication, string, error) {
 	return s.findNearbyPage(ctx, true, latitude, longitude, radiusMetres, limit, cursor)
 }
