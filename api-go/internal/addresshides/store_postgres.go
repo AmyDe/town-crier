@@ -171,8 +171,7 @@ func (s *PostgresStore) Remove(ctx context.Context, id int64) (bool, error) {
 	return tag.RowsAffected() > 0, nil
 }
 
-var hiddenQuery = `SELECT EXISTS (SELECT 1 FROM address_hides h
-WHERE ` + applications.HideCovers("$1::text", "$2::text", "$3::text") + `)`
+const hiddenQuery = "SELECT application_hidden($1, $2, $3)"
 
 // Hidden reports whether a rule covers an application with the authority,
 // address and postcode. The postcode may be empty.

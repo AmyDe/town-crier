@@ -16,7 +16,7 @@ const anonHideAuthority = 100
 func seedAnonHides(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	pool := thinPool(t)
-	pgtest.Truncate(t, pool, "address_hides")
+	pgtest.Truncate(t, pool, "applications", "address_hides")
 	setThinSync(t, pool, true)
 	ctx := context.Background()
 	writer := NewPostgresStore(pool)
@@ -96,11 +96,21 @@ func TestAnonHides_NearPointDistanceSortKeysetPage(t *testing.T) {
 
 func TestAnonHides_NearPointRecentSort(t *testing.T) {
 	pool := seedAnonHides(t)
-	got, err := NewPostgresStore(pool).RecentNearPoint(context.Background(), pgCentreLat, pgCentreLon, 1000, 10)
-	if err != nil {
-		t.Fatalf("RecentNearPoint: %v", err)
+	for mode, store := range anonHideStores(pool) {
+		t.Run(mode, func(t *testing.T) {
+			got, err := store.RecentNearPoint(context.Background(), pgCentreLat, pgCentreLon, 1000, 10)
+			if err != nil {
+				t.Fatalf("RecentNearPoint: %v", err)
+			}
+			assertNames(t, appNames(got), []string{"VISIBLE-3"})
+
+			one, err := store.RecentNearPoint(context.Background(), pgCentreLat, pgCentreLon, 1000, 1)
+			if err != nil {
+				t.Fatalf("RecentNearPoint limit 1: %v", err)
+			}
+			assertNames(t, appNames(one), []string{"VISIBLE-3"})
+		})
 	}
-	assertNames(t, appNames(got), []string{"VISIBLE-3"})
 }
 
 func TestAnonHides_Search(t *testing.T) {
@@ -124,6 +134,34 @@ func TestAnonHides_Search(t *testing.T) {
 				t.Fatalf("Search: %v", err)
 			}
 			assertNames(t, appNames(got), tc.want)
+		})
+	}
+}
+
+func TestAnonHides_SearchFillsToTheLimitWhenHiddenRowsAreNearer(t *testing.T) {
+	pool := seedAnonHides(t)
+	got, refine, err := NewPostgresStore(pool).Search(context.Background(), "Example Road", "", pgCentreLat, pgCentreLon, 1)
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	assertNames(t, appNames(got), []string{"VISIBLE-3"})
+	if refine {
+		t.Error("refine = true, want false: the only other match is hidden")
+	}
+}
+
+func TestAnonHides_SignedInReadsStillReturnHiddenApplications(t *testing.T) {
+	pool := seedAnonHides(t)
+	ctx := context.Background()
+	for mode, store := range anonHideStores(pool) {
+		t.Run(mode, func(t *testing.T) {
+			got, _, err := store.FindInZonePage(ctx, InZoneQuery{
+				Latitude: pgCentreLat, Longitude: pgCentreLon, RadiusMetres: 1000, Sort: SortNewest, Limit: 10,
+			})
+			if err != nil {
+				t.Fatalf("FindInZonePage: %v", err)
+			}
+			assertNames(t, appNames(got), []string{"HIDDEN-EXACT-1", "HIDDEN-POSTCODE-2", "VISIBLE-3"})
 		})
 	}
 }

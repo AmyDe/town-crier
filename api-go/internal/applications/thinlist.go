@@ -156,25 +156,22 @@ func thinQuery(sort Sort, query string) string {
 }
 
 // thinRecentNearPointQuery is the public newest-first page on the thin table:
-// the signed-in "Newest" zone query plus the hidden-address exclusion ($5
-// codes, $6 names), applied in SQL so the page still fills to the limit.
-var thinRecentNearPointQuery = thinQuery(SortNewest, dateFromWhere+" AND "+hideKeysFilter("$5", "$6")+newestOrderBy)
+// the signed-in "Newest" zone query plus NOT hidden, applied in SQL so the page
+// still fills to the limit.
+var thinRecentNearPointQuery = thinQuery(SortNewest, dateFromWhere+" AND NOT hidden"+newestOrderBy)
 
 // nearbyQueries returns the first-page and keyset nearest-first queries over
 // table, selecting columns and the distance.
-// With hide set, both steps of each query also exclude the hidden keys bound as
-// the text[] parameters after the query's own: $5 and $6 on the first page, $7
-// and $8 on the keyset page.
+// With hide set, both steps of each query also filter on NOT hidden.
 func nearbyQueries(columns, table string, hide bool) (first, keyset string) {
-	firstHide, keysetHide := "", ""
+	hideFilter := ""
 	if hide {
-		firstHide = " AND " + hideKeysFilter("$5", "$6")
-		keysetHide = " AND " + hideKeysFilter("$7", "$8")
+		hideFilter = " AND NOT hidden"
 	}
-	first = knnThenExactOn(columns, table, "ST_DWithin(location, "+nearbyPoint+", $3)"+firstHide, "$4")
+	first = knnThenExactOn(columns, table, "ST_DWithin(location, "+nearbyPoint+", $3)"+hideFilter, "$4")
 	keyset = knnThenExactOn(columns, table, "ST_DWithin(location, "+nearbyPoint+", $3) "+
 		"AND (location <-> "+nearbyPoint+" > $5 "+
-		"OR (location <-> "+nearbyPoint+" = $5 AND planit_name > $6))"+keysetHide, "$4")
+		"OR (location <-> "+nearbyPoint+" = $5 AND planit_name > $6))"+hideFilter, "$4")
 	return first, keyset
 }
 

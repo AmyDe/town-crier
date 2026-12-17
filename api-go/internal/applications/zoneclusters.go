@@ -229,12 +229,7 @@ func (s *PostgresStore) FindClustersInZone(ctx context.Context, q ClusterQuery) 
 	thin := s.thinMap(ctx)
 	head := clusterQueryHead
 	if q.ExcludeHidden {
-		keys, err := s.hidden(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("find clusters in zone near (%v, %v): %w", q.Latitude, q.Longitude, err)
-		}
-		head += "\n\t\tAND " + hideKeysFilter("$"+strconv.Itoa(len(args)+1), "$"+strconv.Itoa(len(args)+2))
-		args = append(args, keys.codes, keys.names)
+		head += "\n\t\tAND NOT hidden"
 	}
 	query := clusterQueryWith(head, clusterQueryTail, 10, q.Status != "", len(q.Tags) > 0)
 

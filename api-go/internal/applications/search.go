@@ -200,19 +200,19 @@ type SearchResponse struct {
 // no radius bound; Search merges them. Each asks for limit+1 rows so Search can
 // detect that more matches exist (RefineQuery). "location IS NOT NULL" is
 // required because nearbyRow.dist cannot scan a NULL distance. Each tier also
-// excludes the hidden keys, bound as the two text[] parameters after its own, so
-// a hidden address never appears and the tier still fills to its cap.
+// filters on NOT hidden, so a hidden address never appears and the tier still
+// fills to its cap.
 var searchTier1Query = knnThenExact("location IS NOT NULL "+
 	"AND (lower(uid) = lower($3) OR lower(uid) LIKE $4 ESCAPE '\\') "+
-	"AND ($5::text IS NULL OR authority_code = $5) AND "+hideKeysFilter("$7", "$8"), "$6")
+	"AND ($5::text IS NULL OR authority_code = $5) AND NOT hidden", "$6")
 
 var searchTier2Query = knnThenExact("location IS NOT NULL "+
 	"AND lower($3) <% lower(address) "+
-	"AND ($4::text IS NULL OR authority_code = $4) AND "+hideKeysFilter("$6", "$7"), "$5")
+	"AND ($4::text IS NULL OR authority_code = $4) AND NOT hidden", "$5")
 
 var searchTier3Query = knnThenExact("location IS NOT NULL "+
 	"AND to_tsvector('english', description) @@ plainto_tsquery('english', $3) "+
-	"AND ($4::text IS NULL OR authority_code = $4) AND "+hideKeysFilter("$6", "$7"), "$5")
+	"AND ($4::text IS NULL OR authority_code = $4) AND NOT hidden", "$5")
 
 // escapeLikeWildcards backslash-escapes the LIKE metacharacters (\, %, _) in a
 // user-supplied query before it is used to build a prefix pattern, so a query
@@ -240,14 +240,14 @@ type searchTier struct {
 // searchTiers returns the tier queries to run, in order. The reference tier
 // runs only when the query contains a digit: a uid KNN scan with no matching
 // uid reads the whole table.
-func searchTiers(query, likePattern string, authorityArg any, lon, lat float64, perTierCap int, keys hiddenKeys) []searchTier {
+func searchTiers(query, likePattern string, authorityArg any, lon, lat float64, perTierCap int) []searchTier {
 	tiers := make([]searchTier, 0, 3)
 	if looksLikeReference(query) {
-		tiers = append(tiers, searchTier{searchTier1Query, []any{lon, lat, query, likePattern, authorityArg, perTierCap, keys.codes, keys.names}})
+		tiers = append(tiers, searchTier{searchTier1Query, []any{lon, lat, query, likePattern, authorityArg, perTierCap}})
 	}
 	return append(tiers,
-		searchTier{searchTier2Query, []any{lon, lat, query, authorityArg, perTierCap, keys.codes, keys.names}},
-		searchTier{searchTier3Query, []any{lon, lat, query, authorityArg, perTierCap, keys.codes, keys.names}},
+		searchTier{searchTier2Query, []any{lon, lat, query, authorityArg, perTierCap}},
+		searchTier{searchTier3Query, []any{lon, lat, query, authorityArg, perTierCap}},
 	)
 }
 
@@ -263,11 +263,7 @@ func (s *PostgresStore) Search(ctx context.Context, query, authorityCode string,
 		authorityArg = authorityCode
 	}
 	likePattern := strings.ToLower(escapeLikeWildcards(query)) + "%"
-	keys, err := s.hidden(ctx)
-	if err != nil {
-		return nil, false, fmt.Errorf("search applications %q: %w", query, err)
-	}
-	tiers := searchTiers(query, likePattern, authorityArg, lon, lat, limit+1, keys)
+	tiers := searchTiers(query, likePattern, authorityArg, lon, lat, limit+1)
 
 	merged := make(map[appIdentity]nearbyRow)
 	for _, t := range tiers {
