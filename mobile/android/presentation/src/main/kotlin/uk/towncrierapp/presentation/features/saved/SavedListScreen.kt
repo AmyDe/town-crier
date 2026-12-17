@@ -41,11 +41,7 @@ import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
 import uk.towncrierapp.presentation.designsystem.components.Masthead
 import uk.towncrierapp.presentation.features.applicationlist.applicationErrorMessageRes
 
-/**
- * The Saved tab: the flat, cross-zone saved list with a client-side status
- * filter. Tapping a row hands the already-cached [PlanningApplication]
- * straight to the caller so detail can render it instantly.
- */
+/** Tapping a row hands the already-cached [PlanningApplication] to the caller so detail renders instantly. */
 @Composable
 public fun SavedListRoute(
     viewModel: SavedListViewModel,

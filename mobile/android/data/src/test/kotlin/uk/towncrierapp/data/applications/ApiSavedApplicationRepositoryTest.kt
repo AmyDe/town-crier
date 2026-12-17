@@ -64,7 +64,6 @@ class ApiSavedApplicationRepositoryTest {
 
             val request = transport.requests.single()
             assertEquals("PUT", request.method)
-            // Exactly 4 path segments: v1, me, saved-applications, <the whole id as one>.
             assertEquals(4, request.url.pathSegments.size)
             assertEquals("42/24/0001", request.url.pathSegments.last())
             assertTrue(request.url.encodedPath.endsWith("saved-applications/42%2F24%2F0001"))

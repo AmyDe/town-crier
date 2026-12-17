@@ -12,7 +12,6 @@ import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.SavedApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
 
-/** Drives the Saved tab: the flat cross-zone saved list, with a client-side status filter. */
 public class SavedListViewModel(
     private val repository: SavedApplicationRepository,
 ) : ViewModel() {
