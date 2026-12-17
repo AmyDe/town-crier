@@ -95,8 +95,8 @@ func (l *ApplicationLocations) Load(ctx context.Context) (int64, error) {
 		return 0, ErrThinTableNotEmpty
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO application_locations
-			(authority_code, planit_name, uid, area_id, location, app_state, start_date)
-		SELECT authority_code, planit_name, uid, area_id, location, app_state, start_date
+			(authority_code, planit_name, uid, area_id, location, app_state, start_date, hidden)
+		SELECT authority_code, planit_name, uid, area_id, location, app_state, start_date, hidden
 		FROM applications
 		WHERE location IS NOT NULL
 		ORDER BY ST_GeoHash(location::geometry, 10)`)
@@ -205,9 +205,9 @@ func (l *ApplicationLocations) authorities(ctx context.Context) ([]authorityBuck
 }
 
 const thinDiffQuery = `SELECT COALESCE(a.planit_name, t.planit_name), a.planit_name IS NOT NULL
-	FROM (SELECT planit_name, uid, area_id, location, app_state, start_date
+	FROM (SELECT planit_name, uid, area_id, location, app_state, start_date, hidden
 	      FROM applications WHERE authority_code = $1 AND location IS NOT NULL) a
-	FULL JOIN (SELECT planit_name, uid, area_id, location, app_state, start_date
+	FULL JOIN (SELECT planit_name, uid, area_id, location, app_state, start_date, hidden
 	           FROM application_locations WHERE authority_code = $1) t
 	  ON a.planit_name = t.planit_name
 	WHERE a.planit_name IS NULL OR t.planit_name IS NULL
@@ -216,11 +216,12 @@ const thinDiffQuery = `SELECT COALESCE(a.planit_name, t.planit_name), a.planit_n
 	   OR a.location IS DISTINCT FROM t.location
 	   OR a.app_state IS DISTINCT FROM t.app_state
 	   OR a.start_date IS DISTINCT FROM t.start_date
+	   OR a.hidden IS DISTINCT FROM t.hidden
 	ORDER BY 1`
 
 const thinUpsertQuery = `INSERT INTO application_locations
-		(authority_code, planit_name, uid, area_id, location, app_state, start_date)
-	SELECT a.authority_code, a.planit_name, a.uid, a.area_id, a.location, a.app_state, a.start_date
+		(authority_code, planit_name, uid, area_id, location, app_state, start_date, hidden)
+	SELECT a.authority_code, a.planit_name, a.uid, a.area_id, a.location, a.app_state, a.start_date, a.hidden
 	FROM applications a
 	JOIN unnest($2::text[]) AS k(planit_name) ON a.planit_name = k.planit_name
 	WHERE a.authority_code = $1 AND a.location IS NOT NULL
@@ -228,12 +229,14 @@ const thinUpsertQuery = `INSERT INTO application_locations
 	FOR SHARE OF a
 	ON CONFLICT (authority_code, planit_name) DO UPDATE SET
 		uid = EXCLUDED.uid, area_id = EXCLUDED.area_id, location = EXCLUDED.location,
-		app_state = EXCLUDED.app_state, start_date = EXCLUDED.start_date
+		app_state = EXCLUDED.app_state, start_date = EXCLUDED.start_date,
+		hidden = EXCLUDED.hidden
 	WHERE application_locations.uid IS DISTINCT FROM EXCLUDED.uid
 	   OR application_locations.area_id IS DISTINCT FROM EXCLUDED.area_id
 	   OR application_locations.location IS DISTINCT FROM EXCLUDED.location
 	   OR application_locations.app_state IS DISTINCT FROM EXCLUDED.app_state
-	   OR application_locations.start_date IS DISTINCT FROM EXCLUDED.start_date`
+	   OR application_locations.start_date IS DISTINCT FROM EXCLUDED.start_date
+	   OR application_locations.hidden IS DISTINCT FROM EXCLUDED.hidden`
 
 const thinDeleteQuery = `DELETE FROM application_locations t
 	USING unnest($2::text[]) AS k(planit_name)
