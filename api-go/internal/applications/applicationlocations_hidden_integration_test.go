@@ -7,11 +7,14 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/AmyDe/town-crier/api-go/internal/platform/postgres/pgtest"
 )
 
 func seedHiddenAndVisibleSource(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	ctx := context.Background()
+	pgtest.Truncate(t, pool, "address_hides")
 	lon, lat := pt(-0.1, 51.5)
 	if _, err := pool.Exec(ctx, "INSERT INTO address_hides (authority_code, address, address_key) VALUES ('100', $1, address_key($1))", "22A Example Road, N1 1AA"); err != nil {
 		t.Fatalf("seed rule: %v", err)
