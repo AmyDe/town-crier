@@ -7,8 +7,6 @@ import TownCrierDomain
 @Suite("APISavedApplicationRepository")
 struct APISavedApplicationRepositoryTests {
 
-  // MARK: - Helpers
-
   // swiftlint:disable:next force_unwrapping
   private let baseURL = URL(string: "https://api-dev.towncrierapp.uk")!
 
@@ -38,8 +36,6 @@ struct APISavedApplicationRepositoryTests {
     )!
   }
   // swiftlint:enable force_unwrapping
-
-  // MARK: - save
 
   @Test("save sends PUT /v1/me/saved-applications/{uid} with full PlanningApplication body")
   func save_sendsCorrectRequest() async throws {
@@ -106,8 +102,6 @@ struct APISavedApplicationRepositoryTests {
     }
   }
 
-  // MARK: - remove
-
   @Test("remove sends DELETE /v1/me/saved-applications/{uid}")
   func remove_sendsCorrectRequest() async throws {
     let (sut, _, transport) = makeSUT(responses: [
@@ -140,8 +134,6 @@ struct APISavedApplicationRepositoryTests {
       try await sut.remove(applicationUid: "UID-1")
     }
   }
-
-  // MARK: - loadAll
 
   @Test("loadAll sends GET /v1/me/saved-applications")
   func loadAll_sendsCorrectRequest() async throws {

@@ -7,8 +7,6 @@ import TownCrierDomain
 @Suite("SavedApplicationListViewModel")
 @MainActor
 struct SavedApplicationListViewModelTests {
-  // MARK: - Loading
-
   @Test func loadAll_populatesAndSortsBySavedAtDesc() async throws {
     let older = SavedApplication.fixture(
       uid: "APP-A",
@@ -85,8 +83,6 @@ struct SavedApplicationListViewModelTests {
     #expect(sut.applications.count == 1)
   }
 
-  // MARK: - Status Filter
-
   @Test func statusFilter_filtersByStatus_freeForAllTiers() async throws {
     let permitted = SavedApplication.fixture(uid: "APP-A", status: .permitted)
     let pending = SavedApplication.fixture(uid: "APP-B", status: .undecided)
@@ -128,8 +124,6 @@ struct SavedApplicationListViewModelTests {
     #expect(sut.isEmpty)
   }
 
-  // MARK: - Selection
-
   @Test func selectApplication_notifiesCallback() async throws {
     var selectedId: PlanningApplicationId?
     let repo = SpySavedApplicationRepository()
@@ -140,8 +134,6 @@ struct SavedApplicationListViewModelTests {
 
     #expect(selectedId == PlanningApplicationId(authority: "CAM", name: "2026/0042"))
   }
-
-  // MARK: - Stale-While-Revalidate selection
 
   @Test func selectApplicationWithPayload_notifiesPayloadCallback() async throws {
     var selectedApplication: PlanningApplication?

@@ -46,7 +46,6 @@ func assertSavedAppEqual(t *testing.T, got, want SavedApplication) {
 	}
 	if g.Application != nil {
 		ga, wa := *g.Application, *w.Application
-		// LastDifferent round-trips through timestamptz.
 		if !ga.LastDifferent.Equal(wa.LastDifferent) {
 			t.Errorf("Application.LastDifferent: got %v, want %v", ga.LastDifferent, wa.LastDifferent)
 		}
@@ -129,7 +128,6 @@ func TestSavedPostgresStore_Delete(t *testing.T) {
 	if err != nil || exists {
 		t.Fatalf("Exists after delete: got (%v, %v)", exists, err)
 	}
-	// Idempotent: second delete must not error.
 	if err := store.Delete(ctx, "auth0|u1", sa.ApplicationUID); err != nil {
 		t.Fatalf("Delete again: %v", err)
 	}

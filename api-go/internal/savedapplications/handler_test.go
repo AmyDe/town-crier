@@ -180,8 +180,6 @@ func TestHandler_List_EmptyArray(t *testing.T) {
 func TestHandler_List_BackfillsNilSnapshotFromMaster(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 13, 8, 0, 0, 0, time.UTC)
-	// A canonical-keyed legacy row with no embedded snapshot: hydrate fetches the
-	// master record, embeds it, and rewrites the row in place.
 	legacy := SavedApplication{UserID: user, ApplicationUID: "471/24/0123/FUL", AuthorityID: 471, SavedAt: now, Application: nil}
 	store := &fakeSavedStore{rows: []SavedApplication{legacy}}
 	apps := &fakeApps{byUID: map[string]applications.PlanningApplication{"471/24/0123/FUL": testApp(t)}}

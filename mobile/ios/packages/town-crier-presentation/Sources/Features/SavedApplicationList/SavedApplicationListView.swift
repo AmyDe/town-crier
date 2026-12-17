@@ -28,8 +28,6 @@ public struct SavedApplicationListView: View {
     }
   }
 
-  // MARK: - Masthead
-
   private var mastheadRow: some View {
     MastheadView(title: "Saved")
       .padding(.horizontal, TCSpacing.medium)
@@ -39,8 +37,6 @@ public struct SavedApplicationListView: View {
       .listRowInsets(EdgeInsets())
       .listRowBackground(Color.tcBackground)
   }
-
-  // MARK: - Filter Row
 
   @ViewBuilder
   private var filterRow: some View {
@@ -69,8 +65,6 @@ public struct SavedApplicationListView: View {
       viewModel.selectedStatusFilter = status
     }
   }
-
-  // MARK: - Content Rows
 
   @ViewBuilder
   private var contentRows: some View {
