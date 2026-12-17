@@ -448,3 +448,37 @@ func TestHiddenFlag_StoredFlagsMatchTheRuleSemantics(t *testing.T) {
 		}
 	}
 }
+
+func TestHiddenFlag_RaceExistingRowUpsertedWhileARuleChangeIsMidReflag(t *testing.T) {
+	e := newFlagEnv(t, true)
+	e.upsert(t, flagApp("APP-1", 100, flagAddress, ""))
+	ctx, cancel := context.WithTimeout(context.Background(), waitDeadline)
+	defer cancel()
+
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	holder := e.pid(t, tx)
+	if _, err := tx.Exec(ctx, "LOCK TABLE address_hides IN EXCLUSIVE MODE"); err != nil {
+		t.Fatalf("lock address_hides: %v", err)
+	}
+
+	changed := flagApp("APP-1", 100, flagAddress, "")
+	changed.Description = "a changed planning application"
+	changed.LastDifferent = changed.LastDifferent.Add(time.Hour)
+	done := make(chan error, 1)
+	go func() { done <- e.store.Upsert(ctx, changed) }()
+	e.waitBlockedBy(t, holder)
+
+	if _, err := tx.Exec(ctx, "INSERT INTO address_hides (authority_code, address, address_key) VALUES ('100', $1, address_key($1))", flagAddress); err != nil {
+		t.Fatalf("rule insert while an upsert of the covered row waits: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit rule: %v", err)
+	}
+	e.wait(t, done, "Upsert of the existing row")
+
+	e.wantFlags(t, "existing row upserted during a rule change", "APP-1", true)
+}
