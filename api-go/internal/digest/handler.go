@@ -23,9 +23,8 @@ import (
 // digestWindow is the 7-day look-back the weekly digest gathers notifications over.
 const digestWindow = 7 * 24 * time.Hour
 
-// Weekly sends stay under the ACS quota of 30/min and 100 per rolling 60 min, shared with the hourly digest.
-// The cap also leaves margin in the 8-minute digest budget: a send with its status polls takes about 4.5 s,
-// and one throttled poll can add 30 s.
+// Weekly sends stay under the ACS quota (30/min, 100 per rolling 60 min, shared with the
+// hourly digest) and within the 8-minute digest budget (about 4.5 s per send with status polls).
 const (
 	weeklyEmailCapPerRun = 40
 	weeklyEmailGap       = 3 * time.Second
@@ -432,8 +431,7 @@ func (h *Handler) sendDigestEmail(ctx context.Context, kind, cycleKey, userID, r
 
 // groupByZone partitions notifications into per-zone sections (preserving zone
 // order by first appearance) plus a saved-only slice for zone-less notifications,
-// returning the total count. An unknown zone id renders as "Unknown Zone"
-// (fallback when the id is not in the zone-name map).
+// returning the total count.
 func groupByZone(notifs []notifications.DigestNotification, zoneName map[string]string) (sections []watchZoneDigest, saved []notifications.DigestNotification, total int) {
 	index := map[string]int{}
 	for _, n := range notifs {
