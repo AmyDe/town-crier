@@ -1,7 +1,6 @@
 import Foundation
 import TownCrierDomain
 
-/// The four primary tabs in the root `TabView`.
 public enum MainTab: Hashable, Sendable {
   case applications
   case saved

@@ -4,7 +4,6 @@ public protocol NotificationService: Sendable {
   func registerDeviceToken(_ token: String) async throws
   func removeDeviceToken() async throws
 
-  /// Reports the current notification authorization state from the underlying
-  /// platform permission provider.
+  /// Reports the current system notification authorization status.
   func authorizationStatus() async -> NotificationAuthorizationStatus
 }

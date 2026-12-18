@@ -200,7 +200,7 @@ func (d *DecisionDispatcher) canPush(profile *profiles.UserProfile, m *userMatch
 	return zonePushOptIn || savedPushOptIn
 }
 
-// mergeSources renders the NotificationSources flag string for a match:
+// mergeSources renders the sources flag string for a match:
 // "Zone", "Saved", or "Zone,Saved" when both apply.
 func mergeSources(m *userMatch) string {
 	switch {

@@ -41,8 +41,7 @@ func NewPostgresStore(db querier) *PostgresStore {
 	return &PostgresStore{db: db}
 }
 
-// scanStateRow hydrates one row from notification_state.
-// Column order: user_id, last_read_at, version — MUST match all SELECT queries.
+// scanStateRow's column order (user_id, last_read_at, version) must match pgGetStateQuery.
 func scanStateRow(row pgx.CollectableRow) (State, error) {
 	var (
 		userID     string

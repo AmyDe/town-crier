@@ -1,8 +1,7 @@
 import SwiftUI
 import TownCrierDomain
 
-/// Home-tab push-permission nudge banner. A passive view: all logic lives in
-/// ``PushNudgeViewModel``.
+/// Home-tab push-permission nudge banner.
 public struct PushNudgeBanner: View {
   @StateObject private var viewModel: PushNudgeViewModel
   @Environment(\.scenePhase) private var scenePhase

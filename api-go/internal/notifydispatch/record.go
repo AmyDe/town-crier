@@ -7,16 +7,14 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 )
 
-// NotificationSources values are the flag names used for the stored sources
-// string (comma-joined when both apply), preserved verbatim because the field
-// is read by the digest worker's HasSavedSource check and the web API.
+// Flag names for the stored sources string (comma-joined when both apply),
+// preserved verbatim because the digest worker's HasSavedSource and the web API read them.
 const (
 	sourceZone  = "Zone"
 	sourceSaved = "Saved"
 )
 
-// recordInput collects the fields needed to mint a notification record, so the
-// enqueuer and decision dispatcher build the digest-readable record the same way.
+// recordInput is the argument set for newRecord, shared by the enqueuer and decision dispatcher.
 type recordInput struct {
 	id          string
 	userID      string
@@ -27,11 +25,8 @@ type recordInput struct {
 	now         time.Time
 }
 
-// newRecord builds the notification record from a polled application. The result
-// is a notifications.DigestNotification — the exact shape the digest worker reads
-// (ByUserSince / UnsentEmailsByUser) and writes — so a record created here flows
-// into the weekly and hourly digests unchanged. A decision update carries the
-// PlanIt app_state string; a new application leaves Decision nil.
+// newRecord builds the DigestNotification the digest worker reads. A decision
+// update carries the PlanIt app_state string; a new application leaves Decision nil.
 func newRecord(in recordInput) notifications.DigestNotification {
 	n := notifications.DigestNotification{
 		ID:                     in.id,

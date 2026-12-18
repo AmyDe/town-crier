@@ -12,21 +12,10 @@ type dedupApplicationKey struct {
 }
 
 // dedupByApplication collapses notifications that share an (ApplicationUID,
-// AuthorityID) to a single winning record, so each application renders
-// exactly once in the digest email. Two records legitimately coexist per
-// application for the in-app feed (a NewApplication and a later
-// DecisionUpdate record), but the email must not render both.
-//
-// Preference is decided by preferNotification: DecisionUpdate beats
-// NewApplication (it carries the decision stamp); among equal event types, a
-// zone-attributed record beats a saved-only one; ties break on the latest
-// CreatedAt. The winning record is kept whole and placed wherever its own
-// WatchZoneID says — dedup never merges fields or borrows a zone from the
-// record it discarded.
-//
-// The result preserves the input's first-appearance order per application, so
-// callers that group by order of appearance (groupByZone) see a stable
-// section sequence.
+// AuthorityID) to the record preferNotification picks, so each application
+// renders once in the email even though the in-app feed keeps both its
+// NewApplication and DecisionUpdate records. The winner is kept whole (fields
+// are never merged) and first-appearance order is preserved for groupByZone.
 func dedupByApplication(notifs []notifications.DigestNotification) []notifications.DigestNotification {
 	order := make([]dedupApplicationKey, 0, len(notifs))
 	winners := make(map[dedupApplicationKey]notifications.DigestNotification, len(notifs))
@@ -63,9 +52,8 @@ func preferNotification(candidate, incumbent notifications.DigestNotification) b
 	return candidate.CreatedAt.After(incumbent.CreatedAt)
 }
 
-// eventTypeScore ranks event types for dedup preference: DecisionUpdate
-// outranks NewApplication because it carries the decision stamp the email
-// must show when an application's outcome is already known.
+// eventTypeScore ranks DecisionUpdate above NewApplication because it carries
+// the decision stamp.
 func eventTypeScore(t notifications.EventType) int {
 	if t == notifications.EventDecisionUpdate {
 		return 1

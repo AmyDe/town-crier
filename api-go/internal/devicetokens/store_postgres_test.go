@@ -121,8 +121,6 @@ func TestPostgresStore_GetByToken_Missing(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_GetByToken_DBError surfaces a non-ErrNoRows error from the
-// database.
 func TestPostgresStore_GetByToken_DBError(t *testing.T) {
 	t.Parallel()
 
@@ -136,7 +134,6 @@ func TestPostgresStore_GetByToken_DBError(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Save_PropagatesExecError surfaces an Exec failure.
 func TestPostgresStore_Save_PropagatesExecError(t *testing.T) {
 	t.Parallel()
 
@@ -150,7 +147,6 @@ func TestPostgresStore_Save_PropagatesExecError(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Delete_PropagatesExecError surfaces an Exec failure.
 func TestPostgresStore_Delete_PropagatesExecError(t *testing.T) {
 	t.Parallel()
 
@@ -181,7 +177,6 @@ func TestPostgresStore_ListByUser_EmptyReturnsNil(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_ListByUser_QueryError surfaces a Query failure.
 func TestPostgresStore_ListByUser_QueryError(t *testing.T) {
 	t.Parallel()
 
@@ -194,7 +189,6 @@ func TestPostgresStore_ListByUser_QueryError(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_DeleteAllByUserID_PropagatesExecError surfaces an Exec failure.
 func TestPostgresStore_DeleteAllByUserID_PropagatesExecError(t *testing.T) {
 	t.Parallel()
 
@@ -207,8 +201,6 @@ func TestPostgresStore_DeleteAllByUserID_PropagatesExecError(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_PurgeOlderThan_ReturnsRowCount verifies that PurgeOlderThan
-// returns the RowsAffected count from Exec.
 func TestPostgresStore_PurgeOlderThan_ReturnsRowCount(t *testing.T) {
 	t.Parallel()
 
@@ -224,7 +216,6 @@ func TestPostgresStore_PurgeOlderThan_ReturnsRowCount(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_PurgeOlderThan_PropagatesExecError surfaces an Exec failure.
 func TestPostgresStore_PurgeOlderThan_PropagatesExecError(t *testing.T) {
 	t.Parallel()
 
@@ -256,7 +247,6 @@ func TestPostgresStore_CountsByUsers_Empty(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_CountsByUsers_PropagatesQueryError wraps a Query error.
 func TestPostgresStore_CountsByUsers_PropagatesQueryError(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("counts boom")
@@ -293,7 +283,6 @@ func TestPostgresStore_CountsByUsers_MapsPerUser(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Count_ReturnsTotal returns the scalar count(*).
 func TestPostgresStore_Count_ReturnsTotal(t *testing.T) {
 	t.Parallel()
 	fq := &fakeQuerier{countRow: &intDeviceRow{n: 7}}
@@ -308,7 +297,6 @@ func TestPostgresStore_Count_ReturnsTotal(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Count_PropagatesError wraps a scan error.
 func TestPostgresStore_Count_PropagatesError(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("count boom")

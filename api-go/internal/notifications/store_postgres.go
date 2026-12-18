@@ -48,7 +48,7 @@ const notifColumns = "id, user_id, application_uid, application_name, watch_zone
 	"application_address, application_description, application_type, " +
 	"authority_id, decision, event_type, sources, push_sent, email_sent, created_at"
 
-// scanDigestRow hydrates one row into a full DigestNotification.
+// scanDigestRow gives pgx.CollectRows the non-variadic signature it requires.
 func scanDigestRow(row pgx.CollectableRow) (DigestNotification, error) {
 	return scanDigestRowExtra(row)
 }
