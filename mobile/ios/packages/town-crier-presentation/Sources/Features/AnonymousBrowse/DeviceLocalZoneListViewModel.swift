@@ -17,11 +17,8 @@ public final class DeviceLocalZoneListViewModel: ObservableObject {
   private let repository: DeviceLocalZoneRepository
   private let geocoder: PostcodeGeocoder
 
-  /// Fired when the user confirms the sign-up CTA (a per-row alert
-  /// affordance, or the persistent sign-up pitch below the zone). Wired by
-  /// the coordinator to the same single sign-up/sign-in entry point every
-  /// anonymous CTA uses.
-  public var onRequestSignUp: (() -> Void)?
+  /// Fired by the sign-up CTA's buttons, with the page to show first.
+  public var onRequestAuthentication: ((AuthScreen) -> Void)?
 
   /// Fired with the saved zone after a successful editor save, so
   /// the coordinator can propagate the edit live to the Map tab
@@ -59,9 +56,10 @@ public final class DeviceLocalZoneListViewModel: ObservableObject {
     isSignUpCTAPresented = false
   }
 
-  public func confirmSignUp() {
+  /// Closes the sign-up CTA and starts the hosted authentication flow at `screen`.
+  public func requestAuthentication(startingAt screen: AuthScreen) {
     isSignUpCTAPresented = false
-    onRequestSignUp?()
+    onRequestAuthentication?(screen)
   }
 
   public func dismissEditor() {

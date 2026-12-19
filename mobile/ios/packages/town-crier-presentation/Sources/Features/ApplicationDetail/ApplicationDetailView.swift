@@ -183,11 +183,11 @@ public struct ApplicationDetailView: View {
 
       HStack(spacing: TCSpacing.medium) {
         PrimaryButton(AccountCTABanner.Copy.createAccount) {
-          viewModel.requestSignUp()
+          viewModel.requestAuthentication(startingAt: .signUp)
         }
 
         Button(AccountCTABanner.Copy.signIn) {
-          viewModel.requestSignUp()
+          viewModel.requestAuthentication(startingAt: .logIn)
         }
         .font(TCTypography.bodyEmphasis)
         .foregroundStyle(Color.tcTextSecondary)

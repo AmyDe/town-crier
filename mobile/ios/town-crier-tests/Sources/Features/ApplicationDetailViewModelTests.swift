@@ -269,14 +269,15 @@ struct ApplicationDetailViewModelTests {
     #expect(!sut.isSaved)
   }
 
-  @Test func requestSignUp_invokesOnRequestSignUpCallback() {
+  @Test(arguments: [AuthScreen.logIn, .signUp])
+  func requestAuthentication_forwardsTheScreen(_ screen: AuthScreen) {
     let sut = ApplicationDetailViewModel(application: .pendingReview)
-    var invoked = false
-    sut.onRequestSignUp = { invoked = true }
+    var requested: [AuthScreen] = []
+    sut.onRequestAuthentication = { requested.append($0) }
 
-    sut.requestSignUp()
+    sut.requestAuthentication(startingAt: screen)
 
-    #expect(invoked)
+    #expect(requested == [screen])
   }
 
   @Test func refresh_inAnonymousMode_callsAnonymousRepositoryBySlug() async {

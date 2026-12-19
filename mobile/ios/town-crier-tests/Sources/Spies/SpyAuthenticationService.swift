@@ -2,11 +2,12 @@ import Foundation
 import TownCrierDomain
 
 final class SpyAuthenticationService: AuthenticationService, @unchecked Sendable {
-  private(set) var loginCallCount = 0
+  private(set) var loginCalls: [AuthScreen] = []
+  var loginCallCount: Int { loginCalls.count }
   var loginResult: Result<AuthSession, Error> = .success(.valid)
 
-  func login() async throws -> AuthSession {
-    loginCallCount += 1
+  func login(startingAt screen: AuthScreen) async throws -> AuthSession {
+    loginCalls.append(screen)
     return try loginResult.get()
   }
 

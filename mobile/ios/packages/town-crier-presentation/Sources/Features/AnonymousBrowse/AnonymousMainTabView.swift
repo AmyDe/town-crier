@@ -45,8 +45,8 @@ public struct AnonymousMainTabView: View {
       if let listViewModel = coordinator.makeApplicationListViewModel() {
         AnonymousApplicationListView(viewModel: listViewModel)
           .accountCTABanner(
-            onCreateAccount: { coordinator.requestSignIn() },
-            onSignIn: { coordinator.requestSignIn() }
+            onCreateAccount: { coordinator.requestAuthentication(startingAt: .signUp) },
+            onSignIn: { coordinator.requestAuthentication(startingAt: .logIn) }
           )
       }
     }
@@ -69,8 +69,8 @@ public struct AnonymousMainTabView: View {
             .toolbar(.hidden, for: .navigationBar)
           #endif
           .accountCTABanner(
-            onCreateAccount: { coordinator.requestSignIn() },
-            onSignIn: { coordinator.requestSignIn() }
+            onCreateAccount: { coordinator.requestAuthentication(startingAt: .signUp) },
+            onSignIn: { coordinator.requestAuthentication(startingAt: .logIn) }
           )
       }
     }
@@ -95,8 +95,8 @@ public struct AnonymousMainTabView: View {
     NavigationStack {
       AnonymousSettingsView(
         viewModel: coordinator.makeSettingsViewModel(),
-        onCreateAccount: { coordinator.requestSignIn() },
-        onSignIn: { coordinator.requestSignIn() },
+        onCreateAccount: { coordinator.requestAuthentication(startingAt: .signUp) },
+        onSignIn: { coordinator.requestAuthentication(startingAt: .logIn) },
         onPrivacyPolicy: { coordinator.showPrivacyPolicy() },
         onTermsOfService: { coordinator.showTermsOfService() },
         onRateApp: { coordinator.requestRateApp() }
