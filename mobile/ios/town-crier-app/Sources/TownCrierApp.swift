@@ -139,13 +139,8 @@ struct TownCrierApp: App {
     }
     _loginViewModel = StateObject(wrappedValue: loginVM)
 
-    // Anonymous browse mode (GH#868 Phase 3): both "I already have an
-    // account" on the welcome screen and the map's CTA banner funnel into the
-    // same single sign-up/sign-in entry point the rest of the app uses —
-    // Auth0's hosted Universal Login handles both in one flow. The anonymous
-    // detail screen's sign-up CTA (GH#879 Phase 2) uses the same entry point.
-    appCoordinator.onRequestSignUp = {
-      Task { @MainActor in await loginVM.login() }
+    appCoordinator.onRequestAuthentication = { screen in
+      Task { @MainActor in await loginVM.login(startingAt: screen) }
     }
     let anonymousCoordinator = AnonymousBrowseCoordinator(
       geocoder: anonymousGeocoder,
@@ -156,8 +151,8 @@ struct TownCrierApp: App {
       appearanceStore: sharedAppearanceStore,
       appVersionProvider: appVersionProvider
     )
-    anonymousCoordinator.onRequestSignIn = {
-      Task { @MainActor in await loginVM.login() }
+    anonymousCoordinator.onRequestAuthentication = { screen in
+      Task { @MainActor in await loginVM.login(startingAt: screen) }
     }
     // "View full details" on the anonymous map/summary sheet presents the
     // shared root detail sheet in anonymous mode (GH#879 Phase 2) — no
@@ -225,21 +220,9 @@ struct TownCrierApp: App {
         } else if loginViewModel.isAuthenticated {
           authenticatedRootView
         } else {
-          // Three-state root routing (GH#868 Phase 3): an authenticated
-          // session always wins outright (above); otherwise
-          // AnonymousBrowseCoordinator itself resolves the remaining two
-          // states — persisted anonymous browse state routes straight to the
-          // tab shell, anything else starts at the welcome screen. `LoginView`
-          // still exists and is reached from there via "I already have an
-          // account", which calls `loginViewModel.login()` directly (Auth0's
-          // hosted Universal Login), the same single entry point sign-up and
-          // sign-in both use.
-          //
-          // The legal-document sheet and App Store review modifier
-          // (GH#879 Phase 3) mount here too — mutually exclusive with
-          // `MainTabView`'s own copies inside `authenticatedRootView` above,
-          // since only one branch of this `Group` is ever in the tree at a
-          // time, so `coordinator`'s flags can never be observed twice.
+          // The legal sheet and review modifier duplicate the ones inside
+          // `authenticatedRootView`. Only one branch of this `Group` is ever in
+          // the tree, so `coordinator`'s flags are never observed twice.
           AnonymousBrowseView(coordinator: anonymousBrowseCoordinator)
             .sheet(item: $coordinator.presentedLegalDocument) { documentType in
               NavigationStack {

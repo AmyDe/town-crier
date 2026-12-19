@@ -24,12 +24,12 @@ public final class LoginViewModel: ObservableObject, ErrorHandlingViewModel {
     self.authService = authService
   }
 
-  /// Presents the Auth0 login/registration UI.
-  public func login() async {
+  /// Presents the Auth0 login/registration UI, starting at `screen`.
+  public func login(startingAt screen: AuthScreen = .logIn) async {
     isLoading = true
     error = nil
     do {
-      session = try await authService.login()
+      session = try await authService.login(startingAt: screen)
       onAuthenticated?()
     } catch {
       handleError(error) { .authenticationFailed($0) }

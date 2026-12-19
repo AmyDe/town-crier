@@ -65,17 +65,6 @@ struct AnonymousBrowseCoordinatorTests {
     #expect(sut.screen == .postcodeEntry)
   }
 
-  @Test func welcomeViewModel_signIn_invokesOnRequestSignIn() {
-    let (sut, _, _, _, _) = makeSUT()
-    var requested = false
-    sut.onRequestSignIn = { requested = true }
-    let welcomeVM = sut.makeWelcomeViewModel()
-
-    welcomeVM.signIn()
-
-    #expect(requested)
-  }
-
   // MARK: - Postcode entry -> tab shell / back
 
   @Test func postcodeEntryViewModel_onResolved_advancesToTabs() {
@@ -100,18 +89,6 @@ struct AnonymousBrowseCoordinatorTests {
     postcodeVM.goBack()
 
     #expect(sut.screen == .welcome)
-  }
-
-  // MARK: - Map sign-up handoff
-
-  @Test func mapViewModel_requestSignUp_invokesOnRequestSignIn() {
-    let (sut, _, _, _, _) = makeSUT(persistedState: testState)
-    var requested = false
-    sut.onRequestSignIn = { requested = true }
-
-    sut.mapViewModel?.requestSignUp()
-
-    #expect(requested)
   }
 
   // MARK: - View full details handoff (GH#879 Phase 2)
@@ -254,16 +231,6 @@ struct AnonymousBrowseCoordinatorTests {
     #expect(settingsVM.appearanceMode == .oledDark)
   }
 
-  @Test func requestSignIn_invokesOnRequestSignIn() {
-    let (sut, _, _, _, _) = makeSUT()
-    var requested = false
-    sut.onRequestSignIn = { requested = true }
-
-    sut.requestSignIn()
-
-    #expect(requested)
-  }
-
   @Test func showPrivacyPolicy_invokesOnShowPrivacyPolicy() {
     let (sut, _, _, _, _) = makeSUT()
     var invoked = false
@@ -295,18 +262,6 @@ struct AnonymousBrowseCoordinatorTests {
   }
 
   // MARK: - Zones tab (GH#879 Phase 4)
-
-  @Test func makeDeviceLocalZoneListViewModel_requestSignUp_invokesOnRequestSignIn() {
-    let (sut, _, _, _, _) = makeSUT()
-    var requested = false
-    sut.onRequestSignIn = { requested = true }
-    let zonesVM = sut.makeDeviceLocalZoneListViewModel()
-
-    zonesVM.requestAlertsSignUp()
-    zonesVM.confirmSignUp()
-
-    #expect(requested)
-  }
 
   /// Regression test for a live-simulator-verified defect: switching the
   /// active zone on the Applications tab left the Map tab showing the

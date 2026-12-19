@@ -79,16 +79,17 @@ struct DeviceLocalZoneListViewModelTests {
     #expect(!sut.isSignUpCTAPresented)
   }
 
-  @Test func confirmSignUp_clearsTheFlagAndInvokesOnRequestSignUp() {
+  @Test(arguments: [AuthScreen.logIn, .signUp])
+  func requestAuthentication_clearsTheFlagAndForwardsTheScreen(_ screen: AuthScreen) {
     let (sut, _, _) = makeSUT()
     sut.requestAlertsSignUp()
-    var requested = false
-    sut.onRequestSignUp = { requested = true }
+    var requested: [AuthScreen] = []
+    sut.onRequestAuthentication = { requested.append($0) }
 
-    sut.confirmSignUp()
+    sut.requestAuthentication(startingAt: screen)
 
     #expect(!sut.isSignUpCTAPresented)
-    #expect(requested)
+    #expect(requested == [screen])
   }
 
   // MARK: - Editor dismissal / reload

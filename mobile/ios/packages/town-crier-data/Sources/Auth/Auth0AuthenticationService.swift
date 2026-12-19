@@ -34,13 +34,14 @@ public final class Auth0AuthenticationService: TownCrierDomain.AuthenticationSer
     credentialsManager = CredentialsManager(authentication: authentication, storage: keychain)
   }
 
-  public func login() async throws -> AuthSession {
+  public func login(startingAt screen: AuthScreen) async throws -> AuthSession {
     do {
       let credentials =
         try await Auth0
         .webAuth(clientId: config.clientId, domain: config.domain)
         .scope("openid profile email offline_access")
         .audience(config.audience)
+        .parameters(Self.webAuthParameters(startingAt: screen))
         .start()
 
       try? credentialsManager.store(credentials: credentials)
@@ -54,6 +55,13 @@ public final class Auth0AuthenticationService: TownCrierDomain.AuthenticationSer
       throw DomainError.authenticationFailed(error.localizedDescription)
     } catch {
       throw DomainError.authenticationFailed(error.localizedDescription)
+    }
+  }
+
+  static func webAuthParameters(startingAt screen: AuthScreen) -> [String: String] {
+    switch screen {
+    case .logIn: [:]
+    case .signUp: ["screen_hint": "signup"]
     }
   }
 

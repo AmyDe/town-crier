@@ -106,8 +106,8 @@ extension AppCoordinator {
     viewModel.onSaved = { [weak self] in
       self?.reviewPromptTracker?.record(.savedApplication)
     }
-    viewModel.onRequestSignUp = { [weak self] in
-      self?.onRequestSignUp?()
+    viewModel.onRequestAuthentication = { [weak self] screen in
+      self?.onRequestAuthentication?(screen)
     }
     return viewModel
   }

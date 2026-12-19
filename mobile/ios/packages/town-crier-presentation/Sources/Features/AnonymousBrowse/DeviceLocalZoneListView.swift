@@ -47,8 +47,8 @@ public struct DeviceLocalZoneListView: View {
     }
     .sheet(isPresented: $viewModel.isSignUpCTAPresented) {
       DeviceLocalZoneSignUpCTAView(
-        onCreateAccount: { viewModel.confirmSignUp() },
-        onSignIn: { viewModel.confirmSignUp() },
+        onCreateAccount: { viewModel.requestAuthentication(startingAt: .signUp) },
+        onSignIn: { viewModel.requestAuthentication(startingAt: .logIn) },
         onDismiss: { viewModel.dismissSignUpCTA() }
       )
       .selfSizingSheet()

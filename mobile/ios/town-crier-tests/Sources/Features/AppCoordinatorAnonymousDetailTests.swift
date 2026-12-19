@@ -195,15 +195,18 @@ struct AppCoordinatorAnonymousDetailTests {
 
   // MARK: - Sign-up CTA callback wiring
 
-  @Test func makeApplicationDetailViewModel_requestSignUp_invokesCoordinatorOnRequestSignUp() {
+  @Test(arguments: [AuthScreen.logIn, .signUp])
+  func makeApplicationDetailViewModel_requestAuthentication_forwardsTheScreen(
+    _ screen: AuthScreen
+  ) {
     let (sut, _, _, _) = makeSUT(hasSession: false)
-    var invoked = false
-    sut.onRequestSignUp = { invoked = true }
+    var requested: [AuthScreen] = []
+    sut.onRequestAuthentication = { requested.append($0) }
     sut.showAnonymousApplicationDetail(.permitted)
     let vm = sut.makeApplicationDetailViewModel(application: .permitted)
 
-    vm.requestSignUp()
+    vm.requestAuthentication(startingAt: screen)
 
-    #expect(invoked)
+    #expect(requested == [screen])
   }
 }

@@ -66,8 +66,6 @@ public final class AnonymousMapViewModel: ObservableObject, ErrorHandlingViewMod
   /// switches collapses to a single cluster swap (see that method's docs).
   private var pendingActiveZoneTask: Task<Void, Never>?
 
-  /// Fired by the persistent CTA banner's "Create account"/"Sign in" buttons.
-  public var onRequestSignUp: (() -> Void)?
   /// Fired by ``presentPendingDetailIfNeeded()`` once the summary sheet has
   /// dismissed, handing the full application to the coordinator to present
   /// the detail screen.
@@ -217,10 +215,6 @@ public final class AnonymousMapViewModel: ObservableObject, ErrorHandlingViewMod
   /// list sheet's dismiss binding (swipe-to-dismiss).
   public func clearStack() {
     stackedApplications = nil
-  }
-
-  public func requestSignUp() {
-    onRequestSignUp?()
   }
 
   /// Requests the full detail screen for the currently selected application.

@@ -96,10 +96,8 @@ public final class ApplicationDetailViewModel: ObservableObject {
   /// Fired only on a successful false→true save (never on unsave or failure).
   /// Drives the review-prompt `savedApplication` signal.
   public var onSaved: (() -> Void)?
-  /// Fired by the anonymous sign-up CTA, in place of the
-  /// Save affordance. Wired by the coordinator to the app's single Auth0
-  /// entry point, the same one every other sign-up/sign-in surface uses.
-  public var onRequestSignUp: (() -> Void)?
+  /// Fired by the anonymous sign-up CTA's buttons, with the page to show first.
+  public var onRequestAuthentication: ((AuthScreen) -> Void)?
 
   /// Whether the save/unsave action is available (repository was provided).
   public var canSave: Bool {
@@ -211,9 +209,9 @@ public final class ApplicationDetailViewModel: ObservableObject {
     onDismiss?()
   }
 
-  /// Invokes the anonymous sign-up CTA.
-  public func requestSignUp() {
-    onRequestSignUp?()
+  /// Starts the hosted authentication flow at `screen`.
+  public func requestAuthentication(startingAt screen: AuthScreen) {
+    onRequestAuthentication?(screen)
   }
 
   /// No-op if no repository was provided.

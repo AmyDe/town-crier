@@ -133,18 +133,6 @@ struct AnonymousMapViewModelTests {
     #expect(sut.selectedApplication == nil)
   }
 
-  // MARK: - Sign-up handoff
-
-  @Test func requestSignUp_invokesCallback() {
-    let (sut, _, _) = makeSUT()
-    var invoked = false
-    sut.onRequestSignUp = { invoked = true }
-
-    sut.requestSignUp()
-
-    #expect(invoked)
-  }
-
   // MARK: - Single-member cluster tap (by-slug point-read, GH#924)
 
   @Test func selectCluster_singleMember_pointReadsBySlugAndPresentsSummary() async {

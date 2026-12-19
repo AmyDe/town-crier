@@ -16,7 +16,7 @@ import TownCrierDomain
 /// GH#888: the on-device cap dropped to one zone, so `showZonePicker` now
 /// renders once any zone exists (not only when a second exists), paired
 /// with a trailing "Add area" chip that routes to the sign-up CTA
-/// (`isSignUpCTAPresented`/`requestAddArea()`/`confirmSignUp()`).
+/// (`isSignUpCTAPresented`/`requestAddArea()`/`requestAuthentication(startingAt:)`).
 @Suite("AnonymousApplicationListViewModel")
 @MainActor
 struct AnonymousApplicationListViewModelTests {
@@ -230,16 +230,17 @@ struct AnonymousApplicationListViewModelTests {
     #expect(!sut.isSignUpCTAPresented)
   }
 
-  @Test func confirmSignUp_clearsTheFlagAndInvokesOnRequestSignUp() {
+  @Test(arguments: [AuthScreen.logIn, .signUp])
+  func requestAuthentication_clearsTheFlagAndForwardsTheScreen(_ screen: AuthScreen) {
     let (sut, _, _) = makeSUT()
     sut.requestAddArea()
-    var requested = false
-    sut.onRequestSignUp = { requested = true }
+    var requested: [AuthScreen] = []
+    sut.onRequestAuthentication = { requested.append($0) }
 
-    sut.confirmSignUp()
+    sut.requestAuthentication(startingAt: screen)
 
     #expect(!sut.isSignUpCTAPresented)
-    #expect(requested)
+    #expect(requested == [screen])
   }
 
   @Test func selectZone_persistsActiveZoneAndRefetches() async throws {

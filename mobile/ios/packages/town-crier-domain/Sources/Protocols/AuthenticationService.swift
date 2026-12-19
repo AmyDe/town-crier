@@ -2,8 +2,9 @@
 /// Implementations handle login, logout, token refresh, and session retrieval
 /// via an external identity provider.
 public protocol AuthenticationService: Sendable {
-  /// Presents the login/registration UI and returns the resulting session.
-  func login() async throws -> AuthSession
+  /// Presents the login/registration UI, starting at `screen`, and returns the
+  /// resulting session. The user can still switch to the other page.
+  func login(startingAt screen: AuthScreen) async throws -> AuthSession
 
   /// Clears the current session and revokes tokens.
   func logout() async throws

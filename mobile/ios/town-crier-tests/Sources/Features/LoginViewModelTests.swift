@@ -64,6 +64,23 @@ struct LoginViewModelTests {
     #expect(spy.loginCallCount == 1)
   }
 
+  @Test(arguments: [AuthScreen.logIn, .signUp])
+  func login_startsAtTheRequestedScreen(_ screen: AuthScreen) async {
+    let (sut, spy) = makeSUT()
+
+    await sut.login(startingAt: screen)
+
+    #expect(spy.loginCalls == [screen])
+  }
+
+  @Test func login_withoutAScreen_startsAtLogIn() async {
+    let (sut, spy) = makeSUT()
+
+    await sut.login()
+
+    #expect(spy.loginCalls == [.logIn])
+  }
+
   @Test func login_setsError_onFailure() async {
     let (sut, spy) = makeSUT()
     spy.loginResult = .failure(DomainError.authenticationFailed("cancelled"))

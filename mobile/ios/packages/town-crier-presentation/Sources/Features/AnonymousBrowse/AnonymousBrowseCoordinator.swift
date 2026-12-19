@@ -84,11 +84,9 @@ public final class AnonymousBrowseCoordinator: ObservableObject {
   /// root must inject one, mirroring `AppCoordinator.init`.
   private let appVersionProvider: AppVersionProvider
 
-  /// Fired by "I already have an account", the postcode-entry back button's
-  /// sibling CTA paths, and the map's CTA banner / deeper-action taps — all
-  /// routes into the existing Auth0 login flow. Wired by the composition root
-  /// to `loginViewModel.login()`.
-  public var onRequestSignIn: (() -> Void)?
+  /// Fired by every sign-up and sign-in button in the anonymous flow, with the
+  /// page the hosted authentication flow must show first.
+  public var onRequestAuthentication: ((AuthScreen) -> Void)?
 
   /// Fired by the anonymous map's "View full details" handoff. Wired by the
   /// composition root to present the shared root detail sheet in anonymous
@@ -136,7 +134,7 @@ public final class AnonymousBrowseCoordinator: ObservableObject {
     WelcomeViewModel(
       appearanceStore: appearanceStore,
       onGetStarted: { [weak self] in self?.screen = .postcodeEntry },
-      onSignIn: { [weak self] in self?.onRequestSignIn?() }
+      onSignIn: { [weak self] in self?.onRequestAuthentication?(.logIn) }
     )
   }
 
@@ -197,9 +195,7 @@ public final class AnonymousBrowseCoordinator: ObservableObject {
     viewModel.onActiveZoneChanged = { [weak self] zone in
       self?.mapViewModel?.updateActiveZone(zone)
     }
-    // The "Add area" chip's sign-up CTA — the on-device cap is one
-    // zone, so adding another always routes here.
-    viewModel.onRequestSignUp = { [weak self] in self?.onRequestSignIn?() }
+    viewModel.onRequestAuthentication = { [weak self] in self?.onRequestAuthentication?($0) }
     applicationListViewModel = viewModel
     return viewModel
   }
@@ -217,7 +213,7 @@ public final class AnonymousBrowseCoordinator: ObservableObject {
   public func makeDeviceLocalZoneListViewModel() -> DeviceLocalZoneListViewModel {
     let viewModel = DeviceLocalZoneListViewModel(
       repository: deviceLocalZoneRepository, geocoder: geocoder)
-    viewModel.onRequestSignUp = { [weak self] in self?.onRequestSignIn?() }
+    viewModel.onRequestAuthentication = { [weak self] in self?.onRequestAuthentication?($0) }
     viewModel.onZonesChanged = { [weak self] zone in
       guard let self else { return }
       mapViewModel?.updateActiveZone(zone)
@@ -243,13 +239,9 @@ public final class AnonymousBrowseCoordinator: ObservableObject {
       appearanceStore: appearanceStore, appVersionProvider: appVersionProvider)
   }
 
-  /// "Create free account" / "Sign in" — both routes into the same Auth0
-  /// entry point every sign-up surface in the app uses. Called directly by
-  /// `AnonymousMainTabView`'s CTA banner and by `AnonymousSettingsView`'s
-  /// create-account section (mirrors `MainTabView` calling
-  /// `coordinator.showSettings()` directly).
-  public func requestSignIn() {
-    onRequestSignIn?()
+  /// Starts the hosted authentication flow at `screen`.
+  public func requestAuthentication(startingAt screen: AuthScreen) {
+    onRequestAuthentication?(screen)
   }
 
   /// "Privacy Policy" row on the anonymous Settings tab.
@@ -275,7 +267,6 @@ public final class AnonymousBrowseCoordinator: ObservableObject {
       detailRepository: detailRepository,
       coordinate: state.coordinate,
       radiusMetres: state.radiusMetres)
-    viewModel.onRequestSignUp = { [weak self] in self?.onRequestSignIn?() }
     viewModel.onShowApplicationDetail = { [weak self] application in
       self?.onShowApplicationDetail?(application)
     }

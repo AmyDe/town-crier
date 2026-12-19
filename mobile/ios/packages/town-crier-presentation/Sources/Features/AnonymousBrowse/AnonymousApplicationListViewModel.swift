@@ -39,10 +39,8 @@ public final class AnonymousApplicationListViewModel: ObservableObject, ErrorHan
   /// the coordinator can re-centre the Map tab to match.
   public var onActiveZoneChanged: ((DeviceLocalZone) -> Void)?
 
-  /// Fired when the user confirms the "Add area" chip's sign-up CTA.
-  /// Wired by the coordinator to the same single sign-up/sign-in
-  /// entry point every anonymous CTA uses.
-  public var onRequestSignUp: (() -> Void)?
+  /// Fired by the sign-up CTA's buttons, with the page to show first.
+  public var onRequestAuthentication: ((AuthScreen) -> Void)?
 
   public var isEmpty: Bool {
     applications.isEmpty && error == nil && !isLoading
@@ -133,9 +131,10 @@ public final class AnonymousApplicationListViewModel: ObservableObject, ErrorHan
     isSignUpCTAPresented = false
   }
 
-  public func confirmSignUp() {
+  /// Closes the sign-up CTA and starts the hosted authentication flow at `screen`.
+  public func requestAuthentication(startingAt screen: AuthScreen) {
     isSignUpCTAPresented = false
-    onRequestSignUp?()
+    onRequestAuthentication?(screen)
   }
 
   private func refreshZones() {

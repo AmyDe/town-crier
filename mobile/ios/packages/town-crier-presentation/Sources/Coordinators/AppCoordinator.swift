@@ -86,9 +86,8 @@ public final class AppCoordinator: ObservableObject {
   // Internal (not private) so AppCoordinator+Onboarding and
   // AppCoordinator+DeviceLocalZoneConversion can read it.
   let deviceLocalZoneRepository: DeviceLocalZoneRepository?
-  /// Fired by the anonymous detail CTA (GH#879 Phase 2) — wired by the
-  /// composition root to the same Auth0 entry point every sign-up surface uses.
-  public var onRequestSignUp: (() -> Void)?
+  /// Fired by the anonymous detail CTA's buttons, with the page to show first.
+  public var onRequestAuthentication: ((AuthScreen) -> Void)?
   // Single live source of truth for the appearance preference (GH#878),
   // shared with the anonymous welcome screen. Optional so existing call
   // sites/tests that don't exercise appearance inject nothing — forwarded
