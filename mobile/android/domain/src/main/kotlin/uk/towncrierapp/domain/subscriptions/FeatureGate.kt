@@ -7,10 +7,8 @@ package uk.towncrierapp.domain.subscriptions
 public data class FeatureGate(
     public val tier: SubscriptionTier,
 ) {
-    /** Returns whether the current tier grants the specified entitlement. */
     public fun hasEntitlement(entitlement: Entitlement): Boolean = EntitlementMap.hasEntitlement(entitlement, tier)
 
-    /** Returns whether the current tier allows adding another item for the given quota. */
     public fun canAdd(
         quota: Quota,
         currentCount: Int,
