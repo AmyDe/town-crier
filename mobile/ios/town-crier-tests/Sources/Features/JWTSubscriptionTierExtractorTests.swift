@@ -233,9 +233,7 @@ struct JWTSubscriptionTierExtractorTests {
   }
 
   @Test func rawJWTAsUserId_producesUnknownAuthMethod() {
-    // This documents the bug: passing a raw JWT string as userId
-    // results in .unknown because JWT strings start with "eyJ", not
-    // a recognised provider prefix like "auth0|".
+    // A raw JWT starts with "eyJ", not a provider prefix like "auth0|", so it maps to .unknown.
     let rawJWT =
       Self.header
       + ".eyJzdWIiOiAiYXV0aDB8YWJjMTIzIn0"

@@ -213,9 +213,6 @@ public final class StoreKitSubscriptionService: SubscriptionService, @unchecked 
     await finish()
   }
 
-  /// POSTs the JWS list from `Transaction.currentEntitlements` to the backend
-  /// via the injected ``SubscriptionVerificationService`` for re-verification.
-  ///
   /// Unlike ``reportThenFinish(signedTransaction:verificationService:finish:)``, a verification rejection
   /// (e.g. an HTTP 401 for a tampered JWS) is rethrown so the UI can tell the
   /// user. No-op for an empty list or when no service is injected.
