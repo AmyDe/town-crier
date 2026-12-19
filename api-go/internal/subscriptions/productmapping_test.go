@@ -21,8 +21,7 @@ func TestTierForProduct(t *testing.T) {
 		{"pro annual", "uk.towncrierapp.pro.annual", profiles.TierPro, false},
 		{"pro lifetime", "uk.towncrierapp.pro.lifetime", profiles.TierPro, false},
 		{"personal annual is not sold", "uk.towncrierapp.personal.annual", profiles.TierFree, true},
-		// The legacy typo IDs (extra ".co.") must NOT map — they are the bug this
-		// mapping deliberately does not carry over.
+		// The legacy ".co." IDs must not map.
 		{"legacy personal typo", "uk.co.towncrier.personal.monthly", profiles.TierFree, true},
 		{"legacy pro typo", "uk.co.towncrier.pro.monthly", profiles.TierFree, true},
 		{"unknown", "com.example.bogus", profiles.TierFree, true},

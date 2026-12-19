@@ -19,7 +19,7 @@ import (
 )
 
 // newTestKeyPEM generates a P-256 ECDSA key encoded as a PKCS8 PEM block, the
-// same shape Apple ships a .p8 auth key in — mirrors internal/apns/jwt_test.go.
+// same shape Apple ships a .p8 auth key in.
 func newTestKeyPEM(t *testing.T) []byte {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
