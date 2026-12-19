@@ -69,7 +69,7 @@ class DataStoreSubscriptionTierCacheTest {
         }
 }
 
-/** A [DataStore] whose `updateData` (and so `edit { }`) always throws [exception] — proves write methods guard against it. */
+/** A [DataStore] whose `updateData` (and so `edit { }`) always throws [exception]. */
 private class ThrowingDataStore(
     private val exception: Throwable,
 ) : DataStore<Preferences> {

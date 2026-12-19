@@ -876,8 +876,7 @@ func TestWebhook_ErrorContract(t *testing.T) {
 }
 
 // spanStarter mimics otelhttp: it begins a server span on the request ctx so
-// the webhook handler (further in) has a live span to stamp, matching the
-// convention already used in internal/middleware/*_span_test.go.
+// the webhook handler (further in) has a live span to stamp.
 func spanStarter(next http.Handler) http.Handler {
 	tracer := otel.Tracer("test")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1167,7 +1166,6 @@ func TestVerify_RejectsTransactionOwnedByAnotherUser(t *testing.T) {
 	d := newTestDeps()
 	d.byUser.profile = freshProfile(t)
 
-	// Another user already owns "orig-claimed".
 	otherUser, err := profiles.NewProfile("auth0|other", "other@example.com", testNow)
 	if err != nil {
 		t.Fatalf("NewProfile: %v", err)
@@ -1215,7 +1213,6 @@ func TestVerify_AllowsFirstTimeClaim(t *testing.T) {
 	t.Parallel()
 	d := newTestDeps()
 	d.byUser.profile = freshProfile(t)
-	// byTxn returns ErrNotFound for unknown ids (default fakeProfileByTxn behaviour).
 	d.verifier.results["JWS_FIRST"] = txnJSON(ProductProMonthly, testBundleID, "orig-new", futureExpiryMs())
 
 	rec := d.serve(t, "/v1/subscriptions/verify", `{"signedTransaction":"JWS_FIRST"}`, true)
@@ -1269,16 +1266,12 @@ func TestWebhook_RejectsOversizedPayloadBeforeVerify(t *testing.T) {
 	t.Parallel()
 	d := newTestDeps()
 
-	// Build a syntactically valid 3-segment JWS that is over the size bound.
-	// Each segment is a non-empty base64url-like string; the content does not
-	// need to be valid base64 — the size check must fire before decode.
+	// Segments need not be valid base64: the size check must fire before decode.
 	bigSeg := strings.Repeat("A", maxWebhookPayloadBytes+1)
 	oversized := bigSeg + "." + bigSeg + "." + bigSeg
 
 	body := `{"signedPayload":"` + oversized + `"}`
-	// Use a large MaxBytesReader so the outer body cap doesn't fire first.
-	// The serve helper applies the handler's own body limit; we bypass it here
-	// by posting a raw request directly to the mux.
+	// Post straight to the mux so the serve helper's body cap does not fire first.
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/v1/webhooks/appstore", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	d.mux.ServeHTTP(rec, req)
@@ -1414,8 +1407,7 @@ func TestVerify_LogsNoChangeOnIdempotentReVerify(t *testing.T) {
 
 // TestVerify_LogsOnly_NoInfoLogOnFailure asserts that a verify request that
 // fails before reaching the success path (e.g. JWS verification failure)
-// does not emit the "subscription verify completed" info log — only the
-// existing error-path logging behaviour is preserved.
+// does not emit the "subscription verify completed" info log.
 func TestVerify_LogsOnly_NoInfoLogOnFailure(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
@@ -1434,9 +1426,8 @@ func TestVerify_LogsOnly_NoInfoLogOnFailure(t *testing.T) {
 	}
 }
 
-// TestWebhook_WellFormedPayloadReachesVerifier is a positive regression test:
-// a structurally valid 3-segment JWS within the size bound must still reach
-// the verifier (no regression on the happy path introduced by the pre-check).
+// TestWebhook_WellFormedPayloadReachesVerifier asserts a structurally valid
+// 3-segment JWS within the size bound still reaches the verifier.
 func TestWebhook_WellFormedPayloadReachesVerifier(t *testing.T) {
 	t.Parallel()
 	d := newTestDeps()

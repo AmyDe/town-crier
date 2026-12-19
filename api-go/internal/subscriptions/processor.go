@@ -42,13 +42,12 @@ func NewNotificationProcessor(verifier jwsVerifier, profilesByTxn profileByTxn, 
 	}
 }
 
-// Process verifies the outer notification JWS, dedupes it, verifies the inner
-// transaction JWS, locates the subscriber cross-partition, applies the
-// lifecycle event, and records the notification as processed.
-// wasNew reports whether this call actually mutated the profile — false for an
+// Process verifies, dedupes and applies one App Store notification JWS. wasNew
+// reports whether this call actually mutated the profile: false for an
 // already-processed duplicate, an unknown subscriber, an environment mismatch,
 // a bundle ID mismatch, or a no-change event (e.g. a downgrade
-// DID_CHANGE_RENEWAL_PREF). It is informational only; callers must not use it to decide whether to retry.
+// DID_CHANGE_RENEWAL_PREF). It is informational only; callers must not use it
+// to decide whether to retry.
 func (p *NotificationProcessor) Process(ctx context.Context, signedPayload string) (bool, error) {
 	outerJSON, err := p.verifier.VerifyAndDecode(signedPayload)
 	if err != nil {

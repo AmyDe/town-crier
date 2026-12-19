@@ -64,13 +64,11 @@ type redeemRequest struct {
 	Code string `json:"code"`
 }
 
-// redeemResponse is the POST /v1/offer-codes/redeem success body: { tier, expiresAt }.
 type redeemResponse struct {
 	Tier      string              `json:"tier"`
 	ExpiresAt platform.DotNetTime `json:"expiresAt"`
 }
 
-// apiErrorResponse is the error response body { error, message }.
 type apiErrorResponse struct {
 	Error   string  `json:"error"`
 	Message *string `json:"message"`

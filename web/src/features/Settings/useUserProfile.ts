@@ -27,20 +27,19 @@ export function useUserProfile(
   const error = actionError ?? fetchError;
 
   const updatePreferences = useCallback(async (changes: Partial<UpdateProfileRequest>) => {
-    const base = profile;
-    if (!base) return;
+    if (!profile) return;
 
     const request: UpdateProfileRequest = {
-      pushEnabled: base.pushEnabled,
-      emailDigestEnabled: base.emailDigestEnabled,
-      digestDay: base.digestDay,
-      savedDecisionPush: base.savedDecisionPush,
-      savedDecisionEmail: base.savedDecisionEmail,
+      pushEnabled: profile.pushEnabled,
+      emailDigestEnabled: profile.emailDigestEnabled,
+      digestDay: profile.digestDay,
+      savedDecisionPush: profile.savedDecisionPush,
+      savedDecisionEmail: profile.savedDecisionEmail,
       ...changes,
     };
 
     const previous = optimisticProfile;
-    setOptimisticProfile({ ...base, ...changes });
+    setOptimisticProfile({ ...profile, ...changes });
     setActionError(null);
 
     try {
@@ -48,8 +47,7 @@ export function useUserProfile(
       setOptimisticProfile(updated);
     } catch (err) {
       setOptimisticProfile(previous);
-      const message = extractErrorMessage(err, 'Failed to update preferences');
-      setActionError(message);
+      setActionError(extractErrorMessage(err, 'Failed to update preferences'));
     }
   }, [profile, optimisticProfile, repository]);
 

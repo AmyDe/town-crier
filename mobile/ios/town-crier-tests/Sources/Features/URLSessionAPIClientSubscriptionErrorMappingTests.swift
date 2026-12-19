@@ -12,7 +12,6 @@ private struct TestBody: Codable, Sendable {
   let title: String
 }
 
-/// 409 subscription-conflict error mapping.
 @Suite("URLSessionAPIClient -- Subscription Error Mapping")
 struct URLSessionAPIClientSubscriptionErrorMappingTests {
   // swiftlint:disable:next force_unwrapping

@@ -56,7 +56,6 @@ struct SubscriptionTierResolverTests {
 
   @Test
   func whenServerFailsAndPreviousTierWasPro_preservesPro() async {
-    // Regression: a failed server fetch must not downgrade a paying user.
     let (sut, _) = makeSUT(
       serverTier: nil,
       storeKitEntitlement: nil
@@ -73,8 +72,6 @@ struct SubscriptionTierResolverTests {
 
   @Test
   func whenServerFailsAndPreviousTierWasFreeButJwtIsPro_resolvesPro() async {
-    // Server fails, previousTier is .free, but JWT claim is .pro — the
-    // fallback `max(previousTier, jwtTier)` should still pick the JWT tier.
     let (sut, _) = makeSUT(
       serverTier: nil,
       storeKitEntitlement: nil

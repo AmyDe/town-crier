@@ -418,7 +418,6 @@ func clientPayloadError(err error) (string, bool) {
 	return "", false
 }
 
-// apiErrorResponse is the error envelope { error, message }.
 type apiErrorResponse struct {
 	Error   string  `json:"error"`
 	Message *string `json:"message"`

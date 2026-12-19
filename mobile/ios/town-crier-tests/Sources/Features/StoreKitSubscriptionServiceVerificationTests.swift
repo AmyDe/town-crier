@@ -137,7 +137,6 @@ struct StoreKitSubscriptionServiceVerificationTests {
   func reportRestore_noVerifier_isNoOp() async throws {
     let sut = StoreKitSubscriptionService()
 
-    // Must not crash and must not throw.
     try await sut.reportRestore(signedTransactions: ["jws.one"])
   }
 

@@ -44,10 +44,6 @@ func (f *fakeQuerier) Exec(_ context.Context, sql string, args ...any) (pgconn.C
 	return pgconn.CommandTag{}, f.execErr
 }
 
-func (f *fakeQuerier) Query(_ context.Context, _ string, _ ...any) (pgx.Rows, error) {
-	return nil, errors.New("Query not used by PostgresNotificationStore")
-}
-
 func (f *fakeQuerier) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
 	return &fakeBoolRow{val: f.rowResult, err: f.rowErr}
 }
