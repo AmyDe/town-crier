@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/offercodes"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
@@ -24,6 +25,8 @@ type fakeNotifCounts struct {
 	counts map[string]notifications.NotificationCounts
 	totals notifications.NotificationTotals
 	gotIDs []string
+
+	gotExcluded []string
 }
 
 func (f *fakeNotifCounts) CountsByUsers(_ context.Context, userIDs []string) (map[string]notifications.NotificationCounts, error) {
@@ -31,7 +34,8 @@ func (f *fakeNotifCounts) CountsByUsers(_ context.Context, userIDs []string) (ma
 	return f.counts, nil
 }
 
-func (f *fakeNotifCounts) Totals(_ context.Context) (notifications.NotificationTotals, error) {
+func (f *fakeNotifCounts) Totals(_ context.Context, excluded []string) (notifications.NotificationTotals, error) {
+	f.gotExcluded = excluded
 	return f.totals, nil
 }
 
@@ -39,6 +43,8 @@ type fakeSavedCounts struct {
 	counts map[string]int
 	total  int
 	gotIDs []string
+
+	gotExcluded []string
 }
 
 func (f *fakeSavedCounts) CountsByUsers(_ context.Context, userIDs []string) (map[string]int, error) {
@@ -46,12 +52,17 @@ func (f *fakeSavedCounts) CountsByUsers(_ context.Context, userIDs []string) (ma
 	return f.counts, nil
 }
 
-func (f *fakeSavedCounts) Count(_ context.Context) (int, error) { return f.total, nil }
+func (f *fakeSavedCounts) Count(_ context.Context, excluded []string) (int, error) {
+	f.gotExcluded = excluded
+	return f.total, nil
+}
 
 type fakeDeviceCounts struct {
 	counts map[string]int
 	total  int
 	gotIDs []string
+
+	gotExcluded []string
 }
 
 func (f *fakeDeviceCounts) CountsByUsers(_ context.Context, userIDs []string) (map[string]int, error) {
@@ -59,7 +70,10 @@ func (f *fakeDeviceCounts) CountsByUsers(_ context.Context, userIDs []string) (m
 	return f.counts, nil
 }
 
-func (f *fakeDeviceCounts) Count(_ context.Context) (int, error) { return f.total, nil }
+func (f *fakeDeviceCounts) Count(_ context.Context, excluded []string) (int, error) {
+	f.gotExcluded = excluded
+	return f.total, nil
+}
 
 type fakeRedemptions struct {
 	byUser map[string][]offercodes.RedeemedOfferCode
@@ -77,6 +91,17 @@ type fakeAdminStore struct {
 	page       profiles.Page
 	candidates []*profiles.UserProfile
 	stats      profiles.UserStats
+
+	excludedIDs     []string
+	excludedAmong   map[string]bool
+	setFlagUserID   string
+	setFlagValue    bool
+	setFlagCalls    int
+	flagEmail       *string
+	domains         []profiles.ExcludedDomain
+	domainErr       error
+	stripe          map[string][]entitlements.Grant
+	gotCandidateIDs []string
 
 	gotSearch   string
 	gotPageSize int
@@ -97,6 +122,50 @@ type fakeAdminStore struct {
 
 func (f *fakeAdminStore) PaidCandidates(_ context.Context) ([]*profiles.UserProfile, error) {
 	return f.candidates, nil
+}
+
+func (f *fakeAdminStore) ExcludedUserIDs(_ context.Context) ([]string, error) {
+	return f.excludedIDs, nil
+}
+
+func (f *fakeAdminStore) ExcludedAmong(_ context.Context, _ []string) (map[string]bool, error) {
+	return f.excludedAmong, nil
+}
+
+func (f *fakeAdminStore) SetExcludeFromStats(_ context.Context, userID string, excluded bool) (*string, error) {
+	if userID == "missing" {
+		return nil, profiles.ErrNotFound
+	}
+	f.setFlagCalls++
+	f.setFlagUserID, f.setFlagValue = userID, excluded
+	return f.flagEmail, nil
+}
+
+func (f *fakeAdminStore) AddExcludedDomain(_ context.Context, domain string) error {
+	if f.domainErr != nil {
+		return f.domainErr
+	}
+	f.domains = append(f.domains, profiles.ExcludedDomain{Domain: domain, CreatedAt: time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)})
+	return nil
+}
+
+func (f *fakeAdminStore) RemoveExcludedDomain(_ context.Context, domain string) error {
+	for i, d := range f.domains {
+		if d.Domain == domain {
+			f.domains = append(f.domains[:i], f.domains[i+1:]...)
+			return nil
+		}
+	}
+	return profiles.ErrNotFound
+}
+
+func (f *fakeAdminStore) ListExcludedDomains(_ context.Context) ([]profiles.ExcludedDomain, error) {
+	return f.domains, nil
+}
+
+func (f *fakeAdminStore) StripeGrants(_ context.Context, userIDs []string) (map[string][]entitlements.Grant, error) {
+	f.gotCandidateIDs = userIDs
+	return f.stripe, nil
 }
 
 func (f *fakeAdminStore) UserStats(_ context.Context, _ time.Time) (profiles.UserStats, error) {
@@ -382,7 +451,7 @@ func TestListUsers_ReturnsPage(t *testing.T) {
 	p2, _ := profiles.NewProfile("auth0|u2", "b@example.com", created2)
 	p2.Tier = profiles.TierPro
 
-	store := &fakeAdminStore{page: profiles.Page{Profiles: []*profiles.UserProfile{p1, p2}, ContinuationToken: "next"}}
+	store := &fakeAdminStore{page: profiles.Page{Profiles: []*profiles.UserProfile{p1, p2}, ContinuationToken: "next"}, excludedAmong: map[string]bool{"auth0|u1": true}}
 	counts := &fakeNotifCounts{counts: map[string]notifications.NotificationCounts{
 		"auth0|u1": {Total: 57, Unread: 2},
 	}}
@@ -405,8 +474,8 @@ func TestListUsers_ReturnsPage(t *testing.T) {
 		t.Fatalf("status = %d body = %s", rec.Code, rec.Body.String())
 	}
 	want := `{"items":[` +
-		`{"userId":"auth0|u1","email":"u@example.com","tier":"Free","watchZoneCount":2,"createdAt":"2026-01-01T09:00:00Z","lastActiveAt":"2026-01-01T09:00:00Z","notificationTotal":57,"notificationUnread":2,"savedCount":3,"deviceCount":1,"offerCode":"NOWACTIVE"},` +
-		`{"userId":"auth0|u2","email":"b@example.com","tier":"Pro","watchZoneCount":null,"createdAt":"2026-02-02T10:00:00Z","lastActiveAt":"2026-02-02T10:00:00Z","notificationTotal":0,"notificationUnread":0,"savedCount":0,"deviceCount":0,"offerCode":null}` +
+		`{"userId":"auth0|u1","email":"u@example.com","tier":"Free","watchZoneCount":2,"createdAt":"2026-01-01T09:00:00Z","lastActiveAt":"2026-01-01T09:00:00Z","notificationTotal":57,"notificationUnread":2,"savedCount":3,"deviceCount":1,"offerCode":"NOWACTIVE","excludedFromStats":true},` +
+		`{"userId":"auth0|u2","email":"b@example.com","tier":"Pro","watchZoneCount":null,"createdAt":"2026-02-02T10:00:00Z","lastActiveAt":"2026-02-02T10:00:00Z","notificationTotal":0,"notificationUnread":0,"savedCount":0,"deviceCount":0,"offerCode":null,"excludedFromStats":false}` +
 		`],"continuationToken":"next"}`
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body =\n  %s\nwant\n  %s", got, want)
@@ -445,7 +514,7 @@ func TestListUsers_NilEnrichmentStores(t *testing.T) {
 		t.Fatalf("status = %d body = %s", rec.Code, rec.Body.String())
 	}
 	want := `{"items":[` +
-		`{"userId":"auth0|u1","email":"u@example.com","tier":"Free","watchZoneCount":null,"createdAt":"2026-01-01T09:00:00Z","lastActiveAt":"2026-01-01T09:00:00Z","notificationTotal":0,"notificationUnread":0,"savedCount":0,"deviceCount":0,"offerCode":null}` +
+		`{"userId":"auth0|u1","email":"u@example.com","tier":"Free","watchZoneCount":null,"createdAt":"2026-01-01T09:00:00Z","lastActiveAt":"2026-01-01T09:00:00Z","notificationTotal":0,"notificationUnread":0,"savedCount":0,"deviceCount":0,"offerCode":null,"excludedFromStats":false}` +
 		`],"continuationToken":null}`
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body =\n  %s\nwant\n  %s", got, want)
@@ -611,7 +680,7 @@ func TestClassifyPaying_TrialExcludedFromAppStore(t *testing.T) {
 	future := now.Add(7 * 24 * time.Hour)
 	txn := "trial-orig"
 
-	got := classifyPaying([]*profiles.UserProfile{trialCandidate("auth0|trial", &future, &txn)}, now)
+	got := classifyPaying([]*profiles.UserProfile{trialCandidate("auth0|trial", &future, &txn)}, nil, now)
 
 	want := statsPaying{EffectivePaid: 1, InTrial: 1}
 	if got != want {
@@ -627,7 +696,7 @@ func TestClassifyPaying_LifetimeWinsOverTrial(t *testing.T) {
 	p := lifetimeCandidate("auth0|life-trial", &future, &subTxn)
 	p.SubscriptionInTrial = true
 
-	got := classifyPaying([]*profiles.UserProfile{p}, now)
+	got := classifyPaying([]*profiles.UserProfile{p}, nil, now)
 
 	want := statsPaying{EffectivePaid: 1, Lifetime: 1}
 	if got != want {
@@ -644,7 +713,7 @@ func TestClassifyPaying_LifetimeWinsOverSubscriptionBuckets(t *testing.T) {
 	got := classifyPaying([]*profiles.UserProfile{
 		lifetimeCandidate("auth0|only", nil, nil),
 		lifetimeCandidate("auth0|lapsed-sub", &past, &subTxn),
-	}, now)
+	}, nil, now)
 
 	want := statsPaying{EffectivePaid: 2, Lifetime: 2}
 	if got != want {
@@ -661,13 +730,18 @@ func TestClassifyPaying_AnnualCountsInsideAppStoreAndByTier(t *testing.T) {
 	monthly := paidCandidate("auth0|monthly", profiles.TierPro, &future, nil, &monthlyTxn)
 	monthly.SubscriptionProductID = &monthlyProduct
 
-	got := classifyPaying([]*profiles.UserProfile{monthly, annualCandidate("auth0|annual", &future, &annualTxn)}, now)
+	got := classifyPaying([]*profiles.UserProfile{monthly, annualCandidate("auth0|annual", &future, &annualTxn)}, nil, now)
 
 	want := statsPaying{
 		EffectivePaid:     2,
 		AppStore:          2,
 		AppStoreByTier:    statsAppStoreByTier{Pro: 2},
 		AppStoreProAnnual: 1,
+		Plans: statsPlans{
+			ProMonthly: statsPlan{Count: 1, RenewalUnknown: 1},
+			ProAnnual:  statsPlan{Count: 1, RenewalUnknown: 1},
+		},
+		RenewalUnknown: 2,
 	}
 	if got != want {
 		t.Errorf("classifyPaying = %+v, want %+v", got, want)
@@ -731,10 +805,11 @@ func TestStats_ReturnsPinnedContract(t *testing.T) {
 	}
 	want := `{` +
 		`"users":{"total":100,"byTier":{"Free":70,"Personal":20,"Pro":10}},` +
-		`"paying":{"effectivePaid":7,"appStore":3,"comped":2,"lapsed":1,"inGrace":1,"appStoreByTier":{"Personal":1,"Pro":2},"lifetime":1,"appStoreProAnnual":1,"inTrial":1},` +
+		`"paying":{"effectivePaid":7,"appStore":3,"comped":2,"lapsed":1,"inGrace":1,"appStoreByTier":{"Personal":1,"Pro":2},"lifetime":1,"appStoreProAnnual":1,"inTrial":1,"stripe":0,"plans":{"personalMonthly":{"count":1,"renewalOff":0,"renewalUnknown":1},"proMonthly":{"count":1,"renewalOff":0,"renewalUnknown":1},"proAnnual":{"count":1,"renewalOff":0,"renewalUnknown":1}},"renewalUnknown":3},` +
 		`"signups":{"last24h":5,"last7d":12,"last30d":30,"mostRecent":{"userId":"auth0|new","email":"new@example.com","createdAt":"2026-06-30T09:00:00Z"}},` +
 		`"activity":{"active24h":8,"active7d":20,"zeroWatchZones":15,"noEmail":3},` +
-		`"reach":{"watchZones":250,"savedApplications":500,"deviceRegistrations":300,"notificationsSent":9000,"notificationsUnread":1200}` +
+		`"reach":{"watchZones":250,"savedApplications":500,"deviceRegistrations":300,"notificationsSent":9000,"notificationsUnread":1200},` +
+		`"excluded":{"total":0,"byDomain":0,"byFlag":0}` +
 		`}`
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body =\n  %s\nwant\n  %s", got, want)
@@ -758,10 +833,11 @@ func TestStats_NoUsers_NullMostRecentAndNilStores(t *testing.T) {
 	}
 	want := `{` +
 		`"users":{"total":0,"byTier":{"Free":0,"Personal":0,"Pro":0}},` +
-		`"paying":{"effectivePaid":0,"appStore":0,"comped":0,"lapsed":0,"inGrace":0,"appStoreByTier":{"Personal":0,"Pro":0},"lifetime":0,"appStoreProAnnual":0,"inTrial":0},` +
+		`"paying":{"effectivePaid":0,"appStore":0,"comped":0,"lapsed":0,"inGrace":0,"appStoreByTier":{"Personal":0,"Pro":0},"lifetime":0,"appStoreProAnnual":0,"inTrial":0,"stripe":0,"plans":{"personalMonthly":{"count":0,"renewalOff":0,"renewalUnknown":0},"proMonthly":{"count":0,"renewalOff":0,"renewalUnknown":0},"proAnnual":{"count":0,"renewalOff":0,"renewalUnknown":0}},"renewalUnknown":0},` +
 		`"signups":{"last24h":0,"last7d":0,"last30d":0,"mostRecent":null},` +
 		`"activity":{"active24h":0,"active7d":0,"zeroWatchZones":0,"noEmail":0},` +
-		`"reach":{"watchZones":0,"savedApplications":0,"deviceRegistrations":0,"notificationsSent":0,"notificationsUnread":0}` +
+		`"reach":{"watchZones":0,"savedApplications":0,"deviceRegistrations":0,"notificationsSent":0,"notificationsUnread":0},` +
+		`"excluded":{"total":0,"byDomain":0,"byFlag":0}` +
 		`}`
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body =\n  %s\nwant\n  %s", got, want)

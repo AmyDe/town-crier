@@ -171,13 +171,13 @@ func (s *PostgresStore) CountsByUsers(ctx context.Context, userIDs []string) (ma
 	return counts, nil
 }
 
-const pgDeviceCountQuery = "SELECT count(*) FROM device_registrations"
+const pgDeviceCountQuery = "SELECT count(*) FROM device_registrations WHERE user_id <> ALL($1)"
 
-// Count returns the global number of live device registrations across all users
-// — the admin stats "reach" total.
-func (s *PostgresStore) Count(ctx context.Context) (int, error) {
+// Count returns the number of live device registrations across all users except
+// excludeUserIDs: the admin stats "reach" total.
+func (s *PostgresStore) Count(ctx context.Context, excludeUserIDs []string) (int, error) {
 	var total int
-	if err := s.db.QueryRow(ctx, pgDeviceCountQuery).Scan(&total); err != nil {
+	if err := s.db.QueryRow(ctx, pgDeviceCountQuery, nonNil(excludeUserIDs)).Scan(&total); err != nil {
 		return 0, fmt.Errorf("count device registrations: %w", err)
 	}
 	return total, nil
@@ -204,4 +204,13 @@ func (s *PostgresStore) PurgeOlderThan(ctx context.Context, cutoff time.Time) (i
 		return 0, fmt.Errorf("purge device tokens older than %v: %w", cutoff, err)
 	}
 	return tag.RowsAffected(), nil
+}
+
+// nonNil keeps a nil slice from reaching Postgres as NULL, which would make
+// <> ALL($1) match nothing.
+func nonNil(ids []string) []string {
+	if ids == nil {
+		return []string{}
+	}
+	return ids
 }

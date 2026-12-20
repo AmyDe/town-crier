@@ -13,6 +13,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
 	"github.com/AmyDe/town-crier/api-go/internal/designations"
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/geocoding"
 	"github.com/AmyDe/town-crier/api-go/internal/offercodes"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -207,7 +208,7 @@ func (fakeSavedStore) DeleteAllByUserID(context.Context, string) error { return 
 func (fakeSavedStore) CountsByUsers(context.Context, []string) (map[string]int, error) {
 	return map[string]int{}, nil
 }
-func (fakeSavedStore) Count(context.Context) (int, error) { return 0, nil }
+func (fakeSavedStore) Count(context.Context, []string) (int, error) { return 0, nil }
 
 // fakeAdminStore is a profiles.AdminProfileStore returning the empty path.
 type fakeAdminStore struct{}
@@ -239,6 +240,21 @@ func (fakeAdminStore) PaidCandidates(context.Context) ([]*profiles.UserProfile, 
 }
 func (fakeAdminStore) UserStats(context.Context, time.Time) (profiles.UserStats, error) {
 	return profiles.UserStats{}, nil
+}
+func (fakeAdminStore) ExcludedUserIDs(context.Context) ([]string, error) { return nil, nil }
+func (fakeAdminStore) ExcludedAmong(context.Context, []string) (map[string]bool, error) {
+	return nil, nil
+}
+func (fakeAdminStore) SetExcludeFromStats(context.Context, string, bool) (*string, error) {
+	return nil, nil
+}
+func (fakeAdminStore) AddExcludedDomain(context.Context, string) error    { return nil }
+func (fakeAdminStore) RemoveExcludedDomain(context.Context, string) error { return nil }
+func (fakeAdminStore) ListExcludedDomains(context.Context) ([]profiles.ExcludedDomain, error) {
+	return nil, nil
+}
+func (fakeAdminStore) StripeGrants(context.Context, []string) (map[string][]entitlements.Grant, error) {
+	return nil, nil
 }
 
 // fakeSubNotifStore is a subscriptions.Store; nothing is ever processed.
@@ -975,10 +991,10 @@ func TestRouter_AdminStatsGate(t *testing.T) {
 	}
 	want := `{` +
 		`"users":{"total":0,"byTier":{"Free":0,"Personal":0,"Pro":0}},` +
-		`"paying":{"effectivePaid":0,"appStore":0,"comped":0,"lapsed":0,"inGrace":0,"appStoreByTier":{"Personal":0,"Pro":0},"lifetime":0,"appStoreProAnnual":0,"inTrial":0},` +
+		`"paying":{"effectivePaid":0,"appStore":0,"comped":0,"lapsed":0,"inGrace":0,"appStoreByTier":{"Personal":0,"Pro":0},"lifetime":0,"appStoreProAnnual":0,"inTrial":0,"stripe":0,"plans":{"personalMonthly":{"count":0,"renewalOff":0,"renewalUnknown":0},"proMonthly":{"count":0,"renewalOff":0,"renewalUnknown":0},"proAnnual":{"count":0,"renewalOff":0,"renewalUnknown":0}},"renewalUnknown":0},` +
 		`"signups":{"last24h":0,"last7d":0,"last30d":0,"mostRecent":null},` +
 		`"activity":{"active24h":0,"active7d":0,"zeroWatchZones":0,"noEmail":0},` +
-		`"reach":{"watchZones":0,"savedApplications":0,"deviceRegistrations":0,"notificationsSent":0,"notificationsUnread":0}` +
+		`"reach":{"watchZones":0,"savedApplications":0,"deviceRegistrations":0,"notificationsSent":0,"notificationsUnread":0},"excluded":{"total":0,"byDomain":0,"byFlag":0}` +
 		`}`
 	if got := withKey.Body.String(); got != want {
 		t.Errorf("with key: body =\n  %s\nwant\n  %s", got, want)

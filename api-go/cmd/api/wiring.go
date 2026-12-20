@@ -18,6 +18,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/blobstore"
 	"github.com/AmyDe/town-crier/api-go/internal/designations"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/erasure"
 	"github.com/AmyDe/town-crier/api-go/internal/geocoding"
 	"github.com/AmyDe/town-crier/api-go/internal/health"
@@ -157,7 +158,7 @@ func (d *dispatchMux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type notifStoreReader interface {
 	GetLatestUnreadByApplications(ctx context.Context, userID string, applicationUIDs []string) (map[string]notifications.LatestUnread, error)
 	CountsByUsers(ctx context.Context, userIDs []string) (map[string]notifications.NotificationCounts, error)
-	Totals(ctx context.Context) (notifications.NotificationTotals, error)
+	Totals(ctx context.Context, excludeUserIDs []string) (notifications.NotificationTotals, error)
 }
 
 // savedStoreReader is the saved-application store the router wires into the
@@ -166,7 +167,7 @@ type notifStoreReader interface {
 type savedStoreReader interface {
 	savedapplications.Store
 	CountsByUsers(ctx context.Context, userIDs []string) (map[string]int, error)
-	Count(ctx context.Context) (int, error)
+	Count(ctx context.Context, excludeUserIDs []string) (int, error)
 }
 
 // deviceStoreReader is the device-registration store the router wires into the
@@ -175,7 +176,7 @@ type savedStoreReader interface {
 type deviceStoreReader interface {
 	devicetokens.Store
 	CountsByUsers(ctx context.Context, userIDs []string) (map[string]int, error)
-	Count(ctx context.Context) (int, error)
+	Count(ctx context.Context, excludeUserIDs []string) (int, error)
 }
 
 // offerStoreReader is the offer-code store the router wires into the redeem
@@ -237,6 +238,13 @@ type adminUserStore interface {
 	profiles.AdminProfileStore
 	PaidCandidates(ctx context.Context) ([]*profiles.UserProfile, error)
 	UserStats(ctx context.Context, now time.Time) (profiles.UserStats, error)
+	ExcludedUserIDs(ctx context.Context) ([]string, error)
+	ExcludedAmong(ctx context.Context, userIDs []string) (map[string]bool, error)
+	SetExcludeFromStats(ctx context.Context, userID string, excluded bool) (*string, error)
+	AddExcludedDomain(ctx context.Context, domain string) error
+	RemoveExcludedDomain(ctx context.Context, domain string) error
+	ListExcludedDomains(ctx context.Context) ([]profiles.ExcludedDomain, error)
+	StripeGrants(ctx context.Context, userIDs []string) (map[string][]entitlements.Grant, error)
 }
 
 // newRouter wires the feature routes onto a mux and wraps it in the production

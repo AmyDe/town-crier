@@ -174,3 +174,19 @@ func collectGrants(rows pgx.Rows) ([]Grant, error) {
 	}
 	return out, nil
 }
+
+// StripeByUsers returns the stripe and stripe_lifetime grants of the given
+// users that are active or in grace, ordered by id. Whether each still gives
+// access at a given instant is for the caller to decide with GivesAccessAt.
+func (*PostgresStore) StripeByUsers(ctx context.Context, db DBTX, userIDs []string) ([]Grant, error) {
+	if len(userIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := db.Query(ctx, `SELECT `+grantColumns+` FROM subscription_grants
+WHERE source IN ('stripe', 'stripe_lifetime') AND status IN ('active', 'grace') AND user_id = ANY($1)
+ORDER BY id`, userIDs)
+	if err != nil {
+		return nil, fmt.Errorf("stripe grants by users: %w", err)
+	}
+	return collectGrants(rows)
+}

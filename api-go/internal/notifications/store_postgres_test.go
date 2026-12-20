@@ -447,7 +447,7 @@ func TestPostgresStore_Totals_ReturnsSentAndUnread(t *testing.T) {
 	}
 	s := NewPostgresStore(q)
 
-	got, err := s.Totals(context.Background())
+	got, err := s.Totals(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Totals: %v", err)
 	}
@@ -462,7 +462,7 @@ func TestPostgresStore_Totals_PropagatesQueryError(t *testing.T) {
 	q := &fakeQuerier{queryResponses: []queryResponse{{err: boom}}}
 	s := NewPostgresStore(q)
 
-	if _, err := s.Totals(context.Background()); !errors.Is(err, boom) {
+	if _, err := s.Totals(context.Background(), nil); !errors.Is(err, boom) {
 		t.Fatalf("got %v, want wrapped %v", err, boom)
 	}
 }

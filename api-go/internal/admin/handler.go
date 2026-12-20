@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/httputil"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/offercodes"
@@ -22,6 +23,13 @@ type profileAdminStore interface {
 	List(ctx context.Context, emailSearch string, pageSize int, continuationToken string) (profiles.Page, error)
 	PaidCandidates(ctx context.Context) ([]*profiles.UserProfile, error)
 	UserStats(ctx context.Context, now time.Time) (profiles.UserStats, error)
+	ExcludedUserIDs(ctx context.Context) ([]string, error)
+	ExcludedAmong(ctx context.Context, userIDs []string) (map[string]bool, error)
+	SetExcludeFromStats(ctx context.Context, userID string, excluded bool) (*string, error)
+	AddExcludedDomain(ctx context.Context, domain string) error
+	RemoveExcludedDomain(ctx context.Context, domain string) error
+	ListExcludedDomains(ctx context.Context) ([]profiles.ExcludedDomain, error)
+	StripeGrants(ctx context.Context, userIDs []string) (map[string][]entitlements.Grant, error)
 }
 
 // tierSync pushes the tier into Auth0's app_metadata.
@@ -31,17 +39,17 @@ type tierSync interface {
 
 type notificationCounts interface {
 	CountsByUsers(ctx context.Context, userIDs []string) (map[string]notifications.NotificationCounts, error)
-	Totals(ctx context.Context) (notifications.NotificationTotals, error)
+	Totals(ctx context.Context, excludeUserIDs []string) (notifications.NotificationTotals, error)
 }
 
 type savedCountReader interface {
 	CountsByUsers(ctx context.Context, userIDs []string) (map[string]int, error)
-	Count(ctx context.Context) (int, error)
+	Count(ctx context.Context, excludeUserIDs []string) (int, error)
 }
 
 type deviceCountReader interface {
 	CountsByUsers(ctx context.Context, userIDs []string) (map[string]int, error)
-	Count(ctx context.Context) (int, error)
+	Count(ctx context.Context, excludeUserIDs []string) (int, error)
 }
 
 type offerRedemptionReader interface {
@@ -95,6 +103,10 @@ func Routes(mux *http.ServeMux, adminKey string, profileStore profileAdminStore,
 	mux.HandleFunc("PUT /v1/admin/subscriptions", requireAdminKey(adminKey, h.grantSubscription))
 	mux.HandleFunc("GET /v1/admin/users", requireAdminKey(adminKey, h.listUsers))
 	mux.HandleFunc("GET /v1/admin/stats", requireAdminKey(adminKey, h.stats))
+	mux.HandleFunc("PUT /v1/admin/users/stats-exclusion", requireAdminKey(adminKey, h.setStatsExclusion))
+	mux.HandleFunc("GET /v1/admin/stats/excluded-domains", requireAdminKey(adminKey, h.listExcludedDomains))
+	mux.HandleFunc("PUT /v1/admin/stats/excluded-domains", requireAdminKey(adminKey, h.addExcludedDomain))
+	mux.HandleFunc("DELETE /v1/admin/stats/excluded-domains/{domain}", requireAdminKey(adminKey, h.removeExcludedDomain))
 	mux.HandleFunc("POST /v1/admin/offer-codes", requireAdminKey(adminKey, h.generateOfferCodes))
 	mux.HandleFunc("GET /v1/admin/offer-codes", requireAdminKey(adminKey, h.listOfferCodes))
 }

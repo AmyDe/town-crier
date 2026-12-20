@@ -341,7 +341,7 @@ func TestSavedPostgresStore_Count_Integration(t *testing.T) {
 	ctx := context.Background()
 	store := newSavedPGStore(t)
 
-	if got, err := store.Count(ctx); err != nil || got != 0 {
+	if got, err := store.Count(ctx, nil); err != nil || got != 0 {
 		t.Fatalf("Count empty: got (%d, %v), want (0, nil)", got, err)
 	}
 
@@ -356,12 +356,20 @@ func TestSavedPostgresStore_Count_Integration(t *testing.T) {
 		}
 	}
 
-	got, err := store.Count(ctx)
+	got, err := store.Count(ctx, nil)
 	if err != nil {
 		t.Fatalf("Count: %v", err)
 	}
 	if got != 3 {
 		t.Errorf("Count = %d, want 3", got)
+	}
+
+	excluded, err := store.Count(ctx, []string{"auth0|u1"})
+	if err != nil {
+		t.Fatalf("Count excluding: %v", err)
+	}
+	if excluded != 1 {
+		t.Errorf("Count excluding u1 = %d, want 1", excluded)
 	}
 }
 

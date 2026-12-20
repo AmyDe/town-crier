@@ -5,6 +5,7 @@ package profiles
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"sync"
 	"testing"
@@ -843,7 +844,7 @@ func TestPostgresAdminStore_PaidCandidates(t *testing.T) {
 // which a hand-written fake can honestly model.
 func TestPostgresAdminStore_UserStats(t *testing.T) {
 	pool := pgtest.New(t)
-	pgtest.Truncate(t, pool, "users")
+	pgtest.Truncate(t, pool, "users", "watch_zones")
 	store := NewPostgresStore(pool)
 	admin := NewPostgresAdminStore(pool)
 	ctx := context.Background()
@@ -884,6 +885,15 @@ func TestPostgresAdminStore_UserStats(t *testing.T) {
 	seedUser("auth0|uC", "", TierPro, nil, now.Add(-40*24*time.Hour), now.Add(-10*24*time.Hour))
 	seedUser("auth0|uD", "d@example.com", TierFree, &wz5, now.Add(-2*time.Hour), now.Add(-40*24*time.Hour))
 
+	for _, z := range []struct {
+		user string
+		n    int
+	}{{"auth0|uA", 2}, {"auth0|uD", 5}} {
+		for i := range z.n {
+			seedZone(t, pool, z.user, fmt.Sprintf("zone-%d", i))
+		}
+	}
+
 	got, err := admin.UserStats(ctx, now)
 	if err != nil {
 		t.Fatalf("UserStats: %v", err)
@@ -901,13 +911,13 @@ func TestPostgresAdminStore_UserStats(t *testing.T) {
 		t.Errorf("active: got %d/%d, want 2/3", got.Active24h, got.Active7d)
 	}
 	if got.ZeroWatchZones != 2 {
-		t.Errorf("ZeroWatchZones: got %d, want 2 (uB=0, uC=NULL)", got.ZeroWatchZones)
+		t.Errorf("ZeroWatchZones: got %d, want 2 (uB, uC have no zone rows)", got.ZeroWatchZones)
 	}
 	if got.NoEmail != 1 {
 		t.Errorf("NoEmail: got %d, want 1 (uC)", got.NoEmail)
 	}
 	if got.TotalWatchZones != 7 {
-		t.Errorf("TotalWatchZones: got %d, want 7 (2+0+5, uC NULL ignored)", got.TotalWatchZones)
+		t.Errorf("TotalWatchZones: got %d, want 7 (2 zone rows for uA, 5 for uD)", got.TotalWatchZones)
 	}
 	if got.MostRecent == nil || got.MostRecent.UserID != "auth0|uA" {
 		t.Fatalf("MostRecent: got %+v, want auth0|uA", got.MostRecent)

@@ -364,8 +364,8 @@ func (r *genRows) RawValues() [][]byte                          { return nil }
 func (r *genRows) Conn() *pgx.Conn                              { return nil }
 func (r *genRows) TypeMap() *pgtype.Map                         { return nil }
 
-// fifoQuerier serves a fixed sequence of Query results (UserStats issues three:
-// scalar aggregate, tier group-by, most-recent). Exec/QueryRow are unused.
+// fifoQuerier serves a fixed sequence of Query results (UserStats issues five:
+// scalar aggregate, tier group-by, most-recent, watch zones, exclusions). Exec/QueryRow are unused.
 type fifoQuerier struct {
 	results []*genRows
 	idx     int
@@ -394,12 +394,16 @@ func TestUserStats_AssemblesAllMetrics(t *testing.T) {
 	t.Parallel()
 	newest := time.Date(2026, 6, 30, 9, 0, 0, 0, time.UTC)
 	q := &fifoQuerier{results: []*genRows{
-		// scalar: total, signups24h, signups7d, signups30d, active24h, active7d, zeroWZ, noEmail, totalWZ
-		{rows: [][]any{{100, 5, 12, 30, 8, 20, 15, 3, 250}}},
+		// scalar: total, signups24h, signups7d, signups30d, active24h, active7d, noEmail
+		{rows: [][]any{{100, 5, 12, 30, 8, 20, 3}}},
 		// tier group-by: (tier, count)
 		{rows: [][]any{{"Free", 70}, {"Personal", 20}, {"Pro", 10}}},
 		// most-recent: (user_id, email, created_at)
 		{rows: [][]any{{"auth0|newest", "new@example.com", newest}}},
+		// watch zones: users with none, total zones
+		{rows: [][]any{{15, 250}}},
+		// excluded: by domain, by flag
+		{rows: [][]any{{4, 2}}},
 	}}
 	store := NewPostgresAdminStore(q)
 
@@ -420,6 +424,9 @@ func TestUserStats_AssemblesAllMetrics(t *testing.T) {
 		t.Errorf("activity/reach: got zeroWZ=%d noEmail=%d totalWZ=%d, want 15/3/250",
 			got.ZeroWatchZones, got.NoEmail, got.TotalWatchZones)
 	}
+	if got.ExcludedByDomain != 4 || got.ExcludedByFlag != 2 {
+		t.Errorf("excluded: got %d/%d, want 4/2", got.ExcludedByDomain, got.ExcludedByFlag)
+	}
 	if got.ByTier["Free"] != 70 || got.ByTier["Personal"] != 20 || got.ByTier["Pro"] != 10 {
 		t.Errorf("byTier: got %+v, want Free:70 Personal:20 Pro:10", got.ByTier)
 	}
@@ -439,9 +446,11 @@ func TestUserStats_AssemblesAllMetrics(t *testing.T) {
 func TestUserStats_NoUsers_NilMostRecent(t *testing.T) {
 	t.Parallel()
 	q := &fifoQuerier{results: []*genRows{
-		{rows: [][]any{{0, 0, 0, 0, 0, 0, 0, 0, 0}}},
+		{rows: [][]any{{0, 0, 0, 0, 0, 0, 0}}},
 		{rows: [][]any{}},
 		{rows: [][]any{}}, // no most-recent row
+		{rows: [][]any{{0, 0}}},
+		{rows: [][]any{{0, 0}}},
 	}}
 	store := NewPostgresAdminStore(q)
 

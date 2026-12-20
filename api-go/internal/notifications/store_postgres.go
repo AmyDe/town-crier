@@ -441,14 +441,18 @@ func (s *PostgresStore) CountsByUsers(ctx context.Context, userIDs []string) (ma
 }
 
 // pgTotalsQuery is the whole-table reach aggregate: total sent and how many are
-// still unread. count(*) with no GROUP BY always returns exactly one row (0 on
-// an empty table), so CollectExactlyOneRow is safe.
+// still unread, over every user except $1. count(*) with no GROUP BY always
+// returns exactly one row (0 on an empty table), so CollectExactlyOneRow is safe.
 const pgTotalsQuery = "SELECT count(*) AS sent, " +
-	"count(*) FILTER (WHERE read_at IS NULL) AS unread FROM notifications"
+	"count(*) FILTER (WHERE read_at IS NULL) AS unread FROM notifications WHERE user_id <> ALL($1)"
 
-// Totals returns the global sent/unread notification tally across all users.
-func (s *PostgresStore) Totals(ctx context.Context) (NotificationTotals, error) {
-	rows, err := s.db.Query(ctx, pgTotalsQuery)
+// Totals returns the sent/unread notification tally across all users except
+// excludeUserIDs.
+func (s *PostgresStore) Totals(ctx context.Context, excludeUserIDs []string) (NotificationTotals, error) {
+	if excludeUserIDs == nil {
+		excludeUserIDs = []string{}
+	}
+	rows, err := s.db.Query(ctx, pgTotalsQuery, excludeUserIDs)
 	if err != nil {
 		return NotificationTotals{}, fmt.Errorf("query notification totals: %w", err)
 	}

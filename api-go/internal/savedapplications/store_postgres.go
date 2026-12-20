@@ -216,12 +216,13 @@ func (s *PostgresStore) CountsByUsers(ctx context.Context, userIDs []string) (ma
 	return counts, nil
 }
 
-const pgSavedCountQuery = "SELECT count(*) FROM saved_applications"
+const pgSavedCountQuery = "SELECT count(*) FROM saved_applications WHERE user_id <> ALL($1)"
 
-// Count returns the global number of saved applications across all users.
-func (s *PostgresStore) Count(ctx context.Context) (int, error) {
+// Count returns the number of saved applications across all users except
+// excludeUserIDs.
+func (s *PostgresStore) Count(ctx context.Context, excludeUserIDs []string) (int, error) {
 	var total int
-	if err := s.db.QueryRow(ctx, pgSavedCountQuery).Scan(&total); err != nil {
+	if err := s.db.QueryRow(ctx, pgSavedCountQuery, nonNil(excludeUserIDs)).Scan(&total); err != nil {
 		return 0, fmt.Errorf("count saved applications: %w", err)
 	}
 	return total, nil
@@ -235,4 +236,13 @@ func (s *PostgresStore) DeleteAllByUserID(ctx context.Context, userID string) er
 		return fmt.Errorf("delete all saved applications for %q: %w", userID, err)
 	}
 	return nil
+}
+
+// nonNil keeps a nil slice from reaching Postgres as NULL, which would make
+// <> ALL($1) match nothing.
+func nonNil(ids []string) []string {
+	if ids == nil {
+		return []string{}
+	}
+	return ids
 }
