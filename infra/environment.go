@@ -99,6 +99,19 @@ func apiIngressTraffic() app.TrafficWeightArray {
 	}
 }
 
+// acrRegistryCredentials declares the empty username and password reference that Azure returns for
+// identity-based pulls; when the program omits them, every refreshed preview proposes to delete them.
+func acrRegistryCredentials(server, identity pulumi.StringInput) app.RegistryCredentialsArray {
+	return app.RegistryCredentialsArray{
+		&app.RegistryCredentialsArgs{
+			Server:            server,
+			Identity:          identity,
+			Username:          pulumi.String(""),
+			PasswordSecretRef: pulumi.String(""),
+		},
+	}
+}
+
 // apiHealthProbes leaves timing and threshold fields unset so ACA applies its defaults; the
 // endpoint does no work, so there is no latency profile to tune for.
 func apiHealthProbes() app.ContainerAppProbeArray {
@@ -400,12 +413,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 			// only be reached via the Cloudflare proxy, not bypassed directly.
 			IpSecurityRestrictions: cloudflareIngressIPRestrictions(),
 		},
-		Registries: app.RegistryCredentialsArray{
-			&app.RegistryCredentialsArgs{
-				Server:   acrLoginServer,
-				Identity: acrPullIdentityID,
-			},
-		},
+		Registries:       acrRegistryCredentials(acrLoginServer, acrPullIdentityID),
 		Secrets:          secrets,
 		IdentitySettings: app.IdentitySettingsArray{},
 		TargetLabel:      pulumi.String(""),
@@ -630,13 +638,8 @@ func createWorkerJob(ctx *pulumi.Context, ec envContext, nameSuffix, cronExpress
 
 	configuration := &app.JobConfigurationArgs{
 		ReplicaTimeout: pulumi.Int(replicaTimeout),
-		Registries: app.RegistryCredentialsArray{
-			&app.RegistryCredentialsArgs{
-				Server:   ec.acrLoginServer,
-				Identity: ec.acrPullIdentityID,
-			},
-		},
-		Secrets: secrets,
+		Registries:     acrRegistryCredentials(ec.acrLoginServer, ec.acrPullIdentityID),
+		Secrets:        secrets,
 	}
 
 	if isBackup {
