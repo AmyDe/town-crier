@@ -8,10 +8,6 @@ import java.time.ZoneOffset
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/**
- * `isExpired` takes an injected [Clock] rather than calling `Instant.now()`
- * itself (android-coding-standards: no wall-clock reads in domain logic).
- */
 class AuthSessionTest {
     private val expiresAt: Instant = Instant.parse("2026-07-20T14:00:00Z")
 

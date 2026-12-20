@@ -259,6 +259,23 @@ func isClaimedTransaction(err error) bool {
 		pgErr.ConstraintName == pgOriginalTransactionIndex
 }
 
+// profileArgs returns the shared column arguments of pgInsertUserQuery and
+// pgUpdateUserQuery, in placeholder order, with userID as the key.
+func profileArgs(userID string, p *UserProfile, zonePrefText string) []any {
+	emailDigest := p.Preferences.EmailDigestEnabled
+	savedPush := p.Preferences.SavedDecisionPush
+	savedEmail := p.Preferences.SavedDecisionEmail
+	return []any{
+		userID, p.Email, p.Preferences.PushEnabled, int(p.Preferences.DigestDay),
+		&emailDigest, &savedPush, &savedEmail, zonePrefText,
+		p.Tier.String(), p.SubscriptionExpiry, p.OriginalTransactionID, p.GracePeriodExpiry,
+		p.LifetimeTier.String(), p.LifetimeOriginalTransactionID, p.LifetimePurchasedAt, p.SubscriptionProductID,
+		p.SubscriptionInTrial,
+		p.LastActiveAt, p.LastActiveAt.UnixMilli(), p.WatchZoneCount,
+		p.SubscriptionAutoRenew,
+	}
+}
+
 // saveProfile inserts a profile built by NewProfile, or updates a loaded one
 // only while its version is unchanged. A lost version check or a colliding
 // insert returns platform.ErrCASPreconditionFailed.
@@ -267,18 +284,7 @@ func saveProfile(ctx context.Context, db querier, p *UserProfile) error {
 	if err != nil {
 		return fmt.Errorf("encode zone_preferences for %q: %w", p.UserID, err)
 	}
-	emailDigest := p.Preferences.EmailDigestEnabled
-	savedPush := p.Preferences.SavedDecisionPush
-	savedEmail := p.Preferences.SavedDecisionEmail
-	args := []any{
-		p.UserID, p.Email, p.Preferences.PushEnabled, int(p.Preferences.DigestDay),
-		&emailDigest, &savedPush, &savedEmail, zonePrefText,
-		p.Tier.String(), p.SubscriptionExpiry, p.OriginalTransactionID, p.GracePeriodExpiry,
-		p.LifetimeTier.String(), p.LifetimeOriginalTransactionID, p.LifetimePurchasedAt, p.SubscriptionProductID,
-		p.SubscriptionInTrial,
-		p.LastActiveAt, p.LastActiveAt.UnixMilli(), p.WatchZoneCount,
-		p.SubscriptionAutoRenew,
-	}
+	args := profileArgs(p.UserID, p, zonePrefText)
 
 	if p.IsNew {
 		if _, err := db.Exec(ctx, pgInsertUserQuery, args...); err != nil {
@@ -374,21 +380,7 @@ func (s *PostgresStore) UpdateZoneCountWithCAS(ctx context.Context, userID strin
 	if err != nil {
 		return fmt.Errorf("encode zone_preferences for CAS update of %q: %w", userID, err)
 	}
-	emailDigest := p.Preferences.EmailDigestEnabled
-	savedPush := p.Preferences.SavedDecisionPush
-	savedEmail := p.Preferences.SavedDecisionEmail
-
-	tag, err := s.db.Exec(ctx, pgUpdateUserQuery,
-		userID,
-		p.Email, p.Preferences.PushEnabled, int(p.Preferences.DigestDay),
-		&emailDigest, &savedPush, &savedEmail, zonePrefText,
-		p.Tier.String(), p.SubscriptionExpiry, p.OriginalTransactionID, p.GracePeriodExpiry,
-		p.LifetimeTier.String(), p.LifetimeOriginalTransactionID, p.LifetimePurchasedAt, p.SubscriptionProductID,
-		p.SubscriptionInTrial,
-		p.LastActiveAt, p.LastActiveAt.UnixMilli(), p.WatchZoneCount,
-		p.SubscriptionAutoRenew,
-		expectedVersion,
-	)
+	tag, err := s.db.Exec(ctx, pgUpdateUserQuery, append(profileArgs(userID, p, zonePrefText), expectedVersion)...)
 	if err != nil {
 		return fmt.Errorf("CAS update profile %q: %w", userID, err)
 	}

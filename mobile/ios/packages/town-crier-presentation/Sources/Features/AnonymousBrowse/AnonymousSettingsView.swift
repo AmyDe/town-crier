@@ -37,10 +37,6 @@ public struct AnonymousSettingsView: View {
   }
 
   // MARK: - Test-only seams
-  //
-  // Mirror `SettingsView`'s test-only seams: invoke a callback as if the
-  // user had tapped the corresponding row, verifiable without ViewInspector
-  // or UI-level automation.
 
   public func requestCreateAccount() { onCreateAccount() }
   public func requestSignIn() { onSignIn() }

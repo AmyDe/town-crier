@@ -230,7 +230,7 @@ func NewProfile(userID, email string, now time.Time) (*UserProfile, error) {
 // BackfillEmail sets the email only if it is currently absent. An already-set
 // email is never overwritten.
 func (p *UserProfile) BackfillEmail(email string) {
-	if p.Email != nil || strings.TrimSpace(email) == "" {
+	if p.Email != nil {
 		return
 	}
 	p.Email = normaliseEmail(email)
@@ -249,9 +249,7 @@ func (p *UserProfile) UpdatePreferences(prefs NotificationPreferences) {
 // grant) are returned unchanged. The result is never lower than LifetimeTier,
 // which no expiry can revoke.
 //
-// Every entitlement gate reads this, never the raw stored Tier, so an offer-code
-// grant that has run out — or an App Store sub past expiry whose webhook never
-// arrived — is treated as Free everywhere without mutating the stored document.
+// Every entitlement gate must read this, never the raw stored Tier.
 func (p *UserProfile) EffectiveTier(now time.Time) SubscriptionTier {
 	return max(p.subscriptionTier(now), p.LifetimeTier)
 }
@@ -268,12 +266,13 @@ func (p *UserProfile) subscriptionTier(now time.Time) SubscriptionTier {
 	}
 	// "expired" mirrors the lapsed-txn filter on the verify path: expired when
 	// SubscriptionExpiry is NOT strictly after now (so expiry == now is expired).
-	if !p.SubscriptionExpiry.After(now) {
-		if p.GracePeriodExpiry == nil || !p.GracePeriodExpiry.After(now) {
-			return TierFree
-		}
+	if p.SubscriptionExpiry.After(now) {
+		return p.Tier
 	}
-	return p.Tier
+	if p.GracePeriodExpiry != nil && p.GracePeriodExpiry.After(now) {
+		return p.Tier
+	}
+	return TierFree
 }
 
 // ActivateSubscription moves the profile to a paid tier with the given expiry

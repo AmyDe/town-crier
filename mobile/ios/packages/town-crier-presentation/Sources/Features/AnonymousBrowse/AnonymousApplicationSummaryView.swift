@@ -36,8 +36,6 @@ struct AnonymousApplicationSummaryView: View {
 
   private var noticeCard: some View {
     VStack(alignment: .leading, spacing: TCSpacing.small) {
-      // Mono document-header strip: reference leading, received date
-      // trailing — mirrors `ApplicationListRow`'s mono metadata line.
       HStack(alignment: .top) {
         Text(application.reference.value)
           .font(TCTypography.monoEmphasis)
@@ -48,7 +46,6 @@ struct AnonymousApplicationSummaryView: View {
       }
       .foregroundStyle(Color.tcTextSecondary)
 
-      // Reuse the shared `StatusBadgeView`, not a forked copy.
       StatusBadgeView(status: application.status)
 
       Text(application.description)

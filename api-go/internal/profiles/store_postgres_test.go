@@ -207,10 +207,7 @@ func TestScanUserRow_RejectsUnknownLifetimeTier(t *testing.T) {
 	}
 }
 
-// testProfile builds a minimal valid UserProfile for use in store tests.
-// The userID parameter is intentionally parameterised for readability even
-// though unit tests call it with the same argument — it is also used by the
-// integration test suite in the same package.
+// testProfile builds a minimal valid UserProfile for the store tests.
 //
 //nolint:unparam
 func testProfile(userID string) *UserProfile {

@@ -56,8 +56,6 @@ class Auth0AuthenticationServiceTest {
         clock = Clock.fixed(Instant.parse("2026-07-20T10:00:00Z"), ZoneOffset.UTC),
     )
 
-    // MARK: - currentSession()
-
     @Test
     fun `currentSession returns null when there are no valid credentials (signed out)`() =
         runTest {
@@ -154,8 +152,6 @@ class Auth0AuthenticationServiceTest {
 
             assertNull(sut.currentSession())
         }
-
-    // MARK: - refreshSession()
 
     @Test
     fun `refreshSession returns the refreshed session and caches it`() =

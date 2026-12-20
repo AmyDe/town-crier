@@ -31,16 +31,14 @@ import (
 // only Cloudflare can set CF-Connecting-IP on a request that reaches us.
 var acaIngressRange = netip.MustParsePrefix("100.100.0.0/16")
 
-// cloudflareRanges is the vendored snapshot of Cloudflare's published edge IP
-// ranges, parsed once at package initialisation into []netip.Prefix. There is no
-// runtime fetch: the lists change rarely and a network dependency on startup
-// would be a needless failure mode. Refresh from the source URLs below when
+// cloudflareRanges is a vendored snapshot of Cloudflare's published edge IP
+// ranges. There is deliberately no runtime fetch (a startup network dependency
+// would be a needless failure mode); refresh from the source URLs below when
 // Cloudflare publishes changes.
 //
 // Source: https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6
 // Snapshot fetched: 2026-06-19.
 var cloudflareRanges = []netip.Prefix{
-	// IPv4 (https://www.cloudflare.com/ips-v4)
 	netip.MustParsePrefix("173.245.48.0/20"),
 	netip.MustParsePrefix("103.21.244.0/22"),
 	netip.MustParsePrefix("103.22.200.0/22"),
@@ -56,7 +54,6 @@ var cloudflareRanges = []netip.Prefix{
 	netip.MustParsePrefix("104.24.0.0/14"),
 	netip.MustParsePrefix("172.64.0.0/13"),
 	netip.MustParsePrefix("131.0.72.0/22"),
-	// IPv6 (https://www.cloudflare.com/ips-v6)
 	netip.MustParsePrefix("2400:cb00::/32"),
 	netip.MustParsePrefix("2606:4700::/32"),
 	netip.MustParsePrefix("2803:f800::/32"),

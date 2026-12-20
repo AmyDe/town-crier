@@ -17,11 +17,8 @@ public final class WelcomeViewModel: ObservableObject {
   private let onGetStarted: (() -> Void)?
   private let onSignIn: (() -> Void)?
   private let appearanceStore: AppearanceStore
-  // Forwards the shared store's own `objectWillChange` into this ViewModel's
-  // — without this, `WelcomeView` (which observes `self`, not the store
-  // directly) never re-renders when the mode changes from elsewhere (e.g.
-  // Settings), so the welcome Menu's Picker shows a stale checkmark on
-  // reopen even though `appearanceMode` itself always reads the live value.
+  // Forwards the store's `objectWillChange`: the view observes `self`, not the
+  // store, so it would not re-render when the mode changes elsewhere.
   private var appearanceStoreSubscription: AnyCancellable?
 
   public init(
