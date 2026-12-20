@@ -26,6 +26,9 @@ type listItem struct {
 	// OfferCode is the user's currently-active offer code (still within its
 	// redeemed_at + duration window), or null when none is active.
 	OfferCode *string `json:"offerCode"`
+	// ExcludedFromStats is true when the account is left out of admin stats by
+	// flag or by email domain.
+	ExcludedFromStats bool `json:"excludedFromStats"`
 }
 
 // listResult is the response shape for GET /v1/admin/users: { items, continuationToken }.
@@ -80,6 +83,11 @@ func (h *handler) listUsers(w http.ResponseWriter, r *http.Request) {
 		failRequest(h.logger, w, r, "list users: redemptions", err)
 		return
 	}
+	excluded, err := h.profiles.ExcludedAmong(r.Context(), pageUserIDs(page))
+	if err != nil {
+		failRequest(h.logger, w, r, "list users: excluded", err)
+		return
+	}
 	now := h.now()
 
 	items := make([]listItem, 0, len(page.Profiles))
@@ -97,6 +105,7 @@ func (h *handler) listUsers(w http.ResponseWriter, r *http.Request) {
 			SavedCount:         savedCounts[p.UserID],
 			DeviceCount:        deviceCounts[p.UserID],
 			OfferCode:          activeOfferCode(redemptions[p.UserID], now),
+			ExcludedFromStats:  excluded[p.UserID],
 		})
 	}
 	var token *string

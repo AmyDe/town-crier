@@ -288,7 +288,7 @@ func TestPostgresStore_Count_ReturnsTotal(t *testing.T) {
 	fq := &fakeQuerier{countRow: &intDeviceRow{n: 7}}
 	store := NewPostgresStore(fq)
 
-	got, err := store.Count(context.Background())
+	got, err := store.Count(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Count: %v", err)
 	}
@@ -303,7 +303,7 @@ func TestPostgresStore_Count_PropagatesError(t *testing.T) {
 	fq := &fakeQuerier{countRow: &intDeviceRow{err: boom}}
 	store := NewPostgresStore(fq)
 
-	if _, err := store.Count(context.Background()); !errors.Is(err, boom) {
+	if _, err := store.Count(context.Background(), nil); !errors.Is(err, boom) {
 		t.Fatalf("got %v, want wrapped %v", err, boom)
 	}
 }

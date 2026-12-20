@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptions"
@@ -18,6 +19,15 @@ type statsResponse struct {
 	Signups  statsSignups  `json:"signups"`
 	Activity statsActivity `json:"activity"`
 	Reach    statsReach    `json:"reach"`
+	Excluded statsExcluded `json:"excluded"`
+}
+
+// statsExcluded counts accounts left out of every other figure. An account
+// matching both an excluded domain and the flag counts once, under ByDomain.
+type statsExcluded struct {
+	Total    int `json:"total"`
+	ByDomain int `json:"byDomain"`
+	ByFlag   int `json:"byFlag"`
 }
 
 type statsUsers struct {
@@ -43,6 +53,36 @@ type statsPaying struct {
 	Lifetime          int                 `json:"lifetime"`
 	AppStoreProAnnual int                 `json:"appStoreProAnnual"`
 	InTrial           int                 `json:"inTrial"`
+	Stripe            int                 `json:"stripe"`
+	Plans             statsPlans          `json:"plans"`
+	RenewalUnknown    int                 `json:"renewalUnknown"`
+}
+
+// statsPlans counts non-trial, non-lifetime payers per priced plan across App
+// Store and Stripe. It is the input to the CLI's MRR and ARR estimates.
+type statsPlans struct {
+	PersonalMonthly statsPlan `json:"personalMonthly"`
+	ProMonthly      statsPlan `json:"proMonthly"`
+	ProAnnual       statsPlan `json:"proAnnual"`
+}
+
+// statsPlan is one plan's payer count, of which RenewalOff have auto-renew
+// known to be off and RenewalUnknown have no recorded status. Unknown payers
+// are inside Count and are treated as renewing by consumers.
+type statsPlan struct {
+	Count          int `json:"count"`
+	RenewalOff     int `json:"renewalOff"`
+	RenewalUnknown int `json:"renewalUnknown"`
+}
+
+func (p *statsPlan) add(autoRenew *bool) {
+	p.Count++
+	switch {
+	case autoRenew == nil:
+		p.RenewalUnknown++
+	case !*autoRenew:
+		p.RenewalOff++
+	}
 }
 
 // statsAppStoreByTier is an explicit struct (not a map) so the two paid tier
@@ -91,6 +131,12 @@ func (h *handler) stats(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	now := h.now()
 
+	excludedIDs, err := h.profiles.ExcludedUserIDs(ctx)
+	if err != nil {
+		failRequest(h.logger, w, r, "stats: excluded users", err)
+		return
+	}
+
 	us, err := h.profiles.UserStats(ctx, now)
 	if err != nil {
 		failRequest(h.logger, w, r, "stats: user stats", err)
@@ -103,17 +149,27 @@ func (h *handler) stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	savedTotal, err := h.savedTotal(ctx)
+	candidateIDs := make([]string, 0, len(candidates))
+	for _, c := range candidates {
+		candidateIDs = append(candidateIDs, c.UserID)
+	}
+	stripeGrants, err := h.profiles.StripeGrants(ctx, candidateIDs)
+	if err != nil {
+		failRequest(h.logger, w, r, "stats: stripe grants", err)
+		return
+	}
+
+	savedTotal, err := h.savedTotal(ctx, excludedIDs)
 	if err != nil {
 		failRequest(h.logger, w, r, "stats: saved total", err)
 		return
 	}
-	deviceTotal, err := h.deviceTotal(ctx)
+	deviceTotal, err := h.deviceTotal(ctx, excludedIDs)
 	if err != nil {
 		failRequest(h.logger, w, r, "stats: device total", err)
 		return
 	}
-	notifTotals, err := h.notifTotals(ctx)
+	notifTotals, err := h.notifTotals(ctx, excludedIDs)
 	if err != nil {
 		failRequest(h.logger, w, r, "stats: notification totals", err)
 		return
@@ -128,7 +184,7 @@ func (h *handler) stats(w http.ResponseWriter, r *http.Request) {
 				Pro:      us.ByTier["Pro"],
 			},
 		},
-		Paying: classifyPaying(candidates, now),
+		Paying: classifyPaying(candidates, stripeGrants, now),
 		Signups: statsSignups{
 			Last24h:    us.Signups24h,
 			Last7d:     us.Signups7d,
@@ -148,44 +204,73 @@ func (h *handler) stats(w http.ResponseWriter, r *http.Request) {
 			NotificationsSent:   notifTotals.Sent,
 			NotificationsUnread: notifTotals.Unread,
 		},
+		Excluded: statsExcluded{
+			Total:    us.ExcludedByDomain + us.ExcludedByFlag,
+			ByDomain: us.ExcludedByDomain,
+			ByFlag:   us.ExcludedByFlag,
+		},
 	}
 	h.writeJSON(r, w, resp)
 }
 
 // classifyPaying buckets the paid-tier candidates by EffectiveTier(now), not
 // the raw stored tier. Every effective-paid profile counts in effectivePaid and
-// then in exactly one of lifetime, inTrial, appStore or comped:
-//   - lifetime: holds a lifetime purchase; wins over any subscription.
-//   - inTrial: App Store-backed and in a free-trial window; never in appStore.
-//   - appStore: App Store-backed, paid window; appStoreByTier sums to it and
-//     appStoreProAnnual counts the annual Pro payers within it.
-//   - comped: no Apple original transaction id (offer or admin grant).
+// then in exactly one of lifetime, inTrial, appStore, stripe or comped, tested
+// in that order so no user is counted twice across sources:
+//   - lifetime: holds an Apple lifetime purchase or a live Stripe lifetime grant.
+//   - inTrial: Apple- or Stripe-backed and in a free-trial window.
+//   - appStore: has an Apple original transaction id; appStoreByTier sums to it
+//     and appStoreProAnnual counts the annual Pro payers within it.
+//   - stripe: has a live non-lifetime Stripe grant and no Apple transaction.
+//   - comped: neither (offer or admin grant).
 //
-// lapsed counts stored-paid profiles whose effective tier is Free. inGrace
-// counts effective-paid profiles held alive only by a live grace period and
-// overlaps the buckets above.
-func classifyPaying(candidates []*profiles.UserProfile, now time.Time) statsPaying {
+// Non-trial appStore and stripe payers are also tallied per plan in plans, for
+// the MRR and ARR estimates. lapsed counts stored-paid profiles whose effective
+// tier is Free. inGrace counts effective-paid profiles held alive only by a
+// live grace period and overlaps the buckets above.
+func classifyPaying(candidates []*profiles.UserProfile, stripe map[string][]entitlements.Grant, now time.Time) statsPaying {
 	var p statsPaying
 	for _, c := range candidates {
 		effective := c.EffectiveTier(now)
 		switch {
 		case effective.IsPaid():
 			p.EffectivePaid++
+			sg := liveStripeGrant(stripe[c.UserID], now)
 			switch {
-			case c.LifetimeOriginalTransactionID != nil && c.LifetimeTier.IsPaid():
+			case c.LifetimeOriginalTransactionID != nil && c.LifetimeTier.IsPaid(),
+				sg != nil && sg.IsLifetime():
 				p.Lifetime++
-			case c.OriginalTransactionID != nil && c.SubscriptionInTrial:
+			case c.OriginalTransactionID != nil && c.SubscriptionInTrial,
+				c.OriginalTransactionID == nil && sg != nil && sg.InTrial:
 				p.InTrial++
 			case c.OriginalTransactionID != nil:
 				p.AppStore++
+				annual := c.SubscriptionProductID != nil && *c.SubscriptionProductID == subscriptions.ProductProAnnual
 				switch effective {
 				case profiles.TierPersonal:
 					p.AppStoreByTier.Personal++
+					p.Plans.PersonalMonthly.add(c.SubscriptionAutoRenew)
 				case profiles.TierPro:
 					p.AppStoreByTier.Pro++
+					if annual {
+						p.Plans.ProAnnual.add(c.SubscriptionAutoRenew)
+					} else {
+						p.Plans.ProMonthly.add(c.SubscriptionAutoRenew)
+					}
 				}
-				if c.SubscriptionProductID != nil && *c.SubscriptionProductID == subscriptions.ProductProAnnual {
+				if annual {
 					p.AppStoreProAnnual++
+				}
+			case sg != nil:
+				p.Stripe++
+				renew := sg.AutoRenew
+				switch {
+				case sg.Tier == entitlements.TierPersonal && sg.BillingInterval == entitlements.IntervalMonth:
+					p.Plans.PersonalMonthly.add(&renew)
+				case sg.Tier == entitlements.TierPro && sg.BillingInterval == entitlements.IntervalMonth:
+					p.Plans.ProMonthly.add(&renew)
+				case sg.Tier == entitlements.TierPro && sg.BillingInterval == entitlements.IntervalYear:
+					p.Plans.ProAnnual.add(&renew)
 				}
 			default:
 				p.Comped++
@@ -197,7 +282,25 @@ func classifyPaying(candidates []*profiles.UserProfile, now time.Time) statsPayi
 			p.Lapsed++
 		}
 	}
+	p.RenewalUnknown = p.Plans.PersonalMonthly.RenewalUnknown + p.Plans.ProMonthly.RenewalUnknown + p.Plans.ProAnnual.RenewalUnknown
 	return p
+}
+
+// liveStripeGrant returns the highest-tier Stripe grant giving access at now,
+// preferring lifetime on a tie, or nil when there is none.
+func liveStripeGrant(grants []entitlements.Grant, now time.Time) *entitlements.Grant {
+	var best *entitlements.Grant
+	for i := range grants {
+		g := &grants[i]
+		if !g.GivesAccessAt(now) {
+			continue
+		}
+		if best == nil || (g.Tier == entitlements.TierPro && best.Tier != entitlements.TierPro) ||
+			(g.Tier == best.Tier && g.IsLifetime() && !best.IsLifetime()) {
+			best = g
+		}
+	}
+	return best
 }
 
 // inGrace reports whether the profile is kept effective-paid solely by a live
@@ -219,23 +322,23 @@ func mostRecent(r *profiles.RecentSignup) *statsMostRecent {
 	}
 }
 
-func (h *handler) savedTotal(ctx context.Context) (int, error) {
+func (h *handler) savedTotal(ctx context.Context, excluded []string) (int, error) {
 	if h.savedCounts == nil {
 		return 0, nil
 	}
-	return h.savedCounts.Count(ctx)
+	return h.savedCounts.Count(ctx, excluded)
 }
 
-func (h *handler) deviceTotal(ctx context.Context) (int, error) {
+func (h *handler) deviceTotal(ctx context.Context, excluded []string) (int, error) {
 	if h.deviceCounts == nil {
 		return 0, nil
 	}
-	return h.deviceCounts.Count(ctx)
+	return h.deviceCounts.Count(ctx, excluded)
 }
 
-func (h *handler) notifTotals(ctx context.Context) (notifications.NotificationTotals, error) {
+func (h *handler) notifTotals(ctx context.Context, excluded []string) (notifications.NotificationTotals, error) {
 	if h.notifCounts == nil {
 		return notifications.NotificationTotals{}, nil
 	}
-	return h.notifCounts.Totals(ctx)
+	return h.notifCounts.Totals(ctx, excluded)
 }

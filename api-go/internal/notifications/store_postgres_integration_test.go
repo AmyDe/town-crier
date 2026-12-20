@@ -405,7 +405,7 @@ func TestIntegration_Notifications_Totals(t *testing.T) {
 	s := newPGNotifStore(t)
 	ctx := context.Background()
 
-	empty, err := s.Totals(ctx)
+	empty, err := s.Totals(ctx, nil)
 	if err != nil {
 		t.Fatalf("Totals empty: %v", err)
 	}
@@ -430,12 +430,20 @@ func TestIntegration_Notifications_Totals(t *testing.T) {
 		t.Fatalf("mark read: %v", err)
 	}
 
-	got, err := s.Totals(ctx)
+	got, err := s.Totals(ctx, nil)
 	if err != nil {
 		t.Fatalf("Totals: %v", err)
 	}
 	if got != (NotificationTotals{Sent: 4, Unread: 3}) {
 		t.Errorf("Totals: got %+v, want {4 3}", got)
+	}
+
+	excluding, err := s.Totals(ctx, []string{"user-1"})
+	if err != nil {
+		t.Fatalf("Totals excluding: %v", err)
+	}
+	if excluding != (NotificationTotals{Sent: 1, Unread: 1}) {
+		t.Errorf("Totals excluding user-1: got %+v, want {1 1}", excluding)
 	}
 }
 
