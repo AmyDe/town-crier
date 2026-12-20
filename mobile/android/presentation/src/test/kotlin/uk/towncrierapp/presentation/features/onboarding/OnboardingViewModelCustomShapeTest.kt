@@ -65,8 +65,6 @@ class OnboardingViewModelCustomShapeTest {
         return viewModel
     }
 
-    // MARK: - allowsCustomBoundary tracks tier
-
     @Test
     fun `allowsCustomBoundary is false for a fresh Free-tier wizard`() {
         assertFalse(aViewModelOnRadiusStep(SubscriptionTier.FREE).uiState.value.allowsCustomBoundary)
@@ -77,8 +75,6 @@ class OnboardingViewModelCustomShapeTest {
         assertTrue(aViewModelOnRadiusStep(SubscriptionTier.PERSONAL).uiState.value.allowsCustomBoundary)
         assertTrue(aViewModelOnRadiusStep(SubscriptionTier.PRO).uiState.value.allowsCustomBoundary)
     }
-
-    // MARK: - selectCustomShape (already-entitled re-entry)
 
     @Test
     fun `selectCustomShape switches to BoundaryDrawing in custom mode when entitled on the radius step`() {
@@ -115,8 +111,6 @@ class OnboardingViewModelCustomShapeTest {
 
         assertEquals(OnboardingStep.Postcode, viewModel.uiState.value.step)
     }
-
-    // MARK: - reconcileTierAfterCustomShapeUpgrade (mid-flow purchase swap)
 
     @Test
     fun `reconcileTierAfterCustomShapeUpgrade swaps Radius for BoundaryDrawing when landed on the radius step`() {
@@ -165,8 +159,6 @@ class OnboardingViewModelCustomShapeTest {
         assertEquals(beforePostcode, state.postcodeInput)
     }
 
-    // MARK: - onShapeEvent wiring
-
     @Test
     fun `onShapeEvent accumulates vertices while drawing`() {
         val viewModel = aViewModelOnBoundaryDrawingStep()
@@ -185,8 +177,6 @@ class OnboardingViewModelCustomShapeTest {
 
         assertTrue(viewModel.uiState.value.isPolygonClosed)
     }
-
-    // MARK: - confirmBoundary
 
     @Test
     fun `confirmBoundary does nothing while the polygon isn't closed`() {
@@ -251,8 +241,6 @@ class OnboardingViewModelCustomShapeTest {
         assertTrue(repository.createCalls.isEmpty())
     }
 
-    // MARK: - Back navigation
-
     @Test
     fun `back from BoundaryDrawing returns to Radius and discards the drawn shape`() {
         val viewModel = aViewModelOnBoundaryDrawingStep()
@@ -290,8 +278,6 @@ class OnboardingViewModelCustomShapeTest {
 
         assertEquals(OnboardingStep.Radius, viewModel.uiState.value.step)
     }
-
-    // MARK: - requestCustomShapeUpgrade / consumeNavigateToPaywall
 
     @Test
     fun `requestCustomShapeUpgrade sets the one-shot paywall signal`() {
