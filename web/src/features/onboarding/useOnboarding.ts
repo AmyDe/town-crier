@@ -3,7 +3,7 @@ import type { GeocodeResult, SubscriptionTier, WatchZoneBoundary } from '../../d
 import type { OnboardingPort } from '../../domain/ports/onboarding-port';
 import { extractErrorMessage } from '../../utils/extractErrorMessage';
 
-export type OnboardingStep = 'welcome' | 'postcode' | 'radius' | 'drawing' | 'confirm';
+type OnboardingStep = 'welcome' | 'postcode' | 'radius' | 'drawing' | 'confirm';
 
 const MISSING_BOUNDARY_ERROR =
   'Draw a shape with at least 3 points, then close it by clicking the first point again.';
