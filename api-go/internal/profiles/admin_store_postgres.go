@@ -161,15 +161,12 @@ func (s *PostgresAdminStore) LapsedPaid(ctx context.Context, now time.Time) ([]*
 	return lapsed, nil
 }
 
-// PaidCandidates loads every profile whose stored tier is paid (tier != 'Free'),
-// unfiltered — the caller classifies each in Go via EffectiveTier(now). Unlike
-// LapsedPaid (which filters to the lapsed subset), this returns ALL paid-tier
-// candidates so the admin stats handler can bucket them into effective-paid /
-// App Store / comped / lapsed / in-grace without re-expressing the expiry/grace
-// rule in SQL. The candidate set is small (only paying users), so loading it
-// whole is cheap.
+// PaidCandidates loads every stats-counted profile whose stored tier is paid
+// (tier != 'Free'), unfiltered by expiry: the caller classifies each in Go via
+// EffectiveTier(now) so the expiry/grace rule is never re-expressed in SQL.
+// Accounts excluded from stats are omitted.
 func (s *PostgresAdminStore) PaidCandidates(ctx context.Context) ([]*UserProfile, error) {
-	rows, err := s.db.Query(ctx, pgAdminSelectCols+"WHERE tier != 'Free'")
+	rows, err := s.db.Query(ctx, pgPaidCandidatesQuery)
 	if err != nil {
 		return nil, fmt.Errorf("query paid candidates: %w", err)
 	}
@@ -189,52 +186,87 @@ type RecentSignup struct {
 	CreatedAt time.Time
 }
 
-// UserStats is the admin-dashboard aggregate over the users table: whole-base
-// counts computed in SQL (COUNT / GROUP BY / MAX) and returned as a plain
-// struct. The paying breakdown is deliberately NOT here — it is classified in Go
-// from PaidCandidates via EffectiveTier so the expiry/grace rule stays in the
-// domain. now is injected by the caller (never SQL now()), matching the
-// codebase's clock convention.
+// UserStats is the admin-dashboard aggregate over stats-counted users (those
+// not excluded by flag or domain): whole-base counts computed in SQL and
+// returned as a plain struct. The paying breakdown is deliberately NOT here; it
+// is classified in Go from PaidCandidates via EffectiveTier. now is injected by
+// the caller (never SQL now()).
 type UserStats struct {
-	Total           int
-	ByTier          map[string]int
-	Signups24h      int
-	Signups7d       int
-	Signups30d      int
-	MostRecent      *RecentSignup
-	Active24h       int
-	Active7d        int
-	ZeroWatchZones  int
-	NoEmail         int
-	TotalWatchZones int
+	Total            int
+	ByTier           map[string]int
+	Signups24h       int
+	Signups7d        int
+	Signups30d       int
+	MostRecent       *RecentSignup
+	Active24h        int
+	Active7d         int
+	ZeroWatchZones   int
+	NoEmail          int
+	TotalWatchZones  int
+	ExcludedByDomain int
+	ExcludedByFlag   int
 }
 
-// pgUserStatsScalarQuery computes every scalar aggregate in one pass. The signup
+// pgExcludedDomainMatch is true when the exact domain of u.email (the part after
+// the last @) is listed in stats_excluded_domains. A NULL or @-less email never
+// matches.
+const pgExcludedDomainMatch = `EXISTS (SELECT 1 FROM stats_excluded_domains d WHERE d.domain = lower(substring(u.email from '@([^@]*)$')))`
+
+// pgExcluded is the single definition of "excluded from stats", evaluated at
+// query time against a users row aliased as u.
+const pgExcluded = `(u.exclude_from_stats OR ` + pgExcludedDomainMatch + `)`
+
+const pgPaidCandidatesQuery = "SELECT " + userSelectCols + " FROM users u WHERE tier != 'Free' AND NOT " + pgExcluded
+
+// pgUserStatsScalarQuery computes the scalar aggregates in one pass. The signup
 // and activity windows compare against caller-supplied cutoffs ($1 = now-24h,
-// $2 = now-7d, $3 = now-30d) rather than SQL now(). Column order MUST match the
-// scan in UserStats.
+// $2 = now-7d, $3 = now-30d). Column order MUST match the scan in UserStats.
 const pgUserStatsScalarQuery = `
 SELECT
     count(*),
-    count(*) FILTER (WHERE created_at > $1),
-    count(*) FILTER (WHERE created_at > $2),
-    count(*) FILTER (WHERE created_at > $3),
-    count(*) FILTER (WHERE last_active_at > $1),
-    count(*) FILTER (WHERE last_active_at > $2),
-    count(*) FILTER (WHERE COALESCE(watch_zone_count, 0) = 0),
-    count(*) FILTER (WHERE email IS NULL),
-    COALESCE(SUM(watch_zone_count), 0)
-FROM users`
+    count(*) FILTER (WHERE u.created_at > $1),
+    count(*) FILTER (WHERE u.created_at > $2),
+    count(*) FILTER (WHERE u.created_at > $3),
+    count(*) FILTER (WHERE u.last_active_at > $1),
+    count(*) FILTER (WHERE u.last_active_at > $2),
+    count(*) FILTER (WHERE u.email IS NULL)
+FROM users u
+WHERE NOT ` + pgExcluded
 
-const pgUserStatsTierQuery = "SELECT tier, count(*) FROM users GROUP BY tier"
+const pgUserStatsTierQuery = "SELECT u.tier, count(*) FROM users u WHERE NOT " + pgExcluded + " GROUP BY u.tier"
 
-const pgUserStatsMostRecentQuery = "SELECT user_id, email, created_at FROM users ORDER BY created_at DESC LIMIT 1"
+const pgUserStatsMostRecentQuery = "SELECT u.user_id, u.email, u.created_at FROM users u WHERE NOT " + pgExcluded + " ORDER BY u.created_at DESC LIMIT 1"
 
-// UserStats returns the whole-user-base aggregate for GET /v1/admin/stats. It
-// issues three read queries: the scalar aggregate (counts + total watch zones),
-// the per-tier GROUP BY breakdown, and the single most-recent signup. now is the
-// caller's clock; the 24h/7d/30d cutoffs are derived from it in Go so the SQL
-// carries no now().
+// pgUserStatsZonesQuery counts real watch_zones rows, not the cached
+// users.watch_zone_count. Column order: users with no zones, total zones.
+const pgUserStatsZonesQuery = `
+SELECT
+    count(*) FILTER (WHERE s.zones = 0),
+    COALESCE(sum(s.zones), 0)::bigint
+FROM (
+    SELECT (SELECT count(*) FROM watch_zones z WHERE z.user_id = u.user_id) AS zones
+    FROM users u
+    WHERE NOT ` + pgExcluded + `
+) s`
+
+// pgUserStatsExcludedQuery splits excluded accounts by cause with no double
+// counting: a domain match wins over the flag. Column order: by domain, by flag.
+const pgUserStatsExcludedQuery = `
+SELECT
+    count(*) FILTER (WHERE s.by_domain),
+    count(*) FILTER (WHERE s.by_flag AND NOT s.by_domain)
+FROM (
+    SELECT u.exclude_from_stats AS by_flag, ` + pgExcludedDomainMatch + ` AS by_domain
+    FROM users u
+) s`
+
+const pgExcludedUserIDsQuery = "SELECT u.user_id FROM users u WHERE " + pgExcluded + " ORDER BY u.user_id"
+
+const pgExcludedAmongQuery = "SELECT u.user_id FROM users u WHERE u.user_id = ANY($1) AND " + pgExcluded
+
+// UserStats returns the aggregate for GET /v1/admin/stats over stats-counted
+// users. now is the caller's clock; the 24h/7d/30d cutoffs are derived from it
+// in Go so the SQL carries no now().
 func (s *PostgresAdminStore) UserStats(ctx context.Context, now time.Time) (UserStats, error) {
 	cutoff24h := now.Add(-24 * time.Hour)
 	cutoff7d := now.Add(-7 * 24 * time.Hour)
@@ -250,7 +282,7 @@ func (s *PostgresAdminStore) UserStats(ctx context.Context, now time.Time) (User
 			&us.Total,
 			&us.Signups24h, &us.Signups7d, &us.Signups30d,
 			&us.Active24h, &us.Active7d,
-			&us.ZeroWatchZones, &us.NoEmail, &us.TotalWatchZones,
+			&us.NoEmail,
 		); scanErr != nil {
 			return UserStats{}, scanErr
 		}
@@ -285,11 +317,36 @@ func (s *PostgresAdminStore) UserStats(ctx context.Context, now time.Time) (User
 		return UserStats{}, err
 	}
 	stats.MostRecent = recent
+
+	zoneRows, err := s.db.Query(ctx, pgUserStatsZonesQuery)
+	if err != nil {
+		return UserStats{}, fmt.Errorf("query user stats watch zones: %w", err)
+	}
+	if stats.ZeroWatchZones, stats.TotalWatchZones, err = collectTwoInts(zoneRows); err != nil {
+		return UserStats{}, fmt.Errorf("scan user stats watch zones: %w", err)
+	}
+
+	excludedRows, err := s.db.Query(ctx, pgUserStatsExcludedQuery)
+	if err != nil {
+		return UserStats{}, fmt.Errorf("query user stats exclusions: %w", err)
+	}
+	if stats.ExcludedByDomain, stats.ExcludedByFlag, err = collectTwoInts(excludedRows); err != nil {
+		return UserStats{}, fmt.Errorf("scan user stats exclusions: %w", err)
+	}
 	return stats, nil
 }
 
-// mostRecentSignup reads the newest-created user for the stats "signups" block,
-// returning nil (not an error) when the user base is empty.
+func collectTwoInts(rows pgx.Rows) (first, second int, err error) {
+	type pair struct{ a, b int }
+	p, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (pair, error) {
+		var v pair
+		return v, row.Scan(&v.a, &v.b)
+	})
+	return p.a, p.b, err
+}
+
+// mostRecentSignup reads the newest-created stats-counted user, returning nil
+// (not an error) when there is none.
 func (s *PostgresAdminStore) mostRecentSignup(ctx context.Context) (*RecentSignup, error) {
 	rows, err := s.db.Query(ctx, pgUserStatsMostRecentQuery)
 	if err != nil {

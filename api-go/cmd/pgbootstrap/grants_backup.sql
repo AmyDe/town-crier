@@ -27,4 +27,5 @@ GRANT SELECT ON subscription_reminders TO {{.Role}};
 GRANT SELECT ON subscription_grants TO {{.Role}};
 GRANT SELECT ON subscription_events TO {{.Role}};
 GRANT SELECT ON address_hides TO {{.Role}};
+GRANT SELECT ON stats_excluded_domains TO {{.Role}};
 GRANT SELECT ON goose_db_version TO {{.Role}};
