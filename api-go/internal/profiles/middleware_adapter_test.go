@@ -16,8 +16,6 @@ func TestActivityRecorder_DedupesWithin24h(t *testing.T) {
 
 	rec := NewActivityRecorder(store)
 
-	// A second activity within 24h of the last must NOT trigger a save
-	// (WriteDedupeWindow short-circuit).
 	if err := rec.RecordActivity(context.Background(), "auth0|abc", base.Add(time.Hour)); err != nil {
 		t.Fatalf("RecordActivity: %v", err)
 	}
@@ -25,7 +23,6 @@ func TestActivityRecorder_DedupesWithin24h(t *testing.T) {
 		t.Errorf("activity within 24h should not write, got %d writes", len(store.activity))
 	}
 
-	// Beyond 24h, it saves and advances LastActiveAt.
 	later := base.Add(25 * time.Hour)
 	if err := rec.RecordActivity(context.Background(), "auth0|abc", later); err != nil {
 		t.Fatalf("RecordActivity: %v", err)

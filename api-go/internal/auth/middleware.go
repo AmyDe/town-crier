@@ -29,10 +29,9 @@ type TokenValidator interface {
 	ValidateToken(ctx context.Context, token string) (Claims, error)
 }
 
-// routeMatcher is the subset of *http.ServeMux the middleware uses: it both
-// reports which registered pattern (if any) a request matches — resolving the
-// endpoint before the authorization decision — and dispatches the request once
-// the auth decision is made.
+// routeMatcher is the subset of *http.ServeMux the middleware uses: Handler
+// resolves the matched pattern before the auth decision, and ServeHTTP
+// dispatches afterwards.
 type routeMatcher interface {
 	http.Handler
 	Handler(r *http.Request) (h http.Handler, pattern string)

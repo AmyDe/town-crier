@@ -9,11 +9,6 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 )
 
-// The export readers are hand-written per-collection doubles; each returns the
-// profiles-local row slice the matching reader yields (the readers already return
-// profiles-local row structs, so the export maps nothing further). They are
-// defined below the constructor that assembles them into an ExportReaders bundle.
-
 func dnt(t *testing.T, s string) platform.DotNetTime {
 	t.Helper()
 	parsed, err := time.Parse(time.RFC3339, s)
