@@ -6,7 +6,20 @@ import (
 	"io"
 )
 
-func runStats(ctx context.Context, client *Client, env Env, _ *ParsedArgs) int {
+const statsUsage = "Usage: tc stats [--commission <percent 0-99, default 15>]"
+
+func runStats(ctx context.Context, client *Client, env Env, args *ParsedArgs) int {
+	commission := defaultCommissionPct
+	if raw, ok := args.GetOptional("commission"); ok {
+		n, valid := parseStrictInt(raw)
+		if !valid || n > 99 {
+			fmt.Fprintln(env.Err, "Invalid --commission: must be a whole percentage from 0 to 99")
+			fmt.Fprintln(env.Err, statsUsage)
+			return exitUsage
+		}
+		commission = n
+	}
+
 	var resp *statsResponse
 	if err := client.GetJSON(ctx, "/v1/admin/stats", &resp); err != nil {
 		fmt.Fprintln(env.Err, err.Error())
@@ -17,11 +30,11 @@ func runStats(ctx context.Context, client *Client, env Env, _ *ParsedArgs) int {
 		return exitRuntime
 	}
 
-	renderStats(env.Out, resp)
+	renderStats(env.Out, resp, commission)
 	return exitOK
 }
 
-func renderStats(out io.Writer, s *statsResponse) {
+func renderStats(out io.Writer, s *statsResponse, commissionPct int) {
 	fmt.Fprintln(out, "Users")
 	fmt.Fprintf(out, "  Total: %d\n", s.Users.Total)
 	fmt.Fprintf(out, "  By tier: Free %d, Personal %d, Pro %d\n",
@@ -33,7 +46,16 @@ func renderStats(out io.Writer, s *statsResponse) {
 	if s.Paying.InTrial != nil {
 		fmt.Fprintf(out, "  In trial: %d\n", *s.Paying.InTrial)
 	}
-	fmt.Fprintf(out, "  %s\n", estMRRLine(s.Paying))
+	if s.Paying.Stripe != nil {
+		fmt.Fprintf(out, "  Paying (Stripe): %d\n", *s.Paying.Stripe)
+	}
+	if s.Paying.Plans != nil {
+		for _, line := range moneyLines(s.Paying, commissionPct) {
+			fmt.Fprintf(out, "  %s\n", line)
+		}
+	} else {
+		fmt.Fprintf(out, "  %s\n", estMRRLine(s.Paying))
+	}
 	if s.Paying.AppStoreProAnnual != nil {
 		fmt.Fprintf(out, "  %s\n", annualPlansLine(*s.Paying.AppStoreProAnnual))
 	}
@@ -66,6 +88,12 @@ func renderStats(out io.Writer, s *statsResponse) {
 	fmt.Fprintf(out, "  Device registrations: %d\n", s.Reach.DeviceRegistrations)
 	fmt.Fprintf(out, "  Notifications sent: %d\n", s.Reach.NotificationsSent)
 	fmt.Fprintf(out, "  Notifications unread: %d\n", s.Reach.NotificationsUnread)
+
+	if s.Excluded != nil {
+		fmt.Fprintln(out)
+		fmt.Fprintln(out, "Excluded from all figures above")
+		fmt.Fprintf(out, "  Accounts: %d (%d by email domain, %d by flag)\n", s.Excluded.Total, s.Excluded.ByDomain, s.Excluded.ByFlag)
+	}
 }
 
 func mostRecentCell(mr *statsMostRecent) string {
@@ -171,6 +199,9 @@ func formatMRR(p statsPaying) string {
 
 // mrrSummarySegment degrades to "MRR -" when the API predates the tier split.
 func mrrSummarySegment(p statsPaying) string {
+	if p.Plans != nil {
+		return "MRR " + formatPence(estimateMoney(*p.Plans, defaultCommissionPct).Gross.MRR) + "/mo"
+	}
 	if p.AppStoreByTier == nil {
 		return "MRR -"
 	}
@@ -193,13 +224,20 @@ func trialSummarySegment(p statsPaying) string {
 	return fmt.Sprintf(" · trial %d", *p.InTrial)
 }
 
-// statsSummaryLine's headline paying figure is App Store only; offer/admin comps
-// are reported separately, never bundled in.
+func stripeCount(p statsPaying) int {
+	if p.Stripe == nil {
+		return 0
+	}
+	return *p.Stripe
+}
+
+// statsSummaryLine's headline paying figure is App Store plus Stripe; offer/admin
+// comps are reported separately, never bundled in.
 func statsSummaryLine(s *statsResponse) string {
 	return fmt.Sprintf(
 		"%d users (Free %d, Personal %d, Pro %d) · paying %d%s · %s%s · comped %d · lapsed %d · new 24h %d · active 24h %d",
 		s.Users.Total, s.Users.ByTier.Free, s.Users.ByTier.Personal, s.Users.ByTier.Pro,
-		s.Paying.AppStore, trialSummarySegment(s.Paying), mrrSummarySegment(s.Paying), lifetimeSummarySegment(s.Paying),
+		s.Paying.AppStore+stripeCount(s.Paying), trialSummarySegment(s.Paying), mrrSummarySegment(s.Paying), lifetimeSummarySegment(s.Paying),
 		s.Paying.Comped, s.Paying.Lapsed,
 		s.Signups.Last24h, s.Activity.Active24h,
 	)

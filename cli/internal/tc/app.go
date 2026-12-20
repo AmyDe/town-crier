@@ -19,6 +19,11 @@ Commands:
   list-users                  List users with email, ID, and subscription tier
   delete-user                 Permanently erase a user's account (GDPR erasure)
   stats                       Show aggregate user-base statistics
+  exclude-from-stats          Leave one account out of stats (test or friends account)
+  include-in-stats            Put an account back into stats
+  list-excluded-domains       List email domains left out of stats
+  add-excluded-domain         Leave every account on an email domain out of stats
+  remove-excluded-domain      Stop excluding an email domain
   polling-status              Show whether dev and prod poll PlanIt
   polling-switch              Move PlanIt polling to dev, to prod, or off
   read-path-switch            Show or set the thin-table switches of one environment
@@ -47,6 +52,17 @@ delete-user options:
   --user-id <id>       Erase this user id; finishes an erasure that failed
   --yes                Required; without it nothing is sent
   Pass exactly one. Asks you to type it again before it erases anything.
+
+stats options:
+  --commission <pct>   Store commission assumed in the net estimate, 0-99 (default: 15)
+
+exclude-from-stats and include-in-stats options:
+  --email <email>      Account email (exact match)
+  --user-id <id>       Account user id, for accounts with a relay email
+  Pass exactly one. Stats only; access and notifications are unchanged.
+
+add-excluded-domain and remove-excluded-domain options:
+  --domain <domain>    Exact email domain, such as example.com (not subdomains)
 
 hide-address options:
   --authority <slug>   Authority slug from the public page URL (required with --address)
@@ -140,6 +156,16 @@ func Run(ctx context.Context, env Env, rawArgs []string) int {
 		return runDeleteUser(ctx, client, env, args)
 	case "stats":
 		return runStats(ctx, client, env, args)
+	case "exclude-from-stats":
+		return runExcludeFromStats(ctx, client, env, args)
+	case "include-in-stats":
+		return runIncludeInStats(ctx, client, env, args)
+	case "list-excluded-domains":
+		return runListExcludedDomains(ctx, client, env, args)
+	case "add-excluded-domain":
+		return runAddExcludedDomain(ctx, client, env, args)
+	case "remove-excluded-domain":
+		return runRemoveExcludedDomain(ctx, client, env, args)
 	case "hide-address":
 		return runHideAddress(ctx, client, env, args)
 	case "list-hidden-addresses":

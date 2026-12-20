@@ -50,7 +50,7 @@ func sampleStats() *statsResponse {
 func TestRenderStats_ContainsAggregates(t *testing.T) {
 	t.Parallel()
 	var sb strings.Builder
-	renderStats(&sb, sampleStats())
+	renderStats(&sb, sampleStats(), defaultCommissionPct)
 	out := sb.String()
 
 	for _, want := range []string{
@@ -109,7 +109,7 @@ func TestRenderStats_WithoutNewFields_IsUnchanged(t *testing.T) {
 	s := sampleStats()
 
 	var sb strings.Builder
-	renderStats(&sb, s)
+	renderStats(&sb, s, defaultCommissionPct)
 	if got := sb.String(); got != legacyStatsRender {
 		t.Errorf("render changed for a response without the new fields:\ngot:\n%s\nwant:\n%s", got, legacyStatsRender)
 	}
@@ -125,7 +125,7 @@ func TestRenderStats_AnnualPro(t *testing.T) {
 	s.Paying.AppStoreByTier = &statsAppStoreByTier{Personal: 1, Pro: 3}
 	s.Paying.AppStoreProAnnual = intptr(1)
 	var sb strings.Builder
-	renderStats(&sb, s)
+	renderStats(&sb, s, defaultCommissionPct)
 	out := sb.String()
 
 	for _, want := range []string{
@@ -143,7 +143,7 @@ func TestRenderStats_ZeroAnnualStillRendersSplit(t *testing.T) {
 	s := sampleStats()
 	s.Paying.AppStoreProAnnual = intptr(0)
 	var sb strings.Builder
-	renderStats(&sb, s)
+	renderStats(&sb, s, defaultCommissionPct)
 	if want := "Paying (App Store): 9 (Personal 3, Pro 6, of which 0 annual)\n"; !strings.Contains(sb.String(), want) {
 		t.Errorf("render missing %q:\n%s", want, sb.String())
 	}
@@ -154,7 +154,7 @@ func TestRenderStats_Lifetime(t *testing.T) {
 	s := sampleStats()
 	s.Paying.Lifetime = intptr(2)
 	var sb strings.Builder
-	renderStats(&sb, s)
+	renderStats(&sb, s, defaultCommissionPct)
 	out := sb.String()
 
 	const want = "  Est. MRR: £35.91/mo\n  Lifetime (App Store): 2\n  Lifetime revenue: £139.98 (2 × £69.99)\n  Comped (offer/admin): 3\n"
@@ -168,7 +168,7 @@ func TestRenderStats_ZeroLifetimeStillRendersLine(t *testing.T) {
 	s := sampleStats()
 	s.Paying.Lifetime = intptr(0)
 	var sb strings.Builder
-	renderStats(&sb, s)
+	renderStats(&sb, s, defaultCommissionPct)
 	for _, want := range []string{"  Lifetime (App Store): 0\n", "  Lifetime revenue: £0.00\n"} {
 		if !strings.Contains(sb.String(), want) {
 			t.Errorf("render missing %q:\n%s", want, sb.String())
@@ -182,7 +182,7 @@ func TestRenderStats_LifetimeWithoutTierSplit(t *testing.T) {
 	s.Paying.AppStoreByTier = nil
 	s.Paying.Lifetime = intptr(2)
 	var sb strings.Builder
-	renderStats(&sb, s)
+	renderStats(&sb, s, defaultCommissionPct)
 	out := sb.String()
 	if !strings.Contains(out, "  Paying (App Store): 9\n  Est. MRR: -\n  Lifetime (App Store): 2\n  Lifetime revenue: £139.98 (2 × £69.99)\n") {
 		t.Errorf("lifetime line must render independently of the tier split:\n%s", out)
@@ -199,7 +199,7 @@ func TestRenderStats_NullMostRecentAndEmail(t *testing.T) {
 		s := sampleStats()
 		s.Signups.MostRecent = nil
 		var sb strings.Builder
-		renderStats(&sb, s)
+		renderStats(&sb, s, defaultCommissionPct)
 		if !strings.Contains(sb.String(), "Most recent: (none)") {
 			t.Errorf("nil mostRecent should render (none):\n%s", sb.String())
 		}
@@ -210,7 +210,7 @@ func TestRenderStats_NullMostRecentAndEmail(t *testing.T) {
 		s := sampleStats()
 		s.Signups.MostRecent = &statsMostRecent{UserID: "apple|u9", Email: nil, CreatedAt: "2026-07-01T10:00:00Z"}
 		var sb strings.Builder
-		renderStats(&sb, s)
+		renderStats(&sb, s, defaultCommissionPct)
 		if !strings.Contains(sb.String(), "apple|u9 (none) at 2026-07-01T10:00:00Z") {
 			t.Errorf("nil email should render (none):\n%s", sb.String())
 		}
@@ -226,7 +226,7 @@ func TestRenderStats_NilAppStoreByTier_Degrades(t *testing.T) {
 	s := sampleStats()
 	s.Paying.AppStoreByTier = nil
 	var sb strings.Builder
-	renderStats(&sb, s)
+	renderStats(&sb, s, defaultCommissionPct)
 	out := sb.String()
 	if !strings.Contains(out, "Paying (App Store): 9\n") {
 		t.Errorf("nil AppStoreByTier should render the bare App Store count:\n%s", out)
@@ -248,7 +248,7 @@ func TestRenderStats_ZeroPayers(t *testing.T) {
 	s.Paying.AppStore = 0
 	s.Paying.AppStoreByTier = &statsAppStoreByTier{Personal: 0, Pro: 0}
 	var sb strings.Builder
-	renderStats(&sb, s)
+	renderStats(&sb, s, defaultCommissionPct)
 	out := sb.String()
 	if !strings.Contains(out, "Paying (App Store): 0 (Personal 0, Pro 0)") {
 		t.Errorf("zero payers should still render the tier split:\n%s", out)
@@ -489,7 +489,7 @@ func TestRenderStats_InTrial(t *testing.T) {
 	s := sampleStats()
 	s.Paying.InTrial = intptr(2)
 	var sb strings.Builder
-	renderStats(&sb, s)
+	renderStats(&sb, s, defaultCommissionPct)
 
 	const want = "  Paying (App Store): 9 (Personal 3, Pro 6)\n  In trial: 2\n  Est. MRR: £35.91/mo\n"
 	if !strings.Contains(sb.String(), want) {
@@ -514,7 +514,7 @@ func TestRenderStats_AnnualPlansLine(t *testing.T) {
 			s := sampleStats()
 			s.Paying.AppStoreProAnnual = tc.annual
 			var sb strings.Builder
-			renderStats(&sb, s)
+			renderStats(&sb, s, defaultCommissionPct)
 			if !strings.Contains(sb.String(), tc.want) {
 				t.Errorf("render missing %q:\n%s", tc.want, sb.String())
 			}
@@ -538,7 +538,7 @@ func TestRenderStats_LifetimeRevenue(t *testing.T) {
 			s := sampleStats()
 			s.Paying.Lifetime = intptr(tc.lifetime)
 			var sb strings.Builder
-			renderStats(&sb, s)
+			renderStats(&sb, s, defaultCommissionPct)
 			if !strings.Contains(sb.String(), tc.want) {
 				t.Errorf("render missing %q:\n%s", tc.want, sb.String())
 			}
@@ -555,7 +555,7 @@ func TestRenderStats_PayingBlockOrder(t *testing.T) {
 	s.Paying.InTrial = intptr(2)
 	s.Paying.Lifetime = intptr(2)
 	var sb strings.Builder
-	renderStats(&sb, s)
+	renderStats(&sb, s, defaultCommissionPct)
 
 	const want = `Paying
   Paying (App Store): 3 (Personal 1, Pro 2, of which 1 annual)

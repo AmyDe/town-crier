@@ -48,6 +48,7 @@ func TestPrintUsersTable_DynamicWidthsAndColumns(t *testing.T) {
 			SavedCount:         0,
 			DeviceCount:        0,
 			OfferCode:          nil, // no active offer code -> "-"
+			ExcludedFromStats:  true,
 		},
 	}}
 
@@ -62,7 +63,7 @@ func TestPrintUsersTable_DynamicWidthsAndColumns(t *testing.T) {
 	row1 := lines[2]
 	row2 := lines[3]
 
-	for _, col := range []string{"UserId", "Email", "Tier", "Offer", "WatchZones", "LastActive", "Created", "Notifs", "Saved", "Devices"} {
+	for _, col := range []string{"UserId", "Email", "Tier", "Offer", "WatchZones", "LastActive", "Created", "Notifs", "Saved", "Devices", "Stats"} {
 		if !strings.Contains(header, col) {
 			t.Errorf("header missing column %q:\n%s", col, header)
 		}
@@ -86,14 +87,17 @@ func TestPrintUsersTable_DynamicWidthsAndColumns(t *testing.T) {
 
 	// Column ORDER + values, positionally. Fields splits on whitespace runs; every
 	// cell is a single token, so the slice indexes map to columns:
-	// 0 UserId 1 Email 2 Tier 3 Offer 4 WatchZones 5 LastActive 6 Created 7 Notifs 8 Saved 9 Devices.
+	// 0 UserId 1 Email 2 Tier 3 Offer 4 WatchZones 5 LastActive 6 Created 7 Notifs 8 Saved 9 Devices 10 Stats.
 	f1 := strings.Fields(row1)
 	f2 := strings.Fields(row2)
-	if len(f1) != 10 || len(f2) != 10 {
-		t.Fatalf("expected 10 columns per row, got f1=%d f2=%d:\n%s", len(f1), len(f2), out)
+	if len(f1) != 11 || len(f2) != 11 {
+		t.Fatalf("expected 11 columns per row, got f1=%d f2=%d:\n%s", len(f1), len(f2), out)
 	}
 	if f1[3] != "SUMMER25" || f1[7] != "2/57" || f1[8] != "17" || f1[9] != "8" {
 		t.Errorf("row1 columns wrong: offer=%q notifs=%q saved=%q devices=%q\n%s", f1[3], f1[7], f1[8], f1[9], out)
+	}
+	if f1[10] != "-" || f2[10] != "excluded" {
+		t.Errorf("stats column wrong: row1=%q row2=%q\n%s", f1[10], f2[10], out)
 	}
 	// Null offer code renders "-"; zero counts render "0".
 	if f2[3] != "-" || f2[7] != "0/0" || f2[8] != "0" || f2[9] != "0" {

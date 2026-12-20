@@ -65,6 +65,7 @@ type listUsersItem struct {
 	SavedCount         int     `json:"savedCount"`
 	DeviceCount        int     `json:"deviceCount"`
 	OfferCode          *string `json:"offerCode"`
+	ExcludedFromStats  bool    `json:"excludedFromStats"`
 }
 
 // statsResponse mirrors the GET /v1/admin/stats contract in
@@ -75,6 +76,14 @@ type statsResponse struct {
 	Signups  statsSignups  `json:"signups"`
 	Activity statsActivity `json:"activity"`
 	Reach    statsReach    `json:"reach"`
+	// Excluded is nil for an API build that predates stats exclusions.
+	Excluded *statsExcluded `json:"excluded"`
+}
+
+type statsExcluded struct {
+	Total    int `json:"total"`
+	ByDomain int `json:"byDomain"`
+	ByFlag   int `json:"byFlag"`
 }
 
 type statsUsers struct {
@@ -103,6 +112,26 @@ type statsPaying struct {
 	AppStoreProAnnual *int                 `json:"appStoreProAnnual"`
 	Lifetime          *int                 `json:"lifetime"`
 	InTrial           *int                 `json:"inTrial"`
+	Stripe            *int                 `json:"stripe"`
+	Plans             *statsPlans          `json:"plans"`
+	RenewalUnknown    *int                 `json:"renewalUnknown"`
+}
+
+// statsPlans counts non-trial, non-lifetime payers per priced plan. Plans is nil
+// for an API build that predates it, in which case MRR falls back to the
+// App Store tier split.
+type statsPlans struct {
+	PersonalMonthly statsPlan `json:"personalMonthly"`
+	ProMonthly      statsPlan `json:"proMonthly"`
+	ProAnnual       statsPlan `json:"proAnnual"`
+}
+
+// statsPlan is one plan's payer count, of which RenewalOff have auto-renew known
+// to be off and RenewalUnknown have no recorded status.
+type statsPlan struct {
+	Count          int `json:"count"`
+	RenewalOff     int `json:"renewalOff"`
+	RenewalUnknown int `json:"renewalUnknown"`
 }
 
 // statsAppStoreByTier is an explicit struct (not a map) so the two paid tier

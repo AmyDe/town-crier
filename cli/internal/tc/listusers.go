@@ -102,10 +102,11 @@ func printUsersTable(out io.Writer, page *listUsersResponse) {
 		hNotifs     = "Notifs"
 		hSaved      = "Saved"
 		hDevices    = "Devices"
+		hStats      = "Stats"
 	)
 
 	type cells struct {
-		userID, email, tier, offer, watchZones, lastActive, created, notifs, saved, devices string
+		userID, email, tier, offer, watchZones, lastActive, created, notifs, saved, devices, stats string
 	}
 	rows := make([]cells, 0, len(page.Items))
 	for _, item := range page.Items {
@@ -120,12 +121,13 @@ func printUsersTable(out io.Writer, page *listUsersResponse) {
 			notifs:     fmt.Sprintf("%d/%d", item.NotificationUnread, item.NotificationTotal),
 			saved:      strconv.Itoa(item.SavedCount),
 			devices:    strconv.Itoa(item.DeviceCount),
+			stats:      statsCell(item.ExcludedFromStats),
 		})
 	}
 
 	wUserID, wEmail, wTier, wOffer := len(hUserID), len(hEmail), len(hTier), len(hOffer)
 	wWatch, wLast, wCreated, wNotifs := len(hWatchZones), len(hLastActive), len(hCreated), len(hNotifs)
-	wSaved, wDevices := len(hSaved), len(hDevices)
+	wSaved, wDevices, wStats := len(hSaved), len(hDevices), len(hStats)
 	for _, r := range rows {
 		wUserID = max(wUserID, len(r.userID))
 		wEmail = max(wEmail, len(r.email))
@@ -137,17 +139,26 @@ func printUsersTable(out io.Writer, page *listUsersResponse) {
 		wNotifs = max(wNotifs, len(r.notifs))
 		wSaved = max(wSaved, len(r.saved))
 		wDevices = max(wDevices, len(r.devices))
+		wStats = max(wStats, len(r.stats))
 	}
 
-	format := fmt.Sprintf("%%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds\n",
-		wUserID, wEmail, wTier, wOffer, wWatch, wLast, wCreated, wNotifs, wSaved, wDevices)
+	format := fmt.Sprintf("%%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds  %%-%ds\n",
+		wUserID, wEmail, wTier, wOffer, wWatch, wLast, wCreated, wNotifs, wSaved, wDevices, wStats)
 
-	header := fmt.Sprintf(format, hUserID, hEmail, hTier, hOffer, hWatchZones, hLastActive, hCreated, hNotifs, hSaved, hDevices)
+	header := fmt.Sprintf(format, hUserID, hEmail, hTier, hOffer, hWatchZones, hLastActive, hCreated, hNotifs, hSaved, hDevices, hStats)
 	fmt.Fprint(out, header)
 	fmt.Fprintln(out, strings.Repeat("-", len(strings.TrimRight(header, "\n"))))
 	for _, r := range rows {
-		fmt.Fprintf(out, format, r.userID, r.email, r.tier, r.offer, r.watchZones, r.lastActive, r.created, r.notifs, r.saved, r.devices)
+		fmt.Fprintf(out, format, r.userID, r.email, r.tier, r.offer, r.watchZones, r.lastActive, r.created, r.notifs, r.saved, r.devices, r.stats)
 	}
+}
+
+// statsCell marks accounts the API leaves out of admin stats.
+func statsCell(excluded bool) string {
+	if excluded {
+		return "excluded"
+	}
+	return "-"
 }
 
 func emailCell(email *string) string {
