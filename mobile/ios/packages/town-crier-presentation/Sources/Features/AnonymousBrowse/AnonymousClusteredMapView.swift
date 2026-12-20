@@ -180,7 +180,6 @@
       func frameCamera(
         on mapView: MKMapView, centre: CLLocationCoordinate2D, radius: Double, animated: Bool
       ) {
-        // Span 2.5x the radius so the whole circle plus a margin is visible.
         let region = MKCoordinateRegion(
           center: centre, latitudinalMeters: radius * 2.5, longitudinalMeters: radius * 2.5)
         mapView.setRegion(region, animated: animated)

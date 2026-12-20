@@ -22,10 +22,8 @@ public final class AnonymousBrowseCoordinator: ObservableObject {
     case tabs
   }
 
-  /// The anonymous tab shell's tabs, in display order. Deliberately no `.saved` case — saving is
-  /// account-bound (ADR 0035) and stays the conversion pitch. `CaseIterable`
-  /// so tests can assert the tab set is exactly these four, with no silent
-  /// additions.
+  /// The anonymous tab shell's tabs, in display order. Deliberately no `.saved` case: saving is
+  /// account-bound and stays the conversion pitch.
   public enum Tab: Hashable, CaseIterable, Sendable {
     case applications
     case map

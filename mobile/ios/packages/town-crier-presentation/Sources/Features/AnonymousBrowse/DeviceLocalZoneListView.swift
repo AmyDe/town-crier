@@ -143,8 +143,6 @@ private struct DeviceLocalZoneRow: View {
         .clipShape(RoundedRectangle(cornerRadius: TCCornerRadius.small))
 
       VStack(alignment: .leading, spacing: TCSpacing.extraSmall) {
-        // Mono header strip: radius reads as the metadata line ahead of the
-        // name, as in `WatchZoneRow`.
         Text(formatRadius(zone.radiusMetres))
           .font(TCTypography.mono)
           .foregroundStyle(Color.tcTextSecondary)

@@ -124,17 +124,12 @@ public final class OnboardingViewModel: ObservableObject, ErrorHandlingViewModel
     case .radiusPicker:
       currentStep = .postcodeEntry
     case .boundaryDrawing:
-      // Stepping back out of drawing returns to the radius step as a plain
-      // circle pick — both shapeMode and any in-progress vertices are
-      // discarded, mirroring the editor's `selectShapeMode(.circle)`.
+      // Back from drawing is a plain circle pick: shapeMode and vertices are discarded.
       shapeMode = .circle
       boundaryVertices = []
       currentStep = .radiusPicker
     case .notificationPermission:
-      // Which step precedes notification depends on which shape the zone
-      // was actually built from — `shapeMode` is the source of
-      // truth for that, since it's only ever `.custom` after a genuine
-      // mid-flow tier change routed here via ``boundaryDrawing``.
+      // `shapeMode`, not the current step, says which shape the zone was built from.
       currentStep = shapeMode == .custom ? .boundaryDrawing : .radiusPicker
     }
   }

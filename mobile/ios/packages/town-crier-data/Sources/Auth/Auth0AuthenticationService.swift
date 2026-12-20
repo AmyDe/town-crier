@@ -162,7 +162,7 @@ public final class Auth0AuthenticationService: TownCrierDomain.AuthenticationSer
   }
 
   /// Whether the access token was issued for the API audience this build
-  /// targets. After an environment flip (prod build -> dev build, #660) a
+  /// targets. After an environment flip (prod build -> dev build) a
   /// cached but un-expired token still carries the previous audience, which
   /// the new API rejects with 401. Comparing the `aud` claim against
   /// `config.audience` lets the cached-credential read paths detect the

@@ -18,10 +18,8 @@ import TownCrierDomain
 public final class AnonymousSettingsViewModel: ObservableObject {
   private let appearanceStore: AppearanceStore
   private let appVersionProvider: AppVersionProvider
-  // Forwards the shared store's own `objectWillChange` into this ViewModel's
-  // — without this, `AnonymousSettingsView` (which observes `self`, not the
-  // store directly) never re-renders when the mode changes from elsewhere
-  // (e.g. the welcome screen) — mirrors `SettingsViewModel`/`WelcomeViewModel`.
+  // Forwards the store's `objectWillChange`: the view observes `self`, not the
+  // store, so it would not re-render when the mode changes elsewhere.
   private var appearanceStoreSubscription: AnyCancellable?
 
   public init(appearanceStore: AppearanceStore, appVersionProvider: AppVersionProvider) {
