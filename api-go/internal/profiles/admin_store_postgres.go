@@ -264,8 +264,8 @@ const pgExcludedUserIDsQuery = "SELECT u.user_id FROM users u WHERE " + pgExclud
 
 const pgExcludedAmongQuery = "SELECT u.user_id FROM users u WHERE u.user_id = ANY($1) AND " + pgExcluded
 
-// UserStats returns the aggregate for GET /v1/admin/stats over stats-counted
-// users. now is the caller's clock; the 24h/7d/30d cutoffs are derived from it
+// UserStats returns the aggregate for GET /v1/admin/stats and the subscription
+// webhook totals over stats-counted users. now is the caller's clock; the 24h/7d/30d cutoffs are derived from it
 // in Go so the SQL carries no now().
 func (s *PostgresAdminStore) UserStats(ctx context.Context, now time.Time) (UserStats, error) {
 	cutoff24h := now.Add(-24 * time.Hour)

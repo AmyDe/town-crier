@@ -6,8 +6,10 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 )
 
-// Totals is the whole-base subscription tally sent with every event. Every key
-// is always present so a receiver never has to handle a missing field.
+// Totals is the subscription tally sent with every event. Accounts excluded from
+// admin stats are left out, so an event for an excluded account still fires but
+// does not appear in its own totals. Every key is always present so a receiver
+// never has to handle a missing field.
 type Totals struct {
 	Users   int    `json:"users"`
 	ByTier  ByTier `json:"byTier"`

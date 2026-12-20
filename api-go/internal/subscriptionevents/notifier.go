@@ -20,7 +20,8 @@ const (
 	httpClientTimeout = 5 * time.Second
 )
 
-// TotalsReader supplies the counts behind Totals.
+// TotalsReader supplies the counts behind Totals. Both methods must omit
+// accounts excluded from admin stats.
 type TotalsReader interface {
 	UserStats(ctx context.Context, now time.Time) (profiles.UserStats, error)
 	PaidCandidates(ctx context.Context) ([]*profiles.UserProfile, error)
