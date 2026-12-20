@@ -122,6 +122,7 @@ func runAddExcludedDomain(ctx context.Context, client *Client, env Env, args *Pa
 		fmt.Fprintf(env.Err, "API error: %s\n", err)
 		return exitRuntime
 	}
+	defer func() { _ = resp.Body.Close() }()
 	return reportDomainChange(env, resp, domain, "now excluded from stats")
 }
 
@@ -136,6 +137,7 @@ func runRemoveExcludedDomain(ctx context.Context, client *Client, env Env, args 
 		fmt.Fprintf(env.Err, "API error: %s\n", err)
 		return exitRuntime
 	}
+	defer func() { _ = resp.Body.Close() }()
 	return reportDomainChange(env, resp, domain, "no longer excluded from stats")
 }
 
@@ -150,7 +152,6 @@ func requireDomainFlag(env Env, args *ParsedArgs, usage string) (string, bool) {
 }
 
 func reportDomainChange(env Env, resp *http.Response, domain, outcome string) int {
-	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
 		fmt.Fprintf(env.Err, "Domain not in the excluded list: %s\n", domain)

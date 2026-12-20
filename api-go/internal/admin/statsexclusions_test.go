@@ -41,9 +41,9 @@ func TestStats_PassesExcludedUsersToReachReadersAndReportsSplit(t *testing.T) {
 	}
 }
 
-func stripeGrant(userID string, tier entitlements.Tier, interval entitlements.Interval, source entitlements.Source, end time.Time) entitlements.Grant {
+func stripeGrant(userID string, tier entitlements.Tier, interval entitlements.Interval, end time.Time) entitlements.Grant {
 	return entitlements.Grant{
-		UserID: userID, Source: source, Tier: tier, BillingInterval: interval,
+		UserID: userID, Source: entitlements.SourceStripe, Tier: tier, BillingInterval: interval,
 		Status: entitlements.StatusActive, PeriodEnd: &end, AutoRenew: true,
 	}
 }
@@ -61,17 +61,17 @@ func TestClassifyPaying_StripeBuckets(t *testing.T) {
 	both := paidCandidate("auth0|both", profiles.TierPro, &future, nil, &appleTxn)
 	expiredStripe := paidCandidate("auth0|s-expired", profiles.TierPro, &future, nil, nil)
 
-	trial := stripeGrant("auth0|s-trial", entitlements.TierPersonal, entitlements.IntervalMonth, entitlements.SourceStripe, future)
+	trial := stripeGrant("auth0|s-trial", entitlements.TierPersonal, entitlements.IntervalMonth, future)
 	trial.InTrial = true
-	expired := stripeGrant("auth0|s-expired", entitlements.TierPro, entitlements.IntervalMonth, entitlements.SourceStripe, now.Add(-72*time.Hour))
-	annual := stripeGrant("auth0|s-annual", entitlements.TierPro, entitlements.IntervalYear, entitlements.SourceStripe, future)
+	expired := stripeGrant("auth0|s-expired", entitlements.TierPro, entitlements.IntervalMonth, now.Add(-72*time.Hour))
+	annual := stripeGrant("auth0|s-annual", entitlements.TierPro, entitlements.IntervalYear, future)
 	annual.AutoRenew = false
 	grants := map[string][]entitlements.Grant{
-		"auth0|s-monthly": {stripeGrant("auth0|s-monthly", entitlements.TierPro, entitlements.IntervalMonth, entitlements.SourceStripe, future)},
+		"auth0|s-monthly": {stripeGrant("auth0|s-monthly", entitlements.TierPro, entitlements.IntervalMonth, future)},
 		"auth0|s-annual":  {annual},
 		"auth0|s-life":    {{UserID: "auth0|s-life", Source: entitlements.SourceStripeLifetime, Tier: entitlements.TierPro, BillingInterval: entitlements.IntervalLifetime, Status: entitlements.StatusActive}},
 		"auth0|s-trial":   {trial},
-		"auth0|both":      {stripeGrant("auth0|both", entitlements.TierPro, entitlements.IntervalMonth, entitlements.SourceStripe, future)},
+		"auth0|both":      {stripeGrant("auth0|both", entitlements.TierPro, entitlements.IntervalMonth, future)},
 		"auth0|s-expired": {expired},
 	}
 
