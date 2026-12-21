@@ -11,7 +11,14 @@ interface GlobalHeaders {
   [key: string]: string;
 }
 
+interface RouteRule {
+  route: string;
+  redirect?: string;
+  statusCode?: number;
+}
+
 interface StaticWebAppConfig {
+  routes: RouteRule[];
   navigationFallback: NavigationFallback;
   globalHeaders: GlobalHeaders;
 }
@@ -23,6 +30,14 @@ function loadConfig(): StaticWebAppConfig {
 }
 
 describe('staticwebapp.config.json', () => {
+  describe('routes', () => {
+    it('temporarily redirects /search to /planning/ with a 302', () => {
+      const rule = loadConfig().routes.find((r) => r.route === '/search');
+
+      expect(rule).toEqual({ route: '/search', redirect: '/planning/', statusCode: 302 });
+    });
+  });
+
   describe('navigationFallback', () => {
     it('rewrites to the empty app shell for SPA routing', () => {
       const config = loadConfig();

@@ -8,13 +8,6 @@ import { OnboardingGate } from './auth/OnboardingGate';
 import { AppShell } from './components/AppShell/AppShell';
 import { webhookDocsRoute } from './routing/webhookDocsRoute';
 
-// Lazy (GH#863, tc-rrv7i.2): the location gate's LocationPicker pulls in
-// react-leaflet/leaflet, same as the other map-carrying routes below. /search
-// used to be a light eager import, but now needs the same treatment — every
-// visitor to any page would otherwise pay for leaflet in the main bundle.
-const ConnectedSearchPage = lazy(() =>
-  import('./features/Search/ConnectedSearchPage').then((m) => ({ default: m.ConnectedSearchPage })),
-);
 const ConnectedOnboardingPage = lazy(() =>
   import('./features/onboarding/ConnectedOnboardingPage').then((m) => ({ default: m.ConnectedOnboardingPage })),
 );
@@ -60,7 +53,6 @@ export function AppRoutes() {
       <Route path="/callback" element={<CallbackPage />} />
       <Route path="/legal/:type" element={<ConnectedLegalPage />} />
       <Route path={webhookDocsRoute.path} element={<Suspense fallback={null}><webhookDocsRoute.Component /></Suspense>} />
-      <Route path="/search" element={<Suspense fallback={null}><ConnectedSearchPage /></Suspense>} />
 
       {/* Authenticated routes */}
       <Route element={<AuthGuard />}>
