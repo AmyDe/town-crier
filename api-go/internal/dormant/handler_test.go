@@ -131,8 +131,6 @@ func TestHandler_Run_DeletesEachDormantAccountWithFullCascade(t *testing.T) {
 		t.Errorf("deleted count: got %d, want 2", deleted)
 	}
 
-	// Each account runs all six child-store erasures, the offer-code
-	// redemption anonymise, plus the profile delete.
 	for _, id := range []string{"auth0|a", "auth0|b"} {
 		if cascade.childCalls[id] != 6 {
 			t.Errorf("%s child erasures: got %d, want 6", id, cascade.childCalls[id])
@@ -144,7 +142,6 @@ func TestHandler_Run_DeletesEachDormantAccountWithFullCascade(t *testing.T) {
 			t.Errorf("%s profile not deleted", id)
 		}
 	}
-	// Auth0 runs last per account, after every store erasure.
 	if len(auth0.deleted) != 2 || auth0.deleted[0] != "auth0|a" || auth0.deleted[1] != "auth0|b" {
 		t.Errorf("auth0 deletes: got %v, want [auth0|a auth0|b]", auth0.deleted)
 	}
