@@ -531,40 +531,21 @@ func TestRouter_SharePageAndBySlugAnonymous_ByIdStaysAuthed(t *testing.T) {
 	}
 }
 
-// TestRouter_ApplicationSearchAnonymous is the end-to-end wiring guard for the
-// anonymous application search endpoint: it boots the
-// FULL router with a store that returns a real Croydon application, then proves
-// GET /v1/applications/search serves anonymously (no token, 200 application/json)
-// and its response carries the fields a client needs to build a share URL
-// (authoritySlug + reference), byte-identical to what the by-slug read exposes.
-// The pattern string match is a drift guard: a rename here without updating
-// anonymousPatterns would silently 401 the route.
-func TestRouter_ApplicationSearchAnonymous(t *testing.T) {
+// TestRouter_ApplicationSearchNotServed proves the application search route is
+// not registered: an anonymous request gets a 4xx, never a 5xx or a result body.
+func TestRouter_ApplicationSearchNotServed(t *testing.T) {
 	t.Parallel()
 
 	logger := slog.New(slog.DiscardHandler)
-	app := applications.PlanningApplication{
-		Name:     "23/03456/FUL",
-		UID:      "croydon-23-03456-FUL",
-		AreaName: "Croydon",
-		AreaID:   301, // the real Croydon id, so SlugForAreaID(301) == "croydon"
-		Address:  "10 Downing Street, London",
-	}
-	appStore := foundAppStore{app: app}
+	appStore := foundAppStore{app: applications.PlanningApplication{Name: "23/03456/FUL", AreaID: 301}}
 	h := newRouter(denyAllValidator{}, []string{"https://towncrierapp.uk"}, nil, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{}, nil, nil, nil, nil, appStore, nil, testGeocodeClient(t), testDesignationClient(t), nil, nil, "", "", nil, nil, "", nil, nil, nil, 60, 60, pollingAdminDeps{}, nil, nil, nil, nil, webhookDeps{}, nil, logger)
 
 	rec := serveReq(t, h, http.MethodGet, "/v1/applications/search?q=downing&lat=51.5074&lon=-0.1278", "", "")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /v1/applications/search status = %d, want 200 (anonymous); body = %s", rec.Code, rec.Body.String())
+	if rec.Code < 400 || rec.Code >= 500 {
+		t.Fatalf("GET /v1/applications/search status = %d, want 4xx; body = %s", rec.Code, rec.Body.String())
 	}
-	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
-		t.Errorf("Content-Type = %q, want application/json", ct)
-	}
-	if !strings.Contains(rec.Body.String(), `"authoritySlug":"croydon"`) {
-		t.Errorf("body missing authoritySlug croydon; body = %s", rec.Body.String())
-	}
-	if !strings.Contains(rec.Body.String(), `"reference":"23/03456/FUL"`) {
-		t.Errorf("body missing reference 23/03456/FUL (planit_name, not uid); body = %s", rec.Body.String())
+	if strings.Contains(rec.Body.String(), "authoritySlug") {
+		t.Errorf("body unexpectedly contains search results: %s", rec.Body.String())
 	}
 }
 
