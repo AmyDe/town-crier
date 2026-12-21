@@ -28,7 +28,6 @@ export function Footer() {
           <a href="/planning/" className={styles.exploreLink}>Planning applications by council</a>
           <a href="/planning/towns/" className={styles.exploreLink}>Planning applications by town</a>
           <a href="/planning/leads/" className={styles.exploreLink}>Planning leads by trade</a>
-          <a href="/search" className={styles.exploreLink}>Search planning applications</a>
         </nav>
 
         <div className={styles.bottom}>

@@ -82,7 +82,7 @@ describe('Footer', () => {
     expect(screen.getByText('Legal')).toBeInTheDocument();
   });
 
-  it('renders an Explore nav linking to the planning authority and town indexes plus search', () => {
+  it('renders an Explore nav linking to the planning authority, town and trade indexes only', () => {
     render(<Footer />);
 
     const nav = screen.getByRole('navigation', { name: /explore/i });
@@ -97,10 +97,8 @@ describe('Footer', () => {
     const leadsLink = within(nav).getByRole('link', { name: 'Planning leads by trade' });
     expect(leadsLink).toHaveAttribute('href', '/planning/leads/');
 
-    const searchLink = within(nav).getByRole('link', { name: /search planning applications/i });
-    expect(searchLink).toHaveAttribute('href', '/search');
-
-    expect(within(nav).getAllByRole('link')).toHaveLength(4);
+    expect(within(nav).queryByRole('link', { name: /search planning applications/i })).not.toBeInTheDocument();
+    expect(within(nav).getAllByRole('link')).toHaveLength(3);
   });
 
   describe('planning discovery links (GH #821 Phase 2)', () => {
@@ -124,14 +122,14 @@ describe('Footer', () => {
       expect(link).toHaveAttribute('href', '/planning/towns/');
     });
 
-    it('groups the planning and search links inside a nav element for accessibility', () => {
+    it('groups the planning links inside a nav element for accessibility', () => {
       render(<Footer />);
 
       const nav = screen.getByRole('navigation', { name: /explore/i });
       expect(nav).toBeInTheDocument();
 
       const links = within(nav).getAllByRole('link');
-      expect(links).toHaveLength(4);
+      expect(links).toHaveLength(3);
     });
   });
 });
