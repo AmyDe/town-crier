@@ -193,7 +193,6 @@ func TestNextWindowWork_BandEdges(t *testing.T) {
 	now := londonAt(6, 10, 20, 0)
 	today := utcDay(2026, 6, 10)
 
-	// Only the window at the given age is missing; everything else is complete.
 	only := func(age int) *PlannedWork {
 		var state WindowPlanState
 		for a := range 32 {
@@ -324,7 +323,6 @@ func TestNextWindowWork_DSTBoundaries(t *testing.T) {
 			t.Parallel()
 			w := NextWindowWork(cfg, WindowPlanState{}, tc.now, 0)
 			if tc.wantDay {
-				// A day with no delta due yet or a delta; never a window.
 				if w != nil && (w.Work == planit.WorkWindowStart || w.Work == planit.WorkWindowDecided) {
 					t.Fatalf("window in the day: %+v", w)
 				}

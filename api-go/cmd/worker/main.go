@@ -92,8 +92,7 @@ func shutdownContext(parent context.Context) (context.Context, context.CancelFun
 	return signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
 }
 
-// run is main's body split out so its defers run before os.Exit. It returns
-// the process exit code.
+// run is split from main so its defers run before os.Exit.
 func run() int {
 	ctx, stop := shutdownContext(context.Background())
 	defer stop()
