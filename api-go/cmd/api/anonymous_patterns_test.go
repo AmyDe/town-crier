@@ -20,18 +20,14 @@ func TestAnonymousPatterns_IncludesBySlugApplicationRead(t *testing.T) {
 	}
 }
 
-// TestAnonymousPatterns_IncludesApplicationSearch pins the anonymity of the
-// public application search endpoint: a resident
-// searching by reference/address/description needs no token, mirroring the
-// by-slug application read. The middleware keys on the exact registered
-// pattern string, so this must match the route wired in applications
-// byte-for-byte.
-func TestAnonymousPatterns_IncludesApplicationSearch(t *testing.T) {
+// TestAnonymousPatterns_ExcludesApplicationSearch pins that the application
+// search route is not served anonymously.
+func TestAnonymousPatterns_ExcludesApplicationSearch(t *testing.T) {
 	t.Parallel()
 
 	const search = "GET /v1/applications/search"
-	if _, ok := anonymousPatterns[search]; !ok {
-		t.Errorf("anonymousPatterns must include %q", search)
+	if _, ok := anonymousPatterns[search]; ok {
+		t.Errorf("anonymousPatterns must not include %q", search)
 	}
 }
 

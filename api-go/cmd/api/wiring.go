@@ -111,11 +111,6 @@ var anonymousPatterns = map[string]struct{}{
 	// and iOS inbound deep-link resolution. The sibling by-id read stays
 	// authed (absent from this map).
 	"GET /v1/applications/by-slug/{authoritySlug}/{ref...}": {},
-	// The anonymous application search reads only
-	// public planning data (reference/address/description match, Postgres only —
-	// PlanIt is never touched): a resident finding an application to share needs
-	// no token, mirroring the by-slug read above.
-	"GET /v1/applications/search": {},
 	// The public share page is anonymous (public planning data only; no user data,
 	// no cookies, no client-IP logging): a server-rendered HTML page for a single
 	// application, the tracer surface of the shareable-page epic.
@@ -369,7 +364,6 @@ func newRouter(
 		} else {
 			applications.Routes(mux, appStore, nil, authorities.NewLookup(), hides, logger)
 		}
-		applications.SearchRoutes(mux, appStore, authorities.NewLookup(), logger)
 		applications.NearPointRoutes(mux, appStore, authorities.NewLookup(), logger)
 		applications.ClustersRoutes(mux, appStore, authorities.NewLookup(), logger)
 	}
