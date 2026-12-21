@@ -238,7 +238,7 @@ func (r *Runner) Run(ctx context.Context) (RunResult, error) {
 	if res.Stop != StopDisabled && !cancelled {
 		res.Health = r.health(baseCtx, res.Counts)
 	}
-	r.setSpanAttrs(span, res)
+	setSpanAttrs(span, res)
 	return res, err
 }
 
@@ -258,7 +258,6 @@ func (r *Runner) drainWebhooks(ctx context.Context) {
 	r.d.Webhooks.Drain(ctx)
 }
 
-// backfillTags has its own time limit and stays cancellable, like drainWebhooks.
 func (r *Runner) backfillTags(ctx context.Context, runStart time.Time) {
 	if r.d.Tagging == nil {
 		return
@@ -460,8 +459,6 @@ func windowStateFor(state WindowPlanState, item *PlannedWork) WindowState {
 	return state.Windows[i]
 }
 
-// alertBandComplete reports whether it is night and every alert-band window
-// has completed since the night began.
 func alertBandComplete(state WindowPlanState, now time.Time) bool {
 	return !isDay(now.In(budgetLocation)) && unverifiedWindows(state.Windows, now) == 0
 }
@@ -484,7 +481,7 @@ func (r *Runner) health(ctx context.Context, counts RunCounts) Health {
 	return ComputeHealth(in, now)
 }
 
-func (r *Runner) setSpanAttrs(span trace.Span, res RunResult) {
+func setSpanAttrs(span trace.Span, res RunResult) {
 	span.SetAttributes(
 		attribute.Int("poll.pages", res.Pages),
 		attribute.Int("poll.calls_today", res.CallsToday),
