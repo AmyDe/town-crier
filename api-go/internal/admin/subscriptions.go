@@ -67,6 +67,7 @@ func (h *handler) grantSubscription(w http.ResponseWriter, r *http.Request) {
 		failRequest(h.logger, w, r, "save profile", err)
 		return
 	}
+	h.recordGrant(r.Context(), profile.UserID, tier)
 	if h.notifier != nil {
 		h.notifier.Changed(r.Context(), before, subscriptionevents.SnapshotOf(profile), subscriptionevents.SourceAdmin)
 	}

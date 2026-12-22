@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/httputil"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -52,11 +53,15 @@ type handler struct {
 	notifier subscriptionNotifier
 	now      func() time.Time
 	logger   *slog.Logger
+	shadow   *entitlements.Shadow
 }
 
 // Routes registers the authed redeem endpoint on mux.
-func Routes(mux *http.ServeMux, codes codeStore, profileStore profileStore, auth0 tierSync, notifier subscriptionNotifier, now func() time.Time, logger *slog.Logger) {
+func Routes(mux *http.ServeMux, codes codeStore, profileStore profileStore, auth0 tierSync, notifier subscriptionNotifier, now func() time.Time, logger *slog.Logger, opts ...Option) {
 	h := &handler{codes: codes, profiles: profileStore, auth0: auth0, notifier: notifier, now: now, logger: logger}
+	for _, opt := range opts {
+		opt(h)
+	}
 	mux.HandleFunc("POST /v1/offer-codes/redeem", h.redeem)
 }
 
@@ -185,6 +190,7 @@ func (h *handler) redeem(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "save profile", err)
 		return
 	}
+	h.recordRedemption(r.Context(), userID, code, "redeem", now, expiry)
 	if h.notifier != nil {
 		h.notifier.Changed(r.Context(), before, subscriptionevents.SnapshotOf(profile), subscriptionevents.SourceOfferCode)
 	}
@@ -205,7 +211,9 @@ func (h *handler) heal(w http.ResponseWriter, r *http.Request, userID string, co
 		return
 	}
 	var profile *profiles.UserProfile
+	activated := false
 	err := profiles.RetryOnConflict(r.Context(), profiles.DefaultSaveAttempts, func(ctx context.Context) error {
+		activated = false
 		current, err := h.profiles.Get(ctx, userID)
 		if err != nil {
 			return err
@@ -218,6 +226,7 @@ func (h *handler) heal(w http.ResponseWriter, r *http.Request, userID string, co
 			return errGrantNotHealable
 		}
 		current.ActivateSubscription(code.Tier, expiry)
+		activated = true
 		return h.profiles.Save(ctx, current)
 	})
 	if errors.Is(err, errGrantNotHealable) {
@@ -228,6 +237,13 @@ func (h *handler) heal(w http.ResponseWriter, r *http.Request, userID string, co
 		h.serverError(w, r, "save profile", err)
 		return
 	}
+	// Dating an unchanged profile's write at the redemption repairs a lost ledger
+	// write without undoing a later revocation.
+	eventAt := redeemedAt
+	if activated {
+		eventAt = now
+	}
+	h.recordRedemption(r.Context(), userID, code, "heal", eventAt, expiry)
 	h.syncAuth0(r.Context(), profile)
 
 	respExpiry := expiry

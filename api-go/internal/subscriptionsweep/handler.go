@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 )
@@ -49,11 +50,16 @@ type Handler struct {
 	notify Notifier
 	logger *slog.Logger
 	now    func() time.Time
+	shadow *entitlements.Shadow
 }
 
 // New builds a subscription-sweep handler. now supplies the lapsed cutoff.
-func New(finder Finder, saver Saver, auth0 Auth0Syncer, notify Notifier, logger *slog.Logger, now func() time.Time) *Handler {
-	return &Handler{finder: finder, saver: saver, auth0: auth0, notify: notify, logger: logger, now: now}
+func New(finder Finder, saver Saver, auth0 Auth0Syncer, notify Notifier, logger *slog.Logger, now func() time.Time, opts ...Option) *Handler {
+	h := &Handler{finder: finder, saver: saver, auth0: auth0, notify: notify, logger: logger, now: now}
+	for _, opt := range opts {
+		opt(h)
+	}
+	return h
 }
 
 // Run executes one sweep cycle and returns the number of profiles fully
@@ -87,6 +93,7 @@ func (h *Handler) downgrade(ctx context.Context, p *profiles.UserProfile) error 
 	if err := h.saver.Save(ctx, p); err != nil {
 		return fmt.Errorf("save downgraded profile %q: %w", p.UserID, err)
 	}
+	h.recordSweep(ctx, p.UserID)
 	if h.notify != nil {
 		h.notify.Changed(ctx, before, subscriptionevents.SnapshotOf(p), subscriptionevents.SourceSweep)
 	}
