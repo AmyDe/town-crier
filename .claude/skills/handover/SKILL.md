@@ -69,11 +69,12 @@ Tool limits to flag rather than paper over: mobile-mcp has no pinch/two-finger g
 
 Output the brief to the user as a single fenced block they can copy. Tell them plainly: **run `/goal` in a fresh session and paste this as the goal.** Fill every placeholder from Phase 1–2; drop any line that genuinely doesn't apply rather than leaving a placeholder.
 
-**MUST verify length before you emit.** Write the brief to its temp deliverable file (see Phase 4 — outside the repo) and measure it — e.g. `python3 -c "print(len(open('<file>').read()))"` (do not trust `wc -c`; a shell proxy can mangle it). If the count is **≥ 3000**, condense and re-measure until it is **< 3000**; only then print the fenced block. State the final character count in one line beneath the block so the user can see it cleared the limit. Never emit a brief you have not measured. The empty template runs ~2.1k, so treat the remaining ~900 as your content budget and aim to land **≤ 2600** — margin so a later tweak can't tip it over 3k. If you're over, cut inlined detail and point at the issue/memories; never trim by dropping guardrails.
+**MUST verify length before you emit.** Write the brief to its temp deliverable file (see Phase 4 — outside the repo) and measure it — e.g. `python3 -c "print(len(open('<file>').read()))"` (do not trust `wc -c`; a shell proxy can mangle it). If the count is **≥ 3000**, condense and re-measure until it is **< 3000**; only then print the fenced block. State the final character count in one line beneath the block so the user can see it cleared the limit. Never emit a brief you have not measured. The empty template runs ~2.4k (~2.0k without the VERIFY LOCALLY block), so treat the remaining ~600 as your content budget and aim to land **≤ 2850** — margin so a later tweak can't tip it over 3k. If you're over, cut inlined detail and point at the issue/memories; never trim by dropping guardrails.
 
 ````
 GOAL: <one-sentence objective>. Keep working until it is delivered and shipped.
-DONE WHEN: <testable acceptance>.
+DONE WHEN: <testable acceptance>, AND the code review routine has left a "No issues found" review
+on the latest commit of every PR.
 
 SPEC (source of truth): <github-issue-url> — read first: `gh issue view <n>`. The issue is
 authoritative; if it conflicts with this brief, the issue wins and you flag it.
@@ -88,6 +89,10 @@ DELIVERY — you orchestrate; you do NOT write code yourself:
      design-language. <Out of boundary? dispatch a general-purpose subagent naming the exact
      files + acceptance + these guardrails instead.>
   3. Validate the stack's tests/build, then open a PR with `gh pr create` and watch the gate (never push to main).
+
+REVIEW LOOP: the routine runs on PR open and each push. Address findings, push, resolve the threads,
+wait for the re-review; repeat until "No issues found". None after ~15 min? Re-fire:
+`gh pr ready <pr> --undo && gh pr ready <pr>`.
 
 CURRENT STATE: branch <branch>; landed <done>; remaining <slices, in order>.
 
@@ -127,8 +132,9 @@ Also remind the user how to confirm it armed: send `/clear` and `/goal` as **sep
 
 ## Rules
 
-- **Under 3000 characters, measured — not estimated.** The brief is hard-capped at <3k chars because `/goal` truncates beyond it. Write it to a file, count it (`python3 -c "print(len(open('f').read()))"`), and condense until it clears. An over-length brief is a defective brief. The template skeleton alone runs ~2.1k, so the fixed scaffolding must not regrow: if an edit pushes the *empty* template back toward 3k, that content belongs in Phase 2 guidance or a memory, not in the emitted brief.
+- **Under 3000 characters, measured — not estimated.** The brief is hard-capped at <3k chars because `/goal` truncates beyond it. Write it to a file, count it (`python3 -c "print(len(open('f').read()))"`), and condense until it clears. An over-length brief is a defective brief. The template skeleton alone runs ~2.4k, so the fixed scaffolding must not regrow: if an edit pushes the *empty* template back toward 3k, that content belongs in Phase 2 guidance or a memory, not in the emitted brief.
 - **Reference a real GitHub issue.** The spec is the issue, never a repo file. No issue → tell the user to raise one with `file-issue` first.
+- **The review gate is always in the brief.** Keep the "No issues found" clause in DONE WHEN and the REVIEW LOOP block in every brief that ships a PR, whatever the stack. They are guardrails: never trim them to fit the cap, and never leave them for the user to add.
 - **One goal, testable.** The brief names a single objective with a concrete "done when". If the scope is really two goals, say so and produce two briefs.
 - **Self-contained.** Assume zero conversation history. Anything the new session needs goes in the brief.
 - **TDD worker by default, raw subagent only out of boundary.** Pick the worker from the table; reach for a `general-purpose` subagent only when nothing fits, and give it a tailored prompt.
