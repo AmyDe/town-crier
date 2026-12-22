@@ -30,6 +30,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/erasure"
 	"github.com/AmyDe/town-crier/api-go/internal/fcm"
+	"github.com/AmyDe/town-crier/api-go/internal/ledgerbackfill"
 	"github.com/AmyDe/town-crier/api-go/internal/metrics"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/notificationstate"
@@ -65,6 +66,8 @@ type stores struct {
 	appleNotif   *subscriptions.PostgresNotificationStore
 	webhook      *webhooks.PostgresStore
 	ledger       *entitlements.Eraser
+	// shadow is nil unless the subscription ledger runs in shadow mode.
+	shadow *entitlements.Shadow
 }
 
 func newStores(pool *pgxpool.Pool, logger *slog.Logger) *stores {
@@ -140,6 +143,7 @@ func run() int {
 	}
 
 	st := newStores(pool, logger)
+	st.shadow = buildShadow(cfg.SubscriptionLedgerMode, pool, logger)
 
 	digester := buildDigester(cfg, registry, st, logger)
 	dormantRunner := buildDormant(cfg, st, logger)
@@ -187,7 +191,14 @@ func run() int {
 		backuper = b
 	}
 
-	return worker.Run(ctx, mode, digester, dormantRunner, poller, sweepRunner, purger, reconciler, seoCataloger, backuper, logger)
+	// Runs in every ledger mode: it fills the ledger before shadow writes start.
+	var backfill worker.LedgerBackfillRunner
+	if mode == "subscription-ledger-backfill" {
+		backfill = buildLedgerBackfill(pool, st, logger)
+	}
+
+	return worker.Run(ctx, mode, digester, dormantRunner, poller, sweepRunner, purger, reconciler, seoCataloger, backuper, logger,
+		worker.WithLedgerBackfill(backfill))
 }
 
 func buildPurger(cfg platform.Config, pool *pgxpool.Pool, st *stores, logger *slog.Logger) *pgpurge.Handler {
@@ -200,6 +211,19 @@ func buildPurger(cfg platform.Config, pool *pgxpool.Pool, st *stores, logger *sl
 		time.Now,
 		logger,
 	).WithPollRetention(polling.NewPostgresRetentionStore(pool))
+}
+
+// buildShadow returns nil, which leaves the ledger off, unless mode is shadow.
+func buildShadow(mode platform.LedgerMode, pool *pgxpool.Pool, logger *slog.Logger) *entitlements.Shadow {
+	if mode != platform.LedgerModeShadow {
+		return nil
+	}
+	return entitlements.NewShadow(entitlements.NewService(pool, logger, time.Now), logger)
+}
+
+func buildLedgerBackfill(pool *pgxpool.Pool, st *stores, logger *slog.Logger) *ledgerbackfill.Runner {
+	return ledgerbackfill.New(ledgerbackfill.NewPostgresCandidates(pool), st.offerCode,
+		entitlements.NewService(pool, logger, time.Now), logger, time.Now)
 }
 
 // buildNotifyFanOut returns the collaborators the poll runner's event
@@ -311,7 +335,8 @@ func buildSweep(cfg platform.Config, st *stores, logger *slog.Logger) sweepRunne
 		logger.Error("subscription webhooks misconfigured; running with none", "error", err)
 	}
 	notifier := subscriptionevents.NewNotifier(adminStore, webhooks, subscriptionevents.NewHTTPClient(), logger, time.Now)
-	handler := subscriptionsweep.New(adminStore, adminStore, buildAuth0Syncer(cfg, logger), notifier, logger, time.Now)
+	handler := subscriptionsweep.New(adminStore, adminStore, buildAuth0Syncer(cfg, logger), notifier, logger, time.Now,
+		subscriptionsweep.WithShadow(st.shadow))
 	return sweepRunner{cycle: handler, notifier: notifier}
 }
 
@@ -384,6 +409,7 @@ func buildAppStoreReconcile(cfg platform.Config, st *stores, logger *slog.Logger
 		cfg.AppleEnvironments,
 		nil,
 		logger,
+		subscriptions.WithShadow(st.shadow),
 	)
 
 	lookback := time.Duration(cfg.AppStoreReconcileLookbackHours) * time.Hour

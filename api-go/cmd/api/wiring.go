@@ -229,6 +229,18 @@ type adminUserStore interface {
 	StripeGrants(ctx context.Context, userIDs []string) (map[string][]entitlements.Grant, error)
 }
 
+// routerOption configures optional collaborators of newRouter.
+type routerOption func(*routerOptions)
+
+type routerOptions struct {
+	shadow *entitlements.Shadow
+}
+
+// withShadow mirrors every subscription writer into the ledger.
+func withShadow(s *entitlements.Shadow) routerOption {
+	return func(o *routerOptions) { o.shadow = s }
+}
+
 // newRouter wires the feature routes onto a mux and wraps it in the production
 // middleware chain. Ordering, from outermost to innermost:
 //
@@ -296,7 +308,12 @@ func newRouter(
 	hooks webhookDeps,
 	hides addressHideStore,
 	logger *slog.Logger,
+	opts ...routerOption,
 ) http.Handler {
+	var ledger routerOptions
+	for _, opt := range opts {
+		opt(&ledger)
+	}
 	mux := http.NewServeMux()
 	health.Routes(mux, logger)
 	versionconfig.Routes(mux, logger)
@@ -382,12 +399,12 @@ func newRouter(
 		savedapplications.Routes(mux, savedStore, appStore, time.Now, logger)
 	}
 	if store != nil && offerStore != nil {
-		offercodes.Routes(mux, offerStore, store, auth0, notifier, time.Now, logger)
+		offercodes.Routes(mux, offerStore, store, auth0, notifier, time.Now, logger, offercodes.WithShadow(ledger.shadow))
 	}
 	if adminStore != nil && offerStore != nil {
 		// Anonymous to Auth0 and gated by the X-Admin-Key. The notif/saved/device
 		// readers may be nil; the handlers treat a nil reader as "metric absent".
-		admin.Routes(mux, adminKey, adminStore, notifStore, savedStore, deviceStore, offerStore, auth0, notifier, offerStore, offercodes.NewRandomGenerator(), time.Now, logger)
+		admin.Routes(mux, adminKey, adminStore, notifStore, savedStore, deviceStore, offerStore, auth0, notifier, offerStore, offercodes.NewRandomGenerator(), time.Now, logger, admin.WithShadow(ledger.shadow))
 	}
 	if store != nil && adminStore != nil {
 		admin.ErasureRoutes(mux, adminKey, adminStore, erasure.Deleters{
@@ -414,7 +431,7 @@ func newRouter(
 		admin.ReadPathRoutes(mux, adminKey, pollingAdmin.ReadPath, time.Now, logger)
 	}
 	if store != nil && adminStore != nil && jwsVerifier != nil && appleNotifStore != nil {
-		subscriptions.Routes(mux, jwsVerifier, store, adminStore, auth0, appleNotifStore, appleBundleID, appleEnvironments, notifier, time.Now, logger)
+		subscriptions.Routes(mux, jwsVerifier, store, adminStore, auth0, appleNotifStore, appleBundleID, appleEnvironments, notifier, time.Now, logger, subscriptions.WithShadow(ledger.shadow))
 	}
 
 	authed := auth.RequireAuth(validator, &dispatchMux{ServeMux: mux, dispatch: dispatch}, anonymousPatterns)
