@@ -6,13 +6,6 @@ import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/**
- * One shared parser for the Go backend's `platform.DotNetTime` wire format,
- * applied per-field by DTO mappers. Fractional seconds appear
- * on the wire only when the sub-second part is non-zero, and the offset is
- * spelled either `Z` or `±hh:mm` — the parser must accept every combination,
- * and never throw on garbage.
- */
 class DotNetTimeParserTest {
     @Test
     fun `parses a fractional-seconds timestamp with a numeric offset`() {

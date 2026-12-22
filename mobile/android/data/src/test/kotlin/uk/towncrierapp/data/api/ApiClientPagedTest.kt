@@ -13,11 +13,6 @@ private data class PagedRow(
     val id: String,
 )
 
-/**
- * `requestPaged` surfaces the opaque `X-Next-Cursor` response header
- * alongside the decoded body. `requestBytes` returns the raw response body
- * untouched.
- */
 class ApiClientPagedTest {
     private val baseUrl = "https://api-dev.towncrierapp.uk"
 

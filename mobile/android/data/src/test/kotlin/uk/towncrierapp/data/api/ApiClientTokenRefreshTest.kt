@@ -10,12 +10,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 
-/**
- * The single 401-refresh-retry policy.
- * Refresh throwing [IOException] maps to [DomainError.NetworkUnavailable];
- * any other refresh failure maps to [DomainError.SessionExpired]. No status
- * code other than 401 ever triggers a retry.
- */
 class ApiClientTokenRefreshTest {
     private val baseUrl = "https://api-dev.towncrierapp.uk"
 

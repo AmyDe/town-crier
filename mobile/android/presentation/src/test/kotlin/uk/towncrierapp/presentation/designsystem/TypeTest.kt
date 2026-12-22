@@ -5,7 +5,6 @@ import androidx.compose.ui.text.font.FontWeight
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
-/** Display/headline M3 roles use the same Inter family as body/caption (no serif). */
 class TypeTest {
     @Test
     fun `headlineLarge, titleLarge and titleMedium use Inter SemiBold`() {
