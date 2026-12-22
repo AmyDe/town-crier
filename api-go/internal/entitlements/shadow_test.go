@@ -18,6 +18,7 @@ type fakeLedger struct {
 	event   Event
 	ctxErr  error
 	timeout time.Duration
+	owner   string
 }
 
 func (f *fakeLedger) observe(ctx context.Context) {
@@ -44,6 +45,11 @@ func (f *fakeLedger) Record(ctx context.Context, e Event) (Outcome, error) {
 	f.observe(ctx)
 	f.event = e
 	return e.Outcome, f.err
+}
+
+func (f *fakeLedger) Owner(ctx context.Context, _ string, _ ...Source) (string, error) {
+	f.observe(ctx)
+	return f.owner, f.err
 }
 
 func shadowCalls() map[string]func(*Shadow, context.Context) {
@@ -110,5 +116,43 @@ func TestShadow_NilIsOff(t *testing.T) {
 	t.Parallel()
 	for _, call := range shadowCalls() {
 		call(nil, context.Background())
+	}
+}
+
+func TestShadow_Owner(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		ledger     *fakeLedger
+		wantUser   string
+		wantOK     bool
+		wantLogged bool
+	}{
+		"found":     {ledger: &fakeLedger{owner: "u1"}, wantUser: "u1", wantOK: true},
+		"not found": {ledger: &fakeLedger{err: ErrGrantNotFound}},
+		"failure":   {ledger: &fakeLedger{err: errors.New("db down")}, wantLogged: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			logs := &bytes.Buffer{}
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+
+			user, ok := NewShadow(tc.ledger, slog.New(slog.NewJSONHandler(logs, nil))).Owner(ctx, "secret-otid", SourceApple)
+
+			if user != tc.wantUser || ok != tc.wantOK {
+				t.Errorf("Owner = %q, %v", user, ok)
+			}
+			if tc.ledger.ctxErr != nil || tc.ledger.timeout <= 0 || tc.ledger.timeout > 5*time.Second {
+				t.Errorf("ctx err = %v, timeout = %v", tc.ledger.ctxErr, tc.ledger.timeout)
+			}
+			if (logs.Len() > 0) != tc.wantLogged || strings.Contains(logs.String(), "secret") {
+				t.Errorf("logs = %s", logs)
+			}
+		})
+	}
+
+	var off *Shadow
+	if _, ok := off.Owner(context.Background(), "otid", SourceApple); ok {
+		t.Error("a nil Shadow found an owner")
 	}
 }
