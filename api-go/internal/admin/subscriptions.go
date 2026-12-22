@@ -5,14 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 )
 
-// farFutureExpiry is the sentinel expiry an admin grant assigns to a paid tier.
-var farFutureExpiry = time.Date(2099, 12, 31, 0, 0, 0, 0, time.UTC)
+var farFutureExpiry = profiles.AdminGrantExpiry
 
 type grantRequest struct {
 	Email string `json:"email"`

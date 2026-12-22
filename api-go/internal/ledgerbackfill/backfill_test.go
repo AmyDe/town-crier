@@ -109,13 +109,16 @@ func TestRun_Classification(t *testing.T) {
 		codes []offercodes.RedeemedOfferCode
 		want  []string
 	}{
-		"free":          {cache: entitlements.Cache{Tier: entitlements.TierFree, LifetimeTier: entitlements.TierFree, OriginalTransactionID: "otid"}},
-		"app store":     {cache: paid(apple), codes: codes, want: []string{appleGrant}},
+		"free":      {cache: entitlements.Cache{Tier: entitlements.TierFree, LifetimeTier: entitlements.TierFree, OriginalTransactionID: "otid"}},
+		"app store": {cache: paid(apple), codes: codes, want: []string{appleGrant}},
 		"stored renew flag": {cache: paid(func(c *entitlements.Cache) { apple(c); off := false; c.SubscriptionAutoRenew = &off }),
 			want: []string{strings.Replace(appleGrant, "renew=true", "renew=false", 1)}},
 		"trial": {cache: paid(func(c *entitlements.Cache) { apple(c); c.SubscriptionInTrial = true }),
 			want: []string{strings.Replace(appleGrant, "trial=false had=false", "trial=true had=true", 1)}},
-		"unknown product keeps stored tier": {cache: paid(func(c *entitlements.Cache) { apple(c); c.Tier, c.SubscriptionProductID = entitlements.TierPersonal, "old" }),
+		"unknown product keeps stored tier": {cache: paid(func(c *entitlements.Cache) {
+			apple(c)
+			c.Tier, c.SubscriptionProductID = entitlements.TierPersonal, "old"
+		}),
 			want: []string{"apple/otid active Personal product=old interval= end=2026-07-13 grace=- renew=true trial=false had=false"}},
 		"product tier beats a tier raised by lifetime": {cache: paid(func(c *entitlements.Cache) {
 			apple(c)
