@@ -273,3 +273,25 @@ func TestDecodeRenewalInfo(t *testing.T) {
 		})
 	}
 }
+
+func TestDecodeRenewalInfo_GracePeriodExpiresDate(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		json string
+		want time.Time
+	}{
+		"present": {`{"autoRenewStatus":1,"gracePeriodExpiresDate":1781352000000}`, time.Date(2026, 6, 13, 12, 0, 0, 0, time.UTC)},
+		"absent":  {`{"autoRenewStatus":1}`, time.Time{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, err := DecodeRenewalInfo(tc.json)
+			if err != nil {
+				t.Fatalf("DecodeRenewalInfo: %v", err)
+			}
+			if !got.GracePeriodExpiresDate.Equal(tc.want) {
+				t.Errorf("GracePeriodExpiresDate = %v, want %v", got.GracePeriodExpiresDate, tc.want)
+			}
+		})
+	}
+}

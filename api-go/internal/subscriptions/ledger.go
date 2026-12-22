@@ -130,7 +130,7 @@ func revoke(txn DecodedTransaction, reason entitlements.RevokeReason) grantMutat
 	})
 }
 
-func enterGrace(txn DecodedTransaction, autoRenew *bool) grantMutation {
+func enterGrace(txn DecodedTransaction, autoRenew *bool, until time.Time) grantMutation {
 	return statusChange(txn, func(g *entitlements.Grant, isNew bool) bool {
 		if ended(g) {
 			return false
@@ -138,9 +138,6 @@ func enterGrace(txn DecodedTransaction, autoRenew *bool) grantMutation {
 		if isNew {
 			g.AutoRenew = autoRenew == nil || *autoRenew
 		}
-		// The users row stores the transaction expiry as the grace end, and the
-		// two are compared.
-		until := txn.ExpiresDate
 		g.Status, g.GraceUntil = entitlements.StatusGrace, &until
 		return true
 	})
@@ -202,8 +199,8 @@ func notificationMutation(n DecodedNotification, txn DecodedTransaction, at time
 		}
 		return nil
 	case "DID_FAIL_TO_RENEW":
-		if n.Subtype == "GRACE_PERIOD" {
-			return enterGrace(txn, n.AutoRenew)
+		if entersGrace(n) {
+			return enterGrace(txn, n.AutoRenew, graceEnd(n, txn))
 		}
 		return expire(txn)
 	case "EXPIRED", "GRACE_PERIOD_EXPIRED":

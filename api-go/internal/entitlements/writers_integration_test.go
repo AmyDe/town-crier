@@ -346,3 +346,22 @@ func TestIntegration_Writers_DelayedRenewalAppliesAfterASweep(t *testing.T) {
 
 	requireRows(t, "grants", w.grants(), "u1 apple otid Pro active -")
 }
+
+func TestIntegration_Writers_GracePeriodEndMatchesTheUsersRow(t *testing.T) {
+	w := newWriters(t, pgtest.New(t), true)
+	end := writerNow.Add(time.Hour)
+	graceEnd := writerNow.AddDate(0, 0, 16)
+	w.seed("u1", appStore("otid", end))
+	w.notify("DID_RENEW", "otid", end, writerNow)
+
+	w.signTxn("INNER", "otid", end)
+	w.verifier["RENEWAL"] = fmt.Sprintf(`{"autoRenewStatus":1,"gracePeriodExpiresDate":%d}`, graceEnd.UnixMilli())
+	w.verifier["a.b.c"] = fmt.Sprintf(`{"notificationType":"DID_FAIL_TO_RENEW","subtype":"GRACE_PERIOD","notificationUUID":"grace","signedDate":%d,"data":{"signedTransactionInfo":"INNER","signedRenewalInfo":"RENEWAL"}}`,
+		writerNow.Add(time.Minute).UnixMilli())
+	w.serve("", http.MethodPost, "/v1/webhooks/appstore", `{"signedPayload":"a.b.c"}`)
+
+	requireRows(t, "grace ends", w.column(`SELECT concat_ws(' ', u.grace_period_expiry = g.grace_until,
+		extract(epoch FROM g.grace_until)::bigint) FROM users u JOIN subscription_grants g USING (user_id)`),
+		fmt.Sprintf("t %d", graceEnd.Unix()))
+	requireRows(t, "events", w.events(), "apple DID_RENEW applied", "apple DID_FAIL_TO_RENEW applied")
+}

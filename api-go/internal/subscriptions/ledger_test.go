@@ -120,6 +120,7 @@ func TestNotificationMutation(t *testing.T) {
 	for name, tc := range map[string]struct {
 		notifType, subtype string
 		renew              *bool
+		graceEnd           time.Time
 		txn                DecodedTransaction
 		existing           *entitlements.Grant
 		want               string
@@ -146,6 +147,7 @@ func TestNotificationMutation(t *testing.T) {
 		"renew status new grant":                  {notifType: "DID_CHANGE_RENEWAL_STATUS", renew: off, txn: ledgerTxn(ProductProMonthly), want: "active Pro month end=" + end + " grace=- renew=false trial=false had=false reason="},
 		"grace":                                   {notifType: "DID_FAIL_TO_RENEW", subtype: "GRACE_PERIOD", txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusActive), want: "grace Personal month end=" + oldEnd + " grace=" + end + " renew=true trial=false had=false reason="},
 		"grace new grant":                         {notifType: "DID_FAIL_TO_RENEW", subtype: "GRACE_PERIOD", txn: ledgerTxn(ProductProMonthly), want: "grace Pro month end=" + end + " grace=" + end + " renew=true trial=false had=false reason="},
+		"grace with apple end":                    {notifType: "DID_FAIL_TO_RENEW", subtype: "GRACE_PERIOD", graceEnd: testNow.AddDate(0, 2, 0), txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusActive), want: "grace Personal month end=" + oldEnd + " grace=2026-08-13 renew=true trial=false had=false reason="},
 		"grace never resurrects expired":          {notifType: "DID_FAIL_TO_RENEW", subtype: "GRACE_PERIOD", txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusExpired), want: "none"},
 		"grace never resurrects revoked":          {notifType: "DID_FAIL_TO_RENEW", subtype: "GRACE_PERIOD", txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusRevoked), want: "none"},
 		"fail to renew":                           {notifType: "DID_FAIL_TO_RENEW", txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusActive), want: "expired Personal month end=" + oldEnd + " grace=- renew=true trial=false had=false reason="},
@@ -166,7 +168,7 @@ func TestNotificationMutation(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			n := DecodedNotification{NotificationType: tc.notifType, Subtype: tc.subtype, AutoRenew: tc.renew}
+			n := DecodedNotification{NotificationType: tc.notifType, Subtype: tc.subtype, AutoRenew: tc.renew, GracePeriodExpiresDate: tc.graceEnd}
 			var got *entitlements.Grant
 			if mutate := notificationMutation(n, tc.txn, ledgerSigned); mutate != nil {
 				got = mutate(tc.existing)
@@ -465,6 +467,28 @@ func TestProcess_LedgerFailureLeavesTheResultUnchanged(t *testing.T) {
 
 	if !reflect.DeepEqual(d.byTxn.saved, off.byTxn.saved) || !reflect.DeepEqual(d.auth0.tiers, off.auth0.tiers) {
 		t.Errorf("saved = %+v, want %+v", d.byTxn.saved, off.byTxn.saved)
+	}
+}
+
+func TestProcess_ShadowGraceEndMatchesTheUsersRow(t *testing.T) {
+	t.Parallel()
+	ledger := &spyLedger{}
+	d := newLedgerProcessor(ledger)
+	d.byTxn.profile = freshProfile(t)
+	graceEnd := testNow.AddDate(0, 0, 16)
+	d.verifier.results["hdr.OUTER.sig"] = `{"notificationType":"DID_FAIL_TO_RENEW","subtype":"GRACE_PERIOD","notificationUUID":"uuid-1",` +
+		`"data":{"signedTransactionInfo":"INNER","signedRenewalInfo":"RENEWAL"}}`
+	d.verifier.results["RENEWAL"] = fmt.Sprintf(`{"autoRenewStatus":1,"gracePeriodExpiresDate":%d}`, graceEnd.UnixMilli())
+
+	process(t, d)
+
+	_, c := onlyApply(t, ledger)
+	grant := c.Mutate(nil)
+	if grant.GraceUntil == nil || !grant.GraceUntil.Equal(graceEnd) {
+		t.Fatalf("GraceUntil = %v, want %v", grant.GraceUntil, graceEnd)
+	}
+	if d.byTxn.saved.GracePeriodExpiry == nil || !d.byTxn.saved.GracePeriodExpiry.Equal(*grant.GraceUntil) {
+		t.Errorf("users row grace = %v, ledger = %v", d.byTxn.saved.GracePeriodExpiry, grant.GraceUntil)
 	}
 }
 

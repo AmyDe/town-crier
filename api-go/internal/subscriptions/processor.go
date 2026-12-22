@@ -98,7 +98,14 @@ func (p *NotificationProcessor) Process(ctx context.Context, signedPayload strin
 		return false, nil
 	}
 
-	notification.AutoRenew = p.resolveAutoRenew(ctx, notification)
+	if renewal, ok := p.resolveRenewalInfo(ctx, notification); ok {
+		notification.AutoRenew = &renewal.AutoRenewEnabled
+		notification.GracePeriodExpiresDate = renewal.GracePeriodExpiresDate
+	}
+	if entersGrace(notification) && notification.GracePeriodExpiresDate.IsZero() {
+		p.logger.WarnContext(ctx, "grace period end unavailable, using transaction expiry",
+			"notificationType", notification.NotificationType)
+	}
 
 	wasNew := false
 	err = profiles.RetryOnConflict(ctx, profiles.DefaultSaveAttempts, func(ctx context.Context) error {
@@ -116,26 +123,36 @@ func (p *NotificationProcessor) Process(ctx context.Context, signedPayload strin
 	return wasNew, nil
 }
 
-// resolveAutoRenew verifies and decodes the optional signedRenewalInfo. Any
-// failure yields nil so the stored status is left unchanged: renewal info is
-// auxiliary and must never fail the notification.
-func (p *NotificationProcessor) resolveAutoRenew(ctx context.Context, notification DecodedNotification) *bool {
+// resolveRenewalInfo verifies and decodes the optional signedRenewalInfo.
+// Renewal info is auxiliary, so a failure must never fail the notification.
+func (p *NotificationProcessor) resolveRenewalInfo(ctx context.Context, notification DecodedNotification) (DecodedRenewalInfo, bool) {
 	if notification.SignedRenewalInfo == "" {
-		return nil
+		return DecodedRenewalInfo{}, false
 	}
 	renewalJSON, err := p.verifier.VerifyAndDecode(notification.SignedRenewalInfo)
 	if err != nil {
 		p.logger.WarnContext(ctx, "renewal info verification failed",
 			"notificationType", notification.NotificationType, "error", err)
-		return nil
+		return DecodedRenewalInfo{}, false
 	}
 	renewal, err := DecodeRenewalInfo(renewalJSON)
 	if err != nil {
 		p.logger.WarnContext(ctx, "renewal info decode failed",
 			"notificationType", notification.NotificationType, "error", err)
-		return nil
+		return DecodedRenewalInfo{}, false
 	}
-	return &renewal.AutoRenewEnabled
+	return renewal, true
+}
+
+func entersGrace(n DecodedNotification) bool {
+	return n.NotificationType == "DID_FAIL_TO_RENEW" && n.Subtype == "GRACE_PERIOD"
+}
+
+func graceEnd(n DecodedNotification, txn DecodedTransaction) time.Time {
+	if n.GracePeriodExpiresDate.IsZero() {
+		return txn.ExpiresDate
+	}
+	return n.GracePeriodExpiresDate
 }
 
 func activateSubscription(profile *profiles.UserProfile, notification DecodedNotification, txn DecodedTransaction) (bool, error) {
@@ -175,8 +192,8 @@ func applyNotification(profile *profiles.UserProfile, notification DecodedNotifi
 		return false, nil
 
 	case "DID_FAIL_TO_RENEW":
-		if notification.Subtype == "GRACE_PERIOD" {
-			profile.EnterGracePeriod(txn.ExpiresDate)
+		if entersGrace(notification) {
+			profile.EnterGracePeriod(graceEnd(notification, txn))
 			return true, nil
 		}
 		profile.ExpireSubscription()
