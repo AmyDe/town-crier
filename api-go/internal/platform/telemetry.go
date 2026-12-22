@@ -5,6 +5,7 @@
 package platform
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"os"
@@ -135,17 +136,7 @@ func SetupTelemetry(ctx context.Context, logger *slog.Logger) (func(context.Cont
 	logger.InfoContext(ctx, "telemetry enabled", "endpoint", endpoint, "service", serviceName)
 
 	return func(shutdownCtx context.Context) error {
-		errTrace := tp.Shutdown(shutdownCtx)
-		errLog := lp.Shutdown(shutdownCtx)
-		errMetric := mp.Shutdown(shutdownCtx)
-		switch {
-		case errTrace != nil:
-			return errTrace
-		case errLog != nil:
-			return errLog
-		default:
-			return errMetric
-		}
+		return cmp.Or(tp.Shutdown(shutdownCtx), lp.Shutdown(shutdownCtx), mp.Shutdown(shutdownCtx))
 	}, nil
 }
 

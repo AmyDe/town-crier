@@ -22,10 +22,9 @@ func buildBackupGrantSQL(role string) string {
 	r := pgx.Identifier{role}.Sanitize()
 	var b strings.Builder
 	fmt.Fprintf(&b, "GRANT USAGE ON SCHEMA public TO %s;\n", r)
-	for _, tb := range pgbackup.Tables {
-		fmt.Fprintf(&b, "GRANT SELECT ON %s TO %s;\n", pgx.Identifier{tb.Name}.Sanitize(), r)
+	for _, name := range backupGrantTables() {
+		fmt.Fprintf(&b, "GRANT SELECT ON %s TO %s;\n", pgx.Identifier{name}.Sanitize(), r)
 	}
-	fmt.Fprintf(&b, "GRANT SELECT ON %s TO %s;\n", pgx.Identifier{"goose_db_version"}.Sanitize(), r)
 	return b.String()
 }
 

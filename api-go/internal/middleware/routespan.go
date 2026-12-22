@@ -11,7 +11,6 @@ import (
 
 // routeMatcher is the subset of *http.ServeMux RouteSpan needs.
 type routeMatcher interface {
-	http.Handler
 	Handler(r *http.Request) (h http.Handler, pattern string)
 }
 
