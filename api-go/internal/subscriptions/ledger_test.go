@@ -583,3 +583,36 @@ func TestVerify_LedgerFailureLeavesTheResponseUnchanged(t *testing.T) {
 		t.Errorf("saved expiry = %v, want %v", got, want)
 	}
 }
+
+func TestVerifyChanges_LapsedTransactionDuringGrace(t *testing.T) {
+	t.Parallel()
+	lapsed := ledgerTxn(ProductProMonthly)
+	lapsed.ExpiresDate = testNow.Add(-time.Hour)
+	trial, revoked := lapsed, lapsed
+	trial.OfferDiscountType = OfferDiscountFreeTrial
+	revoked.RevocationDate = ledgerOld
+	until := func(at time.Time) func(*entitlements.Grant) {
+		return func(g *entitlements.Grant) { g.GraceUntil = &at }
+	}
+	const kept = "grace Personal month end=2026-06-18 grace=2026-06-23 renew=true trial=false had="
+	live := testNow.AddDate(0, 0, 10)
+	for name, tc := range map[string]struct {
+		txn      DecodedTransaction
+		graceEnd time.Time
+		want     string
+	}{
+		"live grace is kept": {lapsed, live, kept + "false reason="},
+		"had trial is noted": {trial, live, kept + "true reason="},
+		"grace ends now":     {lapsed, testNow, "expired Personal month end=2026-06-18 grace=- renew=true trial=false had=false reason="},
+		"revocation wins":    {revoked, live, "revoked Personal month end=2026-06-18 grace=- renew=false trial=false had=false reason=refund"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			changes := verifyChanges([]DecodedTransaction{tc.txn}, testNow)
+			got := changes[0].Mutate(existingGrant(entitlements.StatusGrace, until(tc.graceEnd)))
+			if summary(got) != tc.want {
+				t.Errorf("got  %s\nwant %s", summary(got), tc.want)
+			}
+		})
+	}
+}

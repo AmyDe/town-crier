@@ -260,8 +260,11 @@ func verifyMutation(txn DecodedTransaction, now time.Time) grantMutation {
 		return activate(txn, nil)
 	default:
 		return statusChange(txn, func(g *entitlements.Grant, _ bool) bool {
-			g.Status, g.GraceUntil, g.InTrial = entitlements.StatusExpired, nil, false
 			g.HadTrial = g.HadTrial || txn.IsFreeTrial()
+			if g.Status == entitlements.StatusGrace && g.GraceUntil != nil && g.GraceUntil.After(now) {
+				return true
+			}
+			g.Status, g.GraceUntil, g.InTrial = entitlements.StatusExpired, nil, false
 			return true
 		})
 	}

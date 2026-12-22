@@ -288,14 +288,15 @@ func (h *handler) verifyOnce(ctx context.Context, userID string, signedTransacti
 		profile.GrantLifetime(lifetime.tier, lifetime.originalTransactionID, lifetime.purchasedAt)
 	}
 
-	if highestTier == profiles.TierFree {
-		profile.ExpireSubscription()
-	} else {
+	switch {
+	case highestTier != profiles.TierFree:
 		if err := h.requireOwnedBy(ctx, userID, highestOriginalTxn); err != nil {
 			return verifyResponse{}, err
 		}
 		profile.LinkOriginalTransactionID(highestOriginalTxn)
 		profile.ActivateAppStoreSubscription(highestTier, highestExpiry, highestProductID, highestInTrial)
+	case !keepsGracePeriod(profile, accepted, now):
+		profile.ExpireSubscription()
 	}
 
 	if err := h.profilesByUser.Save(ctx, profile); err != nil {
@@ -330,6 +331,23 @@ func (h *handler) verifyOnce(ctx context.Context, userID string, signedTransacti
 		Entitlements:       effective.Entitlements(),
 		WatchZoneLimit:     effective.WatchZoneLimit(),
 	}, nil
+}
+
+// keepsGracePeriod reports whether the stored subscription is in a live grace
+// period that the latest purchase under its original transaction id has not
+// revoked. StoreKit lists such a transaction with its expiry in the past.
+func keepsGracePeriod(profile *profiles.UserProfile, txns []DecodedTransaction, now time.Time) bool {
+	if profile.OriginalTransactionID == nil || profile.GracePeriodExpiry == nil || !profile.GracePeriodExpiry.After(now) {
+		return false
+	}
+	var latest DecodedTransaction
+	found := false
+	for _, txn := range txns {
+		if txn.OriginalTransactionID == *profile.OriginalTransactionID && (!found || newer(txn, latest)) {
+			latest, found = txn, true
+		}
+	}
+	return found && latest.RevocationDate.IsZero() && latest.Type != TransactionTypeNonConsumable
 }
 
 // requireOwnedBy enforces single-owner on an Apple original transaction id. A
