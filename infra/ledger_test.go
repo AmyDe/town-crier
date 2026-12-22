@@ -49,16 +49,16 @@ func TestAPIContainerAppGetsLedgerModeFromConfig(t *testing.T) {
 	}
 }
 
-func TestStackFilesKeepSubscriptionLedgerOff(t *testing.T) {
+func TestStackFilesSetSubscriptionLedgerMode(t *testing.T) {
 	t.Parallel()
-	line := regexp.MustCompile(`(?m)^\s*town-crier:subscriptionLedgerMode: "off"$`)
-	for _, file := range []string{"Pulumi.dev.yaml", "Pulumi.prod.yaml"} {
+	for file, mode := range map[string]string{"Pulumi.dev.yaml": "shadow", "Pulumi.prod.yaml": "off"} {
 		src, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
+		line := regexp.MustCompile(`(?m)^\s*town-crier:subscriptionLedgerMode: "` + mode + `"$`)
 		if !line.Match(src) {
-			t.Errorf("%s must set town-crier:subscriptionLedgerMode: \"off\"", file)
+			t.Errorf("%s must set town-crier:subscriptionLedgerMode: %q", file, mode)
 		}
 	}
 }
