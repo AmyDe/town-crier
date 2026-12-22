@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -66,6 +67,7 @@ func recordingDeleters(log *[]string) Deleters {
 		NotificationState:   recordingChild{label: "notificationState", log: log},
 		Webhooks:            recordingChild{label: "webhooks", log: log},
 		OfferCodes:          recordingAnonymiser{log: log},
+		SubscriptionLedger:  recordingChild{label: "subscriptionLedger", log: log},
 		Profile:             recordingProfile{log: log},
 		Auth0:               recordingAuth0{log: log},
 	}
@@ -88,7 +90,9 @@ func TestCascade_RunsEveryStepInFixedOrder(t *testing.T) {
 		"notificationState:auth0|abc",
 		"webhooks:auth0|abc",
 		"offerCodes:auth0|abc",
+		"subscriptionLedger:auth0|abc",
 		"profile:auth0|abc",
+		"subscriptionLedger:auth0|abc",
 		"auth0:auth0|abc",
 	}
 	if !slices.Equal(log, want) {
@@ -148,6 +152,62 @@ func TestCascade_OfferCodeAnonymiseFailureAbortsBeforeProfileAndAuth0(t *testing
 	}
 }
 
+func TestCascade_SubscriptionLedgerFailureAbortsBeforeProfileAndAuth0(t *testing.T) {
+	t.Parallel()
+	var log []string
+	down := errors.New("db down")
+	d := recordingDeleters(&log)
+	d.SubscriptionLedger = recordingChild{label: "subscriptionLedger", log: &log, err: down}
+
+	err := Cascade(context.Background(), "auth0|abc", d)
+	if !errors.Is(err, down) {
+		t.Fatalf("err = %v, want the ledger delete error", err)
+	}
+	if slices.Contains(log, "profile:auth0|abc") || slices.Contains(log, "auth0:auth0|abc") {
+		t.Errorf("profile and auth0 must not run after a ledger failure: %v", log)
+	}
+}
+
+// failingSecondPass succeeds on its first call and returns err afterwards.
+type failingSecondPass struct {
+	recordingChild
+	calls *int
+	err   error
+}
+
+func (c failingSecondPass) DeleteAllByUserID(ctx context.Context, userID string) error {
+	*c.calls++
+	_ = c.recordingChild.DeleteAllByUserID(ctx, userID)
+	if *c.calls > 1 {
+		return c.err
+	}
+	return nil
+}
+
+func TestCascade_SecondLedgerPassFailureAbortsBeforeAuth0(t *testing.T) {
+	t.Parallel()
+	var log []string
+	var calls int
+	down := errors.New("db down")
+	d := recordingDeleters(&log)
+	d.SubscriptionLedger = failingSecondPass{
+		recordingChild: recordingChild{label: "subscriptionLedger", log: &log},
+		calls:          &calls,
+		err:            down,
+	}
+
+	err := Cascade(context.Background(), "auth0|abc", d)
+	if !errors.Is(err, down) {
+		t.Fatalf("err = %v, want the ledger delete error", err)
+	}
+	if !strings.HasPrefix(err.Error(), "delete subscription ledger after profile: ") {
+		t.Errorf("err = %q, want the second-pass message", err)
+	}
+	if !slices.Contains(log, "profile:auth0|abc") || slices.Contains(log, "auth0:auth0|abc") {
+		t.Errorf("want the profile deleted and auth0 untouched: %v", log)
+	}
+}
+
 func TestCascade_Auth0RunsLastAfterEveryOtherStep(t *testing.T) {
 	t.Parallel()
 	var log []string
@@ -168,7 +228,9 @@ func TestCascade_Auth0RunsLastAfterEveryOtherStep(t *testing.T) {
 		"notificationState:auth0|abc",
 		"webhooks:auth0|abc",
 		"offerCodes:auth0|abc",
+		"subscriptionLedger:auth0|abc",
 		"profile:auth0|abc",
+		"subscriptionLedger:auth0|abc",
 		"auth0:auth0|abc",
 	}
 	if !slices.Equal(log, want) {
@@ -192,8 +254,9 @@ func TestCascade_ProfileAbsentToleratedProceedsToAuth0(t *testing.T) {
 	if err := Cascade(context.Background(), "auth0|abc", d); err != nil {
 		t.Fatalf("Cascade should tolerate an absent profile: %v", err)
 	}
-	if !slices.Contains(log, "auth0:auth0|abc") {
-		t.Errorf("auth0 must run after a tolerated profile-absent: %v", log)
+	want := []string{"profile:auth0|abc", "subscriptionLedger:auth0|abc", "auth0:auth0|abc"}
+	if got := log[max(len(log)-len(want), 0):]; !slices.Equal(got, want) {
+		t.Errorf("after a tolerated profile-absent: got %v, want %v", got, want)
 	}
 }
 

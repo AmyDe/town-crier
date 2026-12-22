@@ -39,6 +39,8 @@ type DecodedTransaction struct {
 	Type                  string
 	OfferDiscountType     string
 	Environment           string
+	// SignedDate is when Apple signed the payload; zero when omitted.
+	SignedDate time.Time
 }
 
 // IsFreeTrial reports whether the transaction's window is a free trial.
@@ -58,6 +60,8 @@ type DecodedNotification struct {
 	// nil when the renewal info is absent or could not be verified or decoded;
 	// DecodeNotification never sets it.
 	AutoRenew *bool
+	// SignedDate is when Apple signed the notification; zero when omitted.
+	SignedDate time.Time
 }
 
 type appleTransactionPayload struct {
@@ -71,12 +75,14 @@ type appleTransactionPayload struct {
 	Type                  string `json:"type"`
 	OfferDiscountType     string `json:"offerDiscountType"`
 	Environment           string `json:"environment"`
+	SignedDate            int64  `json:"signedDate"`
 }
 
 type appleNotificationPayload struct {
 	NotificationType string                 `json:"notificationType"`
 	Subtype          string                 `json:"subtype"`
 	NotificationUUID string                 `json:"notificationUUID"`
+	SignedDate       int64                  `json:"signedDate"`
 	Data             *appleNotificationData `json:"data"`
 }
 
@@ -109,11 +115,6 @@ func DecodeTransaction(jsonStr string) (DecodedTransaction, error) {
 		}
 	}
 
-	var revocationDate time.Time
-	if p.RevocationDate != 0 {
-		revocationDate = time.UnixMilli(p.RevocationDate).UTC()
-	}
-
 	return DecodedTransaction{
 		TransactionID:         p.TransactionID,
 		OriginalTransactionID: p.OriginalTransactionID,
@@ -121,10 +122,11 @@ func DecodeTransaction(jsonStr string) (DecodedTransaction, error) {
 		BundleID:              p.BundleID,
 		PurchaseDate:          time.UnixMilli(p.PurchaseDate).UTC(),
 		ExpiresDate:           time.UnixMilli(p.ExpiresDate).UTC(),
-		RevocationDate:        revocationDate,
+		RevocationDate:        optionalMillis(p.RevocationDate),
 		Type:                  p.Type,
 		OfferDiscountType:     p.OfferDiscountType,
 		Environment:           p.Environment,
+		SignedDate:            optionalMillis(p.SignedDate),
 	}, nil
 }
 
@@ -161,7 +163,15 @@ func DecodeNotification(jsonStr string) (DecodedNotification, error) {
 		NotificationUUID:      p.NotificationUUID,
 		SignedTransactionInfo: signedTxn,
 		SignedRenewalInfo:     signedRenewal,
+		SignedDate:            optionalMillis(p.SignedDate),
 	}, nil
+}
+
+func optionalMillis(ms int64) time.Time {
+	if ms == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms).UTC()
 }
 
 func missingField(subject, field string) error {

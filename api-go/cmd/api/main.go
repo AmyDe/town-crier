@@ -18,6 +18,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/blobstore"
 	"github.com/AmyDe/town-crier/api-go/internal/designations"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/geocoding"
 	"github.com/AmyDe/town-crier/api-go/internal/metrics"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
@@ -35,6 +36,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptions"
 	"github.com/AmyDe/town-crier/api-go/internal/watchzones"
 	"github.com/AmyDe/town-crier/api-go/internal/webhooks"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
 )
 
@@ -120,7 +122,7 @@ func main() {
 		}
 	}
 
-	cascade, exportReaders := gdprWiring(notifStore, watchZoneStore, savedStore, deviceStore, stateStore, offerStore, webhookEndpoints)
+	cascade, exportReaders := gdprWiring(notifStore, watchZoneStore, savedStore, deviceStore, stateStore, offerStore, webhookEndpoints, entitlements.NewEraser(pool))
 
 	appleRoots, err := subscriptions.LoadAppleRootCertificates()
 	if err != nil {
@@ -177,7 +179,7 @@ func main() {
 		Switch:   polling.NewSwitch(polling.NewPostgresPollControlStore(pool), cfg.PollingEnabledDefault),
 		Calls:    polling.NewPostgresPlanItCallStore(pool),
 		ReadPath: applications.NewReadPathSwitch(applications.NewPostgresReadPathStore(pool)),
-	}, shareClicks, subscriptionNotifier, seopage.NewPostgresStore(pool, appStore), shareevents.NewPostgresStore(pool), webhookDeps{store: webhookEndpoints, sender: webhooks.NewClient(time.Now)}, addresshides.NewPostgresStore(pool), logger))
+	}, shareClicks, subscriptionNotifier, seopage.NewPostgresStore(pool, appStore), shareevents.NewPostgresStore(pool), webhookDeps{store: webhookEndpoints, sender: webhooks.NewClient(time.Now)}, addresshides.NewPostgresStore(pool), logger, withShadow(buildShadow(cfg.SubscriptionLedgerMode, pool, logger))))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -246,4 +248,12 @@ func probePostgresManagedIdentity(logger *slog.Logger) {
 		return
 	}
 	logger.Info("postgres managed-identity probe: connected passwordless", "currentUser", currentUser)
+}
+
+// buildShadow returns nil, which leaves the ledger off, unless mode is shadow.
+func buildShadow(mode platform.LedgerMode, pool *pgxpool.Pool, logger *slog.Logger) *entitlements.Shadow {
+	if mode != platform.LedgerModeShadow {
+		return nil
+	}
+	return entitlements.NewShadow(entitlements.NewService(pool, logger, time.Now), logger)
 }

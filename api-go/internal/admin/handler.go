@@ -81,12 +81,13 @@ type handler struct {
 	generator    codeGenerator
 	now          func() time.Time
 	logger       *slog.Logger
+	shadow       *entitlements.Shadow
 }
 
 // Routes registers the admin endpoints on mux. The notifCounts, savedCounts,
 // deviceCounts and redemptions readers may be nil; a nil reader means "metric
 // absent".
-func Routes(mux *http.ServeMux, adminKey string, profileStore profileAdminStore, notifCounts notificationCounts, savedCounts savedCountReader, deviceCounts deviceCountReader, redemptions offerRedemptionReader, auth0 tierSync, notifier subscriptionNotifier, codes offerCodeStore, generator codeGenerator, now func() time.Time, logger *slog.Logger) {
+func Routes(mux *http.ServeMux, adminKey string, profileStore profileAdminStore, notifCounts notificationCounts, savedCounts savedCountReader, deviceCounts deviceCountReader, redemptions offerRedemptionReader, auth0 tierSync, notifier subscriptionNotifier, codes offerCodeStore, generator codeGenerator, now func() time.Time, logger *slog.Logger, opts ...Option) {
 	h := &handler{
 		profiles:     profileStore,
 		notifCounts:  notifCounts,
@@ -99,6 +100,9 @@ func Routes(mux *http.ServeMux, adminKey string, profileStore profileAdminStore,
 		generator:    generator,
 		now:          now,
 		logger:       logger,
+	}
+	for _, opt := range opts {
+		opt(h)
 	}
 	mux.HandleFunc("PUT /v1/admin/subscriptions", requireAdminKey(adminKey, h.grantSubscription))
 	mux.HandleFunc("GET /v1/admin/users", requireAdminKey(adminKey, h.listUsers))

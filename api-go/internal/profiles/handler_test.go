@@ -179,6 +179,7 @@ func recordingCascade(calls *[]string) CascadeDeleters {
 		NotificationState:   fakeChildDeleter{label: "notificationState", calls: calls},
 		Webhooks:            fakeChildDeleter{label: "webhooks", calls: calls},
 		OfferCodes:          fakeRedemptionAnonymiser{calls: calls},
+		SubscriptionLedger:  fakeChildDeleter{label: "subscriptionLedger", calls: calls},
 	}
 }
 
@@ -554,6 +555,8 @@ func TestHandler_DeleteProfile_CascadesEveryContainerThenProfileThenAuth0(t *tes
 		"notificationState:auth0|abc",
 		"webhooks:auth0|abc",
 		"offerCodes:auth0|abc",
+		"subscriptionLedger:auth0|abc",
+		"subscriptionLedger:auth0|abc",
 	}
 	if !slices.Equal(calls, want) {
 		t.Errorf("cascade coverage/order: got %v, want %v", calls, want)
@@ -664,7 +667,7 @@ func TestHandler_DeleteProfile_Auth0DeletedAfterAllUserData(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("delete status: got %d, want 500", rec.Code)
 	}
-	if len(calls) != 7 {
+	if len(calls) != 9 {
 		t.Errorf("all child containers and the offer-code anonymise must run before the auth0 step, got %v", calls)
 	}
 	if len(store.deleted) != 1 {
@@ -686,7 +689,7 @@ func TestHandler_DeleteProfile_MissingProfileStillRunsCascadeAndAuth0(t *testing
 	if rec.Body.Len() != 0 {
 		t.Errorf("204 should be bodyless, got %q", rec.Body.String())
 	}
-	if len(calls) != 7 {
+	if len(calls) != 9 {
 		t.Errorf("cascade should run for a missing profile: %v", calls)
 	}
 	if len(a0.deletedUsers) != 1 || a0.deletedUsers[0] != "auth0|missing" {

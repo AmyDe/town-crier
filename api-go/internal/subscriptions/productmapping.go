@@ -9,6 +9,7 @@ package subscriptions
 import (
 	"fmt"
 
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 )
 
@@ -45,5 +46,20 @@ func TierForProduct(productID string) (profiles.SubscriptionTier, error) {
 		return profiles.TierPro, nil
 	default:
 		return profiles.TierFree, &UnknownProductError{ProductID: productID}
+	}
+}
+
+// IntervalForProduct maps a canonical App Store product ID to its billing
+// interval, or "" for an unrecognised ID.
+func IntervalForProduct(productID string) entitlements.Interval {
+	switch productID {
+	case ProductPersonalMonthly, ProductProMonthly:
+		return entitlements.IntervalMonth
+	case ProductProAnnual:
+		return entitlements.IntervalYear
+	case ProductProLifetime:
+		return entitlements.IntervalLifetime
+	default:
+		return ""
 	}
 }

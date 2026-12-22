@@ -19,6 +19,9 @@ var ErrNotFound = errors.New("user profile not found")
 // conflict and must not be retried.
 var ErrTransactionClaimed = errors.New("original transaction id already claimed")
 
+// AdminGrantExpiry is the far-future expiry an admin grant gives a paid tier.
+var AdminGrantExpiry = time.Date(2099, 12, 31, 0, 0, 0, 0, time.UTC)
+
 // Page is one page of the admin user list: the profiles on this page plus the
 // continuation token for the next page (empty when exhausted).
 type Page struct {

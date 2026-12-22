@@ -91,11 +91,33 @@ type BackupRunner interface {
 	Run(ctx context.Context) ([]BackupTableStat, error)
 }
 
+// LedgerBackfillRunner's Run returns the users scanned and grants written.
+type LedgerBackfillRunner interface {
+	Run(ctx context.Context) (users, grants int, err error)
+}
+
+// Option supplies a runner to Run.
+type Option func(*options)
+
+type options struct {
+	ledgerBackfill LedgerBackfillRunner
+}
+
+// WithLedgerBackfill supplies the subscription-ledger-backfill runner.
+func WithLedgerBackfill(r LedgerBackfillRunner) Option {
+	return func(o *options) { o.ledgerBackfill = r }
+}
+
 // Run dispatches on WORKER_MODE and returns the process exit code. An unset or unknown mode is a deployment
 // accident and fails fast. Optional runners (purger, reconciler) may be nil:
 // pg-purge and appstore-reconcile then log and exit 0; the others, including
 // pg-backup, exit 1.
-func Run(ctx context.Context, mode string, digester DigestRunner, dormant DormantRunner, poller PollRunner, sweeper SweepRunner, purger PurgeRunner, reconciler AppStoreReconcileRunner, seoCataloger SEOCatalogRunner, backuper BackupRunner, logger *slog.Logger) int {
+func Run(ctx context.Context, mode string, digester DigestRunner, dormant DormantRunner, poller PollRunner, sweeper SweepRunner, purger PurgeRunner, reconciler AppStoreReconcileRunner, seoCataloger SEOCatalogRunner, backuper BackupRunner, logger *slog.Logger, opts ...Option) int {
+	var extra options
+	for _, opt := range opts {
+		opt(&extra)
+	}
+
 	switch mode {
 	case "":
 		logger.ErrorContext(ctx, "WORKER_MODE is unset; refusing to run")
@@ -112,6 +134,9 @@ func Run(ctx context.Context, mode string, digester DigestRunner, dormant Dorman
 
 	case "subscription-sweep":
 		return runSweep(ctx, sweeper, logger)
+
+	case "subscription-ledger-backfill":
+		return runLedgerBackfill(ctx, extra.ledgerBackfill, logger)
 
 	case "poll":
 		return runPoll(ctx, poller, logger)
@@ -219,6 +244,33 @@ func runSweep(ctx context.Context, runner SweepRunner, logger *slog.Logger) int 
 		return 1
 	}
 	span.SetAttributes(attribute.Int("subscription_sweep.downgraded_count", downgraded))
+	return 0
+}
+
+func runLedgerBackfill(ctx context.Context, runner LedgerBackfillRunner, logger *slog.Logger) int {
+	tracer := otel.Tracer(tracerName)
+	ctx, span := tracer.Start(ctx, "Subscription Ledger Backfill")
+	defer span.End()
+
+	if runner == nil {
+		logger.ErrorContext(ctx, "subscription-ledger-backfill has no runner wired; refusing to run")
+		return 1
+	}
+
+	cycleCtx, cancel := context.WithTimeout(ctx, cycleBudget)
+	defer cancel()
+
+	users, grants, err := runner.Run(cycleCtx)
+	span.SetAttributes(
+		attribute.Int("subscription_ledger_backfill.users", users),
+		attribute.Int("subscription_ledger_backfill.grants_written", grants),
+	)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		logger.ErrorContext(ctx, "subscription ledger backfill failed", "error", err)
+		return 1
+	}
 	return 0
 }
 

@@ -13,6 +13,8 @@ import (
 var (
 	// ErrGrantNotFound means no grant matches the requested key.
 	ErrGrantNotFound = errors.New("entitlements: grant not found")
+	// ErrGrantOwnedByOther means the grant for the key belongs to another user.
+	ErrGrantOwnedByOther = errors.New("entitlements: grant owned by another user")
 	// ErrDuplicateEvent means an event with the same (source, external event
 	// id) was already recorded.
 	ErrDuplicateEvent = errors.New("entitlements: duplicate event")

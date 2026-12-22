@@ -53,7 +53,10 @@ func nullable(s string) *string {
 }
 
 // Upsert inserts the grant or updates the existing row for its (source,
-// external_id), keeping created_at and never clearing had_trial. It sets
+// external_id), keeping created_at and never clearing had_trial. A row never
+// changes user: when it belongs to someone else, nothing is written and
+// ErrGrantOwnedByOther is returned without aborting an enclosing transaction.
+// It sets
 // created_at on insert and updated_at on every call from the database clock,
 // ignoring g.CreatedAt and g.UpdatedAt, and returns the stored row.
 func (*PostgresStore) Upsert(ctx context.Context, db DBTX, g Grant) (Grant, error) {
@@ -63,7 +66,6 @@ INSERT INTO subscription_grants (user_id, source, external_id, tier, product_id,
 	last_event_at, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, now(), now())
 ON CONFLICT (source, external_id) DO UPDATE SET
-	user_id = EXCLUDED.user_id,
 	tier = EXCLUDED.tier,
 	product_id = EXCLUDED.product_id,
 	billing_interval = EXCLUDED.billing_interval,
@@ -77,14 +79,18 @@ ON CONFLICT (source, external_id) DO UPDATE SET
 	revoke_reason = EXCLUDED.revoke_reason,
 	last_event_at = EXCLUDED.last_event_at,
 	updated_at = EXCLUDED.updated_at
+WHERE subscription_grants.user_id = EXCLUDED.user_id
 RETURNING `+grantColumns,
 		g.UserID, string(g.Source), g.ExternalID, string(g.Tier), nullable(g.ProductID),
 		nullable(string(g.BillingInterval)), string(g.Status), g.PeriodEnd, g.GraceUntil,
 		g.AutoRenew, g.InTrial, g.HadTrial, g.PurchasedAt, nullable(string(g.RevokeReason)),
 		g.LastEventAt)
 	out, err := scanGrant(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Grant{}, ErrGrantOwnedByOther
+	}
 	if err != nil {
-		return Grant{}, fmt.Errorf("upsert grant %s/%s: %w", g.Source, g.ExternalID, err)
+		return Grant{}, fmt.Errorf("upsert grant: %w", err)
 	}
 	return out, nil
 }

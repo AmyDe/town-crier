@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/httputil"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -64,6 +65,7 @@ type handler struct {
 	logger              *slog.Logger
 	processor           *NotificationProcessor
 	notifier            subscriptionNotifier
+	shadow              *entitlements.Shadow
 }
 
 // conflictError signals that the transaction's originalTransactionId is already
@@ -106,7 +108,7 @@ func envAllowed(env string, allowed []string) bool {
 // (Apple -> API), so it is added to the wiring's anonymousPatterns.
 // allowedEnvironments is the set of Apple StoreKit environments the handler
 // accepts (e.g. ["Production"] for prod, ["Sandbox","Production"] for dev).
-func Routes(mux *http.ServeMux, verifier jwsVerifier, profilesByUser profileByUser, profilesByTxn profileByTxn, auth0 tierSync, idempotency idempotencyStore, bundleID string, allowedEnvironments []string, notifier subscriptionNotifier, now func() time.Time, logger *slog.Logger) {
+func Routes(mux *http.ServeMux, verifier jwsVerifier, profilesByUser profileByUser, profilesByTxn profileByTxn, auth0 tierSync, idempotency idempotencyStore, bundleID string, allowedEnvironments []string, notifier subscriptionNotifier, now func() time.Time, logger *slog.Logger, opts ...Option) {
 	h := &handler{
 		verifier:            verifier,
 		profilesByUser:      profilesByUser,
@@ -117,8 +119,10 @@ func Routes(mux *http.ServeMux, verifier jwsVerifier, profilesByUser profileByUs
 		now:                 now,
 		logger:              logger,
 		notifier:            notifier,
-		processor:           NewNotificationProcessor(verifier, profilesByTxn, auth0, idempotency, bundleID, allowedEnvironments, notifier, logger),
+		processor:           NewNotificationProcessor(verifier, profilesByTxn, auth0, idempotency, bundleID, allowedEnvironments, notifier, logger, opts...),
+		shadow:              applyOptions(opts).shadow,
 	}
+	h.processor.now = now
 	mux.HandleFunc("POST /v1/subscriptions/verify", h.verify)
 	mux.HandleFunc("POST /v1/webhooks/appstore", h.webhook)
 }
@@ -230,6 +234,7 @@ func (h *handler) verifyOnce(ctx context.Context, userID string, signedTransacti
 	var highestOriginalTxn, highestProductID string
 	var highestInTrial bool
 	var lifetime lifetimeCandidate
+	accepted := make([]DecodedTransaction, 0, len(signedTransactions))
 
 	for _, signed := range signedTransactions {
 		jsonStr, err := h.verifier.VerifyAndDecode(signed)
@@ -246,6 +251,7 @@ func (h *handler) verifyOnce(ctx context.Context, userID string, signedTransacti
 		if !envAllowed(txn.Environment, h.allowedEnvironments) {
 			return verifyResponse{}, &PayloadError{Message: fmt.Sprintf("Transaction environment '%s' is not accepted.", txn.Environment)}
 		}
+		accepted = append(accepted, txn)
 		if !txn.RevocationDate.IsZero() {
 			continue
 		}
@@ -297,6 +303,9 @@ func (h *handler) verifyOnce(ctx context.Context, userID string, signedTransacti
 			return verifyResponse{}, &conflictError{}
 		}
 		return verifyResponse{}, fmt.Errorf("save profile %q: %w", userID, err)
+	}
+	if h.shadow != nil {
+		h.shadow.Apply(ctx, userID, verifyChanges(accepted, now)...)
 	}
 	if h.notifier != nil {
 		h.notifier.Changed(ctx, before, subscriptionevents.SnapshotOf(profile), subscriptionevents.SourceAppStore)

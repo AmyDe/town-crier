@@ -18,6 +18,8 @@ var workerModeBudgetConsts = map[string]string{
 	"pg-backup":          "cycleBudget",
 	"seo-catalog":        "seoBudget",
 
+	"subscription-ledger-backfill": "cycleBudget",
+
 	"application-locations-load":          "applicationLocationsLoadBudget",
 	"application-locations-reconcile":     "applicationLocationsReconcileBudget",
 	"application-locations-reconcile-all": "applicationLocationsReconcileAllBudget",

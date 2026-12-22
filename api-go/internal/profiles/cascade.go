@@ -13,4 +13,5 @@ type CascadeDeleters struct {
 	NotificationState   erasure.ChildDeleter
 	Webhooks            erasure.ChildDeleter
 	OfferCodes          erasure.RedemptionAnonymiser
+	SubscriptionLedger  erasure.ChildDeleter
 }

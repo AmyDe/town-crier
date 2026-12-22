@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/erasure"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/notificationstate"
@@ -27,6 +28,7 @@ func gdprWiring(
 	state *notificationstate.PostgresStore,
 	offers offercodes.Store,
 	hooks *webhooks.PostgresStore,
+	ledger *entitlements.Eraser,
 ) (profiles.CascadeDeleters, profiles.ExportReaders) {
 	zoneDeleter, zoneReader := gdprWatchZoneWiring(zones)
 	cascade := profiles.CascadeDeleters{
@@ -37,6 +39,7 @@ func gdprWiring(
 		NotificationState:   erasure.NotificationStateChild(state),
 		Webhooks:            hooks,
 		OfferCodes:          offers,
+		SubscriptionLedger:  ledger,
 	}
 	readers := profiles.ExportReaders{
 		WatchZones:           zoneReader,
