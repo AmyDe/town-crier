@@ -237,7 +237,20 @@ type Config struct {
 	// NotifyPushRecoveryEnabled is NOTIFY_PUSH_RECOVERY_ENABLED: whether the
 	// poll run re-sends pushes that earlier runs left pending (unset = off).
 	NotifyPushRecoveryEnabled bool
+
+	// SubscriptionLedgerMode is SUBSCRIPTION_LEDGER_MODE, off when unset.
+	SubscriptionLedgerMode LedgerMode
 }
+
+// LedgerMode says how the subscription ledger takes part in writes.
+type LedgerMode string
+
+// LedgerMode values. In shadow mode the ledger is written and compared beside
+// the users row, which stays authoritative.
+const (
+	LedgerModeOff    LedgerMode = "off"
+	LedgerModeShadow LedgerMode = "shadow"
+)
 
 const defaultPlanItBaseURL = "https://www.planit.org.uk/"
 
@@ -356,6 +369,12 @@ func LoadConfig() (Config, error) {
 		cfg.PollingAreaID = areaID
 	}
 
+	ledgerMode, err := parseLedgerMode(os.Getenv("SUBSCRIPTION_LEDGER_MODE"))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.SubscriptionLedgerMode = ledgerMode
+
 	if cfg.TaggingEnabled {
 		if cfg.TaggingEndpoint == "" {
 			return Config{}, errors.New("TAGGING_ENDPOINT is required when TAGGING_ENABLED is true")
@@ -374,6 +393,19 @@ func LoadConfig() (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+func parseLedgerMode(raw string) (LedgerMode, error) {
+	switch mode := strings.ToLower(strings.TrimSpace(raw)); mode {
+	case "", string(LedgerModeOff):
+		return LedgerModeOff, nil
+	case string(LedgerModeShadow):
+		return LedgerModeShadow, nil
+	case "primary":
+		return "", errors.New("SUBSCRIPTION_LEDGER_MODE=primary is not available yet; use off or shadow")
+	default:
+		return "", fmt.Errorf("parse SUBSCRIPTION_LEDGER_MODE %q: want off or shadow", raw)
+	}
 }
 
 // parseOrigins splits a comma-separated origins list, trims whitespace, and
