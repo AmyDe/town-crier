@@ -9,9 +9,6 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
 )
 
-// TestMe_ReturnsSubjectAsUserId pins the GET /api/me contract: a 200 returning
-// {"userId":"<sub>"} (camelCase) with Content-Type application/json;
-// charset=utf-8.
 func TestMe_ReturnsSubjectAsUserId(t *testing.T) {
 	t.Parallel()
 
@@ -36,10 +33,6 @@ func TestMe_ReturnsSubjectAsUserId(t *testing.T) {
 	}
 }
 
-// TestMe_EmptySubjectStillServes documents the boundary: the route is reached
-// only after the auth middleware authenticated the request, so the subject is
-// always non-empty in practice. The handler does no extra guarding — it echoes
-// whatever subject the middleware injected.
 func TestMe_EchoesInjectedSubject(t *testing.T) {
 	t.Parallel()
 

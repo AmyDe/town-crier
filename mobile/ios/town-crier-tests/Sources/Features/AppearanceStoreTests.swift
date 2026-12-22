@@ -3,11 +3,6 @@ import Testing
 
 @testable import TownCrierPresentation
 
-/// GH#878: single live source of truth for the app's appearance preference,
-/// shared between the Settings picker and the anonymous welcome screen's
-/// appearance control. Persists to the same `"appearanceMode"` UserDefaults
-/// key `SettingsViewModel` has always used (mirrors
-/// `SettingsAppearanceModeTests`' persistence-test conventions).
 @Suite("AppearanceStore")
 @MainActor
 struct AppearanceStoreTests {

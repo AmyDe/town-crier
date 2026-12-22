@@ -12,11 +12,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-/**
- * Core `ApiClient` behaviour: headers, JSON decoding, and HTTP status
- * mapping to `DomainError`. 401-refresh-retry and paging have their
- * own files ([ApiClientTokenRefreshTest], [ApiClientPagedTest]).
- */
 class ApiClientTest {
     private val baseUrl = "https://api-dev.towncrierapp.uk"
 

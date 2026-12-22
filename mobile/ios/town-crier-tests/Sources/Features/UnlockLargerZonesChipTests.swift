@@ -6,10 +6,6 @@ import Testing
 @Suite("UnlockLargerZonesChip")
 struct UnlockLargerZonesChipTests {
 
-  // The chip sells the whole upgrade, not just a bigger radius (tc-42gc). Copy
-  // is exposed as constants so the value proposition lives in one place and can
-  // be asserted directly.
-
   // MARK: - Title
 
   @Test func title_invitesAnUpgrade() {
@@ -27,8 +23,6 @@ struct UnlockLargerZonesChipTests {
   }
 
   @Test func benefits_coverCustomShapes() {
-    // Custom-shape (polygon) zones are a real Personal/Pro entitlement (GH#1031,
-    // tc-7se1w.5) and belong alongside radius and zone-count.
     #expect(UnlockLargerZonesChip.Copy.benefits.contains("custom shapes instead of a circle"))
   }
 

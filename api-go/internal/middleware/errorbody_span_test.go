@@ -54,10 +54,6 @@ func serveSpanChain(t *testing.T, next http.HandlerFunc) sdktrace.ReadOnlySpan {
 	return spans[0]
 }
 
-// TestErrorBody_500MarksRequestSpanFailed pins that a handler that
-// returns a bodyless 500 (e.g. a database timeout) must
-// leave the request span marked Error so AppRequests shows it as failed and the
-// 500 is queryable — without the handler having to RecordError itself.
 func TestErrorBody_500MarksRequestSpanFailed(t *testing.T) {
 	span := serveSpanChain(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)

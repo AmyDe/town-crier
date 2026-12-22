@@ -21,7 +21,6 @@ internal data class PagedResult<T>(
     val nextCursor: String?,
 )
 
-/** Marks a 401 response internally so [ApiClient] can trigger exactly one refresh-and-retry. */
 private class UnauthorizedException : Exception()
 
 /**
@@ -45,7 +44,6 @@ public class ApiClient(
         serializer: KSerializer<T>,
     ): T = performRequest(endpoint, serializer).value
 
-    /** Returns the decoded body alongside the `X-Next-Cursor` header (`null` = last page). See [PagedResult]. */
     internal suspend fun <T> requestPaged(
         endpoint: ApiEndpoint,
         serializer: KSerializer<T>,
@@ -68,9 +66,6 @@ public class ApiClient(
     }
 
     @Suppress("SwallowedException", "TooGenericExceptionCaught")
-    // The deliberately generic catches below are the policy (401 -> refresh and
-    // retry once; IOException -> NetworkUnavailable; anything else ->
-    // SessionExpired); narrowing them would make the policy incomplete.
     private suspend fun <T> withRetryOn401(
         initialAccessToken: String,
         action: suspend (accessToken: String) -> T,
@@ -234,9 +229,7 @@ private fun mapForbidden(
 }
 
 @Suppress("SwallowedException")
-// A 403 body that isn't the entitlement envelope is routine (most 403s
-// aren't entitlement-gated) — falling back to a generic ServerError, not a
-// diagnostic-worthy failure.
+// Most 403s aren't the entitlement envelope, so a parse failure is routine.
 private fun insufficientEntitlementRequired(
     json: Json,
     body: String,

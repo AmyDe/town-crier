@@ -9,9 +9,6 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/watchzones"
 )
 
-// fakeWatchZoneStore is a hand-written watchzones.Store double. Only GetByUserID
-// carries behaviour the export adapter needs; the remaining methods satisfy the
-// interface so the fake can stand in for the concrete store.
 type fakeWatchZoneStore struct {
 	zones []watchzones.WatchZone
 	err   error
@@ -35,10 +32,6 @@ func (f *fakeWatchZoneStore) FindZonesContaining(_ context.Context, _, _ float64
 	return nil, nil
 }
 
-// TestWatchZoneExportReader_ReadsThroughStoreInterface proves the export adapter
-// is backed by the consumer-side watchzones.Store interface, so GET /v1/me/data
-// exports a user's watch zones. The fake is a plain
-// watchzones.Store, which the adapter must accept and read through.
 func TestWatchZoneExportReader_ReadsThroughStoreInterface(t *testing.T) {
 	t.Parallel()
 
@@ -67,9 +60,6 @@ func TestWatchZoneExportReader_ReadsThroughStoreInterface(t *testing.T) {
 	}
 }
 
-// TestWatchZoneExportReader_IncludesBoundaryForCustomShapeZones proves the
-// GDPR export carries a custom-shape zone's boundary as a GeoJSON Polygon
-// and leaves it null for a plain circle zone.
 func TestWatchZoneExportReader_IncludesBoundaryForCustomShapeZones(t *testing.T) {
 	t.Parallel()
 

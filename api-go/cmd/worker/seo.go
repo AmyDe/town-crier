@@ -21,21 +21,19 @@ const (
 	prodEnv      = "prod"
 )
 
-type seoAdapter struct {
+type seoCatalogRunner struct {
 	store  *seocatalog.Store
 	logger *slog.Logger
 }
 
-func buildSEO(pool *pgxpool.Pool, logger *slog.Logger) (*seoAdapter, error) {
+func buildSEO(pool *pgxpool.Pool, logger *slog.Logger) (seoCatalogRunner, error) {
 	gazetteer, err := seocatalog.EmbeddedGazetteer()
 	if err != nil {
-		return nil, fmt.Errorf("load town gazetteer: %w", err)
+		return seoCatalogRunner{}, fmt.Errorf("load town gazetteer: %w", err)
 	}
 	store := seocatalog.NewStore(pool, gazetteer, authorities.NewLookup())
-	return &seoAdapter{store: store, logger: logger}, nil
+	return seoCatalogRunner{store: store, logger: logger}, nil
 }
-
-type seoCatalogRunner struct{ *seoAdapter }
 
 func (a seoCatalogRunner) Run(ctx context.Context) (int, int, error) {
 	sum, err := a.store.Rebuild(ctx)

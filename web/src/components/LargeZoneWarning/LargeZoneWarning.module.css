@@ -1,6 +1,4 @@
-/* A caution callout, not a brand moment — uses the "conditions" status hue
-   instead of the brand accent token, keeping that token rationed to
-   CTA/active/focus/unread/upsell roles. */
+/* Uses the "conditions" status hue, not the brand accent, which is rationed to CTA/active/focus/unread/upsell. */
 .callout {
   display: flex;
   align-items: flex-start;

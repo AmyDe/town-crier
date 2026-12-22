@@ -9,8 +9,6 @@ import (
 	"net/http"
 )
 
-// body is the health-check response body: {"status":"Healthy"}.
-// Pre-encoded as a constant so the handler does no work per request.
 const body = `{"status":"Healthy"}`
 
 // Routes registers the health endpoints at GET /health and GET /v1/health.

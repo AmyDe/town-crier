@@ -7,12 +7,6 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 
-/**
- * Hand-written [HttpTransport] fake: a queue of scripted per-request
- * responses (or failures), no MockWebServer. Each [execute] call records the [Request] it
- * received so tests can assert headers/method/URL, and pops the next
- * queued response/failure.
- */
 internal class FakeHttpTransport : HttpTransport {
     val requests: MutableList<Request> = mutableListOf()
     private val queue: ArrayDeque<(Request) -> Response> = ArrayDeque()

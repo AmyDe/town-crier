@@ -31,10 +31,8 @@ public final class URLSessionAPIClient: Sendable {
     try await performRequest(endpoint).value
   }
 
-  /// Performs a request and returns the decoded body alongside the opaque
-  /// `X-Next-Cursor` continuation token from the response headers — `nil` when
-  /// the header is absent (i.e. the last page). Auth, 401 token refresh, and
-  /// HTTP status mapping are identical to ``request(_:)``.
+  /// As ``request(_:)``, also returning the opaque `X-Next-Cursor` response
+  /// header; `nil` means the last page.
   public func requestPaged<T: Decodable & Sendable>(
     _ endpoint: APIEndpoint
   ) async throws -> (value: T, nextCursor: String?) {
@@ -103,9 +101,7 @@ public final class URLSessionAPIClient: Sendable {
     }
   }
 
-  /// Performs a request and returns the raw response body bytes without
-  /// decoding. Auth, token refresh on 401, and HTTP status mapping are
-  /// identical to `request(_:)`.
+  /// As ``request(_:)``, but returns the raw response body without decoding.
   public func requestData(_ endpoint: APIEndpoint) async throws -> Data {
     guard let session = await authService.currentSession() else {
       throw DomainError.sessionExpired

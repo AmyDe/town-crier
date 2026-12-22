@@ -7,10 +7,6 @@ import kotlin.math.sqrt
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Tests for [CustomShapePolygonGeometry]: vertex count, determinism, and
- * containment within the given size's inscribed radius.
- */
 class CustomShapePolygonGeometryTest {
     private val size = Size(width = 100f, height = 100f)
 

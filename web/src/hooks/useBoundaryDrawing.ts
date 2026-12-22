@@ -40,8 +40,7 @@ function initialDrawingState(initialBoundary?: WatchZoneBoundary | null): Drawin
     return { vertices: [], isClosed: false };
   }
   const ring = initialBoundary.coordinates[0] ?? [];
-  // GeoJSON repeats the first vertex at the end to close the ring; drop it
-  // since `vertices` always holds the open, de-duplicated point list.
+  // GeoJSON repeats the first vertex to close the ring; `vertices` holds the open list.
   const openRing = ring.length > 1 ? ring.slice(0, -1) : ring;
   return {
     vertices: openRing.map(([longitude, latitude]) => ({ latitude, longitude })),

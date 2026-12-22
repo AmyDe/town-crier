@@ -2,8 +2,6 @@ import Testing
 
 @testable import TownCrierPresentation
 
-/// Public Notice radius scale (GH#857): 3/6/12, sharper than the previous
-/// 8/12/16 rounded-shape language.
 @Suite("TCCornerRadius")
 struct TCCornerRadiusTests {
 

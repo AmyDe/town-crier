@@ -12,8 +12,6 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 )
 
-// anonRateLimitRequest builds a GET request with no Authorization header and a
-// caller-chosen RemoteAddr, driving the full router chain's anonymous path.
 func anonRateLimitRequest(t *testing.T, h http.Handler, path, remoteAddr string) *httptest.ResponseRecorder {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -25,19 +23,11 @@ func anonRateLimitRequest(t *testing.T, h http.Handler, path, remoteAddr string)
 	return rec
 }
 
-// newRouterWithAnonLimit builds a minimal store-less router with a
-// caller-chosen anonymous token-bucket budget (burst capacity + refill rate),
-// so tests can drive the limiter past its threshold without waiting out the
-// production defaults.
 func newRouterWithAnonLimit(t *testing.T, logger *slog.Logger, anonBurst, anonRefillPerMinute int) http.Handler {
 	t.Helper()
 	return newRouter(denyAllValidator{}, []string{"https://towncrierapp.uk"}, nil, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{}, nil, nil, nil, nil, nil, nil, testGeocodeClient(t), testDesignationClient(t), nil, nil, "", "", nil, nil, "", nil, nil, nil, anonBurst, anonRefillPerMinute, pollingAdminDeps{}, nil, nil, nil, nil, webhookDeps{}, nil, logger)
 }
 
-// TestRouter_AnonRateLimitAppliesToAnonymousRoutes proves AnonRateLimit is
-// actually wired into the production dispatch chain (not just unit tested in
-// isolation): with a tiny per-router budget, a real anonymous
-// route throttles once that budget is exhausted.
 func TestRouter_AnonRateLimitAppliesToAnonymousRoutes(t *testing.T) {
 	t.Parallel()
 

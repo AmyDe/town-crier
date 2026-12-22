@@ -52,11 +52,6 @@ func (s *logSpy) attrString(key string) string {
 	return ""
 }
 
-// TestRecover_PanicBecomes500WithGenericDetail pins the security fix:
-// a panic in a downstream handler must produce a 500 whose Detail is the
-// generic constant panicDetail — never the runtime/internal panic text.
-// Recover runs INSIDE ErrorBody so the envelope is written by the same backfill
-// path that produces the bodyless 4xx envelopes.
 func TestRecover_PanicBecomes500WithGenericDetail(t *testing.T) {
 	t.Parallel()
 
@@ -126,11 +121,6 @@ func TestRecover_NoPanicPassesThrough(t *testing.T) {
 	}
 }
 
-// TestRecover_PanicAfterPartialWriteDoesNotDoubleWrite guards the edge where a
-// handler writes some bytes and then panics: the response has already started,
-// so we must not attempt to write the 500 envelope on top of it (which would
-// corrupt it); the recover is swallowed (logged) and the already-sent status
-// stands.
 func TestRecover_PanicAfterPartialWriteDoesNotDoubleWrite(t *testing.T) {
 	t.Parallel()
 

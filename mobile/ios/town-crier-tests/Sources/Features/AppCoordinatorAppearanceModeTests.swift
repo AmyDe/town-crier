@@ -4,10 +4,6 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#878: the composition root injects one shared `AppearanceStore` into
-/// `AppCoordinator`, which `makeSettingsViewModel()` must forward rather than
-/// let `SettingsViewModel` fall back to a private store — otherwise the
-/// Settings picker would silently diverge from the welcome screen's control.
 @Suite("AppCoordinator -- Appearance Mode")
 @MainActor
 struct AppCoordinatorAppearanceModeTests {

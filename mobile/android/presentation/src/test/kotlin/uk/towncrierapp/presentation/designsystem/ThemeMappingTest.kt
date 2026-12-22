@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
-/** Exact hex assertions for the light/dark/OLED token tables. */
 class ThemeMappingTest {
     @Nested
     inner class LightMapping {

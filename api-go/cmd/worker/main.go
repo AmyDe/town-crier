@@ -170,7 +170,7 @@ func run() int {
 			logger.Error("build seo runners", "error", err)
 			return 1
 		}
-		seoCataloger = newSEOCatalogRunner(seoCatalogRunner{seo}, platform.CurrentDeploymentEnvironment(), buildIndexNow(pool, logger))
+		seoCataloger = newSEOCatalogRunner(seo, platform.CurrentDeploymentEnvironment(), buildIndexNow(pool, logger))
 	}
 
 	// Built only for its own mode so missing backup config fails only that job.

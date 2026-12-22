@@ -3,11 +3,6 @@ import Testing
 
 @testable import TownCrierData
 
-/// Tests for the shared `DotNetTimeParser` that decodes the Go backend's
-/// `platform.DotNetTime` wire format (`2006-01-02T15:04:05.9999999-07:00`).
-/// Fractional seconds appear only when the sub-second part is non-zero, so a
-/// robust parser must accept both fractional and whole-second strings, plus the
-/// `Z` zero-offset spelling.
 @Suite("DotNetTimeParser")
 struct DotNetTimeParserTests {
 

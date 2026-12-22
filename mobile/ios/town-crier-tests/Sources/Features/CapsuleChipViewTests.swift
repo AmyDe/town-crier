@@ -7,10 +7,6 @@ import Testing
 @MainActor
 struct CapsuleChipViewTests {
 
-  // Labels cover both call-site styles the chip replaced: status-filter chips
-  // (e.g. "All", "Pending", "Refused") and watch-zone picker chips (e.g.
-  // "Mill Road", "City Centre", "Trumpington").
-
   @Test(arguments: ["All", "Mill Road"])
   func init_selected_rendersWithoutCrashing(label: String) {
     let sut = CapsuleChipView(label: label, isSelected: true) {}
