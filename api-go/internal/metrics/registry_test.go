@@ -95,9 +95,6 @@ func TestRegistry_NilIsNoOp(t *testing.T) {
 	reg.PushResentInflight(ctx, 1)
 }
 
-// TestRegistry_PushDeliveryFailedTagsPlatform pins that the counter must
-// carry the platform tag ("apns" | "fcm") so a dashboard/alert can distinguish
-// which sender is failing, mirroring PlanItHTTPError's status-code tag.
 func TestRegistry_PushDeliveryFailedTagsPlatform(t *testing.T) {
 	t.Parallel()
 	reg, collect := newTestRegistry(t)

@@ -10,11 +10,6 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
-// TestRedactingTransport_OverwritesURLFullWithoutTouchingRequest asserts that
-// wrapping the innermost transport with RedactingTransport rewrites the
-// recorded span's url.full attribute using Redact's return value, while the
-// request that actually reaches the server (via Next) still carries the
-// original, unredacted URL.
 func TestRedactingTransport_OverwritesURLFullWithoutTouchingRequest(t *testing.T) {
 	t.Parallel()
 

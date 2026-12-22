@@ -60,9 +60,6 @@ func installFakeLoggerProvider(t *testing.T) *recordingLogProcessor {
 	return proc
 }
 
-// TestNewOTelLogger_WritesJSONAndBridgesToOTel asserts the production logger
-// fans an ErrorContext record out to BOTH the stdout JSON sink (preserving
-// ContainerAppConsoleLogs) AND the OTel logs bridge (-> AppTraces).
 func TestNewOTelLogger_WritesJSONAndBridgesToOTel(t *testing.T) {
 	proc := installFakeLoggerProvider(t)
 
@@ -130,9 +127,6 @@ func TestNewOTelLogger_WithAttrsForwardsToBothChildren(t *testing.T) {
 	}
 }
 
-// TestNewOTelLogger_NoOpProviderEmitsOnlyJSON mirrors the disabled-telemetry
-// path: with no SDK LoggerProvider installed, the global no-op provider drops
-// the bridged record, so only the JSON sink sees output.
 func TestNewOTelLogger_NoOpProviderEmitsOnlyJSON(t *testing.T) {
 	// Deliberately do NOT install a recording provider — the default global is
 	// the no-op LoggerProvider, exactly as during a telemetry-disabled boot.

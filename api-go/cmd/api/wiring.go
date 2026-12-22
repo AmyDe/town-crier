@@ -149,38 +149,24 @@ func (d *dispatchMux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d.dispatch.ServeHTTP(w, r)
 }
 
-// notifStoreReader is the consumer-side slice of the notification store the
-// router wires into three places: the latest-unread lookup for NearbyRoutes, the
-// batched per-user tally for the admin user list, and the whole-table totals for
-// the admin stats reach block. *notifications.PostgresStore (which satisfies the
-// full notifications.Store) satisfies it structurally.
 type notifStoreReader interface {
 	GetLatestUnreadByApplications(ctx context.Context, userID string, applicationUIDs []string) (map[string]notifications.LatestUnread, error)
 	CountsByUsers(ctx context.Context, userIDs []string) (map[string]notifications.NotificationCounts, error)
 	Totals(ctx context.Context, excludeUserIDs []string) (notifications.NotificationTotals, error)
 }
 
-// savedStoreReader is the saved-application store the router wires into the
-// feature routes plus the admin surface. It embeds the full savedapplications
-// Store (feature routes) and adds the admin-read batched count + global total.
 type savedStoreReader interface {
 	savedapplications.Store
 	CountsByUsers(ctx context.Context, userIDs []string) (map[string]int, error)
 	Count(ctx context.Context, excludeUserIDs []string) (int, error)
 }
 
-// deviceStoreReader is the device-registration store the router wires into the
-// device routes plus the admin surface. It embeds the full devicetokens Store
-// and adds the admin-read batched count + global total.
 type deviceStoreReader interface {
 	devicetokens.Store
 	CountsByUsers(ctx context.Context, userIDs []string) (map[string]int, error)
 	Count(ctx context.Context, excludeUserIDs []string) (int, error)
 }
 
-// offerStoreReader is the offer-code store the router wires into the redeem
-// routes plus the admin surface. It embeds the full offercodes Store and adds
-// the admin-read batched redemption lookup plus the admin code listing.
 type offerStoreReader interface {
 	offercodes.Store
 	RedeemedByUsers(ctx context.Context, userIDs []string) (map[string][]offercodes.RedeemedOfferCode, error)
@@ -230,9 +216,6 @@ type addressHideStore interface {
 	Hidden(ctx context.Context, authorityCode, address, postcode string) (bool, error)
 }
 
-// adminUserStore is the admin profile store the router wires into admin.Routes:
-// the full AdminProfileStore plus the two stats aggregates (paid-tier candidates
-// and the whole-base UserStats). *profiles.PostgresAdminStore satisfies it.
 type adminUserStore interface {
 	profiles.AdminProfileStore
 	PaidCandidates(ctx context.Context) ([]*profiles.UserProfile, error)
