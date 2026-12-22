@@ -1,9 +1,6 @@
 import Foundation
 import TownCrierDomain
 
-/// Maps API-layer and network-layer errors to the appropriate `DomainError` case.
-/// Only `URLError` connectivity failures map to `.networkUnavailable`; HTTP
-/// errors map to `.serverError` or `.unexpected`.
 extension Error {
   func toDomainError() -> DomainError {
     if let apiError = self as? APIError {

@@ -4,11 +4,6 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// Tests for ``ApplicationStatusPill`` — the status capsule rendered on
-/// `ApplicationListRow`. The pill defers all vocabulary, icon, and colour
-/// decisions to ``ApplicationStatus`` display extensions; read/unread state
-/// is signalled by ``ApplicationListRow``'s leading dot, not by mutating
-/// the pill itself.
 @Suite("ApplicationStatusPill")
 @MainActor
 struct ApplicationStatusPillTests {

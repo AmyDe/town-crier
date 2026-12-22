@@ -6,12 +6,6 @@ import Testing
 @Suite("CustomShapeAvailableCard")
 struct CustomShapeAvailableCardTests {
 
-  // Shown on the onboarding radius step in place of the old plain-text
-  // "Draw a custom shape instead" button once the user's tier already allows
-  // a custom-shape zone (tc-7se1w.4) — gives the capability the same
-  // introduction weight ``CustomShapeUpsellCard`` gives a Free-tier user
-  // pre-purchase, rather than a footnote link with no explanation.
-
   // MARK: - Copy
 
   @Test func title_isActionLed() {
