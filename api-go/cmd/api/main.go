@@ -18,6 +18,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/blobstore"
 	"github.com/AmyDe/town-crier/api-go/internal/designations"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/geocoding"
 	"github.com/AmyDe/town-crier/api-go/internal/metrics"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
@@ -120,7 +121,7 @@ func main() {
 		}
 	}
 
-	cascade, exportReaders := gdprWiring(notifStore, watchZoneStore, savedStore, deviceStore, stateStore, offerStore, webhookEndpoints)
+	cascade, exportReaders := gdprWiring(notifStore, watchZoneStore, savedStore, deviceStore, stateStore, offerStore, webhookEndpoints, entitlements.NewEraser(pool))
 
 	appleRoots, err := subscriptions.LoadAppleRootCertificates()
 	if err != nil {

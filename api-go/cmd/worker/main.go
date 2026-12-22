@@ -27,6 +27,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/digest"
 	"github.com/AmyDe/town-crier/api-go/internal/dormant"
 	"github.com/AmyDe/town-crier/api-go/internal/email"
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/erasure"
 	"github.com/AmyDe/town-crier/api-go/internal/fcm"
 	"github.com/AmyDe/town-crier/api-go/internal/metrics"
@@ -63,6 +64,7 @@ type stores struct {
 	lease        *polling.PostgresLeaseStore
 	appleNotif   *subscriptions.PostgresNotificationStore
 	webhook      *webhooks.PostgresStore
+	ledger       *entitlements.Eraser
 }
 
 func newStores(pool *pgxpool.Pool, logger *slog.Logger) *stores {
@@ -79,6 +81,7 @@ func newStores(pool *pgxpool.Pool, logger *slog.Logger) *stores {
 		lease:        polling.NewPostgresLeaseStore(pool, time.Now),
 		appleNotif:   subscriptions.NewPostgresNotificationStore(pool, time.Now),
 		webhook:      webhooks.NewPostgresStore(pool),
+		ledger:       entitlements.NewEraser(pool),
 	}
 }
 
@@ -284,6 +287,7 @@ func dormantDeleters(cfg platform.Config, st *stores, logger *slog.Logger) erasu
 		NotificationState:   erasure.NotificationStateChild(st.notifState),
 		Webhooks:            st.webhook,
 		OfferCodes:          st.offerCode,
+		SubscriptionLedger:  st.ledger,
 		Profile:             st.profile,
 		Auth0:               buildAuth0Deleter(cfg, logger),
 		ProfileAbsent:       func(e error) bool { return errors.Is(e, profiles.ErrNotFound) },

@@ -204,6 +204,7 @@ func (h *handler) delete(w http.ResponseWriter, r *http.Request) {
 		NotificationState:   h.cascade.NotificationState,
 		Webhooks:            h.cascade.Webhooks,
 		OfferCodes:          h.cascade.OfferCodes,
+		SubscriptionLedger:  h.cascade.SubscriptionLedger,
 		Profile:             h.store,
 		Auth0:               h.auth0,
 		ProfileAbsent:       func(e error) bool { return errors.Is(e, ErrNotFound) },

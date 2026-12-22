@@ -398,6 +398,7 @@ func newRouter(
 			NotificationState:   cascade.NotificationState,
 			Webhooks:            cascade.Webhooks,
 			OfferCodes:          cascade.OfferCodes,
+			SubscriptionLedger:  cascade.SubscriptionLedger,
 			Profile:             store,
 			Auth0:               auth0,
 			ProfileAbsent:       func(e error) bool { return errors.Is(e, profiles.ErrNotFound) },

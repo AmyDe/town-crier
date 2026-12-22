@@ -51,6 +51,7 @@ type Deleters struct {
 	NotificationState   ChildDeleter
 	Webhooks            ChildDeleter
 	OfferCodes          RedemptionAnonymiser
+	SubscriptionLedger  ChildDeleter
 	Profile             ProfileDeleter
 	Auth0               Auth0Deleter
 	ProfileAbsent       func(error) bool
@@ -60,7 +61,8 @@ type Deleters struct {
 // order: every per-user child store first (notifications, watch zones, saved
 // applications, device registrations, notification-state watermark, webhook
 // endpoint and its deliveries), then offer-code redemption anonymisation, then
-// the profile document, then (last) the Auth0 user.
+// the subscription ledger's grants and events, then the profile document, then
+// (last) the Auth0 user.
 //
 // Ordering is the safety contract: every personal-data scrub runs before the
 // profile, so a mid-cascade failure leaves the profile present (the account
@@ -90,6 +92,9 @@ func Cascade(ctx context.Context, userID string, d Deleters) error {
 	}
 	if err := d.OfferCodes.AnonymiseRedemptionsByUserID(ctx, userID); err != nil {
 		return fmt.Errorf("anonymise offer-code redemptions: %w", err)
+	}
+	if err := d.SubscriptionLedger.DeleteAllByUserID(ctx, userID); err != nil {
+		return fmt.Errorf("delete subscription ledger: %w", err)
 	}
 	if err := d.Profile.Delete(ctx, userID); err != nil && (d.ProfileAbsent == nil || !d.ProfileAbsent(err)) {
 		return fmt.Errorf("delete profile: %w", err)
