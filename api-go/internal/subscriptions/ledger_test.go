@@ -135,12 +135,12 @@ func TestNotificationMutation(t *testing.T) {
 			x.OfferDiscountType = OfferDiscountFreeTrial
 			return x
 		}(), want: "active Personal month end=" + end + " grace=- renew=true trial=true had=true reason="},
-		"trial stays had":            {notifType: "DID_RENEW", txn: ledgerTxn(ProductProAnnual), existing: existingGrant(entitlements.StatusActive, func(g *entitlements.Grant) { g.HadTrial = true }), want: "active Pro year end=" + end + " grace=- renew=true trial=false had=true reason="},
-		"upgrade":                    {notifType: "DID_CHANGE_RENEWAL_PREF", subtype: "UPGRADE", txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusActive), want: sub},
-		"downgrade":                  {notifType: "DID_CHANGE_RENEWAL_PREF", subtype: "DOWNGRADE", txn: ledgerTxn(ProductPersonalMonthly), want: "none"},
-		"activation unknown product": {notifType: "SUBSCRIBED", txn: ledgerTxn("unknown"), want: "none"},
-		"renew status from info":     {notifType: "DID_CHANGE_RENEWAL_STATUS", renew: off, txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusActive), want: "active Personal month end=" + oldEnd + " grace=- renew=false trial=false had=false reason="},
-		"renew status from subtype":  {notifType: "DID_CHANGE_RENEWAL_STATUS", subtype: "AUTO_RENEW_DISABLED", txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusExpired), want: "expired Personal month end=" + oldEnd + " grace=- renew=false trial=false had=false reason="},
+		"trial stays had":                         {notifType: "DID_RENEW", txn: ledgerTxn(ProductProAnnual), existing: existingGrant(entitlements.StatusActive, func(g *entitlements.Grant) { g.HadTrial = true }), want: "active Pro year end=" + end + " grace=- renew=true trial=false had=true reason="},
+		"upgrade":                                 {notifType: "DID_CHANGE_RENEWAL_PREF", subtype: "UPGRADE", txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusActive), want: sub},
+		"downgrade":                               {notifType: "DID_CHANGE_RENEWAL_PREF", subtype: "DOWNGRADE", txn: ledgerTxn(ProductPersonalMonthly), want: "none"},
+		"activation unknown product":              {notifType: "SUBSCRIBED", txn: ledgerTxn("unknown"), want: "none"},
+		"renew status from info":                  {notifType: "DID_CHANGE_RENEWAL_STATUS", renew: off, txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusActive), want: "active Personal month end=" + oldEnd + " grace=- renew=false trial=false had=false reason="},
+		"renew status from subtype":               {notifType: "DID_CHANGE_RENEWAL_STATUS", subtype: "AUTO_RENEW_DISABLED", txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusExpired), want: "expired Personal month end=" + oldEnd + " grace=- renew=false trial=false had=false reason="},
 		"renew status enabled, revoked stays off": {notifType: "DID_CHANGE_RENEWAL_STATUS", subtype: "AUTO_RENEW_ENABLED", txn: ledgerTxn(ProductProMonthly), existing: existingGrant(entitlements.StatusRevoked, func(g *entitlements.Grant) { g.AutoRenew = false }), want: "revoked Personal month end=" + oldEnd + " grace=- renew=false trial=false had=false reason="},
 		"renew status unknown":                    {notifType: "DID_CHANGE_RENEWAL_STATUS", txn: ledgerTxn(ProductProMonthly), want: "none"},
 		"renew status new grant":                  {notifType: "DID_CHANGE_RENEWAL_STATUS", renew: off, txn: ledgerTxn(ProductProMonthly), want: "active Pro month end=" + end + " grace=- renew=false trial=false had=false reason="},

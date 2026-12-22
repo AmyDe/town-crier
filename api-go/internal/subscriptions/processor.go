@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 )
@@ -26,10 +28,12 @@ type NotificationProcessor struct {
 	allowedEnvironments []string
 	notifier            subscriptionNotifier
 	logger              *slog.Logger
+	shadow              *entitlements.Shadow
+	now                 func() time.Time
 }
 
 // NewNotificationProcessor builds a processor over the given collaborators.
-func NewNotificationProcessor(verifier jwsVerifier, profilesByTxn profileByTxn, auth0 tierSync, idempotency idempotencyStore, bundleID string, allowedEnvironments []string, notifier subscriptionNotifier, logger *slog.Logger) *NotificationProcessor {
+func NewNotificationProcessor(verifier jwsVerifier, profilesByTxn profileByTxn, auth0 tierSync, idempotency idempotencyStore, bundleID string, allowedEnvironments []string, notifier subscriptionNotifier, logger *slog.Logger, opts ...Option) *NotificationProcessor {
 	return &NotificationProcessor{
 		verifier:            verifier,
 		profilesByTxn:       profilesByTxn,
@@ -39,6 +43,8 @@ func NewNotificationProcessor(verifier jwsVerifier, profilesByTxn profileByTxn, 
 		allowedEnvironments: allowedEnvironments,
 		notifier:            notifier,
 		logger:              logger,
+		shadow:              applyOptions(opts).shadow,
+		now:                 time.Now,
 	}
 }
 
@@ -229,6 +235,7 @@ func (p *NotificationProcessor) applyToSubscriber(ctx context.Context, notificat
 			if err := p.profilesByTxn.Save(ctx, profile); err != nil {
 				return false, fmt.Errorf("save profile %q: %w", profile.UserID, err)
 			}
+			p.recordNotification(ctx, notification, txn, profile)
 			if p.notifier != nil {
 				p.notifier.Changed(ctx, before, subscriptionevents.SnapshotOf(profile), subscriptionevents.SourceAppStore)
 			}
@@ -243,6 +250,9 @@ func (p *NotificationProcessor) applyToSubscriber(ctx context.Context, notificat
 			}
 			wasNew = true
 		}
+	}
+	if !wasNew {
+		p.recordNotification(ctx, notification, txn, profile)
 	}
 	return wasNew, nil
 }
