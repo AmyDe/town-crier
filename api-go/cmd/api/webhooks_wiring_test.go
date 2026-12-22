@@ -15,6 +15,7 @@ import (
 
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/notificationstate"
 	"github.com/AmyDe/town-crier/api-go/internal/offercodes"
@@ -78,6 +79,7 @@ func recordingCascadeDeleters(calls *[]string) profiles.CascadeDeleters {
 		NotificationState:   step("state"),
 		Webhooks:            step("webhooks"),
 		OfferCodes:          step("offerCodes"),
+		SubscriptionLedger:  step("ledger"),
 	}
 }
 
@@ -139,7 +141,7 @@ func TestRouter_WebhookRoutes(t *testing.T) {
 	}
 }
 
-func TestRouter_BothAPIErasureRoutesDeleteTheWebhook(t *testing.T) {
+func TestRouter_BothAPIErasureRoutesDeleteWebhookAndLedger(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name, method, path, body string
@@ -157,8 +159,8 @@ func TestRouter_BothAPIErasureRoutesDeleteTheWebhook(t *testing.T) {
 
 			rec := serveBody(t, h, tc.method, tc.path, tc.body, tc.headers)
 
-			if rec.Code >= 300 || !slices.Contains(calls, "webhooks:"+tc.userID) {
-				t.Fatalf("status = %d calls = %v body = %s, want the webhook erased", rec.Code, calls, rec.Body.String())
+			if rec.Code >= 300 || !slices.Contains(calls, "webhooks:"+tc.userID) || !slices.Contains(calls, "ledger:"+tc.userID) {
+				t.Fatalf("status = %d calls = %v body = %s, want the webhook and ledger erased", rec.Code, calls, rec.Body.String())
 			}
 		})
 	}
@@ -220,6 +222,7 @@ func TestGDPRWiring_EveryErasureStepAndExportReaderIsWired(t *testing.T) {
 		notificationstate.NewPostgresStore(nil),
 		offercodes.NewPostgresStore(nil, slog.New(slog.DiscardHandler)),
 		hooks,
+		entitlements.NewEraser(nil),
 	)
 
 	for _, bundle := range []any{cascade, readers} {

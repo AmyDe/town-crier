@@ -179,6 +179,7 @@ func recordingCascade(calls *[]string) CascadeDeleters {
 		NotificationState:   fakeChildDeleter{label: "notificationState", calls: calls},
 		Webhooks:            fakeChildDeleter{label: "webhooks", calls: calls},
 		OfferCodes:          fakeRedemptionAnonymiser{calls: calls},
+		SubscriptionLedger:  fakeChildDeleter{label: "subscriptionLedger", calls: calls},
 	}
 }
 
@@ -554,6 +555,7 @@ func TestHandler_DeleteProfile_CascadesEveryContainerThenProfileThenAuth0(t *tes
 		"notificationState:auth0|abc",
 		"webhooks:auth0|abc",
 		"offerCodes:auth0|abc",
+		"subscriptionLedger:auth0|abc",
 	}
 	if !slices.Equal(calls, want) {
 		t.Errorf("cascade coverage/order: got %v, want %v", calls, want)
