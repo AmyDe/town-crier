@@ -216,7 +216,7 @@ jobs:
 
       - uses: ./.github/actions/deploy-worker-jobs
         with:
-          jobs: poll digest digest-hourly dormant-cleanup subscription-sweep pg-purge pg-backup seo-catalog appstore-reconcile thin-load thin-reconcile thin-reconcile-all
+          jobs: poll digest digest-hourly dormant-cleanup subscription-sweep pg-purge pg-backup seo-catalog appstore-reconcile thin-load thin-reconcile thin-reconcile-all ledger-backfill
           env-suffix: prod
           resource-group: ${{ needs.infra.outputs.resource-group }}
           image: ${{ steps.resolve-image.outputs.image }}
