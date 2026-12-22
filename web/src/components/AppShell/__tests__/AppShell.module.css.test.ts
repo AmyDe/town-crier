@@ -10,10 +10,7 @@ describe('AppShell.module.css (mobile overflow regression, tc-q2h0s)', () => {
   it('sets min-width: 0 on .main so it can shrink below its flex-item content width', () => {
     const block = css.match(/\.main\s*\{[^}]*\}/s)?.[0] ?? '';
 
-    // Without this, `.main` is a flex item of `.shell` (display: flex) and
-    // keeps the flexbox default `min-width: auto`, which prevents it from
-    // shrinking below its content's min-content width — causing horizontal
-    // overflow on narrow viewports (e.g. /watch-zones/new at 390px).
+    // Without min-width: 0 the flex item cannot shrink below min-content and narrow viewports overflow.
     expect(block).toMatch(/\bmin-width\s*:\s*0\s*;/);
   });
 });

@@ -59,7 +59,6 @@
   margin-bottom: var(--tc-space-sm);
 }
 
-/* Filed-notice title — the card's one display-face element (--tc-font-display). */
 .address {
   font-family: var(--tc-font-display);
   font-size: var(--tc-text-headline);
