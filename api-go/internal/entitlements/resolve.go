@@ -51,8 +51,13 @@ func Resolve(grants []Grant, now time.Time) Resolution {
 	res.Source = winner.Source
 	res.AutoRenew = winner.AutoRenew
 	if !winner.IsLifetime() {
-		if winner.PeriodEnd != nil {
+		switch {
+		case winner.PeriodEnd != nil:
 			e := winner.PeriodEnd.Add(winner.leeway())
+			res.SubscriptionExpiry = &e
+		case winner.GraceUntil != nil:
+			// A nil expiry on a paid tier means "no end" to readers of the cache.
+			e := *winner.GraceUntil
 			res.SubscriptionExpiry = &e
 		}
 		res.GracePeriodExpiry = winner.GraceUntil
