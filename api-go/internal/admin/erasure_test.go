@@ -125,7 +125,7 @@ func newErasureFixture(byEmail map[string][]string) *erasureFixture {
 }
 
 func stepsFor(userID string) []string {
-	names := []string{"notifications", "watchzones", "saved", "devices", "state", "webhooks", "offercodes", "ledger", "profile", "auth0"}
+	names := []string{"notifications", "watchzones", "saved", "devices", "state", "webhooks", "offercodes", "ledger", "profile", "ledger", "auth0"}
 	out := make([]string, 0, len(names))
 	for _, name := range names {
 		out = append(out, name+":"+userID)

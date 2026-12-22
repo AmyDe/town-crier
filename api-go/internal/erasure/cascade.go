@@ -62,15 +62,18 @@ type Deleters struct {
 // applications, device registrations, notification-state watermark, webhook
 // endpoint and its deliveries), then offer-code redemption anonymisation, then
 // the subscription ledger's grants and events, then the profile document, then
-// (last) the Auth0 user.
+// the ledger again, then (last) the Auth0 user. The second ledger pass removes
+// rows written between the first and the profile delete; no ledger write can
+// succeed once the profile is gone.
 //
-// Ordering is the safety contract: every personal-data scrub runs before the
-// profile, so a mid-cascade failure leaves the profile present (the account
+// Ordering is the safety contract: every personal-data scrub first runs before
+// the profile, so a mid-cascade failure leaves the profile present (the account
 // stays retryable rather than half-erased); Auth0 is deleted last so an Auth0
 // Management-API failure can never strand un-erased data. A profile delete
 // that reports the profile is already gone (per Deleters.ProfileAbsent) is
-// tolerated and the cascade proceeds to Auth0. Offer codes are anonymised, not
-// deleted (see RedemptionAnonymiser).
+// tolerated, so a retry after a failed second ledger pass or Auth0 delete runs
+// to completion. Offer codes are anonymised, not deleted (see
+// RedemptionAnonymiser).
 func Cascade(ctx context.Context, userID string, d Deleters) error {
 	if err := d.Notifications.DeleteAllByUserID(ctx, userID); err != nil {
 		return fmt.Errorf("delete notifications: %w", err)
@@ -98,6 +101,9 @@ func Cascade(ctx context.Context, userID string, d Deleters) error {
 	}
 	if err := d.Profile.Delete(ctx, userID); err != nil && (d.ProfileAbsent == nil || !d.ProfileAbsent(err)) {
 		return fmt.Errorf("delete profile: %w", err)
+	}
+	if err := d.SubscriptionLedger.DeleteAllByUserID(ctx, userID); err != nil {
+		return fmt.Errorf("delete subscription ledger after profile: %w", err)
 	}
 	if err := d.Auth0.DeleteUser(ctx, userID); err != nil {
 		return fmt.Errorf("delete auth0 user: %w", err)

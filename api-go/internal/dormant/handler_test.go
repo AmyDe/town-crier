@@ -133,8 +133,8 @@ func TestHandler_Run_DeletesEachDormantAccountWithFullCascade(t *testing.T) {
 	}
 
 	for _, id := range []string{"auth0|a", "auth0|b"} {
-		if cascade.childCalls[id] != 7 {
-			t.Errorf("%s child erasures: got %d, want 7", id, cascade.childCalls[id])
+		if cascade.childCalls[id] != 8 {
+			t.Errorf("%s child erasures: got %d, want 8", id, cascade.childCalls[id])
 		}
 		if cascade.offerCodes[id] != 1 {
 			t.Errorf("%s offer-code anonymise: got %d, want 1", id, cascade.offerCodes[id])
