@@ -92,7 +92,7 @@ func (s *Service) ApplyFunc(ctx context.Context, userID string, build Builder) (
 	if err != nil {
 		return Result{}, fmt.Errorf("begin ledger tx: %w", err)
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer tx.Rollback(context.WithoutCancel(ctx)) //nolint:errcheck // no-op after Commit
 
 	cache, err := lockCache(ctx, tx, userID)
 	if err != nil {

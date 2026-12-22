@@ -23,7 +23,7 @@ func (e *Eraser) DeleteAllByUserID(ctx context.Context, userID string) error {
 	if err != nil {
 		return fmt.Errorf("begin ledger erasure: %w", err)
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer tx.Rollback(context.WithoutCancel(ctx)) //nolint:errcheck // no-op after Commit
 
 	// Waits out an in-flight ledger write, whose uncommitted rows the deletes
 	// below would otherwise miss.
