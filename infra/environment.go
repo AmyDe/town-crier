@@ -157,6 +157,7 @@ type envContext struct {
 	auth0M2mClientSecret        pulumi.StringOutput
 	subscriptionWebhooks        *pulumi.StringOutput
 	taggingEnabled              bool
+	subscriptionLedgerMode      string
 	tags                        pulumi.StringMap
 }
 
@@ -206,6 +207,8 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 	// concept, so there is no dev/prod split here (unlike apnsUseSandbox).
 	fcmProjectID := conf.Require("fcmProjectId")
 	fcmServiceAccountJSON := conf.RequireSecret("fcmServiceAccountJson")
+
+	subscriptionLedgerMode := conf.Require("subscriptionLedgerMode")
 
 	shared, err := pulumi.NewStackReference(ctx, "AmyDe/town-crier/shared", nil)
 	if err != nil {
@@ -322,6 +325,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		auth0M2mClientSecret:        auth0M2mClientSecret,
 		subscriptionWebhooks:        subscriptionWebhooks,
 		taggingEnabled:              conf.GetBool("taggingEnabled"),
+		subscriptionLedgerMode:      subscriptionLedgerMode,
 		tags:                        tags,
 	}
 
@@ -370,6 +374,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		app.EnvironmentVarArgs{Name: pulumi.String("AUTH0_M2M_CLIENT_SECRET"), SecretRef: pulumi.String("auth0-m2m-client-secret"), Value: pulumi.String("")},
 		app.EnvironmentVarArgs{Name: pulumi.String("ADMIN_API_KEY"), SecretRef: pulumi.String("admin-api-key"), Value: pulumi.String("")},
 		app.EnvironmentVarArgs{Name: pulumi.String("POLLING_ENABLED_DEFAULT"), Value: pulumi.String(pollingEnabledDefault(env))},
+		app.EnvironmentVarArgs{Name: pulumi.String("SUBSCRIPTION_LEDGER_MODE"), Value: pulumi.String(subscriptionLedgerMode)},
 		app.EnvironmentVarArgs{Name: pulumi.String("SITE_BUILD_KEY"), SecretRef: pulumi.String("site-build-key"), Value: pulumi.String("")},
 		// Computed from env (the account name is deterministic) to avoid depending on the storage
 		// account, which is created later in this stack.
@@ -513,6 +518,10 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		return err
 	}
 	if err = createWorkerJob(ctx, ec, "thin-reconcile", "30 10 * * *", 3600, "application-locations-reconcile"); err != nil {
+		return err
+	}
+
+	if err = createWorkerJob(ctx, ec, "ledger-backfill", manualTrigger, 600, "subscription-ledger-backfill"); err != nil {
 		return err
 	}
 
@@ -766,6 +775,12 @@ func addGoWorkerEnv(envVars app.EnvironmentVarArray, ec envContext, workerMode s
 			app.EnvironmentVarArgs{Name: pulumi.String("AUTH0_DOMAIN"), Value: pulumi.String(ec.auth0Domain)},
 			app.EnvironmentVarArgs{Name: pulumi.String("AUTH0_M2M_CLIENT_ID"), SecretRef: pulumi.String("auth0-m2m-client-id"), Value: pulumi.String("")},
 			app.EnvironmentVarArgs{Name: pulumi.String("AUTH0_M2M_CLIENT_SECRET"), SecretRef: pulumi.String("auth0-m2m-client-secret"), Value: pulumi.String("")},
+		)
+	}
+
+	if workerMode == "subscription-sweep" || workerMode == "appstore-reconcile" {
+		envVars = append(envVars,
+			app.EnvironmentVarArgs{Name: pulumi.String("SUBSCRIPTION_LEDGER_MODE"), Value: pulumi.String(ec.subscriptionLedgerMode)},
 		)
 	}
 
