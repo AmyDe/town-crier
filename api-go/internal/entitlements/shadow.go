@@ -17,7 +17,7 @@ type ledger interface {
 }
 
 // Shadow writes the ledger beside the authoritative users-row writers. No
-// failure reaches the caller: it is logged, and each write is detached from the
+// failure reaches the caller: it is logged, and each call is detached from the
 // caller's cancellation and bounded to five seconds. A nil *Shadow does
 // nothing, which is how the ledger is switched off.
 type Shadow struct {

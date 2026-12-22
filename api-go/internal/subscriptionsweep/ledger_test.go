@@ -79,7 +79,7 @@ func TestSweep_ShadowExpiresLapsedGrants(t *testing.T) {
 
 	sweepWithLedger(t, ledger, newFakeSaver(), newFakeAuth0())
 
-	var keys []string
+	keys := make([]string, 0, 3)
 	for _, c := range ledger.changes {
 		keys = append(keys, c.ExternalID)
 		g := ledger.grants[0]

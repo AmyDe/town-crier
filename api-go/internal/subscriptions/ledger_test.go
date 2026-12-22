@@ -494,7 +494,7 @@ func TestVerify_ShadowWritesEveryOriginalTransaction(t *testing.T) {
 	if len(ledger.applies) != 1 || ledger.applies[0].userID != testUserID {
 		t.Fatalf("applies = %+v", ledger.applies)
 	}
-	var keys []string
+	keys := make([]string, 0, 3)
 	for _, c := range ledger.applies[0].changes {
 		keys = append(keys, string(c.Source)+"/"+c.ExternalID)
 	}
