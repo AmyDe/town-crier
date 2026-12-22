@@ -2,6 +2,7 @@ package entitlements
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 )
@@ -12,6 +13,7 @@ type ledger interface {
 	Apply(ctx context.Context, userID string, changes ...Change) (Result, error)
 	ApplyFunc(ctx context.Context, userID string, build Builder) (Result, error)
 	Record(ctx context.Context, e Event) (Outcome, error)
+	Owner(ctx context.Context, externalID string, sources ...Source) (string, error)
 }
 
 // Shadow writes the ledger beside the authoritative users-row writers. No
@@ -60,6 +62,30 @@ func (s *Shadow) Record(ctx context.Context, e Event) {
 		_, err := s.ledger.Record(ctx, e)
 		return err
 	})
+}
+
+// Owner is Service.Owner. ok is false when the ledger is off, holds no such
+// grant or cannot be read.
+func (s *Shadow) Owner(ctx context.Context, externalID string, sources ...Source) (userID string, ok bool) {
+	if s == nil {
+		return "", false
+	}
+	var source EventSource
+	if len(sources) > 0 {
+		source = EventSource(sources[0])
+	}
+	s.run(ctx, source, "owner_lookup", func(ctx context.Context) error {
+		owner, err := s.ledger.Owner(ctx, externalID, sources...)
+		if errors.Is(err, ErrGrantNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		userID, ok = owner, true
+		return nil
+	})
+	return userID, ok
 }
 
 func (s *Shadow) run(ctx context.Context, source EventSource, eventType string, write func(context.Context) error) {
