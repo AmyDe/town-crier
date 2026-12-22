@@ -287,3 +287,28 @@ func TestMigrations_UsersBillingColumnsEnforceUniqueness(t *testing.T) {
 		t.Fatalf("null billing columns must not collide: %v", err)
 	}
 }
+
+func TestPostgresStore_UpsertNeverMovesAGrantToAnotherUser(t *testing.T) {
+	store, pool := newIntStore(t)
+	ctx := context.Background()
+	if _, err := store.Upsert(ctx, pool, intGrant("u1", SourceStripe, "sub_1", nil)); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	_, err = store.Upsert(ctx, tx, intGrant("u2", SourceStripe, "sub_1", func(g *Grant) { g.Status = StatusRevoked }))
+	if !errors.Is(err, ErrGrantOwnedByOther) {
+		t.Fatalf("err = %v, want ErrGrantOwnedByOther", err)
+	}
+	got, err := store.FindBySourceExternalID(ctx, tx, SourceStripe, "sub_1")
+	if err != nil {
+		t.Fatalf("enclosing tx was aborted: %v", err)
+	}
+	if got.UserID != "u1" || got.Status != StatusActive {
+		t.Fatalf("owner's grant changed: %+v", got)
+	}
+}

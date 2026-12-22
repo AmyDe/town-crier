@@ -217,3 +217,19 @@ func TestResolve_PaymentGrantWithoutAnyEndGivesNoAccess(t *testing.T) {
 		})
 	}
 }
+
+func TestResolve_GraceWithoutPeriodEndBoundsExpiry(t *testing.T) {
+	t.Parallel()
+	graceEnd := now.Add(24 * time.Hour)
+	got := Resolve([]Grant{grant(SourceApple, TierPro, func(g *Grant) {
+		g.Status = StatusGrace
+		g.PeriodEnd = nil
+		g.GraceUntil = &graceEnd
+	})}, now)
+	if got.SubscriptionExpiry == nil || !got.SubscriptionExpiry.Equal(graceEnd) {
+		t.Fatalf("expiry = %v, want %v", got.SubscriptionExpiry, graceEnd)
+	}
+	if got.SubscriptionExpiry == &graceEnd {
+		t.Fatal("expiry aliases the grant's grace_until")
+	}
+}
