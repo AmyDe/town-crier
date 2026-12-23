@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
@@ -10,6 +11,8 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptions"
 )
+
+const appStoreProductPrefix = "uk.towncrierapp."
 
 // statsResponse is the pinned JSON contract for GET /v1/admin/stats. The field
 // order and names are load-bearing: the tc CLI mirrors this shape byte-for-field.
@@ -221,7 +224,7 @@ func (h *handler) stats(w http.ResponseWriter, r *http.Request) {
 //   - inTrial: Apple- or Stripe-backed and in a free-trial window.
 //   - appStore: has an Apple original transaction id; appStoreByTier sums to it
 //     and appStoreProAnnual counts the annual Pro payers within it.
-//   - stripe: has a live non-lifetime Stripe grant and no Apple transaction.
+//   - stripe: has a live non-lifetime Stripe grant and is not App Store-backed.
 //   - comped: neither (offer or admin grant).
 //
 // Non-trial appStore and stripe payers are also tallied per plan in plans, for
@@ -236,14 +239,15 @@ func classifyPaying(candidates []*profiles.UserProfile, stripe map[string][]enti
 		case effective.IsPaid():
 			p.EffectivePaid++
 			sg := liveStripeGrant(stripe[c.UserID], now)
+			apple := appleBacked(c)
 			switch {
 			case c.LifetimeOriginalTransactionID != nil && c.LifetimeTier.IsPaid(),
 				sg != nil && sg.IsLifetime():
 				p.Lifetime++
-			case c.OriginalTransactionID != nil && c.SubscriptionInTrial,
-				c.OriginalTransactionID == nil && sg != nil && sg.InTrial:
+			case apple && c.SubscriptionInTrial,
+				!apple && sg != nil && sg.InTrial:
 				p.InTrial++
-			case c.OriginalTransactionID != nil:
+			case apple:
 				p.AppStore++
 				annual := c.SubscriptionProductID != nil && *c.SubscriptionProductID == subscriptions.ProductProAnnual
 				switch effective {
@@ -284,6 +288,14 @@ func classifyPaying(candidates []*profiles.UserProfile, stripe map[string][]enti
 	}
 	p.RenewalUnknown = p.Plans.PersonalMonthly.RenewalUnknown + p.Plans.ProMonthly.RenewalUnknown + p.Plans.ProAnnual.RenewalUnknown
 	return p
+}
+
+// appleBacked reports whether the App Store pays for the profile. The users row
+// keeps its Apple transaction id after a move to the web, where the cached
+// product id is then a Stripe plan key.
+func appleBacked(c *profiles.UserProfile) bool {
+	return c.OriginalTransactionID != nil &&
+		(c.SubscriptionProductID == nil || strings.HasPrefix(*c.SubscriptionProductID, appStoreProductPrefix))
 }
 
 // liveStripeGrant returns the highest-tier Stripe grant giving access at now,

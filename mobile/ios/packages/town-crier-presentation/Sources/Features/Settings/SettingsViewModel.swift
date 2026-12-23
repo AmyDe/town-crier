@@ -12,6 +12,8 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
   @Published public private(set) var isTrialPeriod = false
   @Published public private(set) var isLifetime = false
   @Published public private(set) var isLoading = false
+  @Published private var subscriptionSource: SubscriptionSource?
+  @Published private var hasLiveAppleSubscription = false
   @Published public internal(set) var error: DomainError?
   @Published public var isShowingDeleteConfirmation = false
 
@@ -94,6 +96,15 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
     set { appearanceStore.appearanceMode = newValue }
   }
 
+  public var showsWebPaymentNotice: Bool {
+    subscriptionSource == .stripe
+  }
+
+  /// Hidden for a web subscriber, unless the Apple ID also holds a live subscription.
+  public var showsManageSubscription: Bool {
+    subscriptionSource != .stripe || hasLiveAppleSubscription
+  }
+
   public var appVersion: String {
     "\(appVersionProvider.version) (\(appVersionProvider.buildNumber))"
   }
@@ -124,8 +135,21 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
     subscriptionTier = resolved.tier
     isTrialPeriod = resolved.isTrialPeriod
     isLifetime = resolved.isLifetime
+    await loadSubscriptionSource()
 
     isLoading = false
+  }
+
+  // A failed read keeps the last known source.
+  private func loadSubscriptionSource() async {
+    guard let profile = try? await userProfileRepository.fetch() else { return }
+    if profile.subscriptionSource == .stripe {
+      hasLiveAppleSubscription = await subscriptionService.hasLiveAppleSubscription()
+    }
+    subscriptionSource = profile.subscriptionSource
+    if profile.subscriptionSource == .stripeLifetime {
+      isLifetime = true
+    }
   }
 
   public func logout() async {
@@ -216,5 +240,7 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
     subscriptionTier = .free
     isTrialPeriod = false
     isLifetime = false
+    subscriptionSource = nil
+    hasLiveAppleSubscription = false
   }
 }

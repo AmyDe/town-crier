@@ -66,6 +66,7 @@ type handler struct {
 	processor           *NotificationProcessor
 	notifier            subscriptionNotifier
 	shadow              *entitlements.Shadow
+	ledger              ledgerWriter
 }
 
 // conflictError signals that the transaction's originalTransactionId is already
@@ -121,6 +122,7 @@ func Routes(mux *http.ServeMux, verifier jwsVerifier, profilesByUser profileByUs
 		notifier:            notifier,
 		processor:           NewNotificationProcessor(verifier, profilesByTxn, auth0, idempotency, bundleID, allowedEnvironments, notifier, logger, opts...),
 		shadow:              applyOptions(opts).shadow,
+		ledger:              applyOptions(opts).ledger,
 	}
 	h.processor.now = now
 	mux.HandleFunc("POST /v1/subscriptions/verify", h.verify)
@@ -214,9 +216,9 @@ func (h *handler) runVerify(ctx context.Context, userID string, signedTransactio
 	return resp, err
 }
 
-// verifyOnce is one load-modify-save pass of runVerify. Only the profile save
-// can report a version conflict, and it runs before any Auth0 or notifier side
-// effect, so a conflicting pass leaves nothing to undo.
+// verifyOnce is one pass of runVerify. Only saveVerified can report a version
+// conflict, and it does so before any Auth0 or notifier side effect, so a
+// conflicting pass leaves nothing to undo.
 func (h *handler) verifyOnce(ctx context.Context, userID string, signedTransactions []string) (verifyResponse, error) {
 	profile, err := h.profilesByUser.Get(ctx, userID)
 	if err != nil {
@@ -281,35 +283,13 @@ func (h *handler) verifyOnce(ctx context.Context, userID string, signedTransacti
 		}
 	}
 
-	if lifetime.tier.IsPaid() {
-		if err := h.requireOwnedBy(ctx, userID, lifetime.originalTransactionID); err != nil {
-			return verifyResponse{}, err
-		}
-		profile.GrantLifetime(lifetime.tier, lifetime.originalTransactionID, lifetime.purchasedAt)
+	if h.ledger != nil {
+		profile, err = h.verifyPrimary(ctx, profile, accepted, now)
+	} else {
+		err = h.saveVerified(ctx, profile, before, accepted, verified{lifetime, highestTier, highestExpiry, highestOriginalTxn, highestProductID, highestInTrial}, now)
 	}
-
-	switch {
-	case highestTier != profiles.TierFree:
-		if err := h.requireOwnedBy(ctx, userID, highestOriginalTxn); err != nil {
-			return verifyResponse{}, err
-		}
-		profile.LinkOriginalTransactionID(highestOriginalTxn)
-		profile.ActivateAppStoreSubscription(highestTier, highestExpiry, highestProductID, highestInTrial)
-	case !keepsGracePeriod(profile, accepted, now):
-		profile.ExpireSubscription()
-	}
-
-	if err := h.profilesByUser.Save(ctx, profile); err != nil {
-		if errors.Is(err, profiles.ErrTransactionClaimed) {
-			return verifyResponse{}, &conflictError{}
-		}
-		return verifyResponse{}, fmt.Errorf("save profile %q: %w", userID, err)
-	}
-	if h.shadow != nil {
-		h.shadow.Apply(ctx, userID, verifyChanges(accepted, now)...)
-	}
-	if h.notifier != nil {
-		h.notifier.Changed(ctx, before, subscriptionevents.SnapshotOf(profile), subscriptionevents.SourceAppStore)
+	if err != nil {
+		return verifyResponse{}, err
 	}
 	if err := h.auth0.UpdateSubscriptionTier(ctx, profile.UserID, profile.Tier.String()); err != nil {
 		return verifyResponse{}, fmt.Errorf("sync auth0 tier %q: %w", userID, err)
@@ -331,6 +311,53 @@ func (h *handler) verifyOnce(ctx context.Context, userID string, signedTransacti
 		Entitlements:       effective.Entitlements(),
 		WatchZoneLimit:     effective.WatchZoneLimit(),
 	}, nil
+}
+
+// verified is the best of each kind of purchase in one verify request.
+type verified struct {
+	lifetime    lifetimeCandidate
+	tier        profiles.SubscriptionTier
+	expiry      time.Time
+	originalTxn string
+	productID   string
+	inTrial     bool
+}
+
+// saveVerified applies a verify request to the users row, which is
+// authoritative outside primary ledger mode.
+func (h *handler) saveVerified(ctx context.Context, profile *profiles.UserProfile, before subscriptionevents.Snapshot, accepted []DecodedTransaction, v verified, now time.Time) error {
+	userID := profile.UserID
+	if v.lifetime.tier.IsPaid() {
+		if err := h.requireOwnedBy(ctx, userID, v.lifetime.originalTransactionID); err != nil {
+			return err
+		}
+		profile.GrantLifetime(v.lifetime.tier, v.lifetime.originalTransactionID, v.lifetime.purchasedAt)
+	}
+
+	switch {
+	case v.tier != profiles.TierFree:
+		if err := h.requireOwnedBy(ctx, userID, v.originalTxn); err != nil {
+			return err
+		}
+		profile.LinkOriginalTransactionID(v.originalTxn)
+		profile.ActivateAppStoreSubscription(v.tier, v.expiry, v.productID, v.inTrial)
+	case !keepsGracePeriod(profile, accepted, now):
+		profile.ExpireSubscription()
+	}
+
+	if err := h.profilesByUser.Save(ctx, profile); err != nil {
+		if errors.Is(err, profiles.ErrTransactionClaimed) {
+			return &conflictError{}
+		}
+		return fmt.Errorf("save profile %q: %w", userID, err)
+	}
+	if h.shadow != nil {
+		h.shadow.Apply(ctx, userID, verifyChanges(accepted, now)...)
+	}
+	if h.notifier != nil {
+		h.notifier.Changed(ctx, before, subscriptionevents.SnapshotOf(profile), subscriptionevents.SourceAppStore)
+	}
+	return nil
 }
 
 // keepsGracePeriod reports whether the stored subscription is in a live grace

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 )
@@ -37,6 +38,11 @@ func (h *handler) grantSubscription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.ledger != nil {
+		h.grantThroughLedger(w, r, req.Email, tier)
+		return
+	}
+
 	var (
 		profile *profiles.UserProfile
 		before  subscriptionevents.Snapshot
@@ -64,6 +70,33 @@ func (h *handler) grantSubscription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.recordGrant(r.Context(), profile.UserID, tier)
+	h.finishGrant(w, r, profile, before)
+}
+
+// grantThroughLedger is grantSubscription for primary ledger mode. The result
+// carries the tier the user ends up with, which a paid source that is not ours
+// can keep above the one asked for.
+func (h *handler) grantThroughLedger(w http.ResponseWriter, r *http.Request, email string, tier profiles.SubscriptionTier) {
+	current, err := h.profiles.GetByEmail(r.Context(), email)
+	var res entitlements.WriteResult
+	if err == nil {
+		res, err = h.ledger.Write(r.Context(), current.UserID, h.adminChanges(tier))
+	}
+	if errors.Is(err, profiles.ErrNotFound) || errors.Is(err, entitlements.ErrUserNotFound) {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		failRequest(h.logger, w, r, "write subscription ledger", err)
+		return
+	}
+	before, written := *current, *current
+	before.ApplyLedger(res.Before)
+	written.ApplyLedger(res.After)
+	h.finishGrant(w, r, &written, subscriptionevents.SnapshotOf(&before))
+}
+
+func (h *handler) finishGrant(w http.ResponseWriter, r *http.Request, profile *profiles.UserProfile, before subscriptionevents.Snapshot) {
 	if h.notifier != nil {
 		h.notifier.Changed(r.Context(), before, subscriptionevents.SnapshotOf(profile), subscriptionevents.SourceAdmin)
 	}

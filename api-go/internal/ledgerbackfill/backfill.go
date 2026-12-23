@@ -1,6 +1,6 @@
 // Package ledgerbackfill writes subscription ledger grants for the entitlements
 // already stored on users rows (WORKER_MODE=subscription-ledger-backfill). It
-// never writes the users row and is safe to re-run.
+// never writes the users row and is safe to re-run in every ledger mode.
 package ledgerbackfill
 
 import (
@@ -39,11 +39,57 @@ type Runner struct {
 	ledger      ledger
 	logger      *slog.Logger
 	now         func() time.Time
+	// ledgerWrites means the users row is derived from the ledger.
+	ledgerWrites bool
+}
+
+// Option configures a Runner.
+type Option func(*Runner)
+
+// LedgerAuthoritative is for primary ledger mode, where the users row is
+// derived from the ledger: the run only records access the ledger does not hold
+// and expires nothing.
+func LedgerAuthoritative() Option {
+	return func(r *Runner) { r.ledgerWrites = true }
 }
 
 // New returns a Runner. now decides whether a stored entitlement is still live.
-func New(candidates candidateStore, redemptions redemptionReader, l ledger, logger *slog.Logger, now func() time.Time) *Runner {
-	return &Runner{candidates: candidates, redemptions: redemptions, ledger: l, logger: logger, now: now}
+func New(candidates candidateStore, redemptions redemptionReader, l ledger, logger *slog.Logger, now func() time.Time, opts ...Option) *Runner {
+	r := &Runner{candidates: candidates, redemptions: redemptions, ledger: l, logger: logger, now: now}
+	for _, opt := range opts {
+		opt(r)
+	}
+	return r
+}
+
+// Seeder classifies a users row the same way the backfill does, for
+// entitlements.WithSeeder.
+func Seeder(redemptions redemptionReader, now func() time.Time) entitlements.Seeder {
+	return func(ctx context.Context, userID string) (func(entitlements.Cache) []entitlements.Change, error) {
+		redeemed, err := loadRedemptions(ctx, redemptions, userID)
+		if err != nil {
+			return nil, err
+		}
+		return func(cache entitlements.Cache) []entitlements.Change {
+			seed := changes(userID, cache, nil, redeemed, now())
+			for i := range seed {
+				seed[i].Event.EventType = "seed"
+			}
+			return seed
+		}, nil
+	}
+}
+
+func loadRedemptions(ctx context.Context, reader redemptionReader, userID string) ([]offercodes.RedeemedOfferCode, error) {
+	redeemed, err := reader.RedeemedByUserID(ctx, userID)
+	if err != nil {
+		// The store's wrapper names the user, so only its cause is returned.
+		if cause := errors.Unwrap(err); cause != nil {
+			err = cause
+		}
+		return nil, fmt.Errorf("load redemptions: %w", err)
+	}
+	return redeemed, nil
 }
 
 type totals struct {
@@ -76,17 +122,16 @@ func (r *Runner) Run(ctx context.Context) (users, written int, err error) {
 }
 
 func (r *Runner) backfill(ctx context.Context, userID string, t *totals) {
-	redeemed, err := r.redemptions.RedeemedByUserID(ctx, userID)
+	redeemed, err := loadRedemptions(ctx, r.redemptions, userID)
 	if err != nil {
-		// The store's wrapper names the user, so only its cause is logged.
-		if cause := errors.Unwrap(err); cause != nil {
-			err = cause
-		}
 		t.failed++
 		r.logger.ErrorContext(ctx, "subscription ledger backfill failed for a user", "op", "load redemptions", "error", err)
 		return
 	}
 	res, err := r.ledger.ApplyFunc(ctx, userID, func(cache entitlements.Cache, grants []entitlements.Grant) ([]entitlements.Change, error) {
+		if r.ledgerWrites {
+			return entitlements.Unrecorded(grants, changes(userID, cache, nil, redeemed, r.now()), r.now()), nil
+		}
 		return changes(userID, cache, grants, redeemed, r.now()), nil
 	})
 	if err != nil {

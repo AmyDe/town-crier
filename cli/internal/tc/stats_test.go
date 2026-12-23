@@ -157,7 +157,7 @@ func TestRenderStats_Lifetime(t *testing.T) {
 	renderStats(&sb, s, defaultCommissionPct)
 	out := sb.String()
 
-	const want = "  Est. MRR: £35.91/mo\n  Lifetime (App Store): 2\n  Lifetime revenue: £139.98 (2 × £69.99)\n  Comped (offer/admin): 3\n"
+	const want = "  Est. MRR: £35.91/mo\n  Lifetime: 2\n  Lifetime revenue: £139.98 (2 × £69.99)\n  Comped (offer/admin): 3\n"
 	if !strings.Contains(out, want) {
 		t.Errorf("render missing lifetime lines between MRR and comped:\n%s", out)
 	}
@@ -169,7 +169,7 @@ func TestRenderStats_ZeroLifetimeStillRendersLine(t *testing.T) {
 	s.Paying.Lifetime = intptr(0)
 	var sb strings.Builder
 	renderStats(&sb, s, defaultCommissionPct)
-	for _, want := range []string{"  Lifetime (App Store): 0\n", "  Lifetime revenue: £0.00\n"} {
+	for _, want := range []string{"  Lifetime: 0\n", "  Lifetime revenue: £0.00\n"} {
 		if !strings.Contains(sb.String(), want) {
 			t.Errorf("render missing %q:\n%s", want, sb.String())
 		}
@@ -184,7 +184,7 @@ func TestRenderStats_LifetimeWithoutTierSplit(t *testing.T) {
 	var sb strings.Builder
 	renderStats(&sb, s, defaultCommissionPct)
 	out := sb.String()
-	if !strings.Contains(out, "  Paying (App Store): 9\n  Est. MRR: -\n  Lifetime (App Store): 2\n  Lifetime revenue: £139.98 (2 × £69.99)\n") {
+	if !strings.Contains(out, "  Paying (App Store): 9\n  Est. MRR: -\n  Lifetime: 2\n  Lifetime revenue: £139.98 (2 × £69.99)\n") {
 		t.Errorf("lifetime line must render independently of the tier split:\n%s", out)
 	}
 }
@@ -435,7 +435,7 @@ func TestRunStats_DecodesLifetimeAndAnnual(t *testing.T) {
 	for _, want := range []string{
 		"  Paying (App Store): 4 (Personal 1, Pro 3, of which 1 annual)\n",
 		"  In trial: 2\n",
-		"  Lifetime (App Store): 2\n",
+		"  Lifetime: 2\n",
 		"  Est. MRR: £14.47/mo (monthly £11.97 + annual £2.50)\n",
 		"  Annual plans: 1 × £29.99 = £29.99/yr\n",
 		"  Lifetime revenue: £139.98 (2 × £69.99)\n",
@@ -562,7 +562,7 @@ func TestRenderStats_PayingBlockOrder(t *testing.T) {
   In trial: 2
   Est. MRR: £9.48/mo (monthly £6.98 + annual £2.50)
   Annual plans: 1 × £29.99 = £29.99/yr
-  Lifetime (App Store): 2
+  Lifetime: 2
   Lifetime revenue: £139.98 (2 × £69.99)
   Comped (offer/admin): 3
   Lapsed: 2

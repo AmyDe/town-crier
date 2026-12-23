@@ -34,9 +34,11 @@ Town Crier sources data from [PlanIt](https://www.planit.org.uk), which covers *
 | Historical data | Forward-only | Instant backfill | Instant backfill |
 | Search | Browse only | Browse + filter | Full-text search |
 
-Pro is also sold yearly (£29.99) and as a one-off lifetime purchase (£69.99) in the iOS app.
+Pro is also sold yearly (£29.99) and as a one-off lifetime purchase (£69.99).
 
-Subscriptions are managed via StoreKit 2 with a 7-day free trial on the Personal tier. See [ADR 0010](adr/0010-subscription-entitlement-flow.md) for the entitlement flow.
+Plans are sold today in the iOS app through StoreKit 2, with a 7-day free trial on the Personal and Pro subscriptions. See [ADR 0010](adr/0010-subscription-entitlement-flow.md) for the App Store flow.
+
+Web payments through Stripe (UK cards only) are built but not yet switched on, so nothing can be bought on the web today. Once on, a web purchase of any plan gives the same tier on every platform. See [ADR 0052](adr/0052-web-payments-stripe-and-subscription-ledger.md).
 
 ## Authentication
 Users authenticate via [Auth0](https://auth0.com) (managed service), supporting username/password, passkeys, TOTP MFA, and Sign in with Apple — all on Auth0's free tier (25K MAU). See [ADR 0007](adr/0007-auth0-authentication.md).

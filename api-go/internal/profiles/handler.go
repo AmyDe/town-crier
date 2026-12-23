@@ -34,6 +34,7 @@ type handler struct {
 	exportReaders ExportReaders
 	now           func() time.Time
 	logger        *slog.Logger
+	subscriptions SubscriptionReader
 }
 
 func newHandler(store profileStore, auth0 Auth0Manager, cascade CascadeDeleters, exportReaders ExportReaders, now func() time.Time, logger *slog.Logger) *handler {
@@ -49,8 +50,11 @@ func newHandler(store profileStore, auth0 Auth0Manager, cascade CascadeDeleters,
 
 // Routes registers the /v1/me endpoints on mux. All are authenticated: the auth
 // middleware guarantees a subject in context before these handlers run.
-func Routes(mux *http.ServeMux, store profileStore, auth0 Auth0Manager, cascade CascadeDeleters, exportReaders ExportReaders, now func() time.Time, logger *slog.Logger) {
+func Routes(mux *http.ServeMux, store profileStore, auth0 Auth0Manager, cascade CascadeDeleters, exportReaders ExportReaders, now func() time.Time, logger *slog.Logger, opts ...Option) {
 	h := newHandler(store, auth0, cascade, exportReaders, now, logger)
+	for _, opt := range opts {
+		opt(h)
+	}
 	mux.HandleFunc("POST /v1/me", h.create)
 	mux.HandleFunc("GET /v1/me", h.get)
 	mux.HandleFunc("PATCH /v1/me", h.patch)
@@ -70,7 +74,11 @@ type createResult struct {
 }
 
 // profileResult is the GET and PATCH /v1/me response body. DigestDay renders as
-// the weekday name ("Wednesday") via weekdayName.
+// the weekday name ("Wednesday") via weekdayName. SubscriptionSource is apple,
+// apple_lifetime, stripe, stripe_lifetime, offer_code or admin, and null when
+// Tier is Free. SubscriptionPeriodEnd is null when there is no end.
+// AppAccountToken is the UUID an Apple purchase sends so that the server can
+// match it to this user.
 type profileResult struct {
 	UserID             string      `json:"userId"`
 	PushEnabled        bool        `json:"pushEnabled"`
@@ -79,6 +87,11 @@ type profileResult struct {
 	SavedDecisionPush  bool        `json:"savedDecisionPush"`
 	SavedDecisionEmail bool        `json:"savedDecisionEmail"`
 	Tier               string      `json:"tier"`
+
+	SubscriptionSource    *string              `json:"subscriptionSource"`
+	SubscriptionAutoRenew bool                 `json:"subscriptionAutoRenew"`
+	SubscriptionPeriodEnd *platform.DotNetTime `json:"subscriptionPeriodEnd"`
+	AppAccountToken       *string              `json:"appAccountToken"`
 }
 
 // create implements POST /v1/me. It is idempotent: an existing profile is
@@ -142,7 +155,7 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.writeJSON(w, r, profileResultFrom(profile, h.now()))
+	h.writeProfile(w, r, profile)
 }
 
 // updateRequest is the PATCH /v1/me body. DigestDay accepts either the weekday
@@ -186,7 +199,7 @@ func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "save profile", err)
 		return
 	}
-	h.writeJSON(w, r, profileResultFrom(profile, h.now()))
+	h.writeProfile(w, r, profile)
 }
 
 // delete implements DELETE /v1/me as a complete UK GDPR Art. 17 erasure. The
@@ -204,6 +217,7 @@ func (h *handler) delete(w http.ResponseWriter, r *http.Request) {
 		NotificationState:   h.cascade.NotificationState,
 		Webhooks:            h.cascade.Webhooks,
 		OfferCodes:          h.cascade.OfferCodes,
+		Billing:             h.cascade.Billing,
 		SubscriptionLedger:  h.cascade.SubscriptionLedger,
 		Profile:             h.store,
 		Auth0:               h.auth0,
@@ -249,16 +263,13 @@ func (h *handler) tryBackfillAuth0Tier(ctx context.Context, p *UserProfile, jwtT
 	}
 }
 
-func profileResultFrom(p *UserProfile, now time.Time) profileResult {
-	return profileResult{
-		UserID:             p.UserID,
-		PushEnabled:        p.Preferences.PushEnabled,
-		DigestDay:          weekdayName(p.Preferences.DigestDay),
-		EmailDigestEnabled: p.Preferences.EmailDigestEnabled,
-		SavedDecisionPush:  p.Preferences.SavedDecisionPush,
-		SavedDecisionEmail: p.Preferences.SavedDecisionEmail,
-		Tier:               p.EffectiveTier(now).String(),
+func (h *handler) writeProfile(w http.ResponseWriter, r *http.Request, p *UserProfile) {
+	res, err := h.profileResult(r.Context(), p)
+	if err != nil {
+		h.serverError(w, r, "build profile", err)
+		return
 	}
+	h.writeJSON(w, r, res)
 }
 
 // writeJSON encodes v as a 200 application/json; charset=utf-8 response with

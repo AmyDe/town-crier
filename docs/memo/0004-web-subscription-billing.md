@@ -4,7 +4,7 @@ Date: 2026-04-03
 
 ## Status
 
-Open
+Superseded by ADR [0052](../adr/0052-web-payments-stripe-and-subscription-ledger.md)
 
 ## Question
 

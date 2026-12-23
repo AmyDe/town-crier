@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -76,6 +77,27 @@ func (s *PostgresAdminStore) GetByOriginalTransactionID(ctx context.Context, ori
 	profiles, err := collectUsers(rows)
 	if err != nil {
 		return nil, fmt.Errorf("decode profile by original transaction id: %w", err)
+	}
+	if len(profiles) == 0 {
+		return nil, ErrNotFound
+	}
+	return profiles[0], nil
+}
+
+// GetByAppAccountToken returns the profile holding the app account token, or
+// ErrNotFound, also for a token that is not a UUID.
+func (s *PostgresAdminStore) GetByAppAccountToken(ctx context.Context, token string) (*UserProfile, error) {
+	id, err := uuid.Parse(token)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	rows, err := s.db.Query(ctx, pgAdminSelectCols+"WHERE app_account_token = $1", id.String())
+	if err != nil {
+		return nil, fmt.Errorf("query profile by app account token: %w", err)
+	}
+	profiles, err := collectUsers(rows)
+	if err != nil {
+		return nil, fmt.Errorf("decode profile by app account token: %w", err)
 	}
 	if len(profiles) == 0 {
 		return nil, ErrNotFound

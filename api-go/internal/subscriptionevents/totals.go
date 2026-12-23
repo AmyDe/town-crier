@@ -66,7 +66,7 @@ func ComputeTotals(total int, candidates []*profiles.UserProfile, now time.Time)
 			t.ByTier.Pro++
 			counts = &t.ByPlan.Pro
 		}
-		trial := c.OriginalTransactionID != nil && c.SubscriptionInTrial && (plan == PlanMonthly || plan == PlanAnnual)
+		trial := c.SubscriptionInTrial && (plan == PlanMonthly || plan == PlanAnnual)
 
 		switch plan {
 		case PlanMonthly:

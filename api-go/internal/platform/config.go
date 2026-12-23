@@ -240,16 +240,33 @@ type Config struct {
 
 	// SubscriptionLedgerMode is SUBSCRIPTION_LEDGER_MODE, off when unset.
 	SubscriptionLedgerMode LedgerMode
+
+	// The Stripe* fields and WebBaseURL (STRIPE_ENABLED, STRIPE_SECRET_KEY,
+	// STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PERSONAL_MONTHLY,
+	// STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_ANNUAL,
+	// STRIPE_PRICE_PRO_LIFETIME, WEB_BASE_URL) configure web billing. All are
+	// required when BillingEnabled reports true and optional otherwise.
+	// WebBaseURL has no trailing slash.
+	StripeEnabled              bool
+	StripeSecretKey            SecretString
+	StripeWebhookSecret        SecretString
+	StripePricePersonalMonthly string
+	StripePriceProMonthly      string
+	StripePriceProAnnual       string
+	StripePriceProLifetime     string
+	WebBaseURL                 string
 }
 
 // LedgerMode says how the subscription ledger takes part in writes.
 type LedgerMode string
 
 // LedgerMode values. In shadow mode the ledger is written and compared beside
-// the users row, which stays authoritative.
+// the users row, which stays authoritative; in primary mode the ledger is the
+// writer.
 const (
-	LedgerModeOff    LedgerMode = "off"
-	LedgerModeShadow LedgerMode = "shadow"
+	LedgerModeOff     LedgerMode = "off"
+	LedgerModeShadow  LedgerMode = "shadow"
+	LedgerModePrimary LedgerMode = "primary"
 )
 
 const defaultPlanItBaseURL = "https://www.planit.org.uk/"
@@ -273,6 +290,36 @@ func (c Config) Auth0M2MConfigured() bool {
 	return c.Auth0Domain != "" &&
 		c.Auth0M2MClientID != "" &&
 		c.Auth0M2MClientSecret.Expose() != ""
+}
+
+// BillingEnabled reports whether web billing is on: STRIPE_ENABLED is true and
+// the ledger is the writer.
+func (c Config) BillingEnabled() bool {
+	return c.StripeEnabled && c.SubscriptionLedgerMode == LedgerModePrimary
+}
+
+func (c Config) validateBilling() error {
+	if !c.BillingEnabled() {
+		return nil
+	}
+	var missing []string
+	for _, v := range []struct{ name, value string }{
+		{"STRIPE_SECRET_KEY", c.StripeSecretKey.Expose()},
+		{"STRIPE_WEBHOOK_SECRET", c.StripeWebhookSecret.Expose()},
+		{"STRIPE_PRICE_PERSONAL_MONTHLY", c.StripePricePersonalMonthly},
+		{"STRIPE_PRICE_PRO_MONTHLY", c.StripePriceProMonthly},
+		{"STRIPE_PRICE_PRO_ANNUAL", c.StripePriceProAnnual},
+		{"STRIPE_PRICE_PRO_LIFETIME", c.StripePriceProLifetime},
+		{"WEB_BASE_URL", c.WebBaseURL},
+	} {
+		if v.value == "" {
+			missing = append(missing, v.name)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("billing is enabled but these are unset: %s", strings.Join(missing, ", "))
+	}
+	return nil
 }
 
 // LoadConfig reads configuration from the environment, applying defaults
@@ -359,6 +406,15 @@ func LoadConfig() (Config, error) {
 		NotifyQuietEnd:            getenv("NOTIFY_QUIET_END", "07:00"),
 		NotifyEventSurgeThreshold: getenvInt("NOTIFY_EVENT_SURGE_THRESHOLD", 10000),
 		NotifyPushRecoveryEnabled: getenvBool("NOTIFY_PUSH_RECOVERY_ENABLED"),
+
+		StripeEnabled:              getenvBool("STRIPE_ENABLED"),
+		StripeSecretKey:            NewSecret(strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY"))),
+		StripeWebhookSecret:        NewSecret(strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET"))),
+		StripePricePersonalMonthly: strings.TrimSpace(os.Getenv("STRIPE_PRICE_PERSONAL_MONTHLY")),
+		StripePriceProMonthly:      strings.TrimSpace(os.Getenv("STRIPE_PRICE_PRO_MONTHLY")),
+		StripePriceProAnnual:       strings.TrimSpace(os.Getenv("STRIPE_PRICE_PRO_ANNUAL")),
+		StripePriceProLifetime:     strings.TrimSpace(os.Getenv("STRIPE_PRICE_PRO_LIFETIME")),
+		WebBaseURL:                 strings.TrimRight(strings.TrimSpace(os.Getenv("WEB_BASE_URL")), "/"),
 	}
 
 	if raw := strings.TrimSpace(os.Getenv("POLLING_AREA_ID")); raw != "" {
@@ -374,6 +430,9 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 	cfg.SubscriptionLedgerMode = ledgerMode
+	if err := cfg.validateBilling(); err != nil {
+		return Config{}, err
+	}
 
 	if cfg.TaggingEnabled {
 		if cfg.TaggingEndpoint == "" {
@@ -401,10 +460,10 @@ func parseLedgerMode(raw string) (LedgerMode, error) {
 		return LedgerModeOff, nil
 	case string(LedgerModeShadow):
 		return LedgerModeShadow, nil
-	case "primary":
-		return "", errors.New("SUBSCRIPTION_LEDGER_MODE=primary is not available yet; use off or shadow")
+	case string(LedgerModePrimary):
+		return LedgerModePrimary, nil
 	default:
-		return "", fmt.Errorf("parse SUBSCRIPTION_LEDGER_MODE %q: want off or shadow", raw)
+		return "", fmt.Errorf("parse SUBSCRIPTION_LEDGER_MODE %q: want off, shadow or primary", raw)
 	}
 }
 

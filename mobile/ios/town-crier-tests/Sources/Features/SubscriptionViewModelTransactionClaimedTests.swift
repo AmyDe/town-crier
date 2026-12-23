@@ -13,7 +13,8 @@ struct SubscriptionViewModelTransactionClaimedTests {
     let subscriptionSpy = SpySubscriptionService()
     let sut = SubscriptionViewModel(
       subscriptionService: subscriptionSpy,
-      authenticationService: SpyAuthenticationService()
+      authenticationService: SpyAuthenticationService(),
+      userProfileRepository: SpyUserProfileRepository()
     )
     return (sut, subscriptionSpy)
   }

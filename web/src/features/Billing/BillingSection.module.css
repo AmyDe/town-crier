@@ -1,0 +1,106 @@
+.section {
+  margin-bottom: var(--tc-space-lg);
+}
+
+.title {
+  font-size: var(--tc-text-headline);
+  font-weight: var(--tc-weight-semibold);
+  color: var(--tc-text-primary);
+  margin-bottom: var(--tc-space-sm);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tc-space-sm);
+  background: var(--tc-surface);
+  border: 1px solid var(--tc-border);
+  border-radius: var(--tc-radius-md);
+  padding: var(--tc-space-md);
+  box-shadow: var(--tc-shadow-card);
+}
+
+.status:empty {
+  position: absolute;
+}
+
+/* Focused from code to announce the result. It is not in the tab order, so a ring only misleads. */
+.status:focus {
+  outline: none;
+}
+
+.text {
+  font-size: var(--tc-text-body);
+  color: var(--tc-text-primary);
+  margin: 0;
+}
+
+.note {
+  font-size: var(--tc-text-caption);
+  color: var(--tc-text-secondary);
+  margin: 0;
+}
+
+.error {
+  font-size: var(--tc-text-body);
+  color: var(--tc-status-rejected);
+  margin: 0;
+}
+
+.link {
+  font-size: var(--tc-text-body);
+  color: var(--tc-text-primary);
+}
+
+.plans {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.plan {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--tc-space-md);
+  padding: var(--tc-space-sm) 0;
+}
+
+.plan + .plan {
+  border-top: 1px solid var(--tc-border);
+}
+
+.planName {
+  font-size: var(--tc-text-body);
+  font-weight: var(--tc-weight-semibold);
+  color: var(--tc-text-primary);
+  margin: 0;
+}
+
+.primaryButton,
+.secondaryButton {
+  min-height: 44px;
+  padding: var(--tc-space-sm) var(--tc-space-md);
+  font-size: var(--tc-text-body);
+  font-weight: var(--tc-weight-medium);
+  border-radius: var(--tc-radius-md);
+  cursor: pointer;
+}
+
+.primaryButton {
+  color: var(--tc-text-on-accent);
+  background: var(--tc-amber);
+  border: 1px solid var(--tc-amber);
+}
+
+.secondaryButton {
+  color: var(--tc-text-primary);
+  background: var(--tc-surface);
+  border: 1px solid var(--tc-border);
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

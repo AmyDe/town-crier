@@ -12,7 +12,36 @@ import (
 type Option func(*options)
 
 type options struct {
-	shadow *entitlements.Shadow
+	shadow         *entitlements.Shadow
+	primary        *primaryLookup
+	ledger         ledgerWriter
+	appleActivated func(ctx context.Context, userID string)
+}
+
+type grantOwners interface {
+	Owner(ctx context.Context, externalID string, sources ...entitlements.Source) (string, error)
+}
+
+type userReader interface {
+	Get(ctx context.Context, userID string) (*profiles.UserProfile, error)
+}
+
+type accountTokenReader interface {
+	GetByAppAccountToken(ctx context.Context, token string) (*profiles.UserProfile, error)
+}
+
+type primaryLookup struct {
+	owners grantOwners
+	users  userReader
+	tokens accountTokenReader
+}
+
+// WithPrimaryLookup makes NotificationProcessor find a subscriber by the owner
+// of the transaction's ledger grant, then by the users row's original
+// transaction id, then by the transaction's app account token. Without it only
+// the users row is searched. It is for primary ledger mode.
+func WithPrimaryLookup(owners grantOwners, users userReader, tokens accountTokenReader) Option {
+	return func(o *options) { o.primary = &primaryLookup{owners: owners, users: users, tokens: tokens} }
 }
 
 // WithShadow mirrors every App Store write into the subscription ledger. A nil

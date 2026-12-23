@@ -738,3 +738,37 @@ func TestRunApplicationLocations(t *testing.T) {
 		})
 	}
 }
+
+type fakeStripeReconcile struct {
+	runs int
+	err  error
+}
+
+func (f *fakeStripeReconcile) Run(context.Context) (int, int, error) {
+	f.runs++
+	return 2, 0, f.err
+}
+
+func TestRun_StripeReconcile(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		runner *fakeStripeReconcile
+		want   int
+	}{
+		"billing off": {nil, 0},
+		"success":     {&fakeStripeReconcile{}, 0},
+		"failure":     {&fakeStripeReconcile{err: errors.New("stripe down")}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var opts []Option
+			if tc.runner != nil {
+				opts = append(opts, WithStripeReconcile(tc.runner))
+			}
+			code := Run(context.Background(), "stripe-reconcile", nil, nil, nil, nil, nil, nil, nil, nil, slog.New(slog.DiscardHandler), opts...)
+			if code != tc.want || (tc.runner != nil && tc.runner.runs != 1) {
+				t.Errorf("exit = %d, want %d", code, tc.want)
+			}
+		})
+	}
+}

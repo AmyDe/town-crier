@@ -124,7 +124,8 @@ jobs:
 
       - uses: ./.github/actions/deploy-worker-jobs
         with:
-          jobs: poll digest digest-hourly dormant-cleanup subscription-sweep pg-purge pg-backup seo-catalog appstore-reconcile thin-load thin-reconcile thin-reconcile-all ledger-backfill
+          jobs: poll digest digest-hourly dormant-cleanup subscription-sweep pg-purge pg-backup seo-catalog appstore-reconcile thin-load thin-reconcile thin-reconcile-all ledger-backfill stripe-reconcile
+          optional-jobs: stripe-reconcile
           env-suffix: prod
           resource-group: ${{ needs.resolve.outputs.resource-group }}
           image: ${{ needs.resolve.outputs.worker-image }}

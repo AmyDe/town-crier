@@ -54,6 +54,7 @@ type handler struct {
 	now      func() time.Time
 	logger   *slog.Logger
 	shadow   *entitlements.Shadow
+	ledger   ledgerWriter
 }
 
 // Routes registers the authed redeem endpoint on mux.
@@ -174,6 +175,11 @@ func (h *handler) redeem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.ledger != nil {
+		h.redeemPrimary(w, r, profile, code, now)
+		return
+	}
+
 	expiry := now.AddDate(0, 0, code.DurationDays)
 	var before subscriptionevents.Snapshot
 	err = profiles.RetryOnConflict(r.Context(), profiles.DefaultSaveAttempts, func(ctx context.Context) error {
@@ -208,6 +214,10 @@ func (h *handler) heal(w http.ResponseWriter, r *http.Request, userID string, co
 	now := h.now().Truncate(time.Microsecond)
 	if !expiry.After(now) {
 		h.writeCodeAlreadyRedeemed(r, w, code.Code)
+		return
+	}
+	if h.ledger != nil {
+		h.healPrimary(w, r, userID, code, redeemedAt, now)
 		return
 	}
 	var profile *profiles.UserProfile

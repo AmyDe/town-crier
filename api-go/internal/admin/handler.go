@@ -77,6 +77,7 @@ type handler struct {
 	now          func() time.Time
 	logger       *slog.Logger
 	shadow       *entitlements.Shadow
+	ledger       ledgerWriter
 }
 
 // Routes registers the admin endpoints on mux. The notifCounts, savedCounts,

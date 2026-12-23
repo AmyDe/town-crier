@@ -207,3 +207,35 @@ func TestExcludedDomainEndpoints(t *testing.T) {
 		t.Errorf("empty list = %s", rec.Body.String())
 	}
 }
+
+// A web subscriber keeps any old App Store transaction id on the users row.
+func TestClassifyPaying_AStripePayerWithAnOldAppleTransaction(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC)
+	future := now.Add(30 * 24 * time.Hour)
+	appleTxn := "apple-orig"
+	stripeProduct := "pro_annual"
+
+	returned := paidCandidate("auth0|returned", profiles.TierPro, &future, nil, &appleTxn)
+	returned.SubscriptionProductID = &stripeProduct
+	trial := paidCandidate("auth0|trial", profiles.TierPersonal, &future, nil, &appleTxn)
+	trialProduct := "personal_monthly"
+	trial.SubscriptionProductID, trial.SubscriptionInTrial = &trialProduct, true
+	trialGrant := stripeGrant("auth0|trial", entitlements.TierPersonal, entitlements.IntervalMonth, future)
+	trialGrant.InTrial = true
+
+	got := classifyPaying([]*profiles.UserProfile{returned, trial}, map[string][]entitlements.Grant{
+		"auth0|returned": {stripeGrant("auth0|returned", entitlements.TierPro, entitlements.IntervalYear, future)},
+		"auth0|trial":    {trialGrant},
+	}, now)
+
+	want := statsPaying{
+		EffectivePaid: 2,
+		Stripe:        1,
+		InTrial:       1,
+		Plans:         statsPlans{ProAnnual: statsPlan{Count: 1}},
+	}
+	if got != want {
+		t.Errorf("classifyPaying =\n %+v\nwant\n %+v", got, want)
+	}
+}

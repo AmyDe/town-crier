@@ -57,6 +57,8 @@ type exportedSubscription struct {
 	LifetimeTier                  string               `json:"lifetimeTier"`
 	LifetimeOriginalTransactionID *string              `json:"lifetimeOriginalTransactionId"`
 	LifetimePurchasedAt           *platform.DotNetTime `json:"lifetimePurchasedAt"`
+	StripeCustomerID              *string              `json:"stripeCustomerId"`
+	AppAccountToken               *string              `json:"appAccountToken"`
 }
 
 // The Exported* shapes are returned by the consumer-side ExportReaders; they are
@@ -274,6 +276,8 @@ func newExportUserData(ctx context.Context, p *UserProfile, readers ExportReader
 			LifetimeTier:                  p.LifetimeTier.String(),
 			LifetimeOriginalTransactionID: p.LifetimeOriginalTransactionID,
 			LifetimePurchasedAt:           platform.DotNetTimePtr(p.LifetimePurchasedAt),
+			StripeCustomerID:              p.StripeCustomerID,
+			AppAccountToken:               p.AppAccountToken,
 		},
 		WatchZones:           watchZones,
 		Notifications:        notifs,

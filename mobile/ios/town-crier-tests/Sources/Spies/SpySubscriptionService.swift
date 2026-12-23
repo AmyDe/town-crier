@@ -13,8 +13,13 @@ final class SpySubscriptionService: SubscriptionService, @unchecked Sendable {
   private(set) var purchaseCalls: [String] = []
   var purchaseResult: Result<SubscriptionEntitlement, Error> = .success(.personalActive)
 
-  func purchase(_ productId: String) async throws -> SubscriptionEntitlement {
+  private(set) var purchaseTokens: [UUID?] = []
+
+  func purchase(
+    _ productId: String, appAccountToken: UUID?
+  ) async throws -> SubscriptionEntitlement {
     purchaseCalls.append(productId)
+    purchaseTokens.append(appAccountToken)
     return try purchaseResult.get()
   }
 

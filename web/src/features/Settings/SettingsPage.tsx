@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Link } from 'react-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../../auth/auth-context';
 import { useTheme } from '../../hooks/useTheme';
 import { useUserProfile } from './useUserProfile';
@@ -13,6 +13,9 @@ import { WebhookSection } from './WebhookSection';
 import { RedeemOfferCode } from '../offerCode/RedeemOfferCode';
 import type { RedeemOfferCodeClient } from '../offerCode/api/redeemOfferCode';
 import type { RedeemResult } from '../offerCode/api/types';
+import type { BillingRepository } from '../../domain/ports/billing-repository';
+import { BillingSection } from '../Billing/BillingSection';
+import { useBilling } from '../Billing/useBilling';
 import styles from './SettingsPage.module.css';
 
 interface Props {
@@ -20,6 +23,13 @@ interface Props {
   webhookRepository: WebhookRepository;
   redeemOfferCodeClient?: RedeemOfferCodeClient;
   onRedeemSuccess?: (result: RedeemResult) => void;
+  billingRepository?: BillingRepository;
+  onPlanChange?: () => void;
+  redirect?: (url: string) => void;
+}
+
+function leaveForUrl(url: string) {
+  window.location.assign(url);
 }
 
 export function SettingsPage({
@@ -27,6 +37,9 @@ export function SettingsPage({
   webhookRepository,
   redeemOfferCodeClient,
   onRedeemSuccess,
+  billingRepository,
+  onPlanChange,
+  redirect = leaveForUrl,
 }: Props) {
   const { logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -40,7 +53,33 @@ export function SettingsPage({
     deleteAccount,
     updatePreferences,
     refresh,
+    applyProfile,
   } = useUserProfile(repository, () => logout());
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const fetchProfile = useCallback(() => repository.fetchProfile(), [repository]);
+  const clearCheckoutParam = useCallback(() => {
+    setSearchParams(
+      (params) => {
+        params.delete('checkout');
+        return params;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
+  const billing = useBilling({
+    repository: billingRepository,
+    returningFromCheckout: searchParams.get('checkout') === 'success',
+    fetchProfile,
+    onProfile: applyProfile,
+    onReturnHandled: clearCheckoutParam,
+    redirect,
+  });
+
+  const checkoutSucceeded = billing.checkout?.kind === 'success';
+  useEffect(() => {
+    if (checkoutSucceeded) onPlanChange?.();
+  }, [checkoutSucceeded, onPlanChange]);
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
@@ -86,6 +125,8 @@ export function SettingsPage({
           </div>
         </div>
       </section>
+
+      {billing.available && profile && <BillingSection profile={profile} billing={billing} />}
 
       {redeemOfferCodeClient && (
         <section className={styles.section}>

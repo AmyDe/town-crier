@@ -47,6 +47,7 @@ const (
 	OutcomeNoUser         Outcome = "no_user"
 	OutcomeRejected       Outcome = "rejected"
 	OutcomeShadowMismatch Outcome = "shadow_mismatch"
+	OutcomeIgnored        Outcome = "ignored"
 )
 
 // Event is one append-only audit record. UserID, ExternalEventID and

@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
+	"github.com/AmyDe/town-crier/api-go/internal/billing"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
@@ -71,6 +72,10 @@ func (s recordingEraseStep) AnonymiseRedemptionsByUserID(ctx context.Context, us
 	return s.DeleteAllByUserID(ctx, userID)
 }
 
+func (s recordingEraseStep) EraseBilling(ctx context.Context, userID string) error {
+	return s.DeleteAllByUserID(ctx, userID)
+}
+
 func recordingCascadeDeleters(calls *[]string) profiles.CascadeDeleters {
 	step := func(label string) recordingEraseStep { return recordingEraseStep{label: label, calls: calls} }
 	return profiles.CascadeDeleters{
@@ -81,6 +86,7 @@ func recordingCascadeDeleters(calls *[]string) profiles.CascadeDeleters {
 		NotificationState:   step("state"),
 		Webhooks:            step("webhooks"),
 		OfferCodes:          step("offerCodes"),
+		Billing:             step("billing"),
 		SubscriptionLedger:  step("ledger"),
 	}
 }
@@ -161,7 +167,7 @@ func TestRouter_BothAPIErasureRoutesDeleteWebhookAndLedger(t *testing.T) {
 
 			rec := serveBody(t, h, tc.method, tc.path, tc.body, tc.headers)
 
-			if rec.Code >= 300 || !slices.Contains(calls, "webhooks:"+tc.userID) || !slices.Contains(calls, "ledger:"+tc.userID) {
+			if rec.Code >= 300 || !slices.Contains(calls, "webhooks:"+tc.userID) || !slices.Contains(calls, "ledger:"+tc.userID) || !slices.Contains(calls, "billing:"+tc.userID) {
 				t.Fatalf("status = %d calls = %v body = %s, want the webhook and ledger erased", rec.Code, calls, rec.Body.String())
 			}
 		})
@@ -226,6 +232,7 @@ func TestGDPRWiring_EveryErasureStepAndExportReaderIsWired(t *testing.T) {
 		hooks,
 		entitlements.NewEraser(nil),
 		&pgxpool.Pool{},
+		billing.NewEraser(nil, nil),
 	)
 
 	for _, bundle := range []any{cascade, readers} {

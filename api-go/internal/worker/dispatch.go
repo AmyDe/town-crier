@@ -96,11 +96,23 @@ type LedgerBackfillRunner interface {
 	Run(ctx context.Context) (users, grants int, err error)
 }
 
+// StripeReconcileRunner's Run returns the grants and overlaps checked and how
+// many failed. A nil runner is a deliberate no-op: billing is off.
+type StripeReconcileRunner interface {
+	Run(ctx context.Context) (checked, failed int, err error)
+}
+
 // Option supplies a runner to Run.
 type Option func(*options)
 
 type options struct {
-	ledgerBackfill LedgerBackfillRunner
+	ledgerBackfill  LedgerBackfillRunner
+	stripeReconcile StripeReconcileRunner
+}
+
+// WithStripeReconcile supplies the stripe-reconcile runner.
+func WithStripeReconcile(r StripeReconcileRunner) Option {
+	return func(o *options) { o.stripeReconcile = r }
 }
 
 // WithLedgerBackfill supplies the subscription-ledger-backfill runner.
@@ -110,7 +122,7 @@ func WithLedgerBackfill(r LedgerBackfillRunner) Option {
 
 // Run dispatches on WORKER_MODE and returns the process exit code. An unset or unknown mode is a deployment
 // accident and fails fast. Optional runners (purger, reconciler) may be nil:
-// pg-purge and appstore-reconcile then log and exit 0; the others, including
+// pg-purge, appstore-reconcile and stripe-reconcile then log and exit 0; the others, including
 // pg-backup, exit 1.
 func Run(ctx context.Context, mode string, digester DigestRunner, dormant DormantRunner, poller PollRunner, sweeper SweepRunner, purger PurgeRunner, reconciler AppStoreReconcileRunner, seoCataloger SEOCatalogRunner, backuper BackupRunner, logger *slog.Logger, opts ...Option) int {
 	var extra options
@@ -137,6 +149,9 @@ func Run(ctx context.Context, mode string, digester DigestRunner, dormant Dorman
 
 	case "subscription-ledger-backfill":
 		return runLedgerBackfill(ctx, extra.ledgerBackfill, logger)
+
+	case "stripe-reconcile":
+		return runStripeReconcile(ctx, extra.stripeReconcile, logger)
 
 	case "poll":
 		return runPoll(ctx, poller, logger)
@@ -271,6 +286,36 @@ func runLedgerBackfill(ctx context.Context, runner LedgerBackfillRunner, logger 
 		logger.ErrorContext(ctx, "subscription ledger backfill failed", "error", err)
 		return 1
 	}
+	return 0
+}
+
+// runStripeReconcile exits 0 with no runner, so the job stays green while
+// billing is off.
+func runStripeReconcile(ctx context.Context, runner StripeReconcileRunner, logger *slog.Logger) int {
+	tracer := otel.Tracer(tracerName)
+	ctx, span := tracer.Start(ctx, "Stripe Reconcile Cycle")
+	defer span.End()
+
+	if runner == nil {
+		logger.InfoContext(ctx, "stripe-reconcile: billing is off; skipping")
+		return 0
+	}
+
+	cycleCtx, cancel := context.WithTimeout(ctx, cycleBudget)
+	defer cancel()
+
+	checked, failed, err := runner.Run(cycleCtx)
+	span.SetAttributes(
+		attribute.Int("stripe_reconcile.checked_count", checked),
+		attribute.Int("stripe_reconcile.failed_count", failed),
+	)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		logger.ErrorContext(ctx, "stripe-reconcile cycle failed", "error", err)
+		return 1
+	}
+	logger.InfoContext(ctx, "stripe-reconcile cycle completed", "checked", checked)
 	return 0
 }
 

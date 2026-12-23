@@ -16,7 +16,8 @@ struct SubscriptionViewModelFrictionTests {
     service.purchaseResult = purchaseResult
     return SubscriptionViewModel(
       subscriptionService: service,
-      authenticationService: SpyAuthenticationService()
+      authenticationService: SpyAuthenticationService(),
+      userProfileRepository: SpyUserProfileRepository()
     )
   }
 

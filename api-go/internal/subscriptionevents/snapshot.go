@@ -2,10 +2,13 @@ package subscriptionevents
 
 import "github.com/AmyDe/town-crier/api-go/internal/profiles"
 
-// productProAnnual mirrors subscriptions.ProductProAnnual; this package cannot
-// import subscriptions because subscriptions depends on it. A test in
-// subscriptions pins the two together.
-const productProAnnual = "uk.towncrierapp.pro.annual"
+// productProAnnual mirrors subscriptions.ProductProAnnual and
+// stripeProAnnual mirrors billing.PlanProAnnual; this package cannot import
+// either because both depend on it. Their tests pin the pairs together.
+const (
+	productProAnnual = "uk.towncrierapp.pro.annual"
+	stripeProAnnual  = "pro_annual"
+)
 
 // Plan is the billing arrangement behind a paid tier.
 type Plan string
@@ -40,11 +43,12 @@ func SnapshotOf(p *profiles.UserProfile) Snapshot {
 
 func planOf(p *profiles.UserProfile) Plan {
 	switch {
-	case p.LifetimeOriginalTransactionID != nil && p.LifetimeTier.IsPaid():
+	case p.LifetimeTier.IsPaid():
 		return PlanLifetime
 	case p.Tier == profiles.TierFree:
 		return PlanNone
-	case p.SubscriptionProductID != nil && *p.SubscriptionProductID == productProAnnual:
+	case p.SubscriptionProductID != nil &&
+		(*p.SubscriptionProductID == productProAnnual || *p.SubscriptionProductID == stripeProAnnual):
 		return PlanAnnual
 	case p.SubscriptionProductID != nil:
 		return PlanMonthly

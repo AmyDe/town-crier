@@ -34,6 +34,16 @@ func (a recordingAnonymiser) AnonymiseRedemptionsByUserID(_ context.Context, use
 	return a.err
 }
 
+type recordingBilling struct {
+	log *[]string
+	err error
+}
+
+func (b recordingBilling) EraseBilling(_ context.Context, userID string) error {
+	*b.log = append(*b.log, "billing:"+userID)
+	return b.err
+}
+
 // recordingProfile records "profile:<userID>" and returns its configured error.
 type recordingProfile struct {
 	log *[]string
@@ -67,6 +77,7 @@ func recordingDeleters(log *[]string) Deleters {
 		NotificationState:   recordingChild{label: "notificationState", log: log},
 		Webhooks:            recordingChild{label: "webhooks", log: log},
 		OfferCodes:          recordingAnonymiser{log: log},
+		Billing:             recordingBilling{log: log},
 		SubscriptionLedger:  recordingChild{label: "subscriptionLedger", log: log},
 		Profile:             recordingProfile{log: log},
 		Auth0:               recordingAuth0{log: log},
@@ -90,6 +101,7 @@ func TestCascade_RunsEveryStepInFixedOrder(t *testing.T) {
 		"notificationState:auth0|abc",
 		"webhooks:auth0|abc",
 		"offerCodes:auth0|abc",
+		"billing:auth0|abc",
 		"subscriptionLedger:auth0|abc",
 		"profile:auth0|abc",
 		"subscriptionLedger:auth0|abc",
@@ -115,6 +127,24 @@ func TestCascade_ChildFailureAbortsBeforeProfileAndAuth0(t *testing.T) {
 	}
 	if slices.Contains(log, "auth0:auth0|abc") {
 		t.Errorf("auth0 must not run after a child failure: %v", log)
+	}
+}
+
+func TestCascade_BillingFailureLeavesTheAccountRetryable(t *testing.T) {
+	t.Parallel()
+	var log []string
+	down := errors.New("stripe down")
+	d := recordingDeleters(&log)
+	d.Billing = recordingBilling{log: &log, err: down}
+
+	err := Cascade(context.Background(), "auth0|abc", d)
+	if !errors.Is(err, down) {
+		t.Fatalf("err = %v, want the billing error", err)
+	}
+	for _, step := range []string{"subscriptionLedger:auth0|abc", "profile:auth0|abc", "auth0:auth0|abc"} {
+		if slices.Contains(log, step) {
+			t.Errorf("%s must not run after a billing failure: %v", step, log)
+		}
 	}
 }
 
@@ -228,6 +258,7 @@ func TestCascade_Auth0RunsLastAfterEveryOtherStep(t *testing.T) {
 		"notificationState:auth0|abc",
 		"webhooks:auth0|abc",
 		"offerCodes:auth0|abc",
+		"billing:auth0|abc",
 		"subscriptionLedger:auth0|abc",
 		"profile:auth0|abc",
 		"subscriptionLedger:auth0|abc",

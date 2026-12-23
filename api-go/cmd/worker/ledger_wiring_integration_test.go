@@ -31,6 +31,7 @@ func TestIntegration_WorkerWiring_SubscriptionLedger(t *testing.T) {
 	sweep := func(mode platform.LedgerMode) {
 		t.Helper()
 		st.shadow = buildShadow(mode, pool, discardLogger())
+		st.primary = buildPrimaryLedger(mode, pool, st, discardLogger())
 		if _, err := buildSweep(platform.Config{}, st, discardLogger()).cycle.Run(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -54,5 +55,15 @@ func TestIntegration_WorkerWiring_SubscriptionLedger(t *testing.T) {
 	seedLapsed("auth0|backfill")
 	if _, grants, err := buildLedgerBackfill(pool, st, discardLogger()).Run(ctx); err != nil || grants != 1 {
 		t.Fatalf("backfill = %d grants, %v", grants, err)
+	}
+
+	seedLapsed("auth0|primary")
+	if _, err := pool.Exec(ctx, `INSERT INTO subscription_grants (user_id, source, external_id, tier, status, period_end, last_event_at, created_at, updated_at)
+		VALUES ('auth0|primary', 'offer_code', 'c:auth0|primary', 'Personal', 'active', now() + interval '1 day', now(), now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	sweep(platform.LedgerModePrimary)
+	if got := queryStrings(t, pool, "SELECT tier FROM users WHERE user_id = 'auth0|primary'"); len(got) != 1 || got[0] != "Personal" {
+		t.Fatalf("primary sweep left tier %v, want Personal", got)
 	}
 }

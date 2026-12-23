@@ -85,6 +85,7 @@ export function useUserProfile(
 
   return {
     profile,
+    applyProfile: setOptimisticProfile,
     isLoading,
     isExporting,
     isDeleting,

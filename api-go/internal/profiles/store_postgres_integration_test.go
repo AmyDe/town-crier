@@ -51,6 +51,7 @@ func assertProfileEqual(t *testing.T, got, want *UserProfile) {
 	// asserted separately in SaveGetRoundTrip.
 	g.CreatedAt = time.Time{}
 	w.CreatedAt = time.Time{}
+	g.AppAccountToken, w.AppAccountToken = nil, nil
 	if !reflect.DeepEqual(g, w) {
 		t.Errorf("profile mismatch:\n got = %+v\nwant = %+v", g, w)
 	}
@@ -1305,5 +1306,62 @@ func TestPostgresStore_SubscriptionAutoRenewRoundTrip(t *testing.T) {
 	}
 	if got.SubscriptionAutoRenew == nil || !*got.SubscriptionAutoRenew {
 		t.Errorf("after CAS update SubscriptionAutoRenew = %v, want true", got.SubscriptionAutoRenew)
+	}
+}
+
+func TestPostgresStore_BillingColumnsAreOwnedByTheDatabase(t *testing.T) {
+	store, _ := newUserPGStore(t)
+	ctx := context.Background()
+	p := pgProfile(t, "auth0|billing", "")
+	if err := store.Save(ctx, p); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	stored, err := store.Get(ctx, p.UserID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if stored.AppAccountToken == nil || stored.StripeCustomerID != nil {
+		t.Fatalf("token = %v, customer = %v, want a token and no customer", stored.AppAccountToken, stored.StripeCustomerID)
+	}
+	if _, err := store.db.Exec(ctx, `UPDATE users SET stripe_customer_id = 'cus_1' WHERE user_id = $1`, p.UserID); err != nil {
+		t.Fatalf("set customer: %v", err)
+	}
+
+	other := "0b7a2c4e-1111-4222-8333-944445555666"
+	stored.AppAccountToken, stored.StripeCustomerID = &other, nil
+	if err := store.Save(ctx, stored); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	again, err := store.Get(ctx, p.UserID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if again.AppAccountToken == nil || *again.AppAccountToken == other {
+		t.Errorf("Save wrote the app account token: %v", again.AppAccountToken)
+	}
+	if again.StripeCustomerID == nil || *again.StripeCustomerID != "cus_1" {
+		t.Errorf("Save wrote the customer id: %v", again.StripeCustomerID)
+	}
+}
+
+func TestPostgresAdminStore_GetByAppAccountToken(t *testing.T) {
+	store, admin := newUserPGStore(t)
+	ctx := context.Background()
+	if err := store.Save(ctx, pgProfile(t, "auth0|token", "")); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	saved, err := store.Get(ctx, "auth0|token")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+
+	got, err := admin.GetByAppAccountToken(ctx, *saved.AppAccountToken)
+	if err != nil || got.UserID != saved.UserID {
+		t.Fatalf("GetByAppAccountToken = %v, %v", got, err)
+	}
+	for _, token := range []string{"0b7a2c4e-1111-4222-8333-944445555666", "not-a-uuid", ""} {
+		if _, err := admin.GetByAppAccountToken(ctx, token); !errors.Is(err, ErrNotFound) {
+			t.Errorf("GetByAppAccountToken(%q) err = %v, want ErrNotFound", token, err)
+		}
 	}
 }

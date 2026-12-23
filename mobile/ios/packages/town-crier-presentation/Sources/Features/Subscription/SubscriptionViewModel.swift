@@ -32,19 +32,22 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
 
   private let subscriptionService: SubscriptionService
   private let authenticationService: AuthenticationService
+  private let userProfileRepository: UserProfileRepository
+  private let profileTimeout: Duration
   private let locale: Locale
+  private var profile: ServerProfile?
 
   public var isSubscribed: Bool {
     currentEntitlement != nil
   }
 
   public var personalProducts: [SubscriptionProduct] {
-    products.filter { $0.tier == .personal }
+    offeredProducts.filter { $0.tier == .personal }
   }
 
   /// Pro products ordered monthly, annual, lifetime.
   public var proOptions: [SubscriptionProduct] {
-    products.filter { $0.tier == .pro }.sorted { $0.period < $1.period }
+    offeredProducts.filter { $0.tier == .pro }.sorted { $0.period < $1.period }
   }
 
   public var selectedProProduct: SubscriptionProduct? {
@@ -53,7 +56,21 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
 
   /// False once the user holds a lifetime entitlement: there is nothing left to buy.
   public var showsPurchaseButtons: Bool {
-    currentEntitlement?.isLifetime != true
+    currentEntitlement?.isLifetime != true && profile?.subscriptionSource != .stripeLifetime
+  }
+
+  public var showsWebPaymentNotice: Bool {
+    profile?.subscriptionSource == .stripe
+  }
+
+  // A web subscriber is offered only what sits above the plan they already pay for.
+  private var offeredProducts: [SubscriptionProduct] {
+    guard let profile, profile.subscriptionSource == .stripe else { return products }
+    switch profile.tier {
+    case .free: return products
+    case .personal: return products.filter { $0.tier == .pro }
+    case .pro: return products.filter { $0.period == .lifetime }
+    }
   }
 
   /// Whole-number percentage the annual plan saves against twelve monthly payments.
@@ -102,18 +119,24 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
   public init(
     subscriptionService: SubscriptionService,
     authenticationService: AuthenticationService,
+    userProfileRepository: UserProfileRepository,
+    profileTimeout: Duration = .seconds(3),
     locale: Locale = .current
   ) {
     self.subscriptionService = subscriptionService
     self.authenticationService = authenticationService
+    self.userProfileRepository = userProfileRepository
+    self.profileTimeout = profileTimeout
     self.locale = locale
   }
 
   public func loadProducts() async {
     isLoading = true
     error = nil
+    async let fetchedProfile = fetchProfile()
     do {
       products = try await subscriptionService.availableProducts()
+      profile = await fetchedProfile
       currentEntitlement = await subscriptionService.currentEntitlement()
       selectedProPeriod = initialProPeriod()
     } catch {
@@ -127,7 +150,8 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
     error = nil
     purchasePendingMessage = nil
     do {
-      let entitlement = try await subscriptionService.purchase(productId)
+      let entitlement = try await subscriptionService.purchase(
+        productId, appAccountToken: profile?.appAccountToken)
       currentEntitlement = entitlement
       await refreshAuthSession()
       if entitlement.isLifetime, await subscriptionService.hasActiveAutoRenewingSubscription() {
@@ -173,6 +197,24 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
   /// Presents the given legal document (Privacy Policy or Terms of Use) over the paywall.
   public func showLegalDocument(_ documentType: LegalDocumentType) {
     presentedLegalDocument = documentType
+  }
+
+  // MARK: - Server profile
+
+  // Bounded: a slow or failed profile read must never hold back the paywall or a sale.
+  private func fetchProfile() async -> ServerProfile? {
+    let repository = userProfileRepository
+    let timeout = profileTimeout
+    return await withTaskGroup(of: ServerProfile?.self) { group in
+      group.addTask { try? await repository.fetch() }
+      group.addTask {
+        try? await Task.sleep(for: timeout)
+        return nil
+      }
+      let first = await group.next().flatMap(\.self)
+      group.cancelAll()
+      return first
+    }
   }
 
   // MARK: - Token refresh
@@ -249,7 +291,9 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
 
   private func initialProPeriod() -> SubscriptionPeriod {
     let preferred: SubscriptionPeriod
-    if let entitlement = currentEntitlement, entitlement.tier == .pro {
+    if profile?.subscriptionSource == .stripeLifetime {
+      preferred = .lifetime
+    } else if let entitlement = currentEntitlement, entitlement.tier == .pro {
       if entitlement.isLifetime {
         preferred = .lifetime
       } else {

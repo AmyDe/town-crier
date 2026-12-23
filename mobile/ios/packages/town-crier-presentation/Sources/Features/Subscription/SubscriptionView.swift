@@ -24,6 +24,9 @@ public struct SubscriptionView: View {
         } else if let error = viewModel.error {
           errorSection(error)
         } else {
+          if viewModel.showsWebPaymentNotice {
+            WebPaymentNotice()
+          }
           if let message = viewModel.purchasePendingMessage {
             pendingPurchaseBanner(message)
           }
@@ -151,7 +154,9 @@ public struct SubscriptionView: View {
         .font(TCTypography.headline)
         .foregroundStyle(Color.tcTextPrimary)
 
-      periodPicker
+      if viewModel.proOptions.count > 1 {
+        periodPicker
+      }
 
       HStack(alignment: .top) {
         VStack(alignment: .leading, spacing: TCSpacing.extraSmall) {

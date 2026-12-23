@@ -8,6 +8,8 @@ Accepted
 
 Amended 2026-09-27 (see below).
 
+Amended 2026-12-23 by [0052](0052-web-payments-stripe-and-subscription-ledger.md): once the subscription ledger is the writer, a redemption is its own grant, so it no longer shares one tier and expiry pair with other sources.
+
 ## Amendment (2026-09-27)
 
 In-app offer-code redemption was removed from the iOS app after App Review rejected 1.2.11 under guideline 3.1.1 on 2026-09-26 (an in-app mechanism other than IAP must not unlock paid features).

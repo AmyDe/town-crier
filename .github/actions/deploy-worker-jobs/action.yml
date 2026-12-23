@@ -15,6 +15,10 @@ inputs:
   jobs:
     description: Space-separated list of worker job names (without the job-tc- prefix or env suffix)
     required: true
+  optional-jobs:
+    description: Names from jobs that are skipped, not failed, when the Container App Job does not exist
+    required: false
+    default: ""
   env-suffix:
     description: Environment suffix for job names (e.g., dev, prod)
     required: true
@@ -28,10 +32,19 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Deploy worker image to all jobs
+    - name: Select jobs
       shell: bash
       env:
         JOBS: ${{ inputs.jobs }}
+        OPTIONAL: ${{ inputs.optional-jobs }}
+        SUFFIX: ${{ inputs.env-suffix }}
+        RG: ${{ inputs.resource-group }}
+      run: bash "$GITHUB_WORKSPACE/.github/scripts/select-jobs.sh"
+
+    - name: Deploy worker image to all jobs
+      shell: bash
+      env:
+        JOBS: ${{ env.SELECTED_JOBS }}
         SUFFIX: ${{ inputs.env-suffix }}
         RG: ${{ inputs.resource-group }}
         IMAGE: ${{ inputs.image }}
@@ -49,7 +62,7 @@ runs:
     - name: Verify jobs run the deployed image
       shell: bash
       env:
-        JOBS: ${{ inputs.jobs }}
+        JOBS: ${{ env.SELECTED_JOBS }}
         SUFFIX: ${{ inputs.env-suffix }}
         RG: ${{ inputs.resource-group }}
         IMAGE: ${{ inputs.image }}

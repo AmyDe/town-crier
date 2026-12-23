@@ -117,7 +117,7 @@ func TestScanUserRow_CreatedAt(t *testing.T) {
 		// subscription_in_trial, subscription_auto_renew,
 		"Free", nil, nil, nil, false, nil,
 		// last_active_at, last_active_at_epoch, created_at, watch_zone_count, version
-		lastActive, lastActive.UnixMilli(), created, nil, 0,
+		lastActive, lastActive.UnixMilli(), created, nil, 0, nil, nil,
 	}}
 
 	p, _, err := scanUserRow(row)
@@ -143,7 +143,7 @@ func TestScanUserRow_LifetimeColumns(t *testing.T) {
 		"Pro", nil, nil, nil,
 		"Pro", "life-1", purchased, "uk.towncrierapp.pro.annual", true,
 		false,
-		lastActive, lastActive.UnixMilli(), lastActive, nil, 0,
+		lastActive, lastActive.UnixMilli(), lastActive, nil, 0, nil, nil,
 	}}
 
 	p, _, err := scanUserRow(row)
@@ -177,7 +177,7 @@ func TestScanUserRow_AutoRenew(t *testing.T) {
 		"Pro", nil, nil, nil,
 		"Free", nil, nil, nil, false,
 		false,
-		lastActive, lastActive.UnixMilli(), lastActive, nil, 0,
+		lastActive, lastActive.UnixMilli(), lastActive, nil, 0, nil, nil,
 	}}
 
 	p, _, err := scanUserRow(row)
@@ -199,7 +199,7 @@ func TestScanUserRow_RejectsUnknownLifetimeTier(t *testing.T) {
 		"Free", nil, nil, nil,
 		"Platinum", nil, nil, nil, false,
 		nil,
-		lastActive, lastActive.UnixMilli(), lastActive, nil, 0,
+		lastActive, lastActive.UnixMilli(), lastActive, nil, 0, nil, nil,
 	}}
 
 	if _, _, err := scanUserRow(row); !errors.Is(err, ErrUnknownTier) {

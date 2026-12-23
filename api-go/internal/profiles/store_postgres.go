@@ -73,7 +73,8 @@ const userSelectCols = `user_id, email, push_enabled, digest_day,
 	tier, subscription_expiry, original_transaction_id, grace_period_expiry,
 	lifetime_tier, lifetime_original_transaction_id, lifetime_purchased_at, subscription_product_id,
 	subscription_in_trial, subscription_auto_renew,
-	last_active_at, last_active_at_epoch, created_at, watch_zone_count, version`
+	last_active_at, last_active_at_epoch, created_at, watch_zone_count, version,
+	app_account_token::text, stripe_customer_id`
 
 // rowScanner is satisfied by both pgx.Row and pgx.Rows.
 type rowScanner interface {
@@ -104,6 +105,8 @@ func scanUserRow(row rowScanner) (*UserProfile, int, error) {
 		createdAt                    time.Time
 		watchZoneCount               *int
 		version                      int
+		appAccountToken              *string
+		stripeCustomerID             *string
 	)
 
 	if err := row.Scan(
@@ -114,6 +117,7 @@ func scanUserRow(row rowScanner) (*UserProfile, int, error) {
 		&lifetimeTier, &lifetimeOriginalTxnID, &lifetimePurchasedAt, &subscriptionProductID,
 		&subscriptionInTrial, &subscriptionAutoRenew,
 		&lastActiveAt, &lastActiveAtEpoch, &createdAt, &watchZoneCount, &version,
+		&appAccountToken, &stripeCustomerID,
 	); err != nil {
 		return nil, 0, err
 	}
@@ -154,6 +158,8 @@ func scanUserRow(row rowScanner) (*UserProfile, int, error) {
 		SubscriptionProductID:         subscriptionProductID,
 		SubscriptionInTrial:           subscriptionInTrial,
 		SubscriptionAutoRenew:         subscriptionAutoRenew,
+		AppAccountToken:               appAccountToken,
+		StripeCustomerID:              stripeCustomerID,
 		LastActiveAt:                  lastActiveAt,
 		CreatedAt:                     createdAt,
 		WatchZoneCount:                watchZoneCount,

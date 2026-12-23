@@ -15,6 +15,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/assetlinks"
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
 	"github.com/AmyDe/town-crier/api-go/internal/authorities"
+	"github.com/AmyDe/town-crier/api-go/internal/billing"
 	"github.com/AmyDe/town-crier/api-go/internal/blobstore"
 	"github.com/AmyDe/town-crier/api-go/internal/designations"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
@@ -88,6 +89,8 @@ var anonymousPatterns = map[string]struct{}{
 	// so it is anonymous to Auth0; the signed JWS is its authentication. (The
 	// sibling POST /v1/subscriptions/verify is authed and absent here.)
 	"POST /v1/webhooks/appstore": {},
+	// Stripe -> API; the Stripe-Signature header is its authentication.
+	"POST /v1/webhooks/stripe": {},
 	// The public applications-near-a-point endpoint is anonymous
 	// to Auth0: it backs the iOS anonymous browse map, letting a fresh install
 	// see real applications near a point before creating an account. It is
@@ -233,7 +236,35 @@ type adminUserStore interface {
 type routerOption func(*routerOptions)
 
 type routerOptions struct {
-	shadow *entitlements.Shadow
+	shadow  *entitlements.Shadow
+	primary primaryLedger
+	tokens  accountTokenReader
+	billing *billing.Service
+}
+
+// primaryLedger is what primary ledger mode needs from *entitlements.Service.
+type primaryLedger interface {
+	Write(ctx context.Context, userID string, build entitlements.Builder) (entitlements.WriteResult, error)
+	Record(ctx context.Context, e entitlements.Event) (entitlements.Outcome, error)
+	Owner(ctx context.Context, externalID string, sources ...entitlements.Source) (string, error)
+	profiles.SubscriptionReader
+}
+
+type accountTokenReader interface {
+	GetByAppAccountToken(ctx context.Context, token string) (*profiles.UserProfile, error)
+}
+
+// withPrimaryLedger makes the ledger the only subscription writer and the
+// source of /v1/me's subscription fields. tokens finds a first-time Apple
+// buyer.
+func withPrimaryLedger(l primaryLedger, tokens accountTokenReader) routerOption {
+	return func(o *routerOptions) { o.primary, o.tokens = l, tokens }
+}
+
+// withBilling serves the Stripe routes. Without it, or with a nil Service, they
+// answer as billing off.
+func withBilling(s *billing.Service) routerOption {
+	return func(o *routerOptions) { o.billing = s }
 }
 
 // withShadow mirrors every subscription writer into the ledger.
@@ -325,10 +356,15 @@ func newRouter(
 	assetlinks.Routes(mux, assetlinks.DefaultPackages(), logger)
 	geocoding.Routes(mux, geocodeClient, logger)
 	designations.Routes(mux, designationClient, logger)
+	billing.Routes(mux, ledger.billing, logger)
 
 	var dispatch http.Handler = mux
 	if store != nil {
-		profiles.Routes(mux, store, auth0, cascade, exportReaders, time.Now, logger)
+		var meOpts []profiles.Option
+		if ledger.primary != nil {
+			meOpts = append(meOpts, profiles.WithSubscriptionReader(ledger.primary))
+		}
+		profiles.Routes(mux, store, auth0, cascade, exportReaders, time.Now, logger, meOpts...)
 		dispatch = middleware.RateLimit(middleware.NewRateLimitStore(), profiles.NewTierLookup(store, time.Now), logger)(
 			middleware.RecordActivity(profiles.NewActivityRecorder(store), time.Now, logger)(mux),
 		)
@@ -399,12 +435,20 @@ func newRouter(
 		savedapplications.Routes(mux, savedStore, appStore, time.Now, logger)
 	}
 	if store != nil && offerStore != nil {
-		offercodes.Routes(mux, offerStore, store, auth0, notifier, time.Now, logger, offercodes.WithShadow(ledger.shadow))
+		opts := []offercodes.Option{offercodes.WithShadow(ledger.shadow)}
+		if ledger.primary != nil {
+			opts = append(opts, offercodes.WithLedger(ledger.primary))
+		}
+		offercodes.Routes(mux, offerStore, store, auth0, notifier, time.Now, logger, opts...)
 	}
 	if adminStore != nil && offerStore != nil {
 		// Anonymous to Auth0 and gated by the X-Admin-Key. The notif/saved/device
 		// readers may be nil; the handlers treat a nil reader as "metric absent".
-		admin.Routes(mux, adminKey, adminStore, notifStore, savedStore, deviceStore, offerStore, auth0, notifier, offerStore, offercodes.NewRandomGenerator(), time.Now, logger, admin.WithShadow(ledger.shadow))
+		opts := []admin.Option{admin.WithShadow(ledger.shadow)}
+		if ledger.primary != nil {
+			opts = append(opts, admin.WithLedger(ledger.primary))
+		}
+		admin.Routes(mux, adminKey, adminStore, notifStore, savedStore, deviceStore, offerStore, auth0, notifier, offerStore, offercodes.NewRandomGenerator(), time.Now, logger, opts...)
 	}
 	if store != nil && adminStore != nil {
 		admin.ErasureRoutes(mux, adminKey, adminStore, erasure.Deleters{
@@ -415,6 +459,7 @@ func newRouter(
 			NotificationState:   cascade.NotificationState,
 			Webhooks:            cascade.Webhooks,
 			OfferCodes:          cascade.OfferCodes,
+			Billing:             cascade.Billing,
 			SubscriptionLedger:  cascade.SubscriptionLedger,
 			Profile:             store,
 			Auth0:               auth0,
@@ -431,7 +476,14 @@ func newRouter(
 		admin.ReadPathRoutes(mux, adminKey, pollingAdmin.ReadPath, time.Now, logger)
 	}
 	if store != nil && adminStore != nil && jwsVerifier != nil && appleNotifStore != nil {
-		subscriptions.Routes(mux, jwsVerifier, store, adminStore, auth0, appleNotifStore, appleBundleID, appleEnvironments, notifier, time.Now, logger, subscriptions.WithShadow(ledger.shadow))
+		opts := []subscriptions.Option{subscriptions.WithShadow(ledger.shadow)}
+		if ledger.primary != nil {
+			opts = append(opts, subscriptions.WithPrimaryLookup(ledger.primary, store, ledger.tokens), subscriptions.WithLedger(ledger.primary))
+		}
+		if ledger.billing != nil {
+			opts = append(opts, subscriptions.WithAppleActivationHook(ledger.billing.AppleActivated))
+		}
+		subscriptions.Routes(mux, jwsVerifier, store, adminStore, auth0, appleNotifStore, appleBundleID, appleEnvironments, notifier, time.Now, logger, opts...)
 	}
 
 	authed := auth.RequireAuth(validator, &dispatchMux{ServeMux: mux, dispatch: dispatch}, anonymousPatterns)

@@ -17,6 +17,8 @@ import (
 
 type noopStep struct{}
 
+func (noopStep) EraseBilling(context.Context, string) error { return nil }
+
 func (noopStep) DeleteAllByUserID(context.Context, string) error            { return nil }
 func (noopStep) AnonymiseRedemptionsByUserID(context.Context, string) error { return nil }
 func (noopStep) DeleteUser(context.Context, string) error                   { return nil }
@@ -66,6 +68,7 @@ func TestIntegration_Cascade_ErasesLedgerRowsWrittenDuringErasure(t *testing.T) 
 		NotificationState:   noop,
 		Webhooks:            noop,
 		OfferCodes:          noop,
+		Billing:             noop,
 		SubscriptionLedger:  entitlements.NewEraser(pool),
 		Profile:             writeThenDelete{ledger: ledger, profiles: store},
 		Auth0:               noop,

@@ -32,7 +32,8 @@ struct OnboardingViewTests {
     vm.makeUpsellViewModel = {
       SubscriptionViewModel(
         subscriptionService: SpySubscriptionService(),
-        authenticationService: SpyAuthenticationService()
+        authenticationService: SpyAuthenticationService(),
+        userProfileRepository: SpyUserProfileRepository()
       )
     }
     vm.requestLargerRadiusUpgrade()

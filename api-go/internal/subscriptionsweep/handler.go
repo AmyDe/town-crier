@@ -11,6 +11,7 @@ package subscriptionsweep
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -51,6 +52,7 @@ type Handler struct {
 	logger *slog.Logger
 	now    func() time.Time
 	shadow *entitlements.Shadow
+	ledger ledgerRefresher
 }
 
 // New builds a subscription-sweep handler. now supplies the lapsed cutoff.
@@ -88,6 +90,11 @@ func (h *Handler) Run(ctx context.Context) (int, error) {
 // untouched, and a failed sync only leaves informational metadata stale
 // because entitlements gate on EffectiveTier.
 func (h *Handler) downgrade(ctx context.Context, p *profiles.UserProfile) error {
+	if h.ledger != nil {
+		if err := h.refresh(ctx, p); !errors.Is(err, entitlements.ErrNoGrants) {
+			return err
+		}
+	}
 	before := subscriptionevents.SnapshotOf(p)
 	p.ExpireSubscription()
 	if err := h.saver.Save(ctx, p); err != nil {
@@ -98,6 +105,25 @@ func (h *Handler) downgrade(ctx context.Context, p *profiles.UserProfile) error 
 		h.notify.Changed(ctx, before, subscriptionevents.SnapshotOf(p), subscriptionevents.SourceSweep)
 	}
 	if err := h.auth0.UpdateSubscriptionTier(ctx, p.UserID, p.Tier.String()); err != nil {
+		return fmt.Errorf("sync auth0 tier for %q: %w", p.UserID, err)
+	}
+	return nil
+}
+
+// refresh rewrites the row from the user's grants, so that a lower grant which
+// still gives access takes over from the one that ended.
+func (h *Handler) refresh(ctx context.Context, p *profiles.UserProfile) error {
+	res, err := h.ledger.Refresh(ctx, p.UserID)
+	if err != nil {
+		return fmt.Errorf("refresh subscription from the ledger: %w", err)
+	}
+	before, written := *p, *p
+	before.ApplyLedger(res.Before)
+	written.ApplyLedger(res.After)
+	if h.notify != nil {
+		h.notify.Changed(ctx, subscriptionevents.SnapshotOf(&before), subscriptionevents.SnapshotOf(&written), subscriptionevents.SourceSweep)
+	}
+	if err := h.auth0.UpdateSubscriptionTier(ctx, p.UserID, written.Tier.String()); err != nil {
 		return fmt.Errorf("sync auth0 tier for %q: %w", p.UserID, err)
 	}
 	return nil

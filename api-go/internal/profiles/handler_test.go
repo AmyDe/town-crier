@@ -167,6 +167,15 @@ func (f fakeRedemptionAnonymiser) AnonymiseRedemptionsByUserID(_ context.Context
 	return f.err
 }
 
+type fakeBillingEraser struct{ calls *[]string }
+
+func (f fakeBillingEraser) EraseBilling(_ context.Context, userID string) error {
+	if f.calls != nil {
+		*f.calls = append(*f.calls, "billing:"+userID)
+	}
+	return nil
+}
+
 // recordingCascade builds a CascadeDeleters whose deleters all append to the
 // shared calls log (pass nil for a no-op cascade). Individual deleters can be
 // overwritten by a test to inject a failure in one container.
@@ -179,6 +188,7 @@ func recordingCascade(calls *[]string) CascadeDeleters {
 		NotificationState:   fakeChildDeleter{label: "notificationState", calls: calls},
 		Webhooks:            fakeChildDeleter{label: "webhooks", calls: calls},
 		OfferCodes:          fakeRedemptionAnonymiser{calls: calls},
+		Billing:             fakeBillingEraser{calls: calls},
 		SubscriptionLedger:  fakeChildDeleter{label: "subscriptionLedger", calls: calls},
 	}
 }
@@ -555,6 +565,7 @@ func TestHandler_DeleteProfile_CascadesEveryContainerThenProfileThenAuth0(t *tes
 		"notificationState:auth0|abc",
 		"webhooks:auth0|abc",
 		"offerCodes:auth0|abc",
+		"billing:auth0|abc",
 		"subscriptionLedger:auth0|abc",
 		"subscriptionLedger:auth0|abc",
 	}
@@ -667,7 +678,7 @@ func TestHandler_DeleteProfile_Auth0DeletedAfterAllUserData(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("delete status: got %d, want 500", rec.Code)
 	}
-	if len(calls) != 9 {
+	if len(calls) != 10 {
 		t.Errorf("all child containers and the offer-code anonymise must run before the auth0 step, got %v", calls)
 	}
 	if len(store.deleted) != 1 {
@@ -689,7 +700,7 @@ func TestHandler_DeleteProfile_MissingProfileStillRunsCascadeAndAuth0(t *testing
 	if rec.Body.Len() != 0 {
 		t.Errorf("204 should be bodyless, got %q", rec.Body.String())
 	}
-	if len(calls) != 9 {
+	if len(calls) != 10 {
 		t.Errorf("cascade should run for a missing profile: %v", calls)
 	}
 	if len(a0.deletedUsers) != 1 || a0.deletedUsers[0] != "auth0|missing" {

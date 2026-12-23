@@ -21,8 +21,13 @@ final class SpyUserProfileRepository: UserProfileRepository, @unchecked Sendable
   private(set) var fetchCallCount = 0
   var fetchResult: Result<ServerProfile?, Error> = .success(nil)
 
+  var fetchDelay: Duration?
+
   func fetch() async throws -> ServerProfile? {
     fetchCallCount += 1
+    if let fetchDelay {
+      try await Task.sleep(for: fetchDelay)
+    }
     return try fetchResult.get()
   }
 

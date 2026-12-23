@@ -97,6 +97,32 @@ export interface UserProfile {
    */
   readonly savedDecisionEmail: boolean;
   readonly tier: SubscriptionTier;
+  /** Absent from an API that predates billing. Null when Free. */
+  readonly subscriptionSource?: SubscriptionSource | null;
+  readonly subscriptionAutoRenew?: boolean;
+  /**
+   * RFC 3339. Null for Free, lifetime and open-ended grants. In the past while
+   * a failed renewal payment is being retried.
+   */
+  readonly subscriptionPeriodEnd?: string | null;
+  readonly appAccountToken?: string;
+}
+
+export type SubscriptionSource =
+  | "apple"
+  | "apple_lifetime"
+  | "stripe"
+  | "stripe_lifetime"
+  | "offer_code"
+  | "admin";
+
+export type BillingPlan = "personal_monthly" | "pro_monthly" | "pro_annual" | "pro_lifetime";
+
+export type CheckoutOutcome = "pending" | "active" | "rejected_non_uk_card";
+
+export interface BillingStatus {
+  readonly available: boolean;
+  readonly lastCheckoutOutcome: CheckoutOutcome | null;
 }
 
 export interface ZoneNotificationPreferences {

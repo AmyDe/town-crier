@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
+	"github.com/AmyDe/town-crier/api-go/internal/billing"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
@@ -87,6 +88,7 @@ func TestExportData_ReturnsOnlyTheCallersLedgerRows(t *testing.T) {
 		webhookStore,
 		entitlements.NewEraser(pool),
 		pool,
+		billing.NewEraser(nil, users),
 	)
 	mux := http.NewServeMux()
 	profiles.Routes(mux, users, profiles.NoOpAuth0Client{}, cascade, readers, time.Now, logger)
