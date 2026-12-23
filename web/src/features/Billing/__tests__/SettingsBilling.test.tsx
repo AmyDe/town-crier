@@ -69,10 +69,14 @@ beforeEach(() => {
 });
 
 describe('Settings without billing', () => {
+  // The Webhooks card loads its own data after its heading is already on the page.
+  const settledPage = () =>
+    screen.findByRole('heading', { name: 'Send your alerts to Slack, Discord or your own system' });
+
   async function markup(configure: () => void, withBilling: boolean) {
     configure();
     const { container, unmount } = renderPage({ withBilling });
-    await screen.findByRole('heading', { name: 'Webhooks' });
+    await settledPage();
     const html = container.innerHTML.replace(/(id|for|aria-\w+)="[^"]*"/g, '');
     unmount();
     return html;
@@ -91,7 +95,7 @@ describe('Settings without billing', () => {
   it('ignores the checkout parameter when billing is unavailable', async () => {
     billing.getStatusResult = { available: false, lastCheckoutOutcome: null };
     renderPage({ url: '/settings?checkout=success' });
-    await screen.findByRole('heading', { name: 'Webhooks' });
+    await settledPage();
 
     expect(screen.queryByRole('heading', { name: 'Billing' })).not.toBeInTheDocument();
     expect(screen.getByTestId('search')).toHaveTextContent('checkout=success');
