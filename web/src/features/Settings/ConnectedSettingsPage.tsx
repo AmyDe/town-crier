@@ -5,6 +5,7 @@ import { useAccessToken } from '../../auth/useAccessToken';
 import { ApiSettingsRepository } from './ApiSettingsRepository';
 import { ApiWebhookRepository } from './ApiWebhookRepository';
 import { SettingsPage } from './SettingsPage';
+import { billingApi } from '../../api/billing';
 import { createRedeemOfferCodeClient } from '../offerCode/api/redeemOfferCode';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string || 'http://localhost:5000';
@@ -21,13 +22,15 @@ export function ConnectedSettingsPage() {
 
   const webhookRepository = useMemo(() => new ApiWebhookRepository(client), [client]);
 
+  const billingRepository = useMemo(() => billingApi(client), [client]);
+
   const redeemOfferCodeClient = useMemo(
     () => createRedeemOfferCodeClient(getAccessToken, API_BASE_URL),
     [getAccessToken],
   );
 
   // Drop Auth0's cached token so the next request carries the new subscription_tier claim.
-  const handleRedeemSuccess = useCallback(async () => {
+  const refreshTierClaim = useCallback(async () => {
     try {
       await getAccessTokenSilently({ cacheMode: 'off' });
     } catch {
@@ -40,7 +43,9 @@ export function ConnectedSettingsPage() {
       repository={repository}
       webhookRepository={webhookRepository}
       redeemOfferCodeClient={redeemOfferCodeClient}
-      onRedeemSuccess={handleRedeemSuccess}
+      onRedeemSuccess={refreshTierClaim}
+      billingRepository={billingRepository}
+      onPlanChange={refreshTierClaim}
     />
   );
 }

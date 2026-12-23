@@ -41,7 +41,7 @@ export function useBilling({
   redirect,
 }: Options) {
   const [available, setAvailable] = useState(false);
-  const [checkout, setCheckout] = useState<CheckoutResult | null>(null);
+  const [result, setResult] = useState<CheckoutResult | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [actionError, setActionError] = useState<BillingActionError | null>(null);
   const inFlight = useRef(false);
@@ -64,13 +64,12 @@ export function useBilling({
     if (!repository || !available || !returningFromCheckout) return;
     let done = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    setCheckout({ kind: 'checking' });
 
-    function finish(result: CheckoutResult) {
+    function finish(outcome: CheckoutResult) {
       done = true;
       clearTimeout(timer);
       clearTimeout(deadline);
-      setCheckout(result);
+      setResult(outcome);
       onReturnHandled();
     }
 
@@ -145,6 +144,9 @@ export function useBilling({
   const manage = useCallback(async () => {
     if (repository) await leaveFor(() => repository.createPortal());
   }, [repository, leaveFor]);
+
+  const checkout: CheckoutResult | null =
+    result ?? (available && returningFromCheckout ? { kind: 'checking' } : null);
 
   return { available, checkout, isBusy, actionError, subscribe, manage };
 }
