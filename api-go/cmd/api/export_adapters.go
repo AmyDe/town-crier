@@ -29,6 +29,7 @@ func gdprWiring(
 	offers offercodes.Store,
 	hooks *webhooks.PostgresStore,
 	ledger *entitlements.Eraser,
+	ledgerDB entitlements.DBTX,
 ) (profiles.CascadeDeleters, profiles.ExportReaders) {
 	zoneDeleter, zoneReader := gdprWatchZoneWiring(zones)
 	cascade := profiles.CascadeDeleters{
@@ -48,6 +49,10 @@ func gdprWiring(
 		DeviceRegistrations:  deviceRegistrationExportReader{store: devices},
 		OfferCodeRedemptions: offerCodeExportReader{store: offers},
 		Webhook:              webhookExportReader{store: hooks},
+		SubscriptionLedger: subscriptionLedgerExportReader{
+			store: entitlements.NewPostgresStore(),
+			db:    ledgerDB,
+		},
 	}
 	return cascade, readers
 }
@@ -218,4 +223,65 @@ func (r offerCodeExportReader) OfferCodeRedemptionsByUser(ctx context.Context, u
 		})
 	}
 	return rows, nil
+}
+
+type subscriptionLedgerExportReader struct {
+	store *entitlements.PostgresStore
+	db    entitlements.DBTX
+}
+
+func (r subscriptionLedgerExportReader) SubscriptionGrantsByUser(ctx context.Context, userID string) ([]profiles.ExportedSubscriptionGrant, error) {
+	grants, err := r.store.ListByUser(ctx, r.db, userID)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]profiles.ExportedSubscriptionGrant, 0, len(grants))
+	for _, g := range grants {
+		rows = append(rows, profiles.ExportedSubscriptionGrant{
+			Source:          string(g.Source),
+			ExternalID:      g.ExternalID,
+			Tier:            string(g.Tier),
+			ProductID:       nilIfEmpty(g.ProductID),
+			BillingInterval: nilIfEmpty(string(g.BillingInterval)),
+			Status:          string(g.Status),
+			PeriodEnd:       platform.DotNetTimePtr(g.PeriodEnd),
+			GraceUntil:      platform.DotNetTimePtr(g.GraceUntil),
+			AutoRenew:       g.AutoRenew,
+			InTrial:         g.InTrial,
+			HadTrial:        g.HadTrial,
+			PurchasedAt:     platform.DotNetTimePtr(g.PurchasedAt),
+			RevokeReason:    nilIfEmpty(string(g.RevokeReason)),
+			LastEventAt:     platform.DotNetTime(g.LastEventAt),
+			CreatedAt:       platform.DotNetTime(g.CreatedAt),
+			UpdatedAt:       platform.DotNetTime(g.UpdatedAt),
+		})
+	}
+	return rows, nil
+}
+
+func (r subscriptionLedgerExportReader) SubscriptionEventsByUser(ctx context.Context, userID string) ([]profiles.ExportedSubscriptionEvent, error) {
+	events, err := r.store.ListEventsByUser(ctx, r.db, userID)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]profiles.ExportedSubscriptionEvent, 0, len(events))
+	for _, e := range events {
+		rows = append(rows, profiles.ExportedSubscriptionEvent{
+			Source:          string(e.Source),
+			ExternalEventID: nilIfEmpty(e.ExternalEventID),
+			EventType:       e.EventType,
+			GrantExternalID: nilIfEmpty(e.GrantExternalID),
+			Outcome:         string(e.Outcome),
+			Detail:          e.Detail,
+			OccurredAt:      platform.DotNetTime(e.OccurredAt),
+		})
+	}
+	return rows, nil
+}
+
+func nilIfEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

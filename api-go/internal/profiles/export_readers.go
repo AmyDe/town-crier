@@ -37,6 +37,14 @@ type WebhookReader interface {
 	WebhookByUser(ctx context.Context, userID string) (ExportedWebhook, bool, error)
 }
 
+// SubscriptionLedgerReader reads a user's subscription ledger for the export.
+// The export preserves the order of the rows, so each method must return them in
+// the same order on every call.
+type SubscriptionLedgerReader interface {
+	SubscriptionGrantsByUser(ctx context.Context, userID string) ([]ExportedSubscriptionGrant, error)
+	SubscriptionEventsByUser(ctx context.Context, userID string) ([]ExportedSubscriptionEvent, error)
+}
+
 // ExportReaders bundles the per-collection readers GET /v1/me/data uses to source
 // the export's child records, mirroring CascadeDeleters. A nil field renders
 // its collection as [] (never null), or a nil Webhook as null.
@@ -47,4 +55,5 @@ type ExportReaders struct {
 	DeviceRegistrations  DeviceRegistrationReader
 	OfferCodeRedemptions OfferCodeRedemptionReader
 	Webhook              WebhookReader
+	SubscriptionLedger   SubscriptionLedgerReader
 }
