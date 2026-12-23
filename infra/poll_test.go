@@ -78,7 +78,7 @@ func TestAddGoWorkerEnv_ACSSecretOnlyOnDigestAndPollJobs(t *testing.T) {
 	modes := map[string]bool{
 		"poll": true, "digest": true, "hourly-digest": true,
 		"pg-purge": false, "dormant-cleanup": false, "subscription-sweep": false, "appstore-reconcile": false,
-		"subscription-ledger-backfill": false,
+		"subscription-ledger-backfill": false, "stripe-reconcile": false,
 	}
 	for mode, want := range modes {
 		got := false

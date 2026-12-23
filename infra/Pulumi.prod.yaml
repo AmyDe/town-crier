@@ -2,6 +2,7 @@ config:
   azure-native:location: uksouth
   town-crier:environment: prod
   town-crier:subscriptionLedgerMode: "off"
+  town-crier:stripeEnabled: "false"
   town-crier:ciServicePrincipalId: 8efcb7cf-f17e-4a93-aab5-df7bc3c2c2cc
   town-crier:frontendDomain: towncrierapp.uk
   town-crier:apiDomain: api.towncrierapp.uk

@@ -11,13 +11,8 @@ import (
 
 func TestAddGoWorkerEnv_OnlyLedgerWritersGetLedgerMode(t *testing.T) {
 	t.Parallel()
-	writers := map[string]bool{"subscription-sweep": true, "appstore-reconcile": true}
-	modes := []string{
-		"poll", "digest", "hourly-digest", "dormant-cleanup", "subscription-sweep", "appstore-reconcile",
-		"pg-purge", "pg-backup", "seo-catalog", "application-locations-load",
-		"application-locations-reconcile", "application-locations-reconcile-all", "subscription-ledger-backfill",
-	}
-	for _, mode := range modes {
+	writers := map[string]bool{"subscription-sweep": true, "appstore-reconcile": true, "stripe-reconcile": true}
+	for _, mode := range allWorkerModes {
 		var got []string
 		for _, in := range addGoWorkerEnv(nil, envContext{env: "prod", subscriptionLedgerMode: "shadow"}, mode) {
 			if v, ok := in.(app.EnvironmentVarArgs); ok && v.Name == pulumi.String("SUBSCRIPTION_LEDGER_MODE") {

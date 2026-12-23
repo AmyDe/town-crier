@@ -158,6 +158,7 @@ type envContext struct {
 	subscriptionWebhooks        *pulumi.StringOutput
 	taggingEnabled              bool
 	subscriptionLedgerMode      string
+	stripe                      stripeSettings
 	tags                        pulumi.StringMap
 }
 
@@ -209,6 +210,11 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 	fcmServiceAccountJSON := conf.RequireSecret("fcmServiceAccountJson")
 
 	subscriptionLedgerMode := conf.Require("subscriptionLedgerMode")
+
+	stripe, err := loadStripeSettings(conf, frontendDomain)
+	if err != nil {
+		return err
+	}
 
 	shared, err := pulumi.NewStackReference(ctx, "AmyDe/town-crier/shared", nil)
 	if err != nil {
@@ -323,6 +329,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		subscriptionWebhooks:        subscriptionWebhooks,
 		taggingEnabled:              conf.GetBool("taggingEnabled"),
 		subscriptionLedgerMode:      subscriptionLedgerMode,
+		stripe:                      stripe,
 		tags:                        tags,
 	}
 
@@ -358,6 +365,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 	if subscriptionWebhooks != nil {
 		secrets = append(secrets, &app.SecretArgs{Name: pulumi.String("subscription-webhooks"), Value: *subscriptionWebhooks})
 	}
+	secrets = append(secrets, stripe.secrets()...)
 
 	apiEnvVars := app.EnvironmentVarArray{
 		app.EnvironmentVarArgs{Name: pulumi.String("OTEL_SERVICE_NAME"), Value: pulumi.String(ImageRepoAPI)},
@@ -379,6 +387,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 	if subscriptionWebhooks != nil {
 		apiEnvVars = append(apiEnvVars, app.EnvironmentVarArgs{Name: pulumi.String("SUBSCRIPTION_WEBHOOKS"), SecretRef: pulumi.String("subscription-webhooks"), Value: pulumi.String("")})
 	}
+	apiEnvVars = append(apiEnvVars, stripe.envVars()...)
 	// AZURE_CLIENT_ID, set above, doubles as the identity for the Entra MI token fetch.
 	apiEnvVars = append(apiEnvVars,
 		app.EnvironmentVarArgs{Name: pulumi.String("POSTGRES_HOST"), Value: shared.GetStringOutput(pulumi.String("postgresServerFqdn"))},
@@ -488,6 +497,9 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		return err
 	}
 	if err = createWorkerJob(ctx, ec, "appstore-reconcile", "15 */6 * * *", 600, "appstore-reconcile"); err != nil {
+		return err
+	}
+	if err = createWorkerJob(ctx, ec, "stripe-reconcile", "30 3 * * *", 600, "stripe-reconcile"); err != nil {
 		return err
 	}
 	// pg-purge — daily at 02:00 UTC. Enforces the 90-day Notifications and 180-day
@@ -616,30 +628,7 @@ func createWorkerJob(ctx *pulumi.Context, ec envContext, nameSuffix, cronExpress
 	}
 	envVars = addGoWorkerEnv(envVars, ec, workerMode)
 
-	// The acs-connection-string, apns-auth-key and fcm-service-account secrets exist on every
-	// job except pg-backup; dormant-cleanup and subscription-sweep also need the Auth0 Management (M2M) credentials.
-	secrets := app.SecretArray{}
-	if !isBackup {
-		secrets = append(secrets,
-			&app.SecretArgs{Name: pulumi.String("acs-connection-string"), Value: ec.acsConnectionString},
-			&app.SecretArgs{Name: pulumi.String("apns-auth-key"), Value: ec.apnsAuthKey},
-			&app.SecretArgs{Name: pulumi.String("fcm-service-account"), Value: ec.fcmServiceAccountJSON},
-		)
-	}
-	if workerMode == "dormant-cleanup" || workerMode == "subscription-sweep" {
-		secrets = append(secrets,
-			&app.SecretArgs{Name: pulumi.String("auth0-m2m-client-id"), Value: ec.auth0M2mClientID},
-			&app.SecretArgs{Name: pulumi.String("auth0-m2m-client-secret"), Value: ec.auth0M2mClientSecret},
-		)
-	}
-
-	if workerMode == "appstore-reconcile" {
-		secrets = append(secrets, &app.SecretArgs{Name: pulumi.String("appstore-server-api-key"), Value: ec.appStoreServerAPIKey})
-	}
-
-	if workerMode == "subscription-sweep" && ec.subscriptionWebhooks != nil {
-		secrets = append(secrets, &app.SecretArgs{Name: pulumi.String("subscription-webhooks"), Value: *ec.subscriptionWebhooks})
-	}
+	secrets := workerSecrets(ec, workerMode)
 
 	configuration := &app.JobConfigurationArgs{
 		ReplicaTimeout: pulumi.Int(replicaTimeout),
@@ -696,6 +685,38 @@ func createWorkerJob(ctx *pulumi.Context, ec envContext, nameSuffix, cronExpress
 		Tags: ec.tags,
 	}, pulumi.IgnoreChanges([]string{"template.containers[0].image"}))
 	return err
+}
+
+// workerSecrets declares the Container Apps secrets that addGoWorkerEnv refers to.
+func workerSecrets(ec envContext, workerMode string) app.SecretArray {
+	secrets := app.SecretArray{}
+	if workerMode != backupWorkerMode {
+		secrets = append(secrets,
+			&app.SecretArgs{Name: pulumi.String("acs-connection-string"), Value: ec.acsConnectionString},
+			&app.SecretArgs{Name: pulumi.String("apns-auth-key"), Value: ec.apnsAuthKey},
+			&app.SecretArgs{Name: pulumi.String("fcm-service-account"), Value: ec.fcmServiceAccountJSON},
+		)
+	}
+	if needsAuth0M2M(ec, workerMode) {
+		secrets = append(secrets,
+			&app.SecretArgs{Name: pulumi.String("auth0-m2m-client-id"), Value: ec.auth0M2mClientID},
+			&app.SecretArgs{Name: pulumi.String("auth0-m2m-client-secret"), Value: ec.auth0M2mClientSecret},
+		)
+	}
+	if workerMode == appStoreReconcileMode {
+		secrets = append(secrets, &app.SecretArgs{Name: pulumi.String("appstore-server-api-key"), Value: ec.appStoreServerAPIKey})
+	}
+	if needsOwnerWebhooks(ec, workerMode) {
+		secrets = append(secrets, &app.SecretArgs{Name: pulumi.String("subscription-webhooks"), Value: *ec.subscriptionWebhooks})
+	}
+	if usesBilling(ec, workerMode) {
+		secrets = append(secrets, ec.stripe.secrets()...)
+	}
+	// Account erasure must reach Stripe even while billing is off.
+	if workerMode == "dormant-cleanup" {
+		secrets = append(secrets, ec.stripe.secretKeySecrets()...)
+	}
+	return secrets
 }
 
 // addGoWorkerEnv appends the Go worker's env vars. The consumer
@@ -764,9 +785,7 @@ func addGoWorkerEnv(envVars app.EnvironmentVarArray, ec envContext, workerMode s
 		)
 	}
 
-	// dormant-cleanup: Auth0 Management (M2M) for the Auth0 user delete in the cascade.
-	// subscription-sweep: same Auth0 M2M creds to sync subscription_tier back to Free.
-	if workerMode == "dormant-cleanup" || workerMode == "subscription-sweep" {
+	if needsAuth0M2M(ec, workerMode) {
 		envVars = append(envVars,
 			app.EnvironmentVarArgs{Name: pulumi.String("AUTH0_DOMAIN"), Value: pulumi.String(ec.auth0Domain)},
 			app.EnvironmentVarArgs{Name: pulumi.String("AUTH0_M2M_CLIENT_ID"), SecretRef: pulumi.String("auth0-m2m-client-id"), Value: pulumi.String("")},
@@ -774,7 +793,7 @@ func addGoWorkerEnv(envVars app.EnvironmentVarArray, ec envContext, workerMode s
 		)
 	}
 
-	if workerMode == "subscription-sweep" || workerMode == "appstore-reconcile" {
+	if workerMode == "subscription-sweep" || workerMode == appStoreReconcileMode || workerMode == stripeReconcileMode {
 		envVars = append(envVars,
 			app.EnvironmentVarArgs{Name: pulumi.String("SUBSCRIPTION_LEDGER_MODE"), Value: pulumi.String(ec.subscriptionLedgerMode)},
 		)
@@ -796,10 +815,17 @@ func addGoWorkerEnv(envVars app.EnvironmentVarArray, ec envContext, workerMode s
 		)
 	}
 
-	if workerMode == "subscription-sweep" && ec.subscriptionWebhooks != nil {
+	if needsOwnerWebhooks(ec, workerMode) {
 		envVars = append(envVars,
 			app.EnvironmentVarArgs{Name: pulumi.String("SUBSCRIPTION_WEBHOOKS"), SecretRef: pulumi.String("subscription-webhooks"), Value: pulumi.String("")},
 		)
+	}
+
+	if usesBilling(ec, workerMode) {
+		envVars = append(envVars, ec.stripe.envVars()...)
+	}
+	if workerMode == "dormant-cleanup" {
+		envVars = append(envVars, ec.stripe.secretKeyEnv()...)
 	}
 
 	return envVars
