@@ -348,7 +348,9 @@ func parseWebhook(payload []byte, signature, secret string) (webhookEvent, error
 	}
 	out := webhookEvent{ID: e.ID, Type: string(e.Type)}
 	if e.Data != nil {
-		out.ObjectID, _ = e.Data.Object["id"].(string)
+		if id, ok := e.Data.Object["id"].(string); ok {
+			out.ObjectID = id
+		}
 	}
 	if out.ID == "" || out.Type == "" {
 		return webhookEvent{}, errors.New("billing: invalid stripe webhook")
