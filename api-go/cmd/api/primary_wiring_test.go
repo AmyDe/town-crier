@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
+	"github.com/AmyDe/town-crier/api-go/internal/billing"
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -27,7 +28,14 @@ func (l *recordingPrimary) Write(_ context.Context, _ string, build entitlements
 	}
 	l.calls = append(l.calls, "write "+changes[0].Event.EventType)
 	res := entitlements.WriteResult{After: entitlements.Cache{Tier: entitlements.TierPro}}
-	for range changes {
+	for _, c := range changes {
+		if c.Mutate != nil {
+			if g := c.Mutate(nil); g != nil {
+				stored := *g
+				stored.Source, stored.ExternalID = c.Source, c.ExternalID
+				res.Grants = append(res.Grants, stored)
+			}
+		}
 		res.Outcomes = append(res.Outcomes, entitlements.OutcomeApplied)
 	}
 	return res, nil
@@ -46,6 +54,31 @@ func (l *recordingPrimary) Owner(context.Context, string, ...entitlements.Source
 func (l *recordingPrimary) ActiveSubscription(context.Context, string) (string, bool, *time.Time, error) {
 	l.calls = append(l.calls, "read")
 	return "stripe", true, nil, nil
+}
+
+func (l *recordingPrimary) Grants(context.Context, string) ([]entitlements.Grant, error) {
+	l.calls = append(l.calls, "overlap check")
+	return nil, nil
+}
+
+func (l *recordingPrimary) Note(context.Context, string, entitlements.Event) (entitlements.Outcome, error) {
+	return entitlements.OutcomeApplied, nil
+}
+
+func (l *recordingPrimary) Seen(context.Context, entitlements.EventSource, string) (bool, error) {
+	return false, nil
+}
+
+func (l *recordingPrimary) Events(context.Context, string) ([]entitlements.Event, error) {
+	return nil, nil
+}
+
+func (l *recordingPrimary) StripeDueForReconcile(context.Context, time.Duration) ([]entitlements.Grant, error) {
+	return nil, nil
+}
+
+func (l *recordingPrimary) StripeOverlapCandidates(context.Context) ([]string, error) {
+	return nil, nil
 }
 
 type tokenAdminStore struct{ emailAdminStore }
@@ -90,7 +123,8 @@ func TestRouter_EveryWriterUsesThePrimaryLedger(t *testing.T) {
 	paid.ActivateSubscription(profiles.TierPro, time.Now().AddDate(0, 1, 0))
 	admin := tokenAdminStore{emailAdminStore{profile: *profile}}
 	ledger := &recordingPrimary{}
-	h := newRouter(staticValidator{claims: auth.Claims{Subject: userID}}, []string{"https://towncrierapp.uk"}, store, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{}, nil, nil, nil, nil, nil, nil, testGeocodeClient(t), testDesignationClient(t), redeemableOfferStore{}, admin, "s3cret", "", verifier, fakeSubNotifStore{}, "uk.towncrierapp.mobile", []string{"Production"}, nil, nil, 60, 60, pollingAdminDeps{}, nil, nil, nil, nil, webhookDeps{}, nil, logger, withPrimaryLedger(ledger, admin))
+	hooked := billing.NewService(nil, ledger, nil, nil, nil, billing.Config{}, time.Now, logger)
+	h := newRouter(staticValidator{claims: auth.Claims{Subject: userID}}, []string{"https://towncrierapp.uk"}, store, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{}, nil, nil, nil, nil, nil, nil, testGeocodeClient(t), testDesignationClient(t), redeemableOfferStore{}, admin, "s3cret", "", verifier, fakeSubNotifStore{}, "uk.towncrierapp.mobile", []string{"Production"}, nil, nil, 60, 60, pollingAdminDeps{}, nil, nil, nil, nil, webhookDeps{}, nil, logger, withPrimaryLedger(ledger, admin), withBilling(hooked))
 
 	txn := chain.sign(t, fmt.Sprintf(`{"transactionId":"t","originalTransactionId":"o","productId":%q,"bundleId":"uk.towncrierapp.mobile","purchaseDate":1,"expiresDate":%d,"environment":"Production","appAccountToken":"11111111-1111-1111-1111-111111111111"}`,
 		subscriptions.ProductProMonthly, time.Now().AddDate(0, 1, 0).UnixMilli()))
@@ -114,7 +148,7 @@ func TestRouter_EveryWriterUsesThePrimaryLedger(t *testing.T) {
 	store.byID[userID] = &paid
 	serve(http.MethodGet, "/v1/me", "")
 
-	want := []string{"write redeem", "write grant", "write verify", "owner", "write DID_RENEW", "read"}
+	want := []string{"write redeem", "write grant", "write verify", "overlap check", "owner", "write DID_RENEW", "overlap check", "read"}
 	if !slices.Equal(ledger.calls, want) {
 		t.Errorf("ledger calls = %v, want %v", ledger.calls, want)
 	}

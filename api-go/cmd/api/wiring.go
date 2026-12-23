@@ -480,6 +480,9 @@ func newRouter(
 		if ledger.primary != nil {
 			opts = append(opts, subscriptions.WithPrimaryLookup(ledger.primary, store, ledger.tokens), subscriptions.WithLedger(ledger.primary))
 		}
+		if ledger.billing != nil {
+			opts = append(opts, subscriptions.WithAppleActivationHook(ledger.billing.AppleActivated))
+		}
 		subscriptions.Routes(mux, jwsVerifier, store, adminStore, auth0, appleNotifStore, appleBundleID, appleEnvironments, notifier, time.Now, logger, opts...)
 	}
 

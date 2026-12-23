@@ -167,9 +167,21 @@ func run() int {
 		poller = adapter
 	}
 
+	// A nil Notifier is a no-op, so the other modes need none.
+	var notifier *subscriptionevents.Notifier
+	if mode == modeAppStoreReconcile || mode == modeStripeReconcile {
+		notifier = buildNotifier(cfg, st, logger)
+	}
+	billingService := buildWorkerBilling(cfg, mode, st, notifier, logger)
+
 	var reconciler worker.AppStoreReconcileRunner
-	if r := buildAppStoreReconcile(cfg, st, logger); r != nil {
-		reconciler = r
+	if r := buildAppStoreReconcile(cfg, st, logger, appleOptions(billingService)...); r != nil {
+		reconciler = appStoreReconcileRunner{cycle: r, notifier: notifier}
+	}
+
+	var stripeReconciler worker.StripeReconcileRunner
+	if mode == modeStripeReconcile && billingService != nil {
+		stripeReconciler = stripeReconcileRunner{billing: billingService, notifier: notifier}
 	}
 
 	// Built only for its own mode so a gazetteer problem cannot affect any
@@ -202,7 +214,7 @@ func run() int {
 	}
 
 	return worker.Run(ctx, mode, digester, dormantRunner, poller, sweepRunner, purger, reconciler, seoCataloger, backuper, logger,
-		worker.WithLedgerBackfill(backfill))
+		worker.WithLedgerBackfill(backfill), worker.WithStripeReconcile(stripeReconciler))
 }
 
 func buildPurger(cfg platform.Config, pool *pgxpool.Pool, st *stores, logger *slog.Logger) *pgpurge.Handler {
@@ -348,17 +360,23 @@ func buildAuth0Deleter(cfg platform.Config, logger *slog.Logger) erasure.Auth0De
 
 func buildSweep(cfg platform.Config, st *stores, logger *slog.Logger) sweepRunner {
 	adminStore := st.profileAdmin
-	webhooks, err := subscriptionevents.ParseWebhooks(cfg.SubscriptionWebhooks.Expose())
-	if err != nil {
-		logger.Error("subscription webhooks misconfigured; running with none", "error", err)
-	}
-	notifier := subscriptionevents.NewNotifier(adminStore, webhooks, subscriptionevents.NewHTTPClient(), logger, time.Now)
+	notifier := buildNotifier(cfg, st, logger)
 	opts := []subscriptionsweep.Option{subscriptionsweep.WithShadow(st.shadow)}
 	if st.primary != nil {
 		opts = append(opts, subscriptionsweep.WithLedger(st.primary))
 	}
 	handler := subscriptionsweep.New(adminStore, adminStore, buildAuth0Syncer(cfg, logger), notifier, logger, time.Now, opts...)
 	return sweepRunner{cycle: handler, notifier: notifier}
+}
+
+// buildNotifier sends subscription events to the owner. A misconfigured
+// webhook list leaves none, so the job still runs.
+func buildNotifier(cfg platform.Config, st *stores, logger *slog.Logger) *subscriptionevents.Notifier {
+	webhooks, err := subscriptionevents.ParseWebhooks(cfg.SubscriptionWebhooks.Expose())
+	if err != nil {
+		logger.Error("subscription webhooks misconfigured; running with none", "error", err)
+	}
+	return subscriptionevents.NewNotifier(st.profileAdmin, webhooks, subscriptionevents.NewHTTPClient(), logger, time.Now)
 }
 
 // buildAuth0Syncer returns a no-op when Auth0 M2M is unconfigured, so the stored
@@ -392,7 +410,7 @@ func newAuth0Client(cfg platform.Config) *profiles.Auth0Client {
 // a concurrent live delivery. It returns nil, logged and not fatal, when the job
 // is disabled or the key material fails to parse, so the other modes sharing
 // this process cannot crash-loop.
-func buildAppStoreReconcile(cfg platform.Config, st *stores, logger *slog.Logger) *appstorereconcile.Handler {
+func buildAppStoreReconcile(cfg platform.Config, st *stores, logger *slog.Logger, extra ...subscriptions.Option) *appstorereconcile.Handler {
 	if !cfg.AppStoreReconcileEnabled {
 		logger.Info("appstore-reconcile unconfigured (APPSTORE_RECONCILE_ENABLED unset); appstore-reconcile mode will refuse to run")
 		return nil
@@ -425,6 +443,7 @@ func buildAppStoreReconcile(cfg platform.Config, st *stores, logger *slog.Logger
 	if st.primary != nil {
 		opts = append(opts, subscriptions.WithPrimaryLookup(st.primary, st.profile, st.profileAdmin), subscriptions.WithLedger(st.primary))
 	}
+	opts = append(opts, extra...)
 	processor := subscriptions.NewNotificationProcessor(
 		jwsVerifier,
 		st.profileAdmin,
