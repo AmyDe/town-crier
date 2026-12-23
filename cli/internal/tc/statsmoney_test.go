@@ -94,3 +94,19 @@ func TestRenderStats_OlderAPIOmitsExcludedAndKeepsLegacyMRR(t *testing.T) {
 		t.Errorf("older API render wrong:\n%s", out)
 	}
 }
+
+func TestRenderStats_AnnualLineCountsEveryStore(t *testing.T) {
+	t.Parallel()
+	s := sampleStats()
+	plans := referencePlans()
+	plans.ProAnnual.Count = 3
+	s.Paying.Plans = &plans
+	s.Paying.AppStoreProAnnual = intptr(1)
+
+	var sb strings.Builder
+	renderStats(&sb, s, defaultCommissionPct)
+
+	if want := "Annual plans: 3 × £29.99 = £89.97/yr"; !strings.Contains(sb.String(), want) {
+		t.Errorf("render missing %q:\n%s", want, sb.String())
+	}
+}

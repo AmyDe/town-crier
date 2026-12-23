@@ -56,11 +56,11 @@ func renderStats(out io.Writer, s *statsResponse, commissionPct int) {
 	} else {
 		fmt.Fprintf(out, "  %s\n", estMRRLine(s.Paying))
 	}
-	if s.Paying.AppStoreProAnnual != nil {
-		fmt.Fprintf(out, "  %s\n", annualPlansLine(*s.Paying.AppStoreProAnnual))
+	if annual := annualPayers(s.Paying); annual != nil {
+		fmt.Fprintf(out, "  %s\n", annualPlansLine(*annual))
 	}
 	if s.Paying.Lifetime != nil {
-		fmt.Fprintf(out, "  Lifetime (App Store): %d\n", *s.Paying.Lifetime)
+		fmt.Fprintf(out, "  Lifetime: %d\n", *s.Paying.Lifetime)
 		fmt.Fprintf(out, "  %s\n", lifetimeRevenueLine(*s.Paying.Lifetime))
 	}
 	fmt.Fprintf(out, "  Comped (offer/admin): %d\n", s.Paying.Comped)
@@ -134,6 +134,15 @@ func estMRRLine(p statsPaying) string {
 	return line
 }
 
+// annualPayers counts annual plans from every store, or from the App Store
+// alone when the API predates the plan split.
+func annualPayers(p statsPaying) *int {
+	if p.Plans != nil {
+		return &p.Plans.ProAnnual.Count
+	}
+	return p.AppStoreProAnnual
+}
+
 func annualPlansLine(annual int) string {
 	if annual == 0 {
 		return "Annual plans: 0"
@@ -150,8 +159,8 @@ func lifetimeRevenueLine(lifetime int) string {
 	return fmt.Sprintf("Lifetime revenue: %s (%d × %s)", formatPence(lifetime*proLifetimePence), lifetime, formatPence(proLifetimePence))
 }
 
-// Per-plan price in pence, App Store-backed payers only. Comped (offer/admin)
-// users never contribute to MRR.
+// Per-plan price in pence, the same in every store. Comped (offer/admin) users
+// never contribute to MRR.
 const (
 	proPence         = 499
 	personalPence    = 199
