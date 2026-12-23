@@ -261,7 +261,8 @@ type Config struct {
 type LedgerMode string
 
 // LedgerMode values. In shadow mode the ledger is written and compared beside
-// the users row, which stays authoritative.
+// the users row, which stays authoritative; in primary mode the ledger is the
+// writer.
 const (
 	LedgerModeOff     LedgerMode = "off"
 	LedgerModeShadow  LedgerMode = "shadow"
