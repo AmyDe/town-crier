@@ -9,6 +9,16 @@ import (
 // Option configures New.
 type Option func(*Handler)
 
+type ledgerRefresher interface {
+	Refresh(ctx context.Context, userID string) (entitlements.WriteResult, error)
+}
+
+// WithLedger is primary ledger mode: a lapsed user with grants has the users
+// row rewritten from them, and one with none is downgraded as before.
+func WithLedger(l ledgerRefresher) Option {
+	return func(h *Handler) { h.ledger = l }
+}
+
 // WithShadow mirrors downgrades into the subscription ledger. A nil Shadow
 // leaves the ledger off.
 func WithShadow(s *entitlements.Shadow) Option {
