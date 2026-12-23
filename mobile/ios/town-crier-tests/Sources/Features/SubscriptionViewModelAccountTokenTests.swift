@@ -28,8 +28,13 @@ struct SubscriptionViewModelAccountTokenTests {
     let (sut, spy) = makeSUT(
       profile: .success(
         ServerProfile(
-          userId: "auth0|x", tier: .free, pushEnabled: true, digestDay: .monday,
-          emailDigestEnabled: true, appAccountToken: token)))
+          userId: "auth0|x",
+          tier: .free,
+          pushEnabled: true,
+          digestDay: .monday,
+          emailDigestEnabled: true,
+          appAccountToken: token
+        )))
     await sut.loadProducts()
 
     await sut.purchase(productId: "uk.towncrierapp.pro.monthly")

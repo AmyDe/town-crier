@@ -93,7 +93,7 @@ struct ServerProfileDTO: Decodable, Sendable {
   let savedDecisionPush: Bool
   let savedDecisionEmail: Bool
   let subscriptionSource: String?
-  let subscriptionAutoRenew: Bool?
+  let subscriptionAutoRenew: Bool
   let subscriptionPeriodEnd: String?
   let appAccountToken: String?
 
@@ -127,8 +127,9 @@ struct ServerProfileDTO: Decodable, Sendable {
       try container.decodeIfPresent(Bool.self, forKey: .savedDecisionEmail)
       ?? true
     subscriptionSource = try container.decodeIfPresent(String.self, forKey: .subscriptionSource)
-    subscriptionAutoRenew = try container.decodeIfPresent(
-      Bool.self, forKey: .subscriptionAutoRenew)
+    subscriptionAutoRenew =
+      try container.decodeIfPresent(Bool.self, forKey: .subscriptionAutoRenew)
+      ?? false
     subscriptionPeriodEnd = try container.decodeIfPresent(
       String.self, forKey: .subscriptionPeriodEnd)
     appAccountToken = try container.decodeIfPresent(String.self, forKey: .appAccountToken)
@@ -144,7 +145,7 @@ struct ServerProfileDTO: Decodable, Sendable {
       savedDecisionPush: savedDecisionPush,
       savedDecisionEmail: savedDecisionEmail,
       subscriptionSource: subscriptionSource.flatMap(SubscriptionSource.init(rawValue:)),
-      subscriptionAutoRenew: subscriptionAutoRenew ?? false,
+      subscriptionAutoRenew: subscriptionAutoRenew,
       subscriptionPeriodEnd: subscriptionPeriodEnd.flatMap(DotNetTimeParser.date(from:)),
       appAccountToken: appAccountToken.flatMap(UUID.init(uuidString:))
     )

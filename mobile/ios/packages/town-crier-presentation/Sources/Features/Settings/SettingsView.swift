@@ -226,8 +226,14 @@ public struct SettingsView: View {
         }
       }
 
-      SettingsRowStyling.navigationRow("Manage Subscription", systemImage: "creditcard") {
-        onManageSubscription?()
+      if viewModel.showsWebPaymentNotice {
+        WebPaymentNotice()
+      }
+
+      if viewModel.showsManageSubscription {
+        SettingsRowStyling.navigationRow("Manage Subscription", systemImage: "creditcard") {
+          onManageSubscription?()
+        }
       }
     } header: {
       Text("Subscription")

@@ -33,7 +33,7 @@ struct OnboardingViewTests {
       SubscriptionViewModel(
         subscriptionService: SpySubscriptionService(),
         authenticationService: SpyAuthenticationService(),
-      userProfileRepository: SpyUserProfileRepository()
+        userProfileRepository: SpyUserProfileRepository()
       )
     }
     vm.requestLargerRadiusUpgrade()

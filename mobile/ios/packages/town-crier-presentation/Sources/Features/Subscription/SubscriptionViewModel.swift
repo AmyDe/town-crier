@@ -42,12 +42,12 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
   }
 
   public var personalProducts: [SubscriptionProduct] {
-    products.filter { $0.tier == .personal }
+    offeredProducts.filter { $0.tier == .personal }
   }
 
   /// Pro products ordered monthly, annual, lifetime.
   public var proOptions: [SubscriptionProduct] {
-    products.filter { $0.tier == .pro }.sorted { $0.period < $1.period }
+    offeredProducts.filter { $0.tier == .pro }.sorted { $0.period < $1.period }
   }
 
   public var selectedProProduct: SubscriptionProduct? {
@@ -56,7 +56,21 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
 
   /// False once the user holds a lifetime entitlement: there is nothing left to buy.
   public var showsPurchaseButtons: Bool {
-    currentEntitlement?.isLifetime != true
+    currentEntitlement?.isLifetime != true && profile?.subscriptionSource != .stripeLifetime
+  }
+
+  public var showsWebPaymentNotice: Bool {
+    profile?.subscriptionSource == .stripe
+  }
+
+  // A web subscriber is offered only what sits above the plan they already pay for.
+  private var offeredProducts: [SubscriptionProduct] {
+    guard let profile, profile.subscriptionSource == .stripe else { return products }
+    switch profile.tier {
+    case .free: return products
+    case .personal: return products.filter { $0.tier == .pro }
+    case .pro: return products.filter { $0.period == .lifetime }
+    }
   }
 
   /// Whole-number percentage the annual plan saves against twelve monthly payments.
@@ -192,12 +206,12 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
     let repository = userProfileRepository
     let timeout = profileTimeout
     return await withTaskGroup(of: ServerProfile?.self) { group in
-      group.addTask { (try? await repository.fetch()) ?? nil }
+      group.addTask { try? await repository.fetch() }
       group.addTask {
         try? await Task.sleep(for: timeout)
         return nil
       }
-      let first = await group.next() ?? nil
+      let first = await group.next().flatMap(\.self)
       group.cancelAll()
       return first
     }
@@ -277,7 +291,9 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
 
   private func initialProPeriod() -> SubscriptionPeriod {
     let preferred: SubscriptionPeriod
-    if let entitlement = currentEntitlement, entitlement.tier == .pro {
+    if profile?.subscriptionSource == .stripeLifetime {
+      preferred = .lifetime
+    } else if let entitlement = currentEntitlement, entitlement.tier == .pro {
       if entitlement.isLifetime {
         preferred = .lifetime
       } else {
