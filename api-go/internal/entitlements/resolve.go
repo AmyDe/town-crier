@@ -23,46 +23,53 @@ type Resolution struct {
 // resolution when no grant gives access.
 func Resolve(grants []Grant, now time.Time) Resolution {
 	res := Resolution{Tier: TierFree, LifetimeTier: TierFree}
-	var winner *Grant
-	for i := range grants {
-		g := &grants[i]
-		if !g.GivesAccessAt(now) {
+	for _, g := range grants {
+		if !g.IsLifetime() || !g.GivesAccessAt(now) {
 			continue
 		}
-		if g.IsLifetime() {
-			if g.Tier.rank() > res.LifetimeTier.rank() {
-				res.LifetimeTier = g.Tier
-			}
-			if g.Source == SourceAppleLifetime {
-				res.LifetimeOriginalTransactionID = g.ExternalID
-				res.LifetimePurchasedAt = g.PurchasedAt
-			}
+		if g.Tier.rank() > res.LifetimeTier.rank() {
+			res.LifetimeTier = g.Tier
 		}
-		if winner == nil || beats(*g, *winner) {
-			winner = g
+		if g.Source == SourceAppleLifetime {
+			res.LifetimeOriginalTransactionID = g.ExternalID
+			res.LifetimePurchasedAt = g.PurchasedAt
 		}
 	}
-	if winner == nil {
+	w := winner(grants, now)
+	if w == nil {
 		return res
 	}
-	res.Tier = winner.Tier
-	res.SubscriptionProductID = winner.ProductID
-	res.SubscriptionInTrial = winner.InTrial
-	res.Source = winner.Source
-	res.AutoRenew = winner.AutoRenew
-	if !winner.IsLifetime() {
+	res.Tier = w.Tier
+	res.SubscriptionProductID = w.ProductID
+	res.SubscriptionInTrial = w.InTrial
+	res.Source = w.Source
+	res.AutoRenew = w.AutoRenew
+	if !w.IsLifetime() {
 		switch {
-		case winner.PeriodEnd != nil:
-			e := winner.PeriodEnd.Add(winner.leeway())
+		case w.PeriodEnd != nil:
+			e := w.PeriodEnd.Add(w.leeway())
 			res.SubscriptionExpiry = &e
-		case winner.GraceUntil != nil:
+		case w.GraceUntil != nil:
 			// A nil expiry on a paid tier means "no end" to readers of the cache.
-			e := *winner.GraceUntil
+			e := *w.GraceUntil
 			res.SubscriptionExpiry = &e
 		}
-		res.GracePeriodExpiry = winner.GraceUntil
+		res.GracePeriodExpiry = w.GraceUntil
 	}
 	return res
+}
+
+// winner returns the grant that decides the entitlement at now, or nil when no
+// grant gives access.
+func winner(grants []Grant, now time.Time) *Grant {
+	var best *Grant
+	for i := range grants {
+		g := &grants[i]
+		if g.GivesAccessAt(now) && (best == nil || beats(*g, *best)) {
+			best = g
+		}
+	}
+	return best
 }
 
 func beats(a, b Grant) bool {
