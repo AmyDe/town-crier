@@ -37,6 +37,7 @@
 #   AUTH0_M2M_CLIENT_ID          — Auth0 machine-to-machine client ID (dev/prod only)
 #   AUTH0_M2M_CLIENT_SECRET      — Auth0 machine-to-machine client secret (dev/prod only)
 #   CLAUDE_ROUTINE_TELEMETRY_TOKEN — Bearer token for the alert-fired routine (shared only)
+#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET — optional environment secrets, never repo-level (dev/prod only)
 #
 # Requires GitHub Environments (drift-check and cert-expiry-check jobs):
 #   development             — with OIDC federated credential (environment:development);
@@ -126,6 +127,8 @@ jobs:
           auth0-m2m-client-id: ${{ secrets.AUTH0_M2M_CLIENT_ID }}
           auth0-m2m-client-secret: ${{ secrets.AUTH0_M2M_CLIENT_SECRET }}
           subscription-webhooks: ${{ matrix.stack == 'prod' && secrets.SUBSCRIPTION_WEBHOOKS || '' }}
+          stripe-secret-key: ${{ secrets.STRIPE_SECRET_KEY }}
+          stripe-webhook-secret: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
 
       # --expect-no-changes makes this exit non-zero the moment the refreshed
       # state shows any diff from the program — the drift-detection mechanism

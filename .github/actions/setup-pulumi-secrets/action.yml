@@ -4,7 +4,7 @@
 # Must run after `pulumi stack select` and before `pulumi up`.
 # Expects PULUMI_ACCESS_TOKEN to be set in the calling step's environment.
 name: Set Pulumi secrets
-description: Set Pulumi config secrets for admin API key, pro domains, and Auth0 M2M credentials
+description: Set Pulumi config secrets for admin API key, pro domains, Auth0 M2M credentials, subscription webhooks and Stripe
 
 inputs:
   admin-api-key:
@@ -23,6 +23,14 @@ inputs:
     description: SUBSCRIPTION_WEBHOOKS JSON array; when empty the config key is left unset and no webhooks are deployed
     required: false
     default: ""
+  stripe-secret-key:
+    description: Stripe secret API key; when empty the config key is left unset
+    required: false
+    default: ""
+  stripe-webhook-secret:
+    description: Stripe webhook signing secret; when empty the config key is left unset
+    required: false
+    default: ""
   working-directory:
     description: Directory containing the Pulumi project
     required: false
@@ -36,6 +44,8 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         SUBSCRIPTION_WEBHOOKS: ${{ inputs.subscription-webhooks }}
+        STRIPE_SECRET_KEY: ${{ inputs.stripe-secret-key }}
+        STRIPE_WEBHOOK_SECRET: ${{ inputs.stripe-webhook-secret }}
       run: |
         pulumi config set --secret adminApiKey "${{ inputs.admin-api-key }}"
         pulumi config set --secret siteBuildKey "${{ inputs.site-build-key }}"
@@ -43,4 +53,10 @@ runs:
         pulumi config set --secret auth0M2mClientSecret "${{ inputs.auth0-m2m-client-secret }}"
         if [ -n "$SUBSCRIPTION_WEBHOOKS" ]; then
           pulumi config set --secret subscriptionWebhooks "$SUBSCRIPTION_WEBHOOKS"
+        fi
+        if [ -n "$STRIPE_SECRET_KEY" ]; then
+          pulumi config set --secret stripeSecretKey "$STRIPE_SECRET_KEY"
+        fi
+        if [ -n "$STRIPE_WEBHOOK_SECRET" ]; then
+          pulumi config set --secret stripeWebhookSecret "$STRIPE_WEBHOOK_SECRET"
         fi
