@@ -186,7 +186,7 @@ func (w *writers) column(sql string) []string {
 }
 
 func (w *writers) users() []string {
-	return w.column(`SELECT (to_jsonb(u) - 'created_at')::text FROM users u ORDER BY user_id`)
+	return w.column(`SELECT (to_jsonb(u) - 'created_at' - 'app_account_token')::text FROM users u ORDER BY user_id`)
 }
 
 func (w *writers) grants() []string {
