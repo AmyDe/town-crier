@@ -72,7 +72,12 @@ func (n *Notifier) Changed(ctx context.Context, before, after Snapshot, source S
 	if !ok {
 		return
 	}
+	n.send(ctx, changeEvent(typ, before, after, source))
+}
+
+func (n *Notifier) send(ctx context.Context, event PayloadEvent) {
 	occurredAt := n.now()
+	event.OccurredAt = occurredAt.UTC().Format(time.RFC3339)
 	bgCtx := context.WithoutCancel(ctx)
 
 	n.wg.Add(1)
@@ -80,8 +85,17 @@ func (n *Notifier) Changed(ctx context.Context, before, after Snapshot, source S
 		defer n.wg.Done()
 		ctx, cancel := context.WithTimeout(bgCtx, deliveryTimeout)
 		defer cancel()
-		n.deliver(ctx, typ, before, after, source, occurredAt)
+		n.deliver(ctx, event, occurredAt)
 	}()
+}
+
+// Alert reports a billing problem to the owner, like Changed: it returns at
+// once, is anonymous, and is a no-op for a nil Notifier or no webhooks.
+func (n *Notifier) Alert(ctx context.Context, kind AlertKind, source Source) {
+	if n == nil || len(n.webhooks) == 0 {
+		return
+	}
+	n.send(ctx, PayloadEvent{Type: EventBillingAlert, FromPlan: PlanNone, ToPlan: PlanNone, Source: source, Alert: kind})
 }
 
 // Wait blocks until in-flight deliveries finish. Short-lived jobs call it
@@ -93,7 +107,8 @@ func (n *Notifier) Wait() {
 	n.wg.Wait()
 }
 
-func (n *Notifier) deliver(ctx context.Context, typ EventType, before, after Snapshot, source Source, occurredAt time.Time) {
+func (n *Notifier) deliver(ctx context.Context, event PayloadEvent, occurredAt time.Time) {
+	typ := event.Type
 	stats, err := n.totals.UserStats(ctx, occurredAt)
 	if err != nil {
 		n.logger.WarnContext(ctx, "subscription webhook totals failed", "eventType", string(typ))
@@ -104,7 +119,12 @@ func (n *Notifier) deliver(ctx context.Context, typ EventType, before, after Sna
 		n.logger.WarnContext(ctx, "subscription webhook totals failed", "eventType", string(typ))
 		return
 	}
-	payload := BuildPayload(newEventID(), typ, before, after, source, occurredAt, ComputeTotals(stats.Total, candidates, occurredAt))
+	payload := Payload{
+		SchemaVersion: SchemaVersion,
+		EventID:       newEventID(),
+		Event:         event,
+		Totals:        ComputeTotals(stats.Total, candidates, occurredAt),
+	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		n.logger.ErrorContext(ctx, "subscription webhook payload failed", "eventType", string(typ))

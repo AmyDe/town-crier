@@ -27,23 +27,25 @@ type PayloadEvent struct {
 	ToPlan     Plan      `json:"toPlan"`
 	Source     Source    `json:"source"`
 	OccurredAt string    `json:"occurredAt"`
+	// Alert is set only on billing_alert events.
+	Alert AlertKind `json:"alert,omitempty"`
 }
 
 // BuildPayload assembles the wire payload for one classified change.
 func BuildPayload(eventID string, typ EventType, before, after Snapshot, source Source, occurredAt time.Time, totals Totals) Payload {
-	return Payload{
-		SchemaVersion: SchemaVersion,
-		EventID:       eventID,
-		Event: PayloadEvent{
-			Type:       typ,
-			FromTier:   before.Tier.String(),
-			FromPlan:   before.Plan,
-			ToTier:     after.Tier.String(),
-			ToPlan:     after.Plan,
-			Source:     source,
-			OccurredAt: occurredAt.UTC().Format(time.RFC3339),
-		},
-		Totals: totals,
+	event := changeEvent(typ, before, after, source)
+	event.OccurredAt = occurredAt.UTC().Format(time.RFC3339)
+	return Payload{SchemaVersion: SchemaVersion, EventID: eventID, Event: event, Totals: totals}
+}
+
+func changeEvent(typ EventType, before, after Snapshot, source Source) PayloadEvent {
+	return PayloadEvent{
+		Type:     typ,
+		FromTier: before.Tier.String(),
+		FromPlan: before.Plan,
+		ToTier:   after.Tier.String(),
+		ToPlan:   after.Plan,
+		Source:   source,
 	}
 }
 

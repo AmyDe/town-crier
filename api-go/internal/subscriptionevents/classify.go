@@ -14,6 +14,21 @@ const (
 	EventDowngraded     EventType = "downgraded"
 	EventPlanChanged    EventType = "plan_changed"
 	EventRevertedToFree EventType = "reverted_to_free"
+	// EventBillingAlert asks the owner to look at a billing problem. It carries
+	// no tier change: the from and to fields are empty.
+	EventBillingAlert EventType = "billing_alert"
+)
+
+// AlertKind names why a billing_alert was sent.
+type AlertKind string
+
+// AlertKind values as they appear on the wire.
+const (
+	AlertNoUser            AlertKind = "no_user"
+	AlertRejected          AlertKind = "rejected"
+	AlertNonUKRefund       AlertKind = "non_uk_card_refund"
+	AlertDispute           AlertKind = "dispute"
+	AlertDuplicatePurchase AlertKind = "duplicate_purchase_refund"
 )
 
 // Source names the code path that made a change.
@@ -25,6 +40,7 @@ const (
 	SourceOfferCode Source = "offer_code"
 	SourceAdmin     Source = "admin"
 	SourceSweep     Source = "sweep"
+	SourceStripe    Source = "stripe"
 )
 
 // Classify turns a before/after snapshot pair into an event. ok is false when

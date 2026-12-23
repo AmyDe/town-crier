@@ -3,6 +3,7 @@ package profiles
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
@@ -11,10 +12,14 @@ import (
 // Subscription sources derived from the profile. The strings are the wire values
 // of subscriptionSource.
 const (
-	sourceApple         = "apple"
-	sourceAppleLifetime = "apple_lifetime"
-	sourceOfferCode     = "offer_code"
-	sourceAdmin         = "admin"
+	appStoreProductPrefix = "uk.towncrierapp."
+
+	sourceApple          = "apple"
+	sourceAppleLifetime  = "apple_lifetime"
+	sourceStripe         = "stripe"
+	sourceStripeLifetime = "stripe_lifetime"
+	sourceOfferCode      = "offer_code"
+	sourceAdmin          = "admin"
 )
 
 // SubscriptionReader reports the winning paid entitlement from a source other
@@ -41,19 +46,27 @@ type subscriptionView struct {
 }
 
 // subscriptionView derives the winning entitlement from the stored columns. An
-// App Store product id marks an Apple subscription: offer codes and admin grants
-// clear it, whereas the original transaction id outlives the subscription.
+// product id marks a paid subscription (Stripe plan keys carry no App Store
+// prefix): offer codes and admin grants clear it, whereas the original
+// transaction id outlives the subscription. Only Stripe grants a lifetime with
+// no Apple transaction id.
 func (p *UserProfile) subscriptionView(now time.Time) subscriptionView {
 	paid := p.subscriptionTier(now)
 	switch {
 	case p.EffectiveTier(now) == TierFree:
 		return subscriptionView{}
+	case p.LifetimeTier >= paid && p.LifetimeOriginalTransactionID == nil:
+		return subscriptionView{source: sourceStripeLifetime}
 	case p.LifetimeTier >= paid:
 		return subscriptionView{source: sourceAppleLifetime}
 	case p.SubscriptionProductID != nil:
 		// Unknown counts as renewing, which stops a second purchase.
 		autoRenew := p.SubscriptionAutoRenew == nil || *p.SubscriptionAutoRenew
-		return subscriptionView{source: sourceApple, autoRenew: autoRenew, periodEnd: p.SubscriptionExpiry}
+		source := sourceApple
+		if !strings.HasPrefix(*p.SubscriptionProductID, appStoreProductPrefix) {
+			source = sourceStripe
+		}
+		return subscriptionView{source: source, autoRenew: autoRenew, periodEnd: p.SubscriptionExpiry}
 	case p.SubscriptionExpiry == nil || p.SubscriptionExpiry.Equal(AdminGrantExpiry):
 		return subscriptionView{source: sourceAdmin, periodEnd: p.SubscriptionExpiry}
 	default:
