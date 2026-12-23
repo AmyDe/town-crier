@@ -20,6 +20,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/geocoding"
+	"github.com/AmyDe/town-crier/api-go/internal/ledgerbackfill"
 	"github.com/AmyDe/town-crier/api-go/internal/metrics"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/notificationstate"
@@ -175,11 +176,16 @@ func main() {
 		shareClicks.Run(clicksCtx)
 	}()
 
+	ledgerOpts := []routerOption{withShadow(buildShadow(cfg.SubscriptionLedgerMode, pool, logger))}
+	if primary := buildPrimaryLedger(cfg.SubscriptionLedgerMode, pool, logger); primary != nil {
+		ledgerOpts = append(ledgerOpts, withPrimaryLedger(primary, adminStore))
+	}
+
 	srv := platform.NewServer(":"+cfg.Port, newRouter(validator, cfg.CorsAllowedOrigins, store, manager, cascade, exportReaders, deviceStore, stateStore, notifStore, watchZoneStore, appStore, savedStore, geocodeClient, designationClient, offerStore, adminStore, cfg.AdminAPIKey, cfg.SiteBuildKey, jwsVerifier, appleNotifStore, cfg.AppleBundleID, cfg.AppleEnvironments, registry, shareCardCache, cfg.AnonRateLimitBurst, cfg.AnonRateLimitRefillPerMinute, pollingAdminDeps{
 		Switch:   polling.NewSwitch(polling.NewPostgresPollControlStore(pool), cfg.PollingEnabledDefault),
 		Calls:    polling.NewPostgresPlanItCallStore(pool),
 		ReadPath: applications.NewReadPathSwitch(applications.NewPostgresReadPathStore(pool)),
-	}, shareClicks, subscriptionNotifier, seopage.NewPostgresStore(pool, appStore), shareevents.NewPostgresStore(pool), webhookDeps{store: webhookEndpoints, sender: webhooks.NewClient(time.Now)}, addresshides.NewPostgresStore(pool), logger, withShadow(buildShadow(cfg.SubscriptionLedgerMode, pool, logger))))
+	}, shareClicks, subscriptionNotifier, seopage.NewPostgresStore(pool, appStore), shareevents.NewPostgresStore(pool), webhookDeps{store: webhookEndpoints, sender: webhooks.NewClient(time.Now)}, addresshides.NewPostgresStore(pool), logger, ledgerOpts...))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -256,4 +262,13 @@ func buildShadow(mode platform.LedgerMode, pool *pgxpool.Pool, logger *slog.Logg
 		return nil
 	}
 	return entitlements.NewShadow(entitlements.NewService(pool, logger, time.Now), logger)
+}
+
+// buildPrimaryLedger returns nil unless mode is primary.
+func buildPrimaryLedger(mode platform.LedgerMode, pool *pgxpool.Pool, logger *slog.Logger) *entitlements.Service {
+	if mode != platform.LedgerModePrimary {
+		return nil
+	}
+	seeder := ledgerbackfill.Seeder(offercodes.NewPostgresStore(pool, logger), time.Now)
+	return entitlements.NewService(pool, logger, time.Now, entitlements.WithSeeder(seeder))
 }

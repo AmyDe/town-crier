@@ -68,6 +68,8 @@ type stores struct {
 	ledger       *entitlements.Eraser
 	// shadow is nil unless the subscription ledger runs in shadow mode.
 	shadow *entitlements.Shadow
+	// primary is nil unless the subscription ledger runs in primary mode.
+	primary *entitlements.Service
 }
 
 func newStores(pool *pgxpool.Pool, logger *slog.Logger) *stores {
@@ -144,6 +146,7 @@ func run() int {
 
 	st := newStores(pool, logger)
 	st.shadow = buildShadow(cfg.SubscriptionLedgerMode, pool, logger)
+	st.primary = buildPrimaryLedger(cfg.SubscriptionLedgerMode, pool, st, logger)
 
 	digester := buildDigester(cfg, registry, st, logger)
 	dormantRunner := buildDormant(cfg, st, logger)
@@ -221,9 +224,22 @@ func buildShadow(mode platform.LedgerMode, pool *pgxpool.Pool, logger *slog.Logg
 	return entitlements.NewShadow(entitlements.NewService(pool, logger, time.Now), logger)
 }
 
+// buildPrimaryLedger returns nil unless mode is primary.
+func buildPrimaryLedger(mode platform.LedgerMode, pool *pgxpool.Pool, st *stores, logger *slog.Logger) *entitlements.Service {
+	if mode != platform.LedgerModePrimary {
+		return nil
+	}
+	seeder := ledgerbackfill.Seeder(st.offerCode, time.Now)
+	return entitlements.NewService(pool, logger, time.Now, entitlements.WithSeeder(seeder))
+}
+
 func buildLedgerBackfill(pool *pgxpool.Pool, st *stores, logger *slog.Logger) *ledgerbackfill.Runner {
+	var opts []ledgerbackfill.Option
+	if st.primary != nil {
+		opts = append(opts, ledgerbackfill.LedgerAuthoritative())
+	}
 	return ledgerbackfill.New(ledgerbackfill.NewPostgresCandidates(pool), st.offerCode,
-		entitlements.NewService(pool, logger, time.Now), logger, time.Now)
+		entitlements.NewService(pool, logger, time.Now), logger, time.Now, opts...)
 }
 
 // buildNotifyFanOut returns the collaborators the poll runner's event
@@ -335,8 +351,11 @@ func buildSweep(cfg platform.Config, st *stores, logger *slog.Logger) sweepRunne
 		logger.Error("subscription webhooks misconfigured; running with none", "error", err)
 	}
 	notifier := subscriptionevents.NewNotifier(adminStore, webhooks, subscriptionevents.NewHTTPClient(), logger, time.Now)
-	handler := subscriptionsweep.New(adminStore, adminStore, buildAuth0Syncer(cfg, logger), notifier, logger, time.Now,
-		subscriptionsweep.WithShadow(st.shadow))
+	opts := []subscriptionsweep.Option{subscriptionsweep.WithShadow(st.shadow)}
+	if st.primary != nil {
+		opts = append(opts, subscriptionsweep.WithLedger(st.primary))
+	}
+	handler := subscriptionsweep.New(adminStore, adminStore, buildAuth0Syncer(cfg, logger), notifier, logger, time.Now, opts...)
 	return sweepRunner{cycle: handler, notifier: notifier}
 }
 
@@ -400,6 +419,10 @@ func buildAppStoreReconcile(cfg platform.Config, st *stores, logger *slog.Logger
 		return nil
 	}
 
+	opts := []subscriptions.Option{subscriptions.WithShadow(st.shadow)}
+	if st.primary != nil {
+		opts = append(opts, subscriptions.WithPrimaryLookup(st.primary, st.profile, st.profileAdmin), subscriptions.WithLedger(st.primary))
+	}
 	processor := subscriptions.NewNotificationProcessor(
 		jwsVerifier,
 		st.profileAdmin,
@@ -409,7 +432,7 @@ func buildAppStoreReconcile(cfg platform.Config, st *stores, logger *slog.Logger
 		cfg.AppleEnvironments,
 		nil,
 		logger,
-		subscriptions.WithShadow(st.shadow),
+		opts...,
 	)
 
 	lookback := time.Duration(cfg.AppStoreReconcileLookbackHours) * time.Hour

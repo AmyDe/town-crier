@@ -233,7 +233,28 @@ type adminUserStore interface {
 type routerOption func(*routerOptions)
 
 type routerOptions struct {
-	shadow *entitlements.Shadow
+	shadow  *entitlements.Shadow
+	primary primaryLedger
+	tokens  accountTokenReader
+}
+
+// primaryLedger is what primary ledger mode needs from *entitlements.Service.
+type primaryLedger interface {
+	Write(ctx context.Context, userID string, build entitlements.Builder) (entitlements.WriteResult, error)
+	Record(ctx context.Context, e entitlements.Event) (entitlements.Outcome, error)
+	Owner(ctx context.Context, externalID string, sources ...entitlements.Source) (string, error)
+	profiles.SubscriptionReader
+}
+
+type accountTokenReader interface {
+	GetByAppAccountToken(ctx context.Context, token string) (*profiles.UserProfile, error)
+}
+
+// withPrimaryLedger makes the ledger the only subscription writer and the
+// source of /v1/me's subscription fields. tokens finds a first-time Apple
+// buyer.
+func withPrimaryLedger(l primaryLedger, tokens accountTokenReader) routerOption {
+	return func(o *routerOptions) { o.primary, o.tokens = l, tokens }
 }
 
 // withShadow mirrors every subscription writer into the ledger.
@@ -328,7 +349,11 @@ func newRouter(
 
 	var dispatch http.Handler = mux
 	if store != nil {
-		profiles.Routes(mux, store, auth0, cascade, exportReaders, time.Now, logger)
+		var meOpts []profiles.Option
+		if ledger.primary != nil {
+			meOpts = append(meOpts, profiles.WithSubscriptionReader(ledger.primary))
+		}
+		profiles.Routes(mux, store, auth0, cascade, exportReaders, time.Now, logger, meOpts...)
 		dispatch = middleware.RateLimit(middleware.NewRateLimitStore(), profiles.NewTierLookup(store, time.Now), logger)(
 			middleware.RecordActivity(profiles.NewActivityRecorder(store), time.Now, logger)(mux),
 		)
@@ -399,12 +424,20 @@ func newRouter(
 		savedapplications.Routes(mux, savedStore, appStore, time.Now, logger)
 	}
 	if store != nil && offerStore != nil {
-		offercodes.Routes(mux, offerStore, store, auth0, notifier, time.Now, logger, offercodes.WithShadow(ledger.shadow))
+		opts := []offercodes.Option{offercodes.WithShadow(ledger.shadow)}
+		if ledger.primary != nil {
+			opts = append(opts, offercodes.WithLedger(ledger.primary))
+		}
+		offercodes.Routes(mux, offerStore, store, auth0, notifier, time.Now, logger, opts...)
 	}
 	if adminStore != nil && offerStore != nil {
 		// Anonymous to Auth0 and gated by the X-Admin-Key. The notif/saved/device
 		// readers may be nil; the handlers treat a nil reader as "metric absent".
-		admin.Routes(mux, adminKey, adminStore, notifStore, savedStore, deviceStore, offerStore, auth0, notifier, offerStore, offercodes.NewRandomGenerator(), time.Now, logger, admin.WithShadow(ledger.shadow))
+		opts := []admin.Option{admin.WithShadow(ledger.shadow)}
+		if ledger.primary != nil {
+			opts = append(opts, admin.WithLedger(ledger.primary))
+		}
+		admin.Routes(mux, adminKey, adminStore, notifStore, savedStore, deviceStore, offerStore, auth0, notifier, offerStore, offercodes.NewRandomGenerator(), time.Now, logger, opts...)
 	}
 	if store != nil && adminStore != nil {
 		admin.ErasureRoutes(mux, adminKey, adminStore, erasure.Deleters{
@@ -431,7 +464,11 @@ func newRouter(
 		admin.ReadPathRoutes(mux, adminKey, pollingAdmin.ReadPath, time.Now, logger)
 	}
 	if store != nil && adminStore != nil && jwsVerifier != nil && appleNotifStore != nil {
-		subscriptions.Routes(mux, jwsVerifier, store, adminStore, auth0, appleNotifStore, appleBundleID, appleEnvironments, notifier, time.Now, logger, subscriptions.WithShadow(ledger.shadow))
+		opts := []subscriptions.Option{subscriptions.WithShadow(ledger.shadow)}
+		if ledger.primary != nil {
+			opts = append(opts, subscriptions.WithPrimaryLookup(ledger.primary, store, ledger.tokens), subscriptions.WithLedger(ledger.primary))
+		}
+		subscriptions.Routes(mux, jwsVerifier, store, adminStore, auth0, appleNotifStore, appleBundleID, appleEnvironments, notifier, time.Now, logger, opts...)
 	}
 
 	authed := auth.RequireAuth(validator, &dispatchMux{ServeMux: mux, dispatch: dispatch}, anonymousPatterns)
