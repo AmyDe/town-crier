@@ -1,0 +1,150 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiRequestError } from '../../api/client';
+import type { BillingRepository } from '../../domain/ports/billing-repository';
+import type { BillingPlan, SubscriptionTier, UserProfile } from '../../domain/types';
+
+const POLL_INTERVAL_MS = 2000;
+const POLL_LIMIT_MS = 30000;
+
+export type BillingActionError = { kind: 'app_store' } | { kind: 'website' } | { kind: 'retry' };
+
+export type CheckoutResult =
+  | { kind: 'checking' }
+  | { kind: 'success'; tier: SubscriptionTier }
+  | { kind: 'rejected' }
+  | { kind: 'timeout' };
+
+interface Options {
+  repository: BillingRepository | undefined;
+  returningFromCheckout: boolean;
+  fetchProfile: () => Promise<UserProfile>;
+  onProfile: (profile: UserProfile) => void;
+  onReturnHandled: () => void;
+  redirect: (url: string) => void;
+}
+
+function toActionError(err: unknown): BillingActionError {
+  if (err instanceof ApiRequestError && err.status === 409) {
+    const source = (err.body as { source?: unknown } | undefined)?.source;
+    if (typeof source === 'string' && source.startsWith('apple')) return { kind: 'app_store' };
+    if (typeof source === 'string' && source.startsWith('stripe')) return { kind: 'website' };
+  }
+  return { kind: 'retry' };
+}
+
+export function useBilling({
+  repository,
+  returningFromCheckout,
+  fetchProfile,
+  onProfile,
+  onReturnHandled,
+  redirect,
+}: Options) {
+  const [available, setAvailable] = useState(false);
+  const [checkout, setCheckout] = useState<CheckoutResult | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+  const [actionError, setActionError] = useState<BillingActionError | null>(null);
+  const inFlight = useRef(false);
+
+  useEffect(() => {
+    if (!repository) return;
+    let cancelled = false;
+    repository.getStatus().then(
+      (status) => {
+        if (!cancelled) setAvailable(status.available);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [repository]);
+
+  useEffect(() => {
+    if (!repository || !available || !returningFromCheckout) return;
+    let done = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setCheckout({ kind: 'checking' });
+
+    function finish(result: CheckoutResult) {
+      done = true;
+      clearTimeout(timer);
+      clearTimeout(deadline);
+      setCheckout(result);
+      onReturnHandled();
+    }
+
+    const deadline = setTimeout(() => finish({ kind: 'timeout' }), POLL_LIMIT_MS);
+
+    async function poll(billing: BillingRepository) {
+      try {
+        const [status, profile] = await Promise.all([billing.getStatus(), fetchProfile()]);
+        if (done) return;
+        onProfile(profile);
+        // The tier alone is not proof: the user can have had a paid tier before this purchase.
+        if (status.lastCheckoutOutcome === 'rejected_non_uk_card') {
+          finish({ kind: 'rejected' });
+          return;
+        }
+        if (status.lastCheckoutOutcome === 'active' && profile.tier !== 'Free') {
+          finish({ kind: 'success', tier: profile.tier });
+          return;
+        }
+      } catch {
+        // A failed poll is retried until the deadline.
+      }
+      if (!done) timer = setTimeout(() => void poll(billing), POLL_INTERVAL_MS);
+    }
+
+    void poll(repository);
+
+    return () => {
+      done = true;
+      clearTimeout(timer);
+      clearTimeout(deadline);
+    };
+  }, [repository, available, returningFromCheckout, fetchProfile, onProfile, onReturnHandled]);
+
+  // The back button can restore this page from the cache with the buttons still disabled.
+  useEffect(() => {
+    function reset(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      inFlight.current = false;
+      setIsBusy(false);
+    }
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
+
+  const leaveFor = useCallback(
+    async (getUrl: () => Promise<{ url: string }>) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      setIsBusy(true);
+      setActionError(null);
+      try {
+        const { url } = await getUrl();
+        if (new URL(url).protocol !== 'https:') throw new Error('Refusing a non-https URL');
+        redirect(url);
+      } catch (err) {
+        inFlight.current = false;
+        setIsBusy(false);
+        setActionError(toActionError(err));
+      }
+    },
+    [redirect],
+  );
+
+  const subscribe = useCallback(
+    async (plan: BillingPlan) => {
+      if (repository) await leaveFor(() => repository.createCheckout(plan));
+    },
+    [repository, leaveFor],
+  );
+
+  const manage = useCallback(async () => {
+    if (repository) await leaveFor(() => repository.createPortal());
+  }, [repository, leaveFor]);
+
+  return { available, checkout, isBusy, actionError, subscribe, manage };
+}
