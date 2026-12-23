@@ -33,6 +33,9 @@
 #   PULUMI_ACCESS_TOKEN    — Pulumi Cloud access token
 #   ADMIN_API_KEY          — API key for admin endpoints
 #
+# Optional development environment secrets, never repo-level:
+#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
+#
 # Requires GitHub Environment:
 #   development            — with OIDC federated credential (environment:development)
 #
@@ -162,6 +165,8 @@ jobs:
           site-build-key: ${{ secrets.SITE_BUILD_KEY }}
           auth0-m2m-client-id: ${{ secrets.AUTH0_M2M_CLIENT_ID }}
           auth0-m2m-client-secret: ${{ secrets.AUTH0_M2M_CLIENT_SECRET }}
+          stripe-secret-key: ${{ secrets.STRIPE_SECRET_KEY }}
+          stripe-webhook-secret: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
 
       - name: Pulumi up (dev)
         working-directory: infra
@@ -315,7 +320,7 @@ jobs:
 
       - uses: ./.github/actions/deploy-worker-jobs
         with:
-          jobs: poll digest digest-hourly dormant-cleanup subscription-sweep pg-purge pg-backup seo-catalog appstore-reconcile thin-load thin-reconcile thin-reconcile-all ledger-backfill
+          jobs: poll digest digest-hourly dormant-cleanup subscription-sweep pg-purge pg-backup seo-catalog appstore-reconcile thin-load thin-reconcile thin-reconcile-all ledger-backfill stripe-reconcile
           env-suffix: dev
           resource-group: ${{ env.RESOURCE_GROUP_DEV }}
           image: ${{ secrets.ACR_LOGIN_SERVER }}/${{ env.IMAGE_REPO_WORKER }}:${{ github.sha }}

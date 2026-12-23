@@ -12,6 +12,9 @@
 #   PULUMI_ACCESS_TOKEN    — Pulumi Cloud access token
 #   ADMIN_API_KEY          — API key for admin endpoints
 #
+# Optional production environment secrets, never repo-level:
+#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
+#
 # Requires GitHub Environment:
 #   production             — with OIDC federated credential (environment:production)
 #
@@ -80,6 +83,8 @@ jobs:
           auth0-m2m-client-id: ${{ secrets.AUTH0_M2M_CLIENT_ID }}
           auth0-m2m-client-secret: ${{ secrets.AUTH0_M2M_CLIENT_SECRET }}
           subscription-webhooks: ${{ secrets.SUBSCRIPTION_WEBHOOKS }}
+          stripe-secret-key: ${{ secrets.STRIPE_SECRET_KEY }}
+          stripe-webhook-secret: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
 
       - name: Pulumi up (prod)
         working-directory: infra
@@ -216,7 +221,7 @@ jobs:
 
       - uses: ./.github/actions/deploy-worker-jobs
         with:
-          jobs: poll digest digest-hourly dormant-cleanup subscription-sweep pg-purge pg-backup seo-catalog appstore-reconcile thin-load thin-reconcile thin-reconcile-all ledger-backfill
+          jobs: poll digest digest-hourly dormant-cleanup subscription-sweep pg-purge pg-backup seo-catalog appstore-reconcile thin-load thin-reconcile thin-reconcile-all ledger-backfill stripe-reconcile
           env-suffix: prod
           resource-group: ${{ needs.infra.outputs.resource-group }}
           image: ${{ steps.resolve-image.outputs.image }}
