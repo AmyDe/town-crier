@@ -12,6 +12,7 @@ struct SubscriptionViewModelPlansTests {
     let sut = SubscriptionViewModel(
       subscriptionService: subscriptionSpy,
       authenticationService: SpyAuthenticationService(),
+      userProfileRepository: SpyUserProfileRepository(),
       locale: Locale(identifier: "en_GB")
     )
     return (sut, subscriptionSpy)

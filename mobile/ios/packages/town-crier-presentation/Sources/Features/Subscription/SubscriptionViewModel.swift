@@ -32,7 +32,10 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
 
   private let subscriptionService: SubscriptionService
   private let authenticationService: AuthenticationService
+  private let userProfileRepository: UserProfileRepository
+  private let profileTimeout: Duration
   private let locale: Locale
+  private var profile: ServerProfile?
 
   public var isSubscribed: Bool {
     currentEntitlement != nil
@@ -102,18 +105,24 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
   public init(
     subscriptionService: SubscriptionService,
     authenticationService: AuthenticationService,
+    userProfileRepository: UserProfileRepository,
+    profileTimeout: Duration = .seconds(3),
     locale: Locale = .current
   ) {
     self.subscriptionService = subscriptionService
     self.authenticationService = authenticationService
+    self.userProfileRepository = userProfileRepository
+    self.profileTimeout = profileTimeout
     self.locale = locale
   }
 
   public func loadProducts() async {
     isLoading = true
     error = nil
+    async let fetchedProfile = fetchProfile()
     do {
       products = try await subscriptionService.availableProducts()
+      profile = await fetchedProfile
       currentEntitlement = await subscriptionService.currentEntitlement()
       selectedProPeriod = initialProPeriod()
     } catch {
@@ -127,7 +136,8 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
     error = nil
     purchasePendingMessage = nil
     do {
-      let entitlement = try await subscriptionService.purchase(productId)
+      let entitlement = try await subscriptionService.purchase(
+        productId, appAccountToken: profile?.appAccountToken)
       currentEntitlement = entitlement
       await refreshAuthSession()
       if entitlement.isLifetime, await subscriptionService.hasActiveAutoRenewingSubscription() {
@@ -173,6 +183,24 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
   /// Presents the given legal document (Privacy Policy or Terms of Use) over the paywall.
   public func showLegalDocument(_ documentType: LegalDocumentType) {
     presentedLegalDocument = documentType
+  }
+
+  // MARK: - Server profile
+
+  // Bounded: a slow or failed profile read must never hold back the paywall or a sale.
+  private func fetchProfile() async -> ServerProfile? {
+    let repository = userProfileRepository
+    let timeout = profileTimeout
+    return await withTaskGroup(of: ServerProfile?.self) { group in
+      group.addTask { (try? await repository.fetch()) ?? nil }
+      group.addTask {
+        try? await Task.sleep(for: timeout)
+        return nil
+      }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      return first
+    }
   }
 
   // MARK: - Token refresh

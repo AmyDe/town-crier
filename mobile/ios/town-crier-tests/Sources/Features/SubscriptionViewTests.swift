@@ -10,7 +10,8 @@ struct SubscriptionViewTests {
   private func makeViewModel() -> SubscriptionViewModel {
     SubscriptionViewModel(
       subscriptionService: SpySubscriptionService(),
-      authenticationService: SpyAuthenticationService()
+      authenticationService: SpyAuthenticationService(),
+      userProfileRepository: SpyUserProfileRepository()
     )
   }
 
@@ -69,7 +70,8 @@ struct SubscriptionViewTests {
     let spy = SpySubscriptionService()
     let viewModel = SubscriptionViewModel(
       subscriptionService: spy,
-      authenticationService: SpyAuthenticationService()
+      authenticationService: SpyAuthenticationService(),
+      userProfileRepository: SpyUserProfileRepository()
     )
     return (viewModel, spy)
   }

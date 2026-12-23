@@ -317,7 +317,8 @@ public final class AppCoordinator: ObservableObject {
   public func makeSubscriptionViewModel() -> SubscriptionViewModel {
     SubscriptionViewModel(
       subscriptionService: subscriptionService,
-      authenticationService: authService
+      authenticationService: authService,
+      userProfileRepository: userProfileRepository
     )
   }
 

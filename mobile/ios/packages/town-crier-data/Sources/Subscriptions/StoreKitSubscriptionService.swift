@@ -79,13 +79,16 @@ public final class StoreKitSubscriptionService: SubscriptionService, @unchecked 
     }
   }
 
-  public func purchase(_ productId: String) async throws -> SubscriptionEntitlement {
+  public func purchase(
+    _ productId: String, appAccountToken: UUID?
+  ) async throws -> SubscriptionEntitlement {
     let storeProducts = try await Product.products(for: [productId])
     guard let product = storeProducts.first else {
       throw DomainError.productNotFound(productId)
     }
 
-    let result = try await product.purchase()
+    let result = try await product.purchase(
+      options: Self.purchaseOptions(appAccountToken: appAccountToken))
 
     switch result {
     case .success(let verification):
@@ -105,6 +108,11 @@ public final class StoreKitSubscriptionService: SubscriptionService, @unchecked 
     @unknown default:
       throw DomainError.purchaseFailed("Unknown purchase result")
     }
+  }
+
+  static func purchaseOptions(appAccountToken: UUID?) -> Set<Product.PurchaseOption> {
+    guard let appAccountToken else { return [] }
+    return [.appAccountToken(appAccountToken)]
   }
 
   public func restorePurchases() async throws -> SubscriptionEntitlement? {
