@@ -118,13 +118,14 @@ func Run(ctx context.Context, env Env, rawArgs []string) int {
 			fmt.Fprintln(env.Err, err.Error())
 			return exitUsage
 		}
-		if args.Command == "polling-status" {
+		switch args.Command {
+		case "polling-status":
 			return runPollingStatus(ctx, cfgs, env)
-		}
-		if args.Command == "read-path-switch" {
+		case "read-path-switch":
 			return runReadPathSwitch(ctx, cfgs, env, args)
+		default:
+			return runPollingSwitch(ctx, cfgs, env, args, realPollingClock)
 		}
-		return runPollingSwitch(ctx, cfgs, env, args, realPollingClock)
 	}
 
 	cfg, err := LoadConfig(DefaultConfigPath(), optionalPtr(args.GetOptional("url")), optionalPtr(args.GetOptional("api-key")))

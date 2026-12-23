@@ -169,7 +169,7 @@ func runPollingSwitch(ctx context.Context, cfgs map[string]Config, env Env, args
 		return exitRuntime
 	}
 
-	readyAt := time.Time{}
+	var readyAt time.Time
 	for _, e := range envs {
 		if e.name == target || e.err != nil {
 			continue
