@@ -477,3 +477,17 @@ func TestService_Owner(t *testing.T) {
 		t.Fatalf("err = %v, want ErrGrantNotFound", err)
 	}
 }
+
+func TestService_Record_IgnoredEventWithoutAUser(t *testing.T) {
+	f := newServiceFixture(t)
+	event := Event{Source: EventSourceStripe, ExternalEventID: "evt_1", EventType: "invoice.paid", Outcome: OutcomeIgnored}
+
+	got, err := f.svc.Record(context.Background(), event)
+	if err != nil || got != OutcomeIgnored {
+		t.Fatalf("Record = %q, %v, want ignored", got, err)
+	}
+	seen, err := f.store.EventExists(context.Background(), f.pool, EventSourceStripe, "evt_1")
+	if err != nil || !seen {
+		t.Fatalf("EventExists = %v, %v", seen, err)
+	}
+}

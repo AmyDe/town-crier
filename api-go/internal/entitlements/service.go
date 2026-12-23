@@ -312,10 +312,10 @@ func deref(s *string) string {
 }
 
 // Record appends an event that belongs to no user and changes no grant. Its
-// Outcome must be no_user or rejected; UserID is ignored. It returns
+// Outcome must be no_user, rejected or ignored; UserID is ignored. It returns
 // OutcomeDuplicate, recording nothing, when the external event id is known.
 func (s *Service) Record(ctx context.Context, e Event) (Outcome, error) {
-	if e.Outcome != OutcomeNoUser && e.Outcome != OutcomeRejected {
+	if e.Outcome != OutcomeNoUser && e.Outcome != OutcomeRejected && e.Outcome != OutcomeIgnored {
 		return "", fmt.Errorf("entitlements: cannot record outcome %q without a user", e.Outcome)
 	}
 	e.UserID = ""
