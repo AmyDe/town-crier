@@ -380,3 +380,27 @@ func TestNewExportUserData_ZonePreferencesSortedByZoneID(t *testing.T) {
 		}
 	}
 }
+
+func TestNewExportUserData_BillingIdentifiers(t *testing.T) {
+	t.Parallel()
+	customer, token := "cus_123", "0b7a2c4e-1111-4222-8333-944445555666"
+	with := testExportProfile()
+	with.StripeCustomerID, with.AppAccountToken = &customer, &token
+
+	for _, tc := range []struct {
+		name            string
+		profile         *UserProfile
+		customer, token any
+	}{
+		{"present", with, customer, token},
+		{"absent", testExportProfile(), nil, nil},
+	} {
+		sub := exportedSubscriptionOf(t, tc.profile)
+		for key, want := range map[string]any{"stripeCustomerId": tc.customer, "appAccountToken": tc.token} {
+			got, present := sub[key]
+			if !present || got != want {
+				t.Errorf("%s: %s = %v (present %v), want %v", tc.name, key, got, present, want)
+			}
+		}
+	}
+}
