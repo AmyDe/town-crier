@@ -217,6 +217,7 @@ func (h *handler) delete(w http.ResponseWriter, r *http.Request) {
 		NotificationState:   h.cascade.NotificationState,
 		Webhooks:            h.cascade.Webhooks,
 		OfferCodes:          h.cascade.OfferCodes,
+		Billing:             h.cascade.Billing,
 		SubscriptionLedger:  h.cascade.SubscriptionLedger,
 		Profile:             h.store,
 		Auth0:               h.auth0,

@@ -240,3 +240,77 @@ func TestRedactStripeURL(t *testing.T) {
 		}
 	}
 }
+
+func TestStripeClient_CancelWithCommentRecordsWhy(t *testing.T) {
+	t.Parallel()
+	client, stub := newStripeStub(t, map[string]stubReply{
+		"DELETE /v1/subscriptions/sub_1": {body: `{"id":"sub_1","status":"canceled"}`},
+	})
+	if err := client.CancelWithComment(context.Background(), "sub_1", "tc:overlap_apple"); err != nil {
+		t.Fatal(err)
+	}
+	commented := stub.last(t)
+	if err := client.CancelSubscription(context.Background(), "sub_1"); err != nil {
+		t.Fatal(err)
+	}
+	if commented.idempotencyKey == stub.last(t).idempotencyKey {
+		t.Error("different params must not share an idempotency key")
+	}
+}
+
+func TestStripeClient_SubscriptionReportsHowItEnded(t *testing.T) {
+	t.Parallel()
+	client, _ := newStripeStub(t, map[string]stubReply{
+		"GET /v1/subscriptions/sub_1": {body: `{"id":"sub_1","status":"canceled","ended_at":1798000000,"cancellation_details":{"comment":"tc:overlap_apple"}}`},
+	})
+	got, err := client.Subscription(context.Background(), "sub_1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.EndedAt.Unix() != 1798000000 || got.CancelComment != "tc:overlap_apple" {
+		t.Errorf("ended = %v, comment = %q", got.EndedAt, got.CancelComment)
+	}
+}
+
+func TestStripeClient_InvoiceTakesTheLatestLinePeriod(t *testing.T) {
+	t.Parallel()
+	client, _ := newStripeStub(t, map[string]stubReply{
+		"GET /v1/invoices/in_1": {body: `{"id":"in_1","amount_paid":499,"period_start":1,"period_end":2,"lines":{"object":"list","data":[
+			{"period":{"start":100,"end":200}},{"period":{"start":300,"end":400}}]}}`},
+	})
+	got, err := client.Invoice(context.Background(), "in_1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.AmountPaid != 499 || got.PeriodStart.Unix() != 300 || got.PeriodEnd.Unix() != 400 {
+		t.Errorf("invoice = %+v", got)
+	}
+}
+
+func TestStripeClient_RefundedPenceSkipsRefundsThatReturnedNothing(t *testing.T) {
+	t.Parallel()
+	client, stub := newStripeStub(t, map[string]stubReply{
+		"GET /v1/refunds": {body: `{"object":"list","has_more":false,"data":[
+			{"id":"re_1","amount":100,"status":"succeeded"},{"id":"re_2","amount":50,"status":"pending"},
+			{"id":"re_3","amount":900,"status":"failed"},{"id":"re_4","amount":900,"status":"canceled"}]}`},
+	})
+	got, err := client.RefundedPence(context.Background(), "pi_1")
+	if err != nil || got != 150 {
+		t.Fatalf("refunded = %d, err = %v", got, err)
+	}
+	assertForm(t, stub.last(t).form, map[string]string{"payment_intent": "pi_1"})
+}
+
+func TestStripeClient_DeleteCustomerToleratesAMissingOne(t *testing.T) {
+	t.Parallel()
+	client, _ := newStripeStub(t, map[string]stubReply{})
+	if err := client.DeleteCustomer(context.Background(), "cus_gone"); err != nil {
+		t.Fatalf("missing customer: %v", err)
+	}
+	failing, _ := newStripeStub(t, map[string]stubReply{
+		"DELETE /v1/customers/cus_1": {status: http.StatusBadRequest, body: `{"error":{"type":"invalid_request_error"}}`},
+	})
+	if err := failing.DeleteCustomer(context.Background(), "cus_1"); err == nil {
+		t.Fatal("want an error")
+	}
+}

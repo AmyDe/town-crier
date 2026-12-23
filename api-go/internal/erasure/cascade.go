@@ -28,6 +28,13 @@ type RedemptionAnonymiser interface {
 	AnonymiseRedemptionsByUserID(ctx context.Context, userID string) error
 }
 
+// BillingEraser removes the user from the payment provider: live subscriptions
+// cancelled and the customer record deleted. It must succeed for a user who
+// never paid, and reads the profile, so it runs before the profile delete.
+type BillingEraser interface {
+	EraseBilling(ctx context.Context, userID string) error
+}
+
 // ProfileDeleter erases the user profile document itself.
 type ProfileDeleter interface {
 	Delete(ctx context.Context, userID string) error
@@ -51,6 +58,7 @@ type Deleters struct {
 	NotificationState   ChildDeleter
 	Webhooks            ChildDeleter
 	OfferCodes          RedemptionAnonymiser
+	Billing             BillingEraser
 	SubscriptionLedger  ChildDeleter
 	Profile             ProfileDeleter
 	Auth0               Auth0Deleter
@@ -61,7 +69,7 @@ type Deleters struct {
 // order: every per-user child store first (notifications, watch zones, saved
 // applications, device registrations, notification-state watermark, webhook
 // endpoint and its deliveries), then offer-code redemption anonymisation, then
-// the subscription ledger's grants and events, then the profile document, then
+// billing at the payment provider, then the subscription ledger's grants and events, then the profile document, then
 // the ledger again, then (last) the Auth0 user. The second ledger pass removes
 // rows written between the first and the profile delete; no ledger write can
 // succeed once the profile is gone.
@@ -95,6 +103,9 @@ func Cascade(ctx context.Context, userID string, d Deleters) error {
 	}
 	if err := d.OfferCodes.AnonymiseRedemptionsByUserID(ctx, userID); err != nil {
 		return fmt.Errorf("anonymise offer-code redemptions: %w", err)
+	}
+	if err := d.Billing.EraseBilling(ctx, userID); err != nil {
+		return fmt.Errorf("erase billing: %w", err)
 	}
 	if err := d.SubscriptionLedger.DeleteAllByUserID(ctx, userID); err != nil {
 		return fmt.Errorf("delete subscription ledger: %w", err)

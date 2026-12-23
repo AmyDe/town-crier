@@ -43,7 +43,7 @@ func (f *fixture) addGrant(source entitlements.Source, externalID string, change
 }
 
 func (f *fixture) eventTypes() []string {
-	var out []string
+	out := make([]string, 0, len(f.ledger.events))
 	for _, e := range f.ledger.events {
 		out = append(out, e.EventType)
 	}

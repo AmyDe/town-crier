@@ -23,6 +23,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/appstorereconcile"
 	"github.com/AmyDe/town-crier/api-go/internal/appstoreserverapi"
 	"github.com/AmyDe/town-crier/api-go/internal/authorities"
+	"github.com/AmyDe/town-crier/api-go/internal/billing"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/digest"
 	"github.com/AmyDe/town-crier/api-go/internal/dormant"
@@ -327,6 +328,7 @@ func dormantDeleters(cfg platform.Config, st *stores, logger *slog.Logger) erasu
 		NotificationState:   erasure.NotificationStateChild(st.notifState),
 		Webhooks:            st.webhook,
 		OfferCodes:          st.offerCode,
+		Billing:             billing.NewEraserFromConfig(cfg, st.profile),
 		SubscriptionLedger:  st.ledger,
 		Profile:             st.profile,
 		Auth0:               buildAuth0Deleter(cfg, logger),

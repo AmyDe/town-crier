@@ -459,6 +459,7 @@ func newRouter(
 			NotificationState:   cascade.NotificationState,
 			Webhooks:            cascade.Webhooks,
 			OfferCodes:          cascade.OfferCodes,
+			Billing:             cascade.Billing,
 			SubscriptionLedger:  cascade.SubscriptionLedger,
 			Profile:             store,
 			Auth0:               auth0,

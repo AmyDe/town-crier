@@ -62,6 +62,8 @@ func (c *cascadeRecorder) Delete(_ context.Context, userID string) error {
 	return c.profileErr[userID]
 }
 
+func (c *cascadeRecorder) EraseBilling(context.Context, string) error { return nil }
+
 type fakeAuth0 struct {
 	deleted   []string
 	deleteErr error
@@ -93,6 +95,7 @@ func newHandler(finder Finder, cascade *cascadeRecorder, auth0 erasure.Auth0Dele
 		NotificationState:   cascade,
 		Webhooks:            cascade,
 		OfferCodes:          cascade,
+		Billing:             cascade,
 		SubscriptionLedger:  cascade,
 		Profile:             cascade,
 		Auth0:               auth0,

@@ -69,6 +69,10 @@ func (s fakeEraseStep) AnonymiseRedemptionsByUserID(_ context.Context, userID st
 	return s.record(userID)
 }
 
+func (s fakeEraseStep) EraseBilling(_ context.Context, userID string) error {
+	return s.record(userID)
+}
+
 func (s fakeEraseStep) Delete(_ context.Context, userID string) error { return s.record(userID) }
 
 func (s fakeEraseStep) DeleteUser(_ context.Context, userID string) error { return s.record(userID) }
@@ -95,6 +99,7 @@ func (f *erasureFixture) deleters() erasure.Deleters {
 		NotificationState:   step("state"),
 		Webhooks:            step("webhooks"),
 		OfferCodes:          step("offercodes"),
+		Billing:             step("billing"),
 		SubscriptionLedger:  step("ledger"),
 		Profile:             profile,
 		Auth0:               fakeEraseStep{name: "auth0", calls: &f.calls, err: f.auth0Err, failFor: f.auth0FailID},
@@ -125,7 +130,7 @@ func newErasureFixture(byEmail map[string][]string) *erasureFixture {
 }
 
 func stepsFor(userID string) []string {
-	names := []string{"notifications", "watchzones", "saved", "devices", "state", "webhooks", "offercodes", "ledger", "profile", "ledger", "auth0"}
+	names := []string{"notifications", "watchzones", "saved", "devices", "state", "webhooks", "offercodes", "billing", "ledger", "profile", "ledger", "auth0"}
 	out := make([]string, 0, len(names))
 	for _, name := range names {
 		out = append(out, name+":"+userID)

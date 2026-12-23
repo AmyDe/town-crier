@@ -30,6 +30,7 @@ func gdprWiring(
 	hooks *webhooks.PostgresStore,
 	ledger *entitlements.Eraser,
 	ledgerDB entitlements.DBTX,
+	billingEraser erasure.BillingEraser,
 ) (profiles.CascadeDeleters, profiles.ExportReaders) {
 	zoneDeleter, zoneReader := gdprWatchZoneWiring(zones)
 	cascade := profiles.CascadeDeleters{
@@ -40,6 +41,7 @@ func gdprWiring(
 		NotificationState:   erasure.NotificationStateChild(state),
 		Webhooks:            hooks,
 		OfferCodes:          offers,
+		Billing:             billingEraser,
 		SubscriptionLedger:  ledger,
 	}
 	readers := profiles.ExportReaders{
