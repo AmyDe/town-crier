@@ -42,12 +42,7 @@ type notificationCounts interface {
 	Totals(ctx context.Context, excludeUserIDs []string) (notifications.NotificationTotals, error)
 }
 
-type savedCountReader interface {
-	CountsByUsers(ctx context.Context, userIDs []string) (map[string]int, error)
-	Count(ctx context.Context, excludeUserIDs []string) (int, error)
-}
-
-type deviceCountReader interface {
+type countReader interface {
 	CountsByUsers(ctx context.Context, userIDs []string) (map[string]int, error)
 	Count(ctx context.Context, excludeUserIDs []string) (int, error)
 }
@@ -72,8 +67,8 @@ type subscriptionNotifier interface {
 type handler struct {
 	profiles     profileAdminStore
 	notifCounts  notificationCounts
-	savedCounts  savedCountReader
-	deviceCounts deviceCountReader
+	savedCounts  countReader
+	deviceCounts countReader
 	redemptions  offerRedemptionReader
 	auth0        tierSync
 	notifier     subscriptionNotifier
@@ -87,7 +82,7 @@ type handler struct {
 // Routes registers the admin endpoints on mux. The notifCounts, savedCounts,
 // deviceCounts and redemptions readers may be nil; a nil reader means "metric
 // absent".
-func Routes(mux *http.ServeMux, adminKey string, profileStore profileAdminStore, notifCounts notificationCounts, savedCounts savedCountReader, deviceCounts deviceCountReader, redemptions offerRedemptionReader, auth0 tierSync, notifier subscriptionNotifier, codes offerCodeStore, generator codeGenerator, now func() time.Time, logger *slog.Logger, opts ...Option) {
+func Routes(mux *http.ServeMux, adminKey string, profileStore profileAdminStore, notifCounts notificationCounts, savedCounts countReader, deviceCounts countReader, redemptions offerRedemptionReader, auth0 tierSync, notifier subscriptionNotifier, codes offerCodeStore, generator codeGenerator, now func() time.Time, logger *slog.Logger, opts ...Option) {
 	h := &handler{
 		profiles:     profileStore,
 		notifCounts:  notifCounts,

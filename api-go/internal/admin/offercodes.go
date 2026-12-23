@@ -179,7 +179,7 @@ func formatOptionalTime(t *time.Time) *string {
 }
 
 func (h *handler) writeBadRequest(r *http.Request, w http.ResponseWriter, message string) {
-	body, err := httputil.EncodeJSON(apiErrorResponse{Error: message, Message: nil})
+	body, err := httputil.EncodeJSON(apiErrorResponse{Error: message})
 	if err != nil {
 		failRequest(h.logger, w, r, "encode error", err)
 		return

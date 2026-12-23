@@ -61,19 +61,17 @@ func (h *handler) listUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Tallies are batched per column after List so the profile query stays about
-	// profiles; an unwired store is skipped and absent users default to zero.
 	counts, err := h.notificationCountsFor(r, page)
 	if err != nil {
 		failRequest(h.logger, w, r, "list users: counts", err)
 		return
 	}
-	savedCounts, err := h.savedCountsFor(r, page)
+	savedCounts, err := countsFor(r, h.savedCounts, page)
 	if err != nil {
 		failRequest(h.logger, w, r, "list users: saved counts", err)
 		return
 	}
-	deviceCounts, err := h.deviceCountsFor(r, page)
+	deviceCounts, err := countsFor(r, h.deviceCounts, page)
 	if err != nil {
 		failRequest(h.logger, w, r, "list users: device counts", err)
 		return
@@ -123,18 +121,11 @@ func (h *handler) notificationCountsFor(r *http.Request, page profiles.Page) (ma
 	return h.notifCounts.CountsByUsers(r.Context(), pageUserIDs(page))
 }
 
-func (h *handler) savedCountsFor(r *http.Request, page profiles.Page) (map[string]int, error) {
-	if h.savedCounts == nil || len(page.Profiles) == 0 {
+func countsFor(r *http.Request, counts countReader, page profiles.Page) (map[string]int, error) {
+	if counts == nil || len(page.Profiles) == 0 {
 		return map[string]int{}, nil
 	}
-	return h.savedCounts.CountsByUsers(r.Context(), pageUserIDs(page))
-}
-
-func (h *handler) deviceCountsFor(r *http.Request, page profiles.Page) (map[string]int, error) {
-	if h.deviceCounts == nil || len(page.Profiles) == 0 {
-		return map[string]int{}, nil
-	}
-	return h.deviceCounts.CountsByUsers(r.Context(), pageUserIDs(page))
+	return counts.CountsByUsers(r.Context(), pageUserIDs(page))
 }
 
 func (h *handler) redemptionsFor(r *http.Request, page profiles.Page) (map[string][]offercodes.RedeemedOfferCode, error) {

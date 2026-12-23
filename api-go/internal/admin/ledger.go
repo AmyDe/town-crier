@@ -36,7 +36,7 @@ func (h *handler) recordGrant(ctx context.Context, userID string, tier profiles.
 					ExternalID: uuid.NewString(),
 					EventAt:    now,
 					Mutate: func(*entitlements.Grant) *entitlements.Grant {
-						end := farFutureExpiry
+						end := profiles.AdminGrantExpiry
 						return &entitlements.Grant{
 							Tier:      entitlements.Tier(tier.String()),
 							Status:    entitlements.StatusActive,

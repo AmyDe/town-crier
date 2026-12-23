@@ -149,7 +149,7 @@ func TestGrant_ShadowPaidSetsOneAdminGrant(t *testing.T) {
 	if added.Source != entitlements.SourceAdmin || len(added.ExternalID) != 36 || !added.EventAt.Equal(ledgerNow) || added.Event.EventType != "grant" {
 		t.Errorf("new grant change = %+v", added)
 	}
-	want := &entitlements.Grant{Tier: entitlements.TierPersonal, Status: entitlements.StatusActive, PeriodEnd: &farFutureExpiry}
+	want := &entitlements.Grant{Tier: entitlements.TierPersonal, Status: entitlements.StatusActive, PeriodEnd: &profiles.AdminGrantExpiry}
 	if got := added.Mutate(nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("grant = %+v", got)
 	}
