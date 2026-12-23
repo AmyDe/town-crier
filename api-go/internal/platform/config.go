@@ -460,10 +460,10 @@ func parseLedgerMode(raw string) (LedgerMode, error) {
 		return LedgerModeOff, nil
 	case string(LedgerModeShadow):
 		return LedgerModeShadow, nil
-	case "primary":
-		return "", errors.New("SUBSCRIPTION_LEDGER_MODE=primary is not available yet; use off or shadow")
+	case string(LedgerModePrimary):
+		return LedgerModePrimary, nil
 	default:
-		return "", fmt.Errorf("parse SUBSCRIPTION_LEDGER_MODE %q: want off or shadow", raw)
+		return "", fmt.Errorf("parse SUBSCRIPTION_LEDGER_MODE %q: want off, shadow or primary", raw)
 	}
 }
 

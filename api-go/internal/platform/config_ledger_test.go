@@ -15,8 +15,8 @@ func TestLoadConfig_SubscriptionLedgerMode(t *testing.T) {
 		{"off", "off", LedgerModeOff, ""},
 		{"shadow", "shadow", LedgerModeShadow, ""},
 		{"case and space", " Shadow ", LedgerModeShadow, ""},
-		{"primary", "primary", "", "not available yet"},
-		{"unknown", "on", "", "want off or shadow"},
+		{"primary", "primary", LedgerModePrimary, ""},
+		{"unknown", "on", "", "want off, shadow or primary"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
