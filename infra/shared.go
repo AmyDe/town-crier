@@ -538,8 +538,7 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	// Custom-domain sender identity for the UK EmailService. Logical name retains the
-	// `-new` suffix from the dual-resource migration.
+	// The logical name keeps its `-new` suffix; renaming it would replace the domain.
 	towncrierAppDomain, err := communication.NewDomain(ctx, "domain-towncrierapp-uk-new", &communication.DomainArgs{
 		DomainName:        pulumi.String("towncrierapp.uk"),
 		EmailServiceName:  emailServiceUk.Name,
@@ -609,9 +608,6 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 	// Alert rules below scope prod resources via constructed ID strings (armSubscriptionID +
 	// documented literal names) rather than cross-stack reads: alert rules are ARM
 	// meta-resources that can live in the shared RG while pointing at rg-town-crier-prod.
-	//
-	// alert-poll-queue-depth-prod is deliberately NOT duplicated here: the prod stack owns it
-	// (infra/environment.go, createPollQueueDepthAlert).
 
 	if err = createAvailabilityCheck(ctx, resourceGroup, appInsights, actionGroup, tags,
 		"webtest-api-prod", "https://api.towncrierapp.uk/health"); err != nil {
@@ -621,8 +617,6 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		"webtest-web-prod", "https://towncrierapp.uk/"); err != nil {
 		return err
 	}
-
-	// Phase 3: platform metric alerts.
 
 	// Postgres alerts scope to the shared Flexible Server above (B1ms burstable). Storage
 	// auto-grow is on, but the storage alert stays as an early-warning/cost signal, and
@@ -790,7 +784,7 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	// Phase 4: log query alerts. <prodfilter> throughout comments below refers to
+	// <prodfilter> throughout comments below refers to
 	// `tostring(Properties["deployment.environment"]) == "prod"`, needed on every query that
 	// could see dev telemetry (dev and prod share this App Insights component). The PlanIt rule
 	// above and the Auth0 rule below are the documented exceptions (PlanIt: only prod polls;
@@ -887,7 +881,7 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 		return err
 	}
 
-	// Job-absence alerts. Failed executions are covered by the Phase 3 Container Apps job
+	// Job-absence alerts. Failed executions are covered by the Container Apps job
 	// metric alerts above (a worker that exits 1 leaves the execution in a Failed state); these
 	// two log alerts instead catch "never ran at all", which a metric alert can't express. The
 	// expected-vs-actual leftouter join guarantees a row (Runs == 0) even when AppDependencies
@@ -1120,8 +1114,6 @@ expected
 	ctx.Export("postgresAdminPassword", postgresAdminPassword.Result)
 	ctx.Export("appInsightsId", appInsights.ID())
 	ctx.Export("appInsightsConnectionString", appInsights.ConnectionString)
-	// Action group: consumed by the prod env stack's poll-queue-depth
-	// metric alert (infra/environment.go) so both alerts notify the same email receiver.
 	ctx.Export("actionGroupId", actionGroup.ID())
 	ctx.Export("alertEmail", pulumi.String(alertEmail))
 	ctx.Export("acsConnectionString", pulumi.ToSecret(communication.ListCommunicationServiceKeysOutput(ctx, communication.ListCommunicationServiceKeysOutputArgs{
@@ -1322,7 +1314,7 @@ func createAvailabilityCheck(ctx *pulumi.Context, resourceGroup *resources.Resou
 	return err
 }
 
-// logAlertSpec describes one ScheduledQueryRule (Phase 4 log query alerts). dimensions is
+// logAlertSpec describes one ScheduledQueryRule. dimensions is
 // optional (nil for the plain row-count alerts; set for the two job-absence alerts so the
 // fired alert names the missing job via the JobSpan column).
 type logAlertSpec struct {

@@ -226,10 +226,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 	// before the env stack can preview.
 	containerAppsEnvironmentName := containerAppsEnvironmentID.ApplyT(func(id string) string {
 		segments := strings.Split(id, "/")
-		if len(segments) > 0 {
-			return segments[len(segments)-1]
-		}
-		return ""
+		return segments[len(segments)-1]
 	}).(pulumi.StringOutput)
 
 	resourceGroup, err := resources.NewResourceGroup(ctx, ResourceGroupName(env), &resources.ResourceGroupArgs{
@@ -364,7 +361,6 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 
 	apiEnvVars := app.EnvironmentVarArray{
 		app.EnvironmentVarArgs{Name: pulumi.String("OTEL_SERVICE_NAME"), Value: pulumi.String(ImageRepoAPI)},
-		// Read by the in-process Azure Monitor metrics exporter.
 		app.EnvironmentVarArgs{Name: pulumi.String("APPLICATIONINSIGHTS_CONNECTION_STRING"), Value: appInsightsConnectionString},
 		app.EnvironmentVarArgs{Name: pulumi.String("AZURE_CLIENT_ID"), Value: cosmosDataIdentityClientID},
 		app.EnvironmentVarArgs{Name: pulumi.String("AUTH0_DOMAIN"), Value: pulumi.String(auth0Domain)},
@@ -702,7 +698,7 @@ func createWorkerJob(ctx *pulumi.Context, ec envContext, nameSuffix, cronExpress
 	return err
 }
 
-// addGoWorkerEnv appends the Go worker's env vars (SINGLE-underscore names). The consumer
+// addGoWorkerEnv appends the Go worker's env vars. The consumer
 // is api-go/internal/platform/config.go.
 func addGoWorkerEnv(envVars app.EnvironmentVarArray, ec envContext, workerMode string) app.EnvironmentVarArray {
 	// AZURE_CLIENT_ID, set on every worker job by createWorkerJob, doubles as the identity for the

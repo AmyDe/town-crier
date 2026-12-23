@@ -3,6 +3,7 @@ package sharepage
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -31,12 +32,9 @@ func likelyHuman(r *http.Request) bool {
 		return false
 	}
 	agent := strings.ToLower(r.UserAgent())
-	for _, marker := range crawlerAgentMarkers {
-		if strings.Contains(agent, marker) {
-			return false
-		}
-	}
-	return true
+	return !slices.ContainsFunc(crawlerAgentMarkers, func(marker string) bool {
+		return strings.Contains(agent, marker)
+	})
 }
 
 func classifySource(r *http.Request) SourceGroup {

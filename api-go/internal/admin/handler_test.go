@@ -334,7 +334,7 @@ func TestGrant_ActivatesPaidTier(t *testing.T) {
 	if store.saved == nil || store.saved.Tier != profiles.TierPro || store.saved.SubscriptionExpiry == nil {
 		t.Errorf("profile not activated: %+v", store.saved)
 	}
-	if !store.saved.SubscriptionExpiry.Equal(farFutureExpiry) {
+	if !store.saved.SubscriptionExpiry.Equal(profiles.AdminGrantExpiry) {
 		t.Errorf("expiry = %v, want far future", store.saved.SubscriptionExpiry)
 	}
 	if auth0.calls != 1 || auth0.gotTier != "Pro" {

@@ -159,12 +159,12 @@ func (h *handler) stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	savedTotal, err := h.savedTotal(ctx, excludedIDs)
+	savedTotal, err := countTotal(ctx, h.savedCounts, excludedIDs)
 	if err != nil {
 		failRequest(h.logger, w, r, "stats: saved total", err)
 		return
 	}
-	deviceTotal, err := h.deviceTotal(ctx, excludedIDs)
+	deviceTotal, err := countTotal(ctx, h.deviceCounts, excludedIDs)
 	if err != nil {
 		failRequest(h.logger, w, r, "stats: device total", err)
 		return
@@ -322,18 +322,11 @@ func mostRecent(r *profiles.RecentSignup) *statsMostRecent {
 	}
 }
 
-func (h *handler) savedTotal(ctx context.Context, excluded []string) (int, error) {
-	if h.savedCounts == nil {
+func countTotal(ctx context.Context, r countReader, excluded []string) (int, error) {
+	if r == nil {
 		return 0, nil
 	}
-	return h.savedCounts.Count(ctx, excluded)
-}
-
-func (h *handler) deviceTotal(ctx context.Context, excluded []string) (int, error) {
-	if h.deviceCounts == nil {
-		return 0, nil
-	}
-	return h.deviceCounts.Count(ctx, excluded)
+	return r.Count(ctx, excluded)
 }
 
 func (h *handler) notifTotals(ctx context.Context, excluded []string) (notifications.NotificationTotals, error) {

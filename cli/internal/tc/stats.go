@@ -175,7 +175,7 @@ func annualMRRPence(p statsPaying) int {
 	if p.AppStoreByTier == nil {
 		return 0
 	}
-	return (annualCount(p)*proAnnualPence + monthsPerYear/2) / monthsPerYear
+	return mrrFromARR(annualCount(p) * proAnnualPence)
 }
 
 func annualCount(p statsPaying) int {

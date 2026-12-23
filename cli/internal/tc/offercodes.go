@@ -108,7 +108,7 @@ func runGenerateOfferCodes(ctx context.Context, client *Client, env Env, args *P
 	scanner.Buffer(make([]byte, 0, 64*1024), maxRespBytes)
 	for scanner.Scan() {
 		line := scanner.Text()
-		if len(line) == 0 {
+		if line == "" {
 			continue
 		}
 		fmt.Fprintln(env.Out, line)

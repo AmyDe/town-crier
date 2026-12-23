@@ -91,8 +91,6 @@ type statsUsers struct {
 	ByTier statsByTier `json:"byTier"`
 }
 
-// statsByTier is an explicit struct (not a map) so the three tier keys always
-// render in a fixed order, matching the API's encoding.
 type statsByTier struct {
 	Free     int `json:"Free"`
 	Personal int `json:"Personal"`
@@ -134,8 +132,6 @@ type statsPlan struct {
 	RenewalUnknown int `json:"renewalUnknown"`
 }
 
-// statsAppStoreByTier is an explicit struct (not a map) so the two paid tier
-// keys always render in a fixed order, matching the API's encoding.
 type statsAppStoreByTier struct {
 	Personal int `json:"Personal"`
 	Pro      int `json:"Pro"`

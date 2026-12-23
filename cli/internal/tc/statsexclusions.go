@@ -104,8 +104,7 @@ func runListExcludedDomains(ctx context.Context, client *Client, env Env, _ *Par
 	tw := tabwriter.NewWriter(env.Out, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "DOMAIN\tADDED")
 	for _, d := range resp.Domains {
-		created := d.CreatedAt
-		fmt.Fprintf(tw, "%s\t%s\n", d.Domain, datePart(&created))
+		fmt.Fprintf(tw, "%s\t%s\n", d.Domain, datePart(&d.CreatedAt))
 	}
 	_ = tw.Flush()
 	return exitOK

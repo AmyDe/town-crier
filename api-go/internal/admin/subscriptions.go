@@ -10,8 +10,6 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 )
 
-var farFutureExpiry = profiles.AdminGrantExpiry
-
 type grantRequest struct {
 	Email string `json:"email"`
 	Tier  string `json:"tier"`
@@ -52,7 +50,7 @@ func (h *handler) grantSubscription(w http.ResponseWriter, r *http.Request) {
 		if tier == profiles.TierFree {
 			current.ExpireSubscription()
 		} else {
-			current.ActivateSubscription(tier, farFutureExpiry)
+			current.ActivateSubscription(tier, profiles.AdminGrantExpiry)
 		}
 		profile = current
 		return h.profiles.Save(ctx, current)

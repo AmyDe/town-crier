@@ -42,7 +42,6 @@
   position: relative;
 }
 
-/* The only filled-amber container is the primary CTA button; the card keeps surface tokens with a heavier amber border. */
 .badge {
   position: absolute;
   top: 0;

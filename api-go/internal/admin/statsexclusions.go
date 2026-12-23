@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -115,7 +114,7 @@ func (h *handler) addExcludedDomain(w http.ResponseWriter, r *http.Request) {
 // removeExcludedDomain implements DELETE /v1/admin/stats/excluded-domains/{domain}.
 // A domain that is not listed is a bodyless 404.
 func (h *handler) removeExcludedDomain(w http.ResponseWriter, r *http.Request) {
-	domain, err := profiles.NormalizeExcludedDomain(strings.TrimSpace(r.PathValue("domain")))
+	domain, err := profiles.NormalizeExcludedDomain(r.PathValue("domain"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return

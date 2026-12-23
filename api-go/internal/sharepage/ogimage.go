@@ -67,11 +67,11 @@ func (h *imageHandler) serve(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("authoritySlug")
 	ref := r.PathValue("ref")
 
-	if !strings.HasSuffix(ref, ".png") {
+	ref, ok := strings.CutSuffix(ref, ".png")
+	if !ok {
 		h.notFound(w)
 		return
 	}
-	ref = strings.TrimSuffix(ref, ".png")
 
 	areaID, ok := h.resolver.SlugToAreaID(slug)
 	if !ok {
