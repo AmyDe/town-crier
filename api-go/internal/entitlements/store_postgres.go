@@ -104,6 +104,31 @@ func (*PostgresStore) ListByUser(ctx context.Context, db DBTX, userID string) ([
 	return collectGrants(rows)
 }
 
+// ListEventsByUser returns every event of the user ordered by occurred_at, then
+// id. Events recorded without a user are never returned.
+func (*PostgresStore) ListEventsByUser(ctx context.Context, db DBTX, userID string) ([]Event, error) {
+	rows, err := db.Query(ctx, `SELECT user_id, source, COALESCE(external_event_id, ''), event_type,
+	COALESCE(grant_external_id, ''), outcome, detail, occurred_at
+FROM subscription_events WHERE user_id = $1 ORDER BY occurred_at, id`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list events: %w", err)
+	}
+	events, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Event, error) {
+		var (
+			e               Event
+			source, outcome string
+		)
+		err := row.Scan(&e.UserID, &source, &e.ExternalEventID, &e.EventType,
+			&e.GrantExternalID, &outcome, &e.Detail, &e.OccurredAt)
+		e.Source, e.Outcome = EventSource(source), Outcome(outcome)
+		return e, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("collect events: %w", err)
+	}
+	return events, nil
+}
+
 // FindBySourceExternalID returns the grant or ErrGrantNotFound.
 func (*PostgresStore) FindBySourceExternalID(ctx context.Context, db DBTX, source Source, externalID string) (Grant, error) {
 	g, err := scanGrant(db.QueryRow(ctx,

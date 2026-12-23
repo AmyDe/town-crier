@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
@@ -223,6 +225,7 @@ func TestGDPRWiring_EveryErasureStepAndExportReaderIsWired(t *testing.T) {
 		offercodes.NewPostgresStore(nil, slog.New(slog.DiscardHandler)),
 		hooks,
 		entitlements.NewEraser(nil),
+		&pgxpool.Pool{},
 	)
 
 	for _, bundle := range []any{cascade, readers} {

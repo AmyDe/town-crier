@@ -3,20 +3,18 @@ package profiles
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 )
 
-// exportUserData is the GDPR data-export contract returned by GET /v1/me/data,
-// including the nested notificationPreferences (with the per-zone array) and
-// subscription blocks. JSON keys are camelCase; the tier enum renders as its
-// string name. Child collections (watch zones, notifications, saved applications,
-// device registrations, offer-code redemptions) are sourced by the per-feature
-// stores via the consumer-side ExportReaders (export_readers.go); each is sorted
-// deterministically so successive exports are byte-stable, and an absent reader
-// yields an empty array, never null.
+// exportUserData is the GDPR data-export contract returned by GET /v1/me/data.
+// JSON keys are camelCase and the tier enum renders as its string name. Child
+// collections come from the consumer-side ExportReaders, are deterministically
+// ordered so successive exports are byte-stable, and are [] rather than null
+// when empty.
 type exportUserData struct {
 	UserID                  string                        `json:"userId"`
 	Email                   *string                       `json:"email"`
@@ -28,6 +26,8 @@ type exportUserData struct {
 	DeviceRegistrations     []ExportedDeviceRegistration  `json:"deviceRegistrations"`
 	OfferCodeRedemptions    []ExportedOfferCodeRedemption `json:"offerCodeRedemptions"`
 	Webhook                 *ExportedWebhook              `json:"webhook"`
+	SubscriptionGrants      []ExportedSubscriptionGrant   `json:"subscriptionGrants"`
+	SubscriptionEvents      []ExportedSubscriptionEvent   `json:"subscriptionEvents"`
 }
 
 type exportedNotificationPrefs struct {
@@ -126,9 +126,40 @@ type ExportedWebhook struct {
 	CreatedAt platform.DotNetTime `json:"createdAt"`
 }
 
-// newExportUserData sorts every child collection so repeated exports of the same
-// data are byte-identical (the iOS share fetches the export repeatedly). A nil
-// reader yields an empty, non-nil slice so it serialises as [] rather than null; a
+// ExportedSubscriptionGrant is one payment source's entitlement in the user's
+// subscription ledger.
+type ExportedSubscriptionGrant struct {
+	Source          string               `json:"source"`
+	ExternalID      string               `json:"externalId"`
+	Tier            string               `json:"tier"`
+	ProductID       *string              `json:"productId"`
+	BillingInterval *string              `json:"billingInterval"`
+	Status          string               `json:"status"`
+	PeriodEnd       *platform.DotNetTime `json:"periodEnd"`
+	GraceUntil      *platform.DotNetTime `json:"graceUntil"`
+	AutoRenew       bool                 `json:"autoRenew"`
+	InTrial         bool                 `json:"inTrial"`
+	HadTrial        bool                 `json:"hadTrial"`
+	PurchasedAt     *platform.DotNetTime `json:"purchasedAt"`
+	RevokeReason    *string              `json:"revokeReason"`
+	LastEventAt     platform.DotNetTime  `json:"lastEventAt"`
+	CreatedAt       platform.DotNetTime  `json:"createdAt"`
+	UpdatedAt       platform.DotNetTime  `json:"updatedAt"`
+}
+
+// ExportedSubscriptionEvent is one audit record in the user's subscription
+// ledger. Detail is embedded as JSON, null when the record has none.
+type ExportedSubscriptionEvent struct {
+	Source          string              `json:"source"`
+	ExternalEventID *string             `json:"externalEventId"`
+	EventType       string              `json:"eventType"`
+	GrantExternalID *string             `json:"grantExternalId"`
+	Outcome         string              `json:"outcome"`
+	Detail          json.RawMessage     `json:"detail"`
+	OccurredAt      platform.DotNetTime `json:"occurredAt"`
+}
+
+// newExportUserData builds the export. A nil reader yields an empty collection; a
 // reader failure is returned so the handler renders a 500, not an empty section.
 func newExportUserData(ctx context.Context, p *UserProfile, readers ExportReaders) (exportUserData, error) {
 	zones := make([]exportedZonePreference, 0, len(p.ZonePreferences))
@@ -141,7 +172,7 @@ func newExportUserData(ctx context.Context, p *UserProfile, readers ExportReader
 			DecisionEmail:       z.DecisionEmail,
 		})
 	}
-	// ZonePreferences is a map, so sort by zoneId to keep exports byte-identical.
+	// The iOS share fetches the export repeatedly and ZonePreferences is a map.
 	slices.SortFunc(zones, func(a, b exportedZonePreference) int {
 		return cmp.Compare(a.ZoneID, b.ZoneID)
 	})
@@ -207,6 +238,21 @@ func newExportUserData(ctx context.Context, p *UserProfile, readers ExportReader
 		}
 	}
 
+	grants := []ExportedSubscriptionGrant{}
+	events := []ExportedSubscriptionEvent{}
+	if readers.SubscriptionLedger != nil {
+		grantRows, err := readers.SubscriptionLedger.SubscriptionGrantsByUser(ctx, p.UserID)
+		if err != nil {
+			return exportUserData{}, fmt.Errorf("export subscription grants: %w", err)
+		}
+		eventRows, err := readers.SubscriptionLedger.SubscriptionEventsByUser(ctx, p.UserID)
+		if err != nil {
+			return exportUserData{}, fmt.Errorf("export subscription events: %w", err)
+		}
+		grants = append(grants, grantRows...)
+		events = append(events, eventRows...)
+	}
+
 	return exportUserData{
 		UserID: p.UserID,
 		Email:  p.Email,
@@ -235,5 +281,7 @@ func newExportUserData(ctx context.Context, p *UserProfile, readers ExportReader
 		DeviceRegistrations:  devices,
 		OfferCodeRedemptions: codes,
 		Webhook:              webhook,
+		SubscriptionGrants:   grants,
+		SubscriptionEvents:   events,
 	}, nil
 }

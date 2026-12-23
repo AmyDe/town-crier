@@ -122,7 +122,7 @@ func main() {
 		}
 	}
 
-	cascade, exportReaders := gdprWiring(notifStore, watchZoneStore, savedStore, deviceStore, stateStore, offerStore, webhookEndpoints, entitlements.NewEraser(pool))
+	cascade, exportReaders := gdprWiring(notifStore, watchZoneStore, savedStore, deviceStore, stateStore, offerStore, webhookEndpoints, entitlements.NewEraser(pool), pool)
 
 	appleRoots, err := subscriptions.LoadAppleRootCertificates()
 	if err != nil {

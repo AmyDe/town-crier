@@ -255,7 +255,7 @@ func TestNewExportUserData_NilReadersYieldEmptyArrays(t *testing.T) {
 	if err := json.Unmarshal([]byte(mustMarshal(t, export)), &got); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	for _, k := range []string{"watchZones", "notifications", "savedApplications", "deviceRegistrations", "offerCodeRedemptions"} {
+	for _, k := range []string{"watchZones", "notifications", "savedApplications", "deviceRegistrations", "offerCodeRedemptions", "subscriptionGrants", "subscriptionEvents"} {
 		arr, ok := got[k].([]any)
 		if !ok {
 			t.Errorf("%s must be [] (array), got %v (%T)", k, got[k], got[k])
