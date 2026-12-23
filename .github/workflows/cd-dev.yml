@@ -5,9 +5,11 @@
 # Triggered on every push to main (squash merges assumed) and via
 # workflow_dispatch. A first `changes` job (detect-changes, mode: push)
 # determines which of go/web/infra changed in the last commit; every deploy
-# job below is gated on its relevant category so the chain short-circuits
+# job below is gated on its relevant categories so the chain short-circuits
 # when nothing relevant changed — e.g. a docs-only, iOS-only, or
-# Android-only push finishes fast with every job skipped. workflow_dispatch
+# Android-only push finishes fast with every job skipped. An infra change also
+# builds and deploys the Go images, because a Pulumi update can reset Container
+# Apps and Jobs to their placeholder image. workflow_dispatch
 # bypasses all category gating and deploys everything unconditionally — use
 # it to force a full redeploy. Android ships via a future tag-triggered CD
 # lane (#779), not on every main push; iOS ships via cd-ios-testflight.yml on
@@ -205,7 +207,7 @@ jobs:
   api-go-image:
     name: "Go API: Build & push image"
     needs: changes
-    if: needs.changes.outputs.go == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.go == 'true' || needs.changes.outputs.infra == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: development
@@ -214,9 +216,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Loads the resource-name constants (issue #835 slice 6) into $GITHUB_ENV
-      # so subsequent steps can reference ${{ env.KEY }} instead of inline
-      # literals. Must run after checkout — the file has to be on disk.
       - name: Load resource names
         run: cat .github/config/resource-names.env >> "$GITHUB_ENV"
 
@@ -233,12 +232,10 @@ jobs:
           working-directory: api-go
 
   # ── Go Worker: build & push image ───────────────────────
-  # Builds the Go worker image and pushes it to ACR. The worker jobs deploy
-  # this image (worker-deploy below, image-swap tc-hm20).
   worker-go-image:
     name: "Go Worker: Build & push image"
     needs: changes
-    if: needs.changes.outputs.go == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.go == 'true' || needs.changes.outputs.infra == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: development
@@ -247,9 +244,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Loads the resource-name constants (issue #835 slice 6) into $GITHUB_ENV
-      # so subsequent steps can reference ${{ env.KEY }} instead of inline
-      # literals. Must run after checkout — the file has to be on disk.
       - name: Load resource names
         run: cat .github/config/resource-names.env >> "$GITHUB_ENV"
 
@@ -272,9 +266,7 @@ jobs:
     needs: [changes, api-go-image, infra-dev, migrate-dev]
     # infra-dev/migrate-dev can be legitimately skipped (e.g. only api-go/
     # changed) — a skipped upstream must not cascade-skip this deploy.
-    # api-go-image is gated on the same category as this job, so it's never
-    # legitimately skipped when this job needs to run — require 'success'.
-    if: always() && (needs.changes.outputs.go == 'true' || github.event_name == 'workflow_dispatch') && needs.api-go-image.result == 'success' && (needs.infra-dev.result == 'success' || needs.infra-dev.result == 'skipped') && (needs.migrate-dev.result == 'success' || needs.migrate-dev.result == 'skipped')
+    if: always() && (needs.changes.outputs.go == 'true' || needs.changes.outputs.infra == 'true' || github.event_name == 'workflow_dispatch') && needs.api-go-image.result == 'success' && (needs.infra-dev.result == 'success' || needs.infra-dev.result == 'skipped') && (needs.migrate-dev.result == 'success' || needs.migrate-dev.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: development
@@ -283,9 +275,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Loads the resource-name constants (issue #835 slice 6) into $GITHUB_ENV
-      # so subsequent steps can reference ${{ env.KEY }} instead of inline
-      # literals. Must run after checkout — the file has to be on disk.
       - name: Load resource names
         run: cat .github/config/resource-names.env >> "$GITHUB_ENV"
 
@@ -305,10 +294,8 @@ jobs:
   worker-deploy:
     name: "Worker: Deploy to dev"
     needs: [changes, worker-go-image, infra-dev, migrate-dev]
-    # Same pattern as api-go-deploy: infra-dev/migrate-dev can be
-    # legitimately skipped without blocking this deploy; worker-go-image is
-    # gated on the same category so it must have succeeded.
-    if: always() && (needs.changes.outputs.go == 'true' || github.event_name == 'workflow_dispatch') && needs.worker-go-image.result == 'success' && (needs.infra-dev.result == 'success' || needs.infra-dev.result == 'skipped') && (needs.migrate-dev.result == 'success' || needs.migrate-dev.result == 'skipped')
+    # As in api-go-deploy, a skipped infra-dev or migrate-dev must not block.
+    if: always() && (needs.changes.outputs.go == 'true' || needs.changes.outputs.infra == 'true' || github.event_name == 'workflow_dispatch') && needs.worker-go-image.result == 'success' && (needs.infra-dev.result == 'success' || needs.infra-dev.result == 'skipped') && (needs.migrate-dev.result == 'success' || needs.migrate-dev.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: development
@@ -317,9 +304,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Loads the resource-name constants (issue #835 slice 6) into $GITHUB_ENV
-      # so subsequent steps can reference ${{ env.KEY }} instead of inline
-      # literals. Must run after checkout — the file has to be on disk.
       - name: Load resource names
         run: cat .github/config/resource-names.env >> "$GITHUB_ENV"
 
@@ -386,3 +370,34 @@ jobs:
           app_location: web/dist
           skip_app_build: true
           skip_api_build: true
+
+  # ── Verify: no placeholder images ───────────────────
+  verify-images:
+    name: "Verify: No placeholder images (dev)"
+    needs: [changes, infra-dev, api-go-deploy, worker-deploy]
+    # always(): a failed or skipped deploy is when a placeholder is most likely.
+    if: always() && (needs.changes.outputs.go == 'true' || needs.changes.outputs.infra == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: development
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - name: Load resource names
+        run: cat .github/config/resource-names.env >> "$GITHUB_ENV"
+
+      - uses: ./.github/actions/azure-login
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Assert no placeholder images
+        env:
+          RG: ${{ env.RESOURCE_GROUP_DEV }}
+        run: bash .github/scripts/assert-no-placeholder-image.sh
