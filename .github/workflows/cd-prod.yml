@@ -239,6 +239,48 @@ jobs:
             --image "${REPO}:release-${GITHUB_REF_NAME}" \
             --force
 
+  # ── Verify: no placeholder images ─────────────────────
+  verify-images:
+    name: "Verify: No placeholder images (prod)"
+    needs: [infra, api-go, worker]
+    # always(): a failed or skipped deploy is when a placeholder is most likely.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - name: Load resource names
+        run: cat .github/config/resource-names.env >> "$GITHUB_ENV"
+
+      - uses: ./.github/actions/azure-login
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Assert no placeholder images
+        env:
+          RG: ${{ needs.infra.outputs.resource-group }}
+          APP: ${{ env.CONTAINER_APP_API_PROD }}
+        run: |
+          set -euo pipefail
+          # The infra output is empty when `pulumi up` failed, which can leave resources half updated.
+          if [ -z "$RG" ]; then
+            RG="$(az containerapp list --query "[?name=='${APP}'].resourceGroup | [0]" -o tsv)"
+          fi
+          if [ -z "$RG" ]; then
+            echo "::error::Container app ${APP} not found, so placeholder images were not checked"
+            exit 1
+          fi
+          bash .github/scripts/assert-no-placeholder-image.sh
+
   # ── Web ───────────────────────────────────────────────
   web:
     name: Deploy web
