@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // PayloadError signals a decoded Apple payload that is malformed or missing a
@@ -41,6 +43,9 @@ type DecodedTransaction struct {
 	Environment           string
 	// SignedDate is when Apple signed the payload; zero when omitted.
 	SignedDate time.Time
+	// AppAccountToken is the UUID the app attached to the purchase, in
+	// canonical lowercase form; empty when omitted or not a UUID.
+	AppAccountToken string
 }
 
 // IsFreeTrial reports whether the transaction's window is a free trial.
@@ -80,6 +85,8 @@ type appleTransactionPayload struct {
 	OfferDiscountType     string `json:"offerDiscountType"`
 	Environment           string `json:"environment"`
 	SignedDate            int64  `json:"signedDate"`
+	// Raw so that an unexpected type cannot fail the whole transaction.
+	AppAccountToken json.RawMessage `json:"appAccountToken"`
 }
 
 type appleNotificationPayload struct {
@@ -131,6 +138,7 @@ func DecodeTransaction(jsonStr string) (DecodedTransaction, error) {
 		OfferDiscountType:     p.OfferDiscountType,
 		Environment:           p.Environment,
 		SignedDate:            optionalMillis(p.SignedDate),
+		AppAccountToken:       optionalUUID(p.AppAccountToken),
 	}, nil
 }
 
@@ -169,6 +177,18 @@ func DecodeNotification(jsonStr string) (DecodedNotification, error) {
 		SignedRenewalInfo:     signedRenewal,
 		SignedDate:            optionalMillis(p.SignedDate),
 	}, nil
+}
+
+func optionalUUID(raw json.RawMessage) string {
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return ""
+	}
+	id, err := uuid.Parse(s)
+	if err != nil {
+		return ""
+	}
+	return id.String()
 }
 
 func optionalMillis(ms int64) time.Time {

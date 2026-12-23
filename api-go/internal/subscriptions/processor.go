@@ -29,11 +29,13 @@ type NotificationProcessor struct {
 	notifier            subscriptionNotifier
 	logger              *slog.Logger
 	shadow              *entitlements.Shadow
+	primary             *primaryLookup
 	now                 func() time.Time
 }
 
 // NewNotificationProcessor builds a processor over the given collaborators.
 func NewNotificationProcessor(verifier jwsVerifier, profilesByTxn profileByTxn, auth0 tierSync, idempotency idempotencyStore, bundleID string, allowedEnvironments []string, notifier subscriptionNotifier, logger *slog.Logger, opts ...Option) *NotificationProcessor {
+	o := applyOptions(opts)
 	return &NotificationProcessor{
 		verifier:            verifier,
 		profilesByTxn:       profilesByTxn,
@@ -43,7 +45,8 @@ func NewNotificationProcessor(verifier jwsVerifier, profilesByTxn profileByTxn, 
 		allowedEnvironments: allowedEnvironments,
 		notifier:            notifier,
 		logger:              logger,
-		shadow:              applyOptions(opts).shadow,
+		shadow:              o.shadow,
+		primary:             o.primary,
 		now:                 time.Now,
 	}
 }
@@ -227,11 +230,31 @@ func applyLifetimeNotification(profile *profiles.UserProfile, notification Decod
 	}
 }
 
+// locateSubscriber returns the user a transaction belongs to, or
+// profiles.ErrNotFound. A grant never changes owner, so an existing owner is
+// final and the app account token comes last.
+func (p *NotificationProcessor) locateSubscriber(ctx context.Context, txn DecodedTransaction) (*profiles.UserProfile, error) {
+	if p.primary != nil {
+		userID, err := p.primary.owners.Owner(ctx, txn.OriginalTransactionID, entitlements.SourceApple, entitlements.SourceAppleLifetime)
+		switch {
+		case err == nil:
+			return p.primary.users.Get(ctx, userID)
+		case !errors.Is(err, entitlements.ErrGrantNotFound):
+			return nil, fmt.Errorf("find grant owner: %w", err)
+		}
+	}
+	profile, err := p.profilesByTxn.GetByOriginalTransactionID(ctx, txn.OriginalTransactionID)
+	if p.primary == nil || txn.AppAccountToken == "" || !errors.Is(err, profiles.ErrNotFound) {
+		return profile, err
+	}
+	return p.primary.tokens.GetByAppAccountToken(ctx, txn.AppAccountToken)
+}
+
 // applyToSubscriber is one load-modify-save pass for a notification. Only the
 // profile save can report a version conflict, and it runs before any notifier or
 // Auth0 side effect, so a conflicting pass leaves nothing to undo.
 func (p *NotificationProcessor) applyToSubscriber(ctx context.Context, notification DecodedNotification, txn DecodedTransaction) (bool, error) {
-	profile, err := p.profilesByTxn.GetByOriginalTransactionID(ctx, txn.OriginalTransactionID)
+	profile, err := p.locateSubscriber(ctx, txn)
 	switch {
 	case errors.Is(err, profiles.ErrNotFound):
 		profile = nil

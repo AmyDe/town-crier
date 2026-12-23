@@ -1343,3 +1343,25 @@ func TestPostgresStore_BillingColumnsAreOwnedByTheDatabase(t *testing.T) {
 		t.Errorf("Save wrote the customer id: %v", again.StripeCustomerID)
 	}
 }
+
+func TestPostgresAdminStore_GetByAppAccountToken(t *testing.T) {
+	store, admin := newUserPGStore(t)
+	ctx := context.Background()
+	if err := store.Save(ctx, pgProfile(t, "auth0|token", "")); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	saved, err := store.Get(ctx, "auth0|token")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+
+	got, err := admin.GetByAppAccountToken(ctx, *saved.AppAccountToken)
+	if err != nil || got.UserID != saved.UserID {
+		t.Fatalf("GetByAppAccountToken = %v, %v", got, err)
+	}
+	for _, token := range []string{"0b7a2c4e-1111-4222-8333-944445555666", "not-a-uuid", ""} {
+		if _, err := admin.GetByAppAccountToken(ctx, token); !errors.Is(err, ErrNotFound) {
+			t.Errorf("GetByAppAccountToken(%q) err = %v, want ErrNotFound", token, err)
+		}
+	}
+}
