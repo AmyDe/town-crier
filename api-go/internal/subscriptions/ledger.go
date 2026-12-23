@@ -12,8 +12,10 @@ import (
 type Option func(*options)
 
 type options struct {
-	shadow  *entitlements.Shadow
-	primary *primaryLookup
+	shadow         *entitlements.Shadow
+	primary        *primaryLookup
+	ledger         ledgerWriter
+	appleActivated func(ctx context.Context, userID string)
 }
 
 type grantOwners interface {

@@ -30,6 +30,8 @@ type NotificationProcessor struct {
 	logger              *slog.Logger
 	shadow              *entitlements.Shadow
 	primary             *primaryLookup
+	ledger              ledgerWriter
+	appleActivated      func(ctx context.Context, userID string)
 	now                 func() time.Time
 }
 
@@ -47,6 +49,8 @@ func NewNotificationProcessor(verifier jwsVerifier, profilesByTxn profileByTxn, 
 		logger:              logger,
 		shadow:              o.shadow,
 		primary:             o.primary,
+		ledger:              o.ledger,
+		appleActivated:      o.appleActivated,
 		now:                 time.Now,
 	}
 }
@@ -250,6 +254,20 @@ func (p *NotificationProcessor) locateSubscriber(ctx context.Context, txn Decode
 	return p.primary.tokens.GetByAppAccountToken(ctx, txn.AppAccountToken)
 }
 
+func (p *NotificationProcessor) syncTier(ctx context.Context, profile *profiles.UserProfile) error {
+	err := p.auth0.UpdateSubscriptionTier(ctx, profile.UserID, profile.Tier.String())
+	if errors.Is(err, profiles.ErrAuth0UserNotFound) {
+		// The users row is already written and is the source of truth, so a user
+		// deleted from Auth0 out of band must not fail the notification.
+		p.logger.WarnContext(ctx, "auth0 user missing for subscription profile")
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("sync auth0 tier %q: %w", profile.UserID, err)
+	}
+	return nil
+}
+
 // applyToSubscriber is one load-modify-save pass for a notification. Only the
 // profile save can report a version conflict, and it runs before any notifier or
 // Auth0 side effect, so a conflicting pass leaves nothing to undo.
@@ -260,6 +278,9 @@ func (p *NotificationProcessor) applyToSubscriber(ctx context.Context, notificat
 		profile = nil
 	case err != nil:
 		return false, fmt.Errorf("locate subscriber: %w", err)
+	}
+	if p.ledger != nil {
+		return p.applyPrimary(ctx, notification, txn, profile)
 	}
 
 	// An environment mismatch is swallowed: the notification is still marked
@@ -279,14 +300,8 @@ func (p *NotificationProcessor) applyToSubscriber(ctx context.Context, notificat
 			if p.notifier != nil {
 				p.notifier.Changed(ctx, before, subscriptionevents.SnapshotOf(profile), subscriptionevents.SourceAppStore)
 			}
-			if err := p.auth0.UpdateSubscriptionTier(ctx, profile.UserID, profile.Tier.String()); err != nil {
-				if !errors.Is(err, profiles.ErrAuth0UserNotFound) {
-					return false, fmt.Errorf("sync auth0 tier %q: %w", profile.UserID, err)
-				}
-				// The Postgres profile is already saved and is the source of
-				// truth, so a user deleted from Auth0 out of band must not fail
-				// the notification.
-				p.logger.WarnContext(ctx, "auth0 user missing for subscription profile")
+			if err := p.syncTier(ctx, profile); err != nil {
+				return false, err
 			}
 			wasNew = true
 		}
