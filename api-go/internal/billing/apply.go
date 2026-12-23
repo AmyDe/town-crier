@@ -66,6 +66,13 @@ func (s *Service) ApplySubscription(ctx context.Context, subscriptionID string, 
 		return Applied{Outcome: entitlements.OutcomeNoUser}, nil
 	}
 
+	if reason, ours := supersededReason(sub); ours {
+		if err := s.finishSupersede(ctx, profile, sub, reason); err != nil {
+			return Applied{}, err
+		}
+		return Applied{UserID: profile.UserID, Outcome: entitlements.OutcomeApplied}, nil
+	}
+
 	duplicate, err := s.settleDuplicates(ctx, sub)
 	if err != nil {
 		return Applied{}, err

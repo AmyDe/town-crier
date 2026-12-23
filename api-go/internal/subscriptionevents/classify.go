@@ -29,6 +29,11 @@ const (
 	AlertNonUKRefund       AlertKind = "non_uk_card_refund"
 	AlertDispute           AlertKind = "dispute"
 	AlertDuplicatePurchase AlertKind = "duplicate_purchase_refund"
+	// AlertOverlapCancelled: a Stripe subscription was cancelled, and any
+	// unused part refunded, because another purchase covers the user.
+	AlertOverlapCancelled AlertKind = "overlap_cancelled"
+	AlertOverlapFailed    AlertKind = "overlap_failed"
+	AlertOverlapLifetime  AlertKind = "overlap_stripe_lifetime"
 )
 
 // Source names the code path that made a change.

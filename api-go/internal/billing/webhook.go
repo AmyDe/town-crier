@@ -222,8 +222,15 @@ func (s *Service) applyLifetime(ctx context.Context, sess CheckoutSession, fetch
 	}
 	res, err := s.write(ctx, profile, changes(change))
 	applied, err := s.applied(ctx, profile, res, err)
-	if err != nil || !boughtTwice(res.Grants, sess.PaymentIntentID) {
+	if err != nil {
 		return applied, err
+	}
+	if !boughtTwice(res.Grants, sess.PaymentIntentID) {
+		// A failure here is audited and retried by Reconcile; the purchase stands.
+		if err := s.SettleOverlap(ctx, profile.UserID); err != nil {
+			s.logger.ErrorContext(ctx, "cancel subscription superseded by lifetime", "error", err)
+		}
+		return applied, nil
 	}
 	if err := s.refundInFull(ctx, sess.PaymentIntentID); err != nil {
 		return Applied{}, err

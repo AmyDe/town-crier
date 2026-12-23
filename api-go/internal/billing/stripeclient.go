@@ -35,6 +35,16 @@ type Subscription struct {
 	CurrentPeriodStart, CurrentPeriodEnd time.Time
 	Created, CancelAt                    time.Time
 	CancelAtPeriodEnd, HadTrial          bool
+	// EndedAt is when an ended subscription stopped; CancelComment is what its
+	// canceller recorded.
+	EndedAt       time.Time
+	CancelComment string
+}
+
+// Invoice is what an invoice took and the service period it paid for.
+type Invoice struct {
+	AmountPaid             int64
+	PeriodStart, PeriodEnd time.Time
 }
 
 func (s Subscription) renewing() bool { return !s.CancelAtPeriodEnd && s.CancelAt.IsZero() }
@@ -66,7 +76,11 @@ type stripeAPI interface {
 	Subscription(ctx context.Context, id string) (Subscription, error)
 	CustomerSubscriptions(ctx context.Context, customerID string) ([]Subscription, error)
 	CancelSubscription(ctx context.Context, id string) error
+	CancelWithComment(ctx context.Context, id, comment string) error
+	DeleteCustomer(ctx context.Context, id string) error
+	Invoice(ctx context.Context, id string) (Invoice, error)
 	PaidPaymentIntents(ctx context.Context, invoiceID string) ([]string, error)
+	RefundedPence(ctx context.Context, paymentIntentID string) (int64, error)
 	Refund(ctx context.Context, paymentIntentID string, amountPence int64, idempotencyKey string) error
 	DisputeCustomer(ctx context.Context, disputeID string) (string, error)
 }

@@ -19,6 +19,8 @@ type ledger interface {
 	Seen(ctx context.Context, source entitlements.EventSource, externalEventID string) (bool, error)
 	Grants(ctx context.Context, userID string) ([]entitlements.Grant, error)
 	Events(ctx context.Context, userID string) ([]entitlements.Event, error)
+	StripeDueForReconcile(ctx context.Context, window time.Duration) ([]entitlements.Grant, error)
+	StripeOverlapCandidates(ctx context.Context) ([]string, error)
 }
 
 type userStore interface {

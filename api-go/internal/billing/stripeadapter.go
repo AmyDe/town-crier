@@ -230,8 +230,17 @@ func (c *StripeClient) CustomerSubscriptions(ctx context.Context, customerID str
 // CancelSubscription cancels at once, without proration. An already cancelled
 // or missing subscription counts as done.
 func (c *StripeClient) CancelSubscription(ctx context.Context, id string) error {
+	return c.CancelWithComment(ctx, id, "")
+}
+
+// CancelWithComment is CancelSubscription recording comment on the
+// cancellation.
+func (c *StripeClient) CancelWithComment(ctx context.Context, id, comment string) error {
 	params := &stripe.SubscriptionCancelParams{}
-	params.SetIdempotencyKey(idempotencyKey("cancel", id))
+	if comment != "" {
+		params.CancellationDetails = &stripe.SubscriptionCancelCancellationDetailsParams{Comment: stripe.String(comment)}
+	}
+	params.SetIdempotencyKey(idempotencyKey("cancel", id, comment))
 	_, err := c.sc.V1Subscriptions.Cancel(ctx, id, params)
 	if err == nil {
 		return nil
@@ -262,6 +271,54 @@ func (c *StripeClient) PaidPaymentIntents(ctx context.Context, invoiceID string)
 		}
 	}
 	return out, nil
+}
+
+// DeleteCustomer deletes the customer. A missing one counts as done.
+func (c *StripeClient) DeleteCustomer(ctx context.Context, id string) error {
+	_, err := c.sc.V1Customers.Delete(ctx, id, nil)
+	if err == nil {
+		return nil
+	}
+	err = sanitise("delete customer", err)
+	if errors.Is(err, ErrMissing) || errors.Is(err, ErrCustomerMissing) {
+		return nil
+	}
+	return err
+}
+
+// Invoice returns the amount paid and the latest service period billed. The
+// invoice's own period fields describe usage, not what was bought, so the
+// period comes from its lines.
+func (c *StripeClient) Invoice(ctx context.Context, id string) (Invoice, error) {
+	inv, err := c.sc.V1Invoices.Retrieve(ctx, id, nil)
+	if err != nil {
+		return Invoice{}, sanitise("fetch invoice", err)
+	}
+	out := Invoice{AmountPaid: inv.AmountPaid}
+	if inv.Lines != nil {
+		for _, line := range inv.Lines.Data {
+			if line.Period != nil && unix(line.Period.End).After(out.PeriodEnd) {
+				out.PeriodStart, out.PeriodEnd = unix(line.Period.Start), unix(line.Period.End)
+			}
+		}
+	}
+	return out, nil
+}
+
+// RefundedPence returns what has been refunded, or is being refunded, on the
+// payment.
+func (c *StripeClient) RefundedPence(ctx context.Context, paymentIntentID string) (int64, error) {
+	var total int64
+	list := c.sc.V1Refunds.List(ctx, &stripe.RefundListParams{PaymentIntent: stripe.String(paymentIntentID)})
+	for r, err := range list.All(ctx) {
+		if err != nil {
+			return 0, sanitise("list refunds", err)
+		}
+		if r.Status != stripe.RefundStatusFailed && r.Status != stripe.RefundStatusCanceled {
+			total += r.Amount
+		}
+	}
+	return total, nil
 }
 
 // Refund returns amountPence of the payment, or all of it when amountPence is
@@ -307,6 +364,10 @@ func subscriptionFrom(s *stripe.Subscription) Subscription {
 		CancelAt:          unix(s.CancelAt),
 		CancelAtPeriodEnd: s.CancelAtPeriodEnd,
 		HadTrial:          s.TrialStart != 0,
+		EndedAt:           unix(s.EndedAt),
+	}
+	if s.CancellationDetails != nil {
+		out.CancelComment = s.CancellationDetails.Comment
 	}
 	if s.Customer != nil {
 		out.CustomerID = s.Customer.ID

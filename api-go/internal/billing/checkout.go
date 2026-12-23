@@ -33,15 +33,13 @@ func blockingSource(p *profiles.UserProfile, grants []entitlements.Grant, now ti
 	known := map[string]bool{}
 	for _, g := range grants {
 		known[g.ExternalID] = true
-		if !g.GivesAccessAt(now) {
+		if !covers(g, now) {
 			continue
 		}
-		switch {
-		case g.IsLifetime():
+		if g.IsLifetime() {
 			return g.Source
-		case g.AutoRenew && (g.Source == entitlements.SourceApple || g.Source == entitlements.SourceStripe):
-			renewing = g.Source
 		}
+		renewing = g.Source
 	}
 	if id := p.LifetimeOriginalTransactionID; id != nil && p.LifetimeTier.IsPaid() && !known[*id] {
 		return entitlements.SourceAppleLifetime

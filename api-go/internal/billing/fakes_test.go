@@ -37,6 +37,10 @@ type fakeStripe struct {
 	payments        map[string][]string
 	disputeCustomer string
 	missingCustomer string
+	invoices        map[string]Invoice
+	refunded        map[string]int64
+	refundKeys      map[string]int64
+	failOn          map[string]error
 	err             error
 }
 
@@ -75,6 +79,9 @@ func (f *fakeStripe) Subscription(_ context.Context, id string) (Subscription, e
 	if !ok {
 		return Subscription{}, ErrMissing
 	}
+	if err := f.failOn["subscription "+id]; err != nil {
+		return Subscription{}, err
+	}
 	return sub, f.err
 }
 
@@ -89,13 +96,37 @@ func (f *fakeStripe) CustomerSubscriptions(_ context.Context, customerID string)
 	return out, f.err
 }
 
-func (f *fakeStripe) CancelSubscription(_ context.Context, id string) error {
+func (f *fakeStripe) CancelSubscription(ctx context.Context, id string) error {
+	return f.CancelWithComment(ctx, id, "")
+}
+
+func (f *fakeStripe) CancelWithComment(_ context.Context, id, comment string) error {
 	f.log("cancel %s", id)
-	if sub, ok := f.subs[id]; ok {
-		sub.Status = "canceled"
+	if err := f.failOn["cancel"]; err != nil {
+		return err
+	}
+	if sub, ok := f.subs[id]; ok && sub.Status != "canceled" {
+		sub.Status, sub.CancelComment, sub.EndedAt = "canceled", comment, testNow
 		f.subs[id] = sub
 	}
 	return f.err
+}
+
+func (f *fakeStripe) Invoice(_ context.Context, id string) (Invoice, error) {
+	inv, ok := f.invoices[id]
+	if !ok {
+		return Invoice{}, ErrMissing
+	}
+	return inv, f.failOn["invoice"]
+}
+
+func (f *fakeStripe) RefundedPence(_ context.Context, pi string) (int64, error) {
+	return f.refunded[pi], f.err
+}
+
+func (f *fakeStripe) DeleteCustomer(_ context.Context, id string) error {
+	f.log("delete customer %s", id)
+	return f.failOn["delete"]
 }
 
 func (f *fakeStripe) PaidPaymentIntents(_ context.Context, invoiceID string) ([]string, error) {
@@ -107,6 +138,20 @@ func (f *fakeStripe) Refund(_ context.Context, pi string, amount int64, key stri
 		return errors.New("no idempotency key")
 	}
 	f.log("refund %s %d", pi, amount)
+	if err := f.failOn["refund"]; err != nil {
+		return err
+	}
+	if sent, ok := f.refundKeys[key]; ok {
+		if sent != amount {
+			return errors.New("idempotency key reused with another amount")
+		}
+		return nil
+	}
+	if f.refundKeys == nil {
+		f.refundKeys, f.refunded = map[string]int64{}, map[string]int64{}
+	}
+	f.refundKeys[key] = amount
+	f.refunded[pi] += amount
 	return f.err
 }
 
@@ -222,6 +267,27 @@ func (f *fakeLedger) Grants(context.Context, string) ([]entitlements.Grant, erro
 
 func (f *fakeLedger) Events(context.Context, string) ([]entitlements.Event, error) {
 	return slices.Clone(f.events), f.err
+}
+
+func (f *fakeLedger) StripeDueForReconcile(_ context.Context, window time.Duration) ([]entitlements.Grant, error) {
+	var out []entitlements.Grant
+	for _, g := range f.grants {
+		live := g.Status == entitlements.StatusActive || g.Status == entitlements.StatusGrace
+		if g.Source == entitlements.SourceStripe && live && g.PeriodEnd != nil && !g.PeriodEnd.After(testNow.Add(window)) {
+			out = append(out, g)
+		}
+	}
+	return out, f.err
+}
+
+func (f *fakeLedger) StripeOverlapCandidates(context.Context) ([]string, error) {
+	var out []string
+	for _, g := range f.grants {
+		if g.Source == entitlements.SourceStripe && !slices.Contains(out, g.UserID) {
+			out = append(out, g.UserID)
+		}
+	}
+	return out, f.err
 }
 
 func (f *fakeLedger) grant(externalID string) entitlements.Grant {

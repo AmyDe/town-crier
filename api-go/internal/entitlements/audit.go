@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Note appends an audit event for the user without changing a grant or the
@@ -50,4 +51,16 @@ func (s *Service) Grants(ctx context.Context, userID string) ([]Grant, error) {
 // Events returns every event of the user ordered by when it occurred.
 func (s *Service) Events(ctx context.Context, userID string) ([]Event, error) {
 	return s.store.ListEventsByUser(ctx, s.db, userID)
+}
+
+// StripeDueForReconcile returns the live Stripe grants whose period ends within
+// window or has ended.
+func (s *Service) StripeDueForReconcile(ctx context.Context, window time.Duration) ([]Grant, error) {
+	return s.store.StripeDueForReconcile(ctx, s.db, s.now(), window)
+}
+
+// StripeOverlapCandidates returns the users whose live Stripe subscription may
+// overlap another purchase.
+func (s *Service) StripeOverlapCandidates(ctx context.Context) ([]string, error) {
+	return s.store.StripeOverlapCandidates(ctx, s.db)
 }

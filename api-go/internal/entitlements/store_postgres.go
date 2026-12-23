@@ -190,6 +190,24 @@ ORDER BY period_end, id`, now.Add(window))
 	return collectGrants(rows)
 }
 
+// StripeOverlapCandidates returns the users holding a live Stripe subscription
+// grant together with a live Apple or Stripe lifetime one.
+func (*PostgresStore) StripeOverlapCandidates(ctx context.Context, db DBTX) ([]string, error) {
+	rows, err := db.Query(ctx, `SELECT DISTINCT s.user_id FROM subscription_grants s
+WHERE s.source = 'stripe' AND s.status IN ('active', 'grace') AND EXISTS (
+	SELECT 1 FROM subscription_grants o WHERE o.user_id = s.user_id
+	AND o.source IN ('apple', 'apple_lifetime', 'stripe_lifetime') AND o.status IN ('active', 'grace'))
+ORDER BY s.user_id`)
+	if err != nil {
+		return nil, fmt.Errorf("stripe overlap candidates: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("collect overlap candidates: %w", err)
+	}
+	return ids, nil
+}
+
 func collectGrants(rows pgx.Rows) ([]Grant, error) {
 	defer rows.Close()
 	var out []Grant
