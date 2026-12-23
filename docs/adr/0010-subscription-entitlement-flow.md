@@ -6,6 +6,8 @@ Date: 2026-03-16
 
 Accepted
 
+Amended 2026-12-23 by [0052](0052-web-payments-stripe-and-subscription-ledger.md): the App Store is no longer the only paid path, and entitlements come from a per-source ledger that is cached on the user record.
+
 ## Context
 
 Town Crier offers three subscription tiers (Free, Personal at £1.99/mo, Pro at £5.99/mo) sold as auto-renewable subscriptions via the App Store. The system needs a trust model for how the iOS app, the Town Crier API, and Apple's infrastructure interact to grant and enforce entitlements.
