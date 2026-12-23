@@ -23,9 +23,8 @@ type tileClient interface {
 	Fetch(ctx context.Context, z, x, y int) (image.Image, error)
 }
 
-// Card geometry. The 1200x630 window is the Open Graph "summary_large_image"
-// aspect; tiles are the OSM standard 256px; zoom 15 is a neighbourhood view that
-// shows the street context of a site without leaking a precise pin-drop.
+// 1200x630 is the Open Graph summary_large_image size; zoom 15 shows street
+// context without pinpointing the site.
 const (
 	cardWidth  = 1200
 	cardHeight = 630
@@ -36,7 +35,7 @@ const (
 )
 
 var (
-	pinFill      = designtokens.AmberDark // amber pin body: brand contrast over any map tile
+	pinFill      = designtokens.AmberDark
 	pinOutline   = designtokens.SurfaceLight
 	fallbackBg   = designtokens.BackgroundLight
 	fallbackText = designtokens.TextPrimaryLight
