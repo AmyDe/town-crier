@@ -1,12 +1,15 @@
 export class ApiRequestError extends Error {
   readonly status: number;
   readonly code: string | undefined;
+  /** The parsed JSON error body, or undefined when the response had none. */
+  readonly body: unknown;
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(status: number, message: string, code?: string, body?: unknown) {
     super(message);
     this.name = 'ApiRequestError';
     this.status = status;
     this.code = code;
+    this.body = body;
   }
 }
 
@@ -64,8 +67,10 @@ export function createApiClient(
     if (!response.ok) {
       let message = `Request failed with status ${response.status}`;
       let code: string | undefined;
+      let rawBody: unknown;
       try {
-        const errorBody = await response.json() as { error?: string; message?: string };
+        rawBody = await response.json();
+        const errorBody = rawBody as { error?: string; message?: string };
         if (errorBody.message) {
           message = errorBody.message;
           code = errorBody.error;
@@ -75,7 +80,7 @@ export function createApiClient(
       } catch {
         // Use default message if body isn't JSON
       }
-      throw new ApiRequestError(response.status, message, code);
+      throw new ApiRequestError(response.status, message, code, rawBody);
     }
 
     if (response.status === 204) {
