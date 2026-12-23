@@ -86,7 +86,7 @@ func userRow(userID string, createdAt time.Time) []any {
 		// subscription_in_trial, subscription_auto_renew,
 		"Free", nil, nil, nil, false, nil,
 		// last_active_at, last_active_at_epoch, created_at, watch_zone_count, version
-		createdAt, createdAt.UnixMilli(), createdAt, nil, 0,
+		createdAt, createdAt.UnixMilli(), createdAt, nil, 0, nil, nil,
 	}
 }
 
@@ -292,7 +292,7 @@ func paidUserRow(userID, tier string, expiry, otid any) []any {
 		"{}",
 		tier, expiry, otid, nil,
 		"Free", nil, nil, nil, false, nil,
-		created, created.UnixMilli(), created, nil, 0,
+		created, created.UnixMilli(), created, nil, 0, nil, nil,
 	}
 }
 

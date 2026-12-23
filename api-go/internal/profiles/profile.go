@@ -194,7 +194,12 @@ type UserProfile struct {
 	// SubscriptionAutoRenew is Apple's auto-renew status for the current App
 	// Store subscription. Nil means unknown.
 	SubscriptionAutoRenew *bool
-	LastActiveAt          time.Time
+	// AppAccountToken is the user's UUID for Apple purchases and
+	// StripeCustomerID their Stripe customer. Both are owned by the database:
+	// Save never writes them, and a profile not yet stored has neither.
+	AppAccountToken  *string
+	StripeCustomerID *string
+	LastActiveAt     time.Time
 	// CreatedAt is the profile's creation time. It is owned by the database
 	// (users.created_at DEFAULT CURRENT_TIMESTAMP) and read-only in Go: Save
 	// never writes it. NewProfile stamps it for the in-memory create response,
