@@ -1550,3 +1550,92 @@ func TestVerify_FailsAfterThreeVersionConflicts(t *testing.T) {
 		t.Errorf("auth0 sync = %v, want none", d.auth0.tiers)
 	}
 }
+
+func TestVerify_DuringGracePeriod(t *testing.T) {
+	t.Parallel()
+	lapsed := testNow.Add(-time.Hour).Truncate(time.Millisecond)
+	graceEnd := testNow.AddDate(0, 0, 10)
+	txn := func(origTxn string, purchaseMs int64, expires time.Time, extra string) string {
+		return fmt.Sprintf(`{"transactionId":"t","originalTransactionId":%q,"productId":%q,"bundleId":%q,"purchaseDate":%d,"expiresDate":%d,%s"environment":"Production"}`,
+			origTxn, ProductProMonthly, testBundleID, purchaseMs, expires.UnixMilli(), extra)
+	}
+	revoked := fmt.Sprintf(`"revocationDate":%d,`, lapsed.UnixMilli())
+	for name, tc := range map[string]struct {
+		graceEnd time.Time
+		txns     []string
+		wantKept bool
+	}{
+		"lapsed transaction keeps access": {graceEnd, []string{txn("orig-1", 1, lapsed, "")}, true},
+		"unknown product keeps access": {graceEnd, []string{
+			strings.Replace(txn("orig-1", 1, lapsed, ""), ProductProMonthly, "unknown", 1)}, true},
+		"latest purchase is not revoked":       {graceEnd, []string{txn("orig-1", 1, lapsed, revoked), txn("orig-1", 2, lapsed, "")}, true},
+		"latest purchase is revoked":           {graceEnd, []string{txn("orig-1", 2, lapsed, revoked), txn("orig-1", 1, lapsed, "")}, false},
+		"revoked":                              {graceEnd, []string{txn("orig-1", 1, lapsed, revoked)}, false},
+		"different original transaction id":    {graceEnd, []string{txn("orig-2", 1, lapsed, "")}, false},
+		"non-consumable is not a subscription": {graceEnd, []string{txn("orig-1", 1, lapsed, `"type":"Non-Consumable",`+revoked)}, false},
+		"grace ends now":                       {testNow, []string{txn("orig-1", 1, lapsed, "")}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := newTestDeps()
+			p := freshProfile(t)
+			p.LinkOriginalTransactionID("orig-1")
+			p.ActivateAppStoreSubscription(profiles.TierPro, lapsed, ProductProMonthly, true)
+			p.EnterGracePeriod(tc.graceEnd)
+			d.byUser.profile = p
+			signed := make([]string, len(tc.txns))
+			for i, payload := range tc.txns {
+				signed[i] = fmt.Sprintf("JWS%d", i)
+				d.verifier.results[signed[i]] = payload
+			}
+
+			rec := d.serve(t, "/v1/subscriptions/verify", `{"signedTransactions":["`+strings.Join(signed, `","`)+`"]}`, true)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, body=%s", rec.Code, rec.Body.String())
+			}
+			saved := d.byUser.saved
+			if saved == nil {
+				t.Fatal("profile not saved")
+			}
+			var resp verifyResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+			if !tc.wantKept {
+				if saved.Tier != profiles.TierFree || saved.SubscriptionExpiry != nil || saved.GracePeriodExpiry != nil || resp.Tier != "Free" {
+					t.Errorf("saved = %+v, response tier %q, want expired", saved, resp.Tier)
+				}
+				return
+			}
+			if saved.Tier != profiles.TierPro || resp.Tier != "Pro" || !saved.SubscriptionInTrial {
+				t.Errorf("saved = %+v, response tier %q, want Pro", saved, resp.Tier)
+			}
+			if saved.SubscriptionExpiry == nil || !saved.SubscriptionExpiry.Equal(lapsed) ||
+				saved.GracePeriodExpiry == nil || !saved.GracePeriodExpiry.Equal(tc.graceEnd) ||
+				saved.SubscriptionProductID == nil || *saved.SubscriptionProductID != ProductProMonthly {
+				t.Errorf("stored subscription changed: %+v", saved)
+			}
+		})
+	}
+}
+
+func TestVerify_LiveRenewalClearsGracePeriod(t *testing.T) {
+	t.Parallel()
+	d := newTestDeps()
+	p := freshProfile(t)
+	p.LinkOriginalTransactionID("orig-1")
+	p.ActivateAppStoreSubscription(profiles.TierPro, testNow.Add(-time.Hour), ProductProMonthly, false)
+	p.EnterGracePeriod(testNow.AddDate(0, 0, 10))
+	d.byUser.profile = p
+	d.verifier.results["LIVE"] = txnJSON(ProductProMonthly, testBundleID, "orig-1", futureExpiryMs())
+
+	rec := d.serve(t, "/v1/subscriptions/verify", `{"signedTransaction":"LIVE"}`, true)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	if saved := d.byUser.saved; saved == nil || saved.GracePeriodExpiry != nil || saved.Tier != profiles.TierPro {
+		t.Errorf("saved = %+v", saved)
+	}
+}

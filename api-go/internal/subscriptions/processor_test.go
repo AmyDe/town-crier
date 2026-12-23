@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -777,3 +778,72 @@ func TestNotificationProcessor_Process_MissingRenewalInfoLeavesAutoRenewUnchange
 }
 
 func boolPtr(b bool) *bool { return &b }
+
+func graceNotificationDeps(t *testing.T, logger *slog.Logger, txnExpires time.Time) *processorTestDeps {
+	t.Helper()
+	d := newTestProcessorWithLogger(testAllowedEnvs, logger)
+	d.byTxn.profile = freshProfile(t)
+	d.byTxn.profile.ActivateAppStoreSubscription(profiles.TierPro, txnExpires, ProductProMonthly, false)
+	d.verifier.results["hdr.OUTER.sig"] = `{"notificationType":"DID_FAIL_TO_RENEW","subtype":"GRACE_PERIOD","notificationUUID":"uuid-g",` +
+		`"data":{"signedTransactionInfo":"INNER","signedRenewalInfo":"RENEWAL"}}`
+	d.verifier.results["INNER"] = txnJSON(ProductProMonthly, testBundleID, "orig-1", txnExpires.UnixMilli())
+	return d
+}
+
+func TestNotificationProcessor_Process_GracePeriodKeepsAccessUntilGraceEnd(t *testing.T) {
+	t.Parallel()
+	txnExpires := testNow.Add(-time.Hour)
+	graceEnd := testNow.AddDate(0, 0, 16)
+	d := graceNotificationDeps(t, slog.New(slog.DiscardHandler), txnExpires)
+	d.verifier.results["RENEWAL"] = fmt.Sprintf(`{"autoRenewStatus":1,"gracePeriodExpiresDate":%d}`, graceEnd.UnixMilli())
+
+	process(t, d)
+
+	saved := d.byTxn.saved
+	if saved == nil {
+		t.Fatal("profile not saved")
+	}
+	if got := saved.EffectiveTier(testNow); got != profiles.TierPro {
+		t.Errorf("tier in grace = %v, want Pro", got)
+	}
+	if got := saved.EffectiveTier(graceEnd.Add(time.Second)); got != profiles.TierFree {
+		t.Errorf("tier after grace = %v, want Free", got)
+	}
+}
+
+func TestNotificationProcessor_Process_GracePeriodFallsBackToTransactionExpiry(t *testing.T) {
+	t.Parallel()
+	txnExpires := testNow.Add(-time.Hour).Truncate(time.Millisecond)
+	for name, arrange := range map[string]func(*processorTestDeps){
+		"no renewal info": func(d *processorTestDeps) {
+			d.verifier.results["hdr.OUTER.sig"] = `{"notificationType":"DID_FAIL_TO_RENEW","subtype":"GRACE_PERIOD","notificationUUID":"uuid-g",` +
+				`"data":{"signedTransactionInfo":"INNER"}}`
+		},
+		"unverifiable": func(*processorTestDeps) {},
+		"malformed":    func(d *processorTestDeps) { d.verifier.results["RENEWAL"] = `{` },
+		"field absent": func(d *processorTestDeps) { d.verifier.results["RENEWAL"] = `{"autoRenewStatus":1}` },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var logs bytes.Buffer
+			d := graceNotificationDeps(t, slog.New(slog.NewTextHandler(&logs, nil)), txnExpires)
+			arrange(d)
+
+			process(t, d)
+
+			saved := d.byTxn.saved
+			if saved == nil || saved.GracePeriodExpiry == nil || !saved.GracePeriodExpiry.Equal(txnExpires) {
+				t.Fatalf("saved = %+v, want grace end %v", saved, txnExpires)
+			}
+			line := logs.String()
+			if !strings.Contains(line, "grace period end unavailable") {
+				t.Errorf("logs = %q, want a fallback warning", line)
+			}
+			for _, id := range []string{testUserID, "orig-1", "uuid-g"} {
+				if strings.Contains(line, id) {
+					t.Errorf("logs contain identifier %q: %q", id, line)
+				}
+			}
+		})
+	}
+}

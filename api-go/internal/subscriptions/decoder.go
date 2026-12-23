@@ -60,6 +60,10 @@ type DecodedNotification struct {
 	// nil when the renewal info is absent or could not be verified or decoded;
 	// DecodeNotification never sets it.
 	AutoRenew *bool
+	// GracePeriodExpiresDate is the verified billing grace period end from
+	// SignedRenewalInfo. It is zero when unavailable; DecodeNotification never
+	// sets it.
+	GracePeriodExpiresDate time.Time
 	// SignedDate is when Apple signed the notification; zero when omitted.
 	SignedDate time.Time
 }
@@ -179,14 +183,17 @@ func missingField(subject, field string) error {
 }
 
 // DecodedRenewalInfo is the decoded JWSRenewalInfoDecodedPayload (StoreKit 2),
-// reduced to the field the reminder feature needs. AutoRenewEnabled is true
-// when Apple reports autoRenewStatus 1 and false for 0.
+// reduced to the fields this service uses. AutoRenewEnabled is true when Apple
+// reports autoRenewStatus 1 and false for 0. GracePeriodExpiresDate is zero when
+// omitted.
 type DecodedRenewalInfo struct {
-	AutoRenewEnabled bool
+	AutoRenewEnabled       bool
+	GracePeriodExpiresDate time.Time
 }
 
 type appleRenewalPayload struct {
-	AutoRenewStatus *int `json:"autoRenewStatus"`
+	AutoRenewStatus        *int  `json:"autoRenewStatus"`
+	GracePeriodExpiresDate int64 `json:"gracePeriodExpiresDate"`
 }
 
 // DecodeRenewalInfo maps the verified signedRenewalInfo JSON onto a
@@ -204,5 +211,8 @@ func DecodeRenewalInfo(jsonStr string) (DecodedRenewalInfo, error) {
 	if p.AutoRenewStatus == nil || (*p.AutoRenewStatus != 0 && *p.AutoRenewStatus != 1) {
 		return DecodedRenewalInfo{}, missingField("renewal info", "autoRenewStatus")
 	}
-	return DecodedRenewalInfo{AutoRenewEnabled: *p.AutoRenewStatus == 1}, nil
+	return DecodedRenewalInfo{
+		AutoRenewEnabled:       *p.AutoRenewStatus == 1,
+		GracePeriodExpiresDate: optionalMillis(p.GracePeriodExpiresDate),
+	}, nil
 }
