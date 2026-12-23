@@ -92,10 +92,18 @@ struct ServerProfileDTO: Decodable, Sendable {
   let emailDigestEnabled: Bool
   let savedDecisionPush: Bool
   let savedDecisionEmail: Bool
+  let subscriptionSource: String?
+  let subscriptionAutoRenew: Bool?
+  let subscriptionPeriodEnd: String?
+  let appAccountToken: String?
 
   enum CodingKeys: String, CodingKey {
     case userId
     case tier
+    case subscriptionSource
+    case subscriptionAutoRenew
+    case subscriptionPeriodEnd
+    case appAccountToken
     case pushEnabled
     case digestDay
     case emailDigestEnabled
@@ -118,6 +126,12 @@ struct ServerProfileDTO: Decodable, Sendable {
     savedDecisionEmail =
       try container.decodeIfPresent(Bool.self, forKey: .savedDecisionEmail)
       ?? true
+    subscriptionSource = try container.decodeIfPresent(String.self, forKey: .subscriptionSource)
+    subscriptionAutoRenew = try container.decodeIfPresent(
+      Bool.self, forKey: .subscriptionAutoRenew)
+    subscriptionPeriodEnd = try container.decodeIfPresent(
+      String.self, forKey: .subscriptionPeriodEnd)
+    appAccountToken = try container.decodeIfPresent(String.self, forKey: .appAccountToken)
   }
 
   func toDomain() -> ServerProfile {
@@ -128,7 +142,11 @@ struct ServerProfileDTO: Decodable, Sendable {
       digestDay: DayOfWeek(rawValue: digestDay) ?? .monday,
       emailDigestEnabled: emailDigestEnabled,
       savedDecisionPush: savedDecisionPush,
-      savedDecisionEmail: savedDecisionEmail
+      savedDecisionEmail: savedDecisionEmail,
+      subscriptionSource: subscriptionSource.flatMap(SubscriptionSource.init(rawValue:)),
+      subscriptionAutoRenew: subscriptionAutoRenew ?? false,
+      subscriptionPeriodEnd: subscriptionPeriodEnd.flatMap(DotNetTimeParser.date(from:)),
+      appAccountToken: appAccountToken.flatMap(UUID.init(uuidString:))
     )
   }
 }
