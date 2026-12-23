@@ -125,8 +125,11 @@ func TestWrite_SeedsAccessTheLedgerDoesNotHold(t *testing.T) {
 	svc := NewService(f.pool, f.svc.logger, f.svc.now, WithSeeder(seederFor(seed)))
 
 	admin := Change{Source: SourceAdmin, ExternalID: "a1", EventAt: intNow,
-		Mutate: func(*Grant) *Grant { end := intEnd; return &Grant{Tier: TierPersonal, Status: StatusActive, PeriodEnd: &end} },
-		Event:  Event{Source: EventSourceAdmin, EventType: "grant"}}
+		Mutate: func(*Grant) *Grant {
+			end := intEnd
+			return &Grant{Tier: TierPersonal, Status: StatusActive, PeriodEnd: &end}
+		},
+		Event: Event{Source: EventSourceAdmin, EventType: "grant"}}
 	res, err := svc.Write(context.Background(), "u1", builds(admin))
 	if err != nil {
 		t.Fatal(err)

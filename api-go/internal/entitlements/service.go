@@ -34,6 +34,9 @@ type Change struct {
 	KeepLastEventAt bool
 	// Reject records the event as rejected without touching the grant.
 	Reject bool
+	// MustOwn fails the whole call with ErrGrantOwnedByOther when the grant
+	// belongs to another user, instead of recording the change as rejected.
+	MustOwn bool
 	// Mutate returns the desired grant, given the stored one or nil. UserID,
 	// Source, ExternalID and LastEventAt are set by the Service. A nil Mutate,
 	// or a nil result, records the event without changing a grant.
@@ -64,18 +67,23 @@ type database interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
-// Service writes the ledger and compares it with the users row. It never writes
-// the users row.
+// Service writes the ledger. Apply only compares it with the users row; Write
+// and Refresh also write the row.
 type Service struct {
 	db     database
 	store  *PostgresStore
 	logger *slog.Logger
 	now    func() time.Time
+	seeder Seeder
 }
 
 // NewService returns a Service over the pool.
-func NewService(db database, logger *slog.Logger, now func() time.Time) *Service {
-	return &Service{db: db, store: NewPostgresStore(), logger: logger, now: now}
+func NewService(db database, logger *slog.Logger, now func() time.Time, opts ...ServiceOption) *Service {
+	s := &Service{db: db, store: NewPostgresStore(), logger: logger, now: now}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // Apply is ApplyFunc for changes that do not depend on the stored state.
@@ -153,6 +161,9 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, userID string, c Change)
 	outcome, detail, err := s.applyGrant(ctx, tx, userID, c)
 	if err != nil {
 		return "", err
+	}
+	if c.MustOwn && outcome == OutcomeRejected && !c.Reject {
+		return "", ErrGrantOwnedByOther
 	}
 
 	e := c.Event
