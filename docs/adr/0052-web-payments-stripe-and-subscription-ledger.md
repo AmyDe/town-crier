@@ -69,7 +69,7 @@ The code merges inert: no stack changes mode and Stripe stays disabled. `off` an
 
 1. **Each environment to `shadow`:** run the ledger backfill, merge the config, run the backfill again to catch writes in between.
 2. **Dev to `primary` with Stripe on:** first create the sandbox prices, secrets, portal settings and webhook endpoint. A sandbox checkout must then prove that the card country, the invoice line period and the cancellation comment arrive as expected. So far they are tested against stubs only.
-3. **Prod to `primary`:** only after at least 7 days of `shadow` with zero unexplained `shadow_mismatch` events. Soak for 2 days.
+3. **Prod to `primary`:** only after at least 7 days of `shadow` with zero unexplained `shadow_mismatch` events. A failed shadow write is only logged ("subscription ledger shadow write failed"), so check for those too, and run the backfill once more in `shadow` just before the switch: it records an offer code or admin grant that such a failure missed. In `primary` neither the backfill nor the first write can, because once a user has grants, only a missing Apple transaction can be told apart from a cached web subscription. Soak for 2 days.
 4. **Stripe on in prod:** only after the Terms and Privacy Policy cover web payments, the live Stripe setup is done and the public pricing copy is updated.
 
 ## Consequences
@@ -84,11 +84,12 @@ Harder:
 
 - Two payment providers to support.
 - **Rollback after the first web sale is not a plain config change.** Outside `primary`, or with Stripe disabled, the webhook answers 503, reconcile does nothing and the web hides the portal button. Stripe keeps charging, renewals are not applied, so access lapses, and after Stripe stops retrying the events are lost. The old writers can also overwrite a web subscriber's row. Fix forward, or plan for the web subscribers before switching.
-- In `off` the ledger goes stale. Return to `shadow`, run the backfill and check for mismatches before `primary` again. The backfill does not correct grants that live events wrote.
+- In `off` the ledger goes stale. Return to `shadow`, run the backfill and pass the same checks before `primary` again. The backfill does not correct grants that live events wrote.
 - Once there are sales, the Stripe secret key must stay configured: erasing a user with a Stripe customer fails without it.
 
 Known limits:
 
+- The `users` row caches only the winning grant. When it ends while a lower grant still gives access, the user can read as Free until the daily sweep or their next billing event.
 - `charge.refunded` is not handled, so a manual refund of a lifetime purchase in the Stripe dashboard does not revoke it.
 - A portal plan change that invoices proration at once leaves a later overlap refund covering only that latest invoice.
 - Erasure does not expire open Checkout sessions. A later payment on one raises a `no_user` alert for the owner to handle.
