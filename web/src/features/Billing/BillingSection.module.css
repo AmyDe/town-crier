@@ -24,6 +24,11 @@
   position: absolute;
 }
 
+/* Focused from code to announce the result. It is not in the tab order, so a ring only misleads. */
+.status:focus {
+  outline: none;
+}
+
 .text {
   font-size: var(--tc-text-body);
   color: var(--tc-text-primary);

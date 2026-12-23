@@ -85,6 +85,7 @@ export function BillingSection({ profile, billing }: Props) {
   const canBuy =
     !awaitingPlan && !hasPortal && !renewsWithApple && source !== 'apple_lifetime';
   const showSummary = source !== null && checkout?.kind !== 'success';
+  const stateSaysIt = actionError?.kind === 'app_store' && renewsWithApple;
 
   const manageButton = (
     <button type="button" className={styles.secondaryButton} disabled={isBusy} onClick={() => void manage()}>
@@ -116,7 +117,7 @@ export function BillingSection({ profile, billing }: Props) {
             onSubscribe={(plan) => void subscribe(plan)}
           />
         )}
-        {actionError && (
+        {actionError && !stateSaysIt && (
           <>
             <p role="alert" className={styles.error}>{errorMessage(actionError)}</p>
             {actionError.kind === 'website' && !hasPortal && manageButton}

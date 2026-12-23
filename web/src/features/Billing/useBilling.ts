@@ -126,12 +126,21 @@ export function useBilling({
         if (new URL(url).protocol !== 'https:') throw new Error('Refusing a non-https URL');
         redirect(url);
       } catch (err) {
+        const error = toActionError(err);
+        setActionError(error);
+        if (error.kind !== 'retry') {
+          // Another subscription already covers the user, so the profile on the page is stale.
+          try {
+            onProfile(await fetchProfile());
+          } catch {
+            // The message still tells the user why checkout was refused.
+          }
+        }
         inFlight.current = false;
         setIsBusy(false);
-        setActionError(toActionError(err));
       }
     },
-    [redirect],
+    [redirect, fetchProfile, onProfile],
   );
 
   const subscribe = useCallback(

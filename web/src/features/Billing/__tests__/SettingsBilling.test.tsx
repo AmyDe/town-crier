@@ -244,6 +244,49 @@ describe('Billing section', () => {
     expect(billing.createPortalCalls).toBe(1);
   });
 
+  async function subscribeAfterStateChanged(source: string, refetched: Partial<UserProfile>) {
+    billing.createCheckoutError = new ApiRequestError(409, 'x', undefined, {
+      code: 'already_subscribed',
+      source,
+    });
+    await renderBillingFor({ tier: 'Free', subscriptionSource: null });
+    settings.fetchProfileResult = proUserProfile({
+      subscriptionAutoRenew: true,
+      subscriptionPeriodEnd: '2098-07-11T12:00:00+00:00',
+      ...refetched,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Subscribe to Pro, monthly' }));
+  }
+
+  it('moves to the App Store state after an apple 409 and says so once', async () => {
+    await subscribeAfterStateChanged('apple', { subscriptionSource: 'apple' });
+
+    expect(screen.getByText("You're on Pro. It renews on 11 July 2098.")).toBeInTheDocument();
+    expect(screen.getAllByText(/you pay through the app store/i)).toHaveLength(1);
+    expect(subscribeButtons()).toEqual([]);
+  });
+
+  it('moves to the web subscription state after a stripe 409', async () => {
+    await subscribeAfterStateChanged('stripe', { subscriptionSource: 'stripe' });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('You already have a subscription through this website.');
+    expect(screen.getAllByRole('button', { name: 'Manage billing' })).toHaveLength(1);
+    expect(subscribeButtons()).toEqual([]);
+  });
+
+  it('keeps the message when the profile cannot be refetched', async () => {
+    billing.createCheckoutError = new ApiRequestError(409, 'x', undefined, { source: 'apple' });
+    await renderBillingFor({ tier: 'Free', subscriptionSource: null });
+    settings.fetchProfileError = new Error('offline');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Subscribe to Pro, monthly' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/you pay through the app store/i);
+    expect(subscribeButtons()).toEqual(ALL_PLANS);
+    expect(screen.getByRole('button', { name: 'Subscribe to Pro, monthly' })).toBeEnabled();
+    expect(screen.queryByText(/offline/)).not.toBeInTheDocument();
+  });
+
   it('shows a retryable message on a 503', async () => {
     billing.createCheckoutError = new ApiRequestError(503, 'billing_unavailable');
     await renderBillingFor({ tier: 'Free', subscriptionSource: null });
