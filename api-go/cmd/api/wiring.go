@@ -15,6 +15,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/assetlinks"
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
 	"github.com/AmyDe/town-crier/api-go/internal/authorities"
+	"github.com/AmyDe/town-crier/api-go/internal/billing"
 	"github.com/AmyDe/town-crier/api-go/internal/blobstore"
 	"github.com/AmyDe/town-crier/api-go/internal/designations"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
@@ -88,6 +89,8 @@ var anonymousPatterns = map[string]struct{}{
 	// so it is anonymous to Auth0; the signed JWS is its authentication. (The
 	// sibling POST /v1/subscriptions/verify is authed and absent here.)
 	"POST /v1/webhooks/appstore": {},
+	// Stripe -> API; the Stripe-Signature header is its authentication.
+	"POST /v1/webhooks/stripe": {},
 	// The public applications-near-a-point endpoint is anonymous
 	// to Auth0: it backs the iOS anonymous browse map, letting a fresh install
 	// see real applications near a point before creating an account. It is
@@ -236,6 +239,7 @@ type routerOptions struct {
 	shadow  *entitlements.Shadow
 	primary primaryLedger
 	tokens  accountTokenReader
+	billing *billing.Service
 }
 
 // primaryLedger is what primary ledger mode needs from *entitlements.Service.
@@ -255,6 +259,12 @@ type accountTokenReader interface {
 // buyer.
 func withPrimaryLedger(l primaryLedger, tokens accountTokenReader) routerOption {
 	return func(o *routerOptions) { o.primary, o.tokens = l, tokens }
+}
+
+// withBilling serves the Stripe routes. Without it, or with a nil Service, they
+// answer as billing off.
+func withBilling(s *billing.Service) routerOption {
+	return func(o *routerOptions) { o.billing = s }
 }
 
 // withShadow mirrors every subscription writer into the ledger.
@@ -346,6 +356,7 @@ func newRouter(
 	assetlinks.Routes(mux, assetlinks.DefaultPackages(), logger)
 	geocoding.Routes(mux, geocodeClient, logger)
 	designations.Routes(mux, designationClient, logger)
+	billing.Routes(mux, ledger.billing, logger)
 
 	var dispatch http.Handler = mux
 	if store != nil {
