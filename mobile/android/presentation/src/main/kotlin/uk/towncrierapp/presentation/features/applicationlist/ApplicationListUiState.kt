@@ -29,8 +29,6 @@ public data class ApplicationListUiState(
 ) {
     public val phase: ScreenPhase get() = screenPhase(applications.isNotEmpty(), isLoading, error)
 
-    public val hasMore: Boolean get() = nextCursor != null
-
     public val showsLargeZoneLoadingMessage: Boolean
         get() = loadHasBeenSlow && zones.any { it.id == selectedZoneId && it.isLarge }
 
