@@ -4,11 +4,16 @@ package savedapplications
 
 import (
 	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
+	"github.com/AmyDe/town-crier/api-go/internal/auth"
 	"github.com/AmyDe/town-crier/api-go/internal/platform/postgres/pgtest"
 )
 
@@ -393,5 +398,38 @@ func TestSavedPostgresStore_NilSnapshot(t *testing.T) {
 	}
 	if got[0].Application != nil {
 		t.Errorf("round-trip nil snapshot: got non-nil Application %+v", got[0].Application)
+	}
+}
+
+func TestSavedPostgresStore_BodylessSaveThenList(t *testing.T) {
+	ctx := auth.WithSubject(context.Background(), "auth0|u1")
+	pool := pgtest.New(t)
+	pgtest.Truncate(t, pool, "saved_applications", "applications")
+	apps := applications.NewPostgresStore(pool)
+	app := pgApp("Bromley/23/00178//CON6", 299)
+	if err := apps.Upsert(ctx, app); err != nil {
+		t.Fatalf("Upsert: %v", err)
+	}
+	mux := http.NewServeMux()
+	Routes(mux, NewPostgresStore(pool), apps, time.Now, slog.New(slog.DiscardHandler))
+
+	// The edge merges the "//" before the request reaches the API.
+	put := httptest.NewRecorder()
+	mux.ServeHTTP(put, httptest.NewRequestWithContext(ctx, http.MethodPut,
+		"/v1/me/saved-applications/299%2FBromley%2F23%2F00178%2FCON6", http.NoBody))
+	if put.Code != http.StatusNoContent {
+		t.Fatalf("PUT status: got %d, want 204 (body %s)", put.Code, put.Body)
+	}
+
+	get := httptest.NewRecorder()
+	mux.ServeHTTP(get, httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/me/saved-applications", http.NoBody))
+	var got []struct {
+		ApplicationUID string `json:"applicationUid"`
+	}
+	if err := json.Unmarshal(get.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode list (status %d): %v", get.Code, err)
+	}
+	if len(got) != 1 || got[0].ApplicationUID != app.CanonicalUID() {
+		t.Errorf("list: got %+v, want %q", got, app.CanonicalUID())
 	}
 }
