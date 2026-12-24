@@ -38,6 +38,10 @@ public data class OnboardingUiState(
     val boundaryError: Boolean = false,
     val navigateToPaywall: Boolean = false,
 ) {
+    /** False on the first step, where Back leaves the app. */
+    val canGoBack: Boolean
+        get() = step != OnboardingStep.Welcome
+
     val showsLargeZoneWarning: Boolean
         get() = isLargeZone(shapeMode, radiusMetres, polygonVertices)
 

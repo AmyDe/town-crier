@@ -39,7 +39,13 @@ public data class WatchZoneEditorUiState(
     val isPolygonClosed: Boolean = false,
     val canClosePolygon: Boolean = false,
     val boundaryError: Boolean = false,
+    // What the editor opened with.
+    val savedDraft: EditorDraft = EditorDraft(),
 ) {
+    /** True when leaving now would throw away something the user entered or changed. */
+    val hasUnsavedChanges: Boolean
+        get() = draft() != savedDraft
+
     val showsLargeZoneWarning: Boolean
         get() = isLargeZone(shapeMode, radiusMetres, polygonVertices)
 
@@ -48,3 +54,27 @@ public data class WatchZoneEditorUiState(
         public const val DEFAULT_RADIUS_METRES: Float = 1_000f
     }
 }
+
+/** The part of the editor that the user fills in. */
+public data class EditorDraft(
+    val name: String = "",
+    val postcode: String = "",
+    val coordinate: Coordinate? = null,
+    val radiusMetres: Float = WatchZoneEditorUiState.DEFAULT_RADIUS_METRES,
+    val pushEnabled: Boolean = true,
+    val emailInstantEnabled: Boolean = true,
+    val shapeMode: WatchZoneShapeMode = WatchZoneShapeMode.CIRCLE,
+    val polygonVertices: List<Coordinate> = emptyList(),
+)
+
+internal fun WatchZoneEditorUiState.draft(): EditorDraft =
+    EditorDraft(
+        name = name,
+        postcode = postcode,
+        coordinate = geocodedCoordinate,
+        radiusMetres = radiusMetres,
+        pushEnabled = pushEnabled,
+        emailInstantEnabled = emailInstantEnabled,
+        shapeMode = shapeMode,
+        polygonVertices = polygonVertices,
+    )

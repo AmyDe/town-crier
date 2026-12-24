@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.onboarding
 import android.Manifest
 import android.content.res.Configuration
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,8 @@ public fun OnboardingRoute(
             onUpgradeRequired()
         }
     }
+
+    BackHandler(enabled = state.canGoBack) { viewModel.back() }
 
     OnboardingScreen(
         state = state,

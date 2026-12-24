@@ -233,22 +233,24 @@ private fun initialState(
     // dropped here and re-added by WatchZoneBoundary.of on save/close.
     val boundary = editingZone?.boundary
     val polygonVertices = boundary?.vertices?.dropLast(1).orEmpty()
-    return WatchZoneEditorUiState(
-        isEditing = editingZone != null,
-        name = editingZone?.name.orEmpty(),
-        radiusMetres = radius,
-        maxRadiusMetres = limits.maxRadiusMetres.toFloat(),
-        geocodedCoordinate = editingZone?.centre,
-        pushEnabled = editingZone?.pushEnabled ?: true,
-        emailInstantEnabled = editingZone?.emailInstantEnabled ?: true,
-        featureGate = FeatureGate(tier),
-        instantAlertEntitlement = Entitlement.STATUS_CHANGE_ALERTS,
-        canUnlockLargerRadius = tier < SubscriptionTier.PRO,
-        isSaveEnabled = editingZone != null,
-        allowsCustomBoundary = limits.allowsCustomBoundary,
-        shapeMode = if (boundary != null) WatchZoneShapeMode.CUSTOM else WatchZoneShapeMode.CIRCLE,
-        polygonVertices = polygonVertices,
-        isPolygonClosed = boundary != null,
-        canClosePolygon = polygonVertices.size >= WatchZoneBoundary.MIN_VERTICES,
-    )
+    val opened =
+        WatchZoneEditorUiState(
+            isEditing = editingZone != null,
+            name = editingZone?.name.orEmpty(),
+            radiusMetres = radius,
+            maxRadiusMetres = limits.maxRadiusMetres.toFloat(),
+            geocodedCoordinate = editingZone?.centre,
+            pushEnabled = editingZone?.pushEnabled ?: true,
+            emailInstantEnabled = editingZone?.emailInstantEnabled ?: true,
+            featureGate = FeatureGate(tier),
+            instantAlertEntitlement = Entitlement.STATUS_CHANGE_ALERTS,
+            canUnlockLargerRadius = tier < SubscriptionTier.PRO,
+            isSaveEnabled = editingZone != null,
+            allowsCustomBoundary = limits.allowsCustomBoundary,
+            shapeMode = if (boundary != null) WatchZoneShapeMode.CUSTOM else WatchZoneShapeMode.CIRCLE,
+            polygonVertices = polygonVertices,
+            isPolygonClosed = boundary != null,
+            canClosePolygon = polygonVertices.size >= WatchZoneBoundary.MIN_VERTICES,
+        )
+    return opened.copy(savedDraft = opened.draft())
 }
