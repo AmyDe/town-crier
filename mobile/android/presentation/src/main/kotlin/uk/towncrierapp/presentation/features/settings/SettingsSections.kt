@@ -15,26 +15,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
 import uk.towncrierapp.domain.auth.AuthMethod
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.Appearance
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
-
-// This file holds SettingsScreen's row/section composables (account through
-// subscription); the rest (attribution through about) live in
-// SettingsDataAndDangerSections.kt — split to keep both files under
-// detekt's per-file function-count budget (same pattern as
-// WatchZoneEditorScreen.kt / WatchZoneEditorSections.kt).
-
-@Composable
-internal fun SectionHeader(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    Text(text = text, style = MaterialTheme.typography.labelMedium, modifier = modifier)
-}
+import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 
 @Composable
 internal fun SettingsRow(
@@ -47,8 +34,8 @@ internal fun SettingsRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .clickable(onClick = onClick)
+                .heightIn(min = TownCrierSpacing.xxl)
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(vertical = TownCrierSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -116,13 +103,13 @@ private fun AppearanceOptionRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .selectable(selected = isSelected, onClick = { onSelected(option) })
+                .heightIn(min = TownCrierSpacing.xxl)
+                .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelected(option) })
                 .padding(vertical = TownCrierSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
     ) {
-        RadioButton(selected = isSelected, onClick = { onSelected(option) })
+        RadioButton(selected = isSelected, onClick = null)
         Text(text = stringResource(labelRes), style = MaterialTheme.typography.bodyLarge)
     }
 }

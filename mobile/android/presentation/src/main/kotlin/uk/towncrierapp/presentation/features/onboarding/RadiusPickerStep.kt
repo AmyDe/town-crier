@@ -19,8 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
@@ -72,11 +75,18 @@ internal fun RadiusPickerStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(text = RadiusFormatter.format(state.radiusMetres.toDouble()), style = TownCrierTheme.bodyEmphasis)
+        val radiusLabel = stringResource(R.string.radius_content_description)
+        val spokenRadius = RadiusFormatter.spoken(state.radiusMetres.toDouble())
         Slider(
             value = state.radiusMetres,
             onValueChange = onRadiusChange,
             valueRange = state.minRadiusMetres..state.maxRadiusMetres,
             steps = radiusSliderSteps(state.minRadiusMetres, state.maxRadiusMetres),
+            modifier =
+                Modifier.semantics {
+                    contentDescription = radiusLabel
+                    stateDescription = spokenRadius
+                },
         )
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -141,8 +151,8 @@ private fun CustomShapeAvailableCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .clickable(onClick = onClick),
+                .heightIn(min = TownCrierSpacing.xxl)
+                .clickable(role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

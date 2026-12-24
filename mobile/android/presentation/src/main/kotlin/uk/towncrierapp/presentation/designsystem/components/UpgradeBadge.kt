@@ -18,8 +18,10 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
  */
 @Composable
 public fun UpgradeBadge(modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.upgrade_badge_label)
     StatusBadge(
-        label = stringResource(R.string.upgrade_badge_label),
+        label = label,
+        spokenLabel = label,
         color = MaterialTheme.colorScheme.primary,
         icon = Icons.Filled.Lock,
         modifier = modifier,

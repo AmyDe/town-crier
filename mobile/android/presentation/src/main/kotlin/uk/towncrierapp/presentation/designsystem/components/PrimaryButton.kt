@@ -33,7 +33,7 @@ public fun PrimaryButton(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp),
+                .heightIn(min = 48.dp),
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         colors =

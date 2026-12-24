@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.watchzones.WatchZone
@@ -192,16 +194,14 @@ private fun WatchZoneListTopBar(
         title = {},
         actions = {
             if (showUpgradeBadge) {
-                // Not an IconButton: its fixed-size (40dp) content box clips a
-                // wider pill-shaped badge with a text label, squeezing
-                // "Upgrade" into a vertical wrap.
-                // A clickable Box lets the badge size itself
-                // naturally while staying tappable.
+                // Not an IconButton: its fixed 40dp content box wraps the badge label.
                 Box(
                     modifier =
                         Modifier
-                            .clickable(onClick = onAddZoneClick)
+                            .sizeIn(minWidth = TownCrierSpacing.xxl, minHeight = TownCrierSpacing.xxl)
+                            .clickable(role = Role.Button, onClick = onAddZoneClick)
                             .padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
+                    contentAlignment = Alignment.Center,
                 ) {
                     UpgradeBadge()
                 }

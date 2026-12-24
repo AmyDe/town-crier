@@ -16,6 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -24,6 +27,7 @@ import uk.towncrierapp.domain.applications.LatestUnreadEvent
 import uk.towncrierapp.domain.applications.LocalAuthority
 import uk.towncrierapp.domain.applications.PlanningApplication
 import uk.towncrierapp.domain.applications.PlanningApplicationId
+import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.DateDisplayFormatter
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
@@ -87,7 +91,9 @@ private fun UnreadDot(
     modifier: Modifier = Modifier,
 ) {
     val color = if (isUnread) MaterialTheme.colorScheme.primary else Color.Transparent
-    Box(modifier = modifier.size(8.dp).background(color, CircleShape))
+    val spoken = stringResource(R.string.unread_content_description)
+    val semantics = if (isUnread) Modifier.semantics { contentDescription = spoken } else Modifier
+    Box(modifier = modifier.size(8.dp).background(color, CircleShape).then(semantics))
 }
 
 // Previews cannot see :domain's testFixtures from the main source set.

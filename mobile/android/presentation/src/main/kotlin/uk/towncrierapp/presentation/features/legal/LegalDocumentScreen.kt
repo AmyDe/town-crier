@@ -61,7 +61,7 @@ internal fun LegalDocumentScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.legal_back_content_description),
+                            contentDescription = stringResource(R.string.back_content_description),
                         )
                     }
                 },

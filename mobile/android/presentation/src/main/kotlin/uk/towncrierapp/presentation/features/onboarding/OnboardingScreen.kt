@@ -183,7 +183,7 @@ private fun OnboardingTopBar(
                 IconButton(onClick = onBackClick) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.onboarding_back_content_description),
+                        contentDescription = stringResource(R.string.back_content_description),
                     )
                 }
             },

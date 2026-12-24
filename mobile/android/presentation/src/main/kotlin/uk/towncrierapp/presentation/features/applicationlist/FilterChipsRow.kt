@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import uk.towncrierapp.domain.applications.ApplicationFilter
 import uk.towncrierapp.domain.applications.ApplicationStatus
@@ -54,6 +55,12 @@ internal fun FilterChipsRow(
             CapsuleChip(
                 label = "${stringResource(R.string.applications_filter_unread)} ($unreadCount)",
                 selected = filter == ApplicationFilter.Unread,
+                spokenLabel =
+                    pluralStringResource(
+                        R.plurals.applications_filter_unread_content_description,
+                        unreadCount,
+                        unreadCount,
+                    ),
                 onClick = { onFilterSelected(ApplicationFilter.Unread) },
             )
         }

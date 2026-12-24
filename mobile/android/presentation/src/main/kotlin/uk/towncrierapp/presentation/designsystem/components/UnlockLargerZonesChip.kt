@@ -21,8 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierRadius
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
@@ -43,10 +43,10 @@ public fun UnlockLargerZonesChip(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
+                .heightIn(min = TownCrierSpacing.xxl)
                 .clip(RoundedCornerShape(TownCrierRadius.sm))
                 .background(TownCrierTheme.colors.amberMuted)
-                .clickable(onClick = onClick)
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
         horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,

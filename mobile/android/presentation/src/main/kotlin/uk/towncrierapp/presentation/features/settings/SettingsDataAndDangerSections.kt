@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
+import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 import uk.towncrierapp.presentation.errors.errorMessageText
 
 // The second half of SettingsScreen's row/section composables (data

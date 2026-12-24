@@ -66,4 +66,13 @@
     <string name="error_message_unexpected">An unexpected error occurred. Please try again.</string>
     <string name="error_try_again">Try Again</string>
     <string name="loading_content_description">Loading</string>
+    <string name="back_content_description">Back</string>
+    <string name="unread_content_description">Unread</string>
+    <string name="status_content_description">Status: %1$s</string>
+    <string name="radius_content_description">Radius</string>
+    <string name="new_applications_push_content_description">New applications, push</string>
+    <string name="new_applications_email_content_description">New applications, email</string>
+    <string name="saved_applications_push_content_description">Saved applications, push</string>
+    <string name="saved_applications_email_content_description">Saved applications, email</string>
+    <string name="weekly_digest_content_description">Weekly digest</string>
 </resources>

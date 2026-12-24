@@ -8,14 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 
@@ -32,40 +32,27 @@ public fun GatedToggle(
     onCheckedChange: (Boolean) -> Unit,
     isEnabled: Boolean,
     modifier: Modifier = Modifier,
+    spokenLabel: String = label,
     onUpgradeRequired: () -> Unit = {},
 ) {
     if (isEnabled) {
-        Row(
-            modifier =
-                modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 44.dp)
-                    .padding(vertical = TownCrierSpacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(text = label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
-            )
-        }
+        ToggleRow(label, checked, onCheckedChange, modifier, spokenLabel)
     } else {
         Row(
             modifier =
                 modifier
                     .fillMaxWidth()
-                    .heightIn(min = 44.dp)
-                    .clickable(onClick = onUpgradeRequired)
+                    .heightIn(min = TownCrierSpacing.xxl)
+                    .clickable(role = Role.Button, onClick = onUpgradeRequired)
                     .padding(vertical = TownCrierSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.md),
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
                 color = TownCrierTheme.colors.textTertiary,
+                modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = spokenLabel },
             )
             UpgradeBadge()
         }

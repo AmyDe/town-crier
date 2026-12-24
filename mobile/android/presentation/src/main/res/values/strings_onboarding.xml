@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="onboarding_back_content_description">Back</string>
     <string name="onboarding_welcome_title">Town Crier</string>
     <string name="onboarding_welcome_subtitle">Know about planning applications near you, the day they\'re published.</string>
     <string name="onboarding_welcome_get_started">Get started</string>

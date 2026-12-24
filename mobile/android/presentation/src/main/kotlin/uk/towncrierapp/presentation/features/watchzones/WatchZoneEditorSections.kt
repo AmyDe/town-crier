@@ -20,6 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import uk.towncrierapp.presentation.R
@@ -28,6 +31,7 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
 import uk.towncrierapp.presentation.designsystem.components.CustomShapeUpsellGraphic
 import uk.towncrierapp.presentation.designsystem.components.GatedToggle
+import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 import uk.towncrierapp.presentation.designsystem.components.UnlockLargerZonesChip
 
 @Composable
@@ -97,16 +101,20 @@ internal fun RadiusSection(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
-        Text(
-            text = stringResource(R.string.watch_zone_editor_radius_label),
-            style = MaterialTheme.typography.labelMedium,
-        )
+        SectionHeader(stringResource(R.string.watch_zone_editor_radius_label))
         Text(text = RadiusFormatter.format(state.radiusMetres.toDouble()), style = TownCrierTheme.bodyEmphasis)
+        val radiusLabel = stringResource(R.string.radius_content_description)
+        val spokenRadius = RadiusFormatter.spoken(state.radiusMetres.toDouble())
         Slider(
             value = state.radiusMetres,
             onValueChange = onRadiusChange,
             valueRange = state.minRadiusMetres..state.maxRadiusMetres,
             steps = radiusSliderSteps(state.minRadiusMetres, state.maxRadiusMetres),
+            modifier =
+                Modifier.semantics {
+                    contentDescription = radiusLabel
+                    stateDescription = spokenRadius
+                },
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
@@ -148,10 +156,7 @@ internal fun ShapeModeSection(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
-        Text(
-            text = stringResource(R.string.watch_zone_editor_shape_label),
-            style = MaterialTheme.typography.labelMedium,
-        )
+        SectionHeader(stringResource(R.string.watch_zone_editor_shape_label))
         Row(horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
             CapsuleChip(
                 label = stringResource(R.string.watch_zone_shape_mode_circle),
@@ -194,10 +199,7 @@ internal fun CustomShapeUpsellSection(
 @Composable
 internal fun PreviewSection(modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
-        Text(
-            text = stringResource(R.string.watch_zone_editor_preview_label),
-            style = MaterialTheme.typography.labelMedium,
-        )
+        SectionHeader(stringResource(R.string.watch_zone_editor_preview_label))
         ZoneMapPlaceholder(modifier = Modifier.fillMaxWidth().height(200.dp))
     }
 }
@@ -214,6 +216,7 @@ internal fun NotificationsSection(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
         GatedToggle(
             label = stringResource(R.string.watch_zone_editor_push_label),
+            spokenLabel = stringResource(R.string.new_applications_push_content_description),
             checked = state.pushEnabled,
             onCheckedChange = onPushEnabledChange,
             isEnabled = isUnlocked,
@@ -221,6 +224,7 @@ internal fun NotificationsSection(
         )
         GatedToggle(
             label = stringResource(R.string.watch_zone_editor_email_label),
+            spokenLabel = stringResource(R.string.new_applications_email_content_description),
             checked = state.emailInstantEnabled,
             onCheckedChange = onEmailInstantEnabledChange,
             isEnabled = isUnlocked,
