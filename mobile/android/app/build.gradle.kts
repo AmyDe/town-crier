@@ -1,9 +1,21 @@
+import uk.towncrierapp.buildlogic.ReleaseSigning
+import uk.towncrierapp.buildlogic.releaseProblems
+import uk.towncrierapp.buildlogic.releaseSigning
+import uk.towncrierapp.buildlogic.versionCodeFrom
+
 plugins {
+    id("towncrier.release-inputs")
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+val signing =
+    releaseSigning { name ->
+        providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull
+    }
+val mapsApiKey = providers.gradleProperty("MAPS_API_KEY").getOrElse("")
 
 android {
     namespace = "uk.towncrierapp.mobile"
@@ -13,14 +25,14 @@ android {
         applicationId = "uk.towncrierapp.mobile"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = versionCodeFrom(providers.gradleProperty("versionCode").orNull)
         versionName = "1.0.0"
 
         manifestPlaceholders["auth0Domain"] = "towncrierapp.uk.auth0.com"
         manifestPlaceholders["auth0Scheme"] = "https"
 
-        // An absent key still builds; the map renders no tiles.
-        manifestPlaceholders["mapsApiKey"] = providers.gradleProperty("MAPS_API_KEY").getOrElse("")
+        // A debug build without a key still works; the map renders no tiles.
+        manifestPlaceholders["mapsApiKey"] = mapsApiKey
     }
 
     compileOptions {
@@ -57,9 +69,21 @@ android {
         }
     }
 
+    signingConfigs {
+        if (signing is ReleaseSigning.Signed) {
+            create("release") {
+                storeFile = file(signing.storeFile)
+                storePassword = signing.storePassword
+                keyAlias = signing.keyAlias
+                keyPassword = signing.keyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -72,6 +96,22 @@ android {
         unitTests.all { it.useJUnitPlatform() }
         unitTests.isIncludeAndroidResources = false
     }
+}
+
+val verifyReleaseInputs =
+    tasks.register("verifyReleaseInputs") {
+        val problems = releaseProblems(signing, mapsApiKey)
+        doLast {
+            if (problems.isNotEmpty()) throw GradleException(problems.joinToString("\n"))
+        }
+    }
+
+// Only the packaging tasks: unit tests, lint and IDE sync configure and compile release variants too.
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val name = variant.name.replaceFirstChar(Char::uppercase)
+    tasks
+        .matching { it.name == "package$name" || it.name == "package${name}Bundle" }
+        .configureEach { dependsOn(verifyReleaseInputs) }
 }
 
 kotlin {
