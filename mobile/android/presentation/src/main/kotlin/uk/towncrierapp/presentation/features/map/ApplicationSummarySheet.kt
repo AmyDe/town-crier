@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -41,7 +43,8 @@ internal fun ApplicationSummarySheetContent(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(TownCrierSpacing.md),
+        modifier =
+            modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(TownCrierSpacing.md),
         verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md),
     ) {
         SummaryHeader(application = application, isSaved = isSaved, onSaveToggleClick = onSaveToggleClick)
@@ -52,6 +55,7 @@ internal fun ApplicationSummarySheetContent(
             Icon(imageVector = Icons.Filled.Place, contentDescription = null)
             Text(
                 text = application.address,
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

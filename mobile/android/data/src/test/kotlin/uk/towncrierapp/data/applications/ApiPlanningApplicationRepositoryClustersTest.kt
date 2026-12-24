@@ -149,4 +149,22 @@ class ApiPlanningApplicationRepositoryClustersTest {
             val unknown = assertIs<ApplicationStatus.Unknown>(status)
             assertEquals("BrandNewState", unknown.raw)
         }
+
+    @Test
+    fun `a cell with impossible coordinates or no applications is dropped, keeping the rest`() =
+        runTest {
+            val transport = FakeHttpTransport()
+            transport.enqueueResponse(
+                200,
+                """[{"latitude":91.0,"longitude":-0.1,"count":1,"statusCounts":{}},""" +
+                    """{"latitude":51.5,"longitude":181.0,"count":1,"statusCounts":{}},""" +
+                    """{"latitude":51.5,"longitude":-0.1,"count":0,"statusCounts":{}},""" +
+                    """{"latitude":51.5,"longitude":-0.1,"count":4,"statusCounts":{}}]""",
+            )
+            val sut = makeSut(transport)
+
+            val clusters = sut.fetchClusters(zoneId, viewport, zoom = 12)
+
+            assertEquals(listOf(4), clusters.map { it.count })
+        }
 }

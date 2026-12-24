@@ -8,9 +8,10 @@ import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
 import uk.towncrierapp.domain.applications.FakeSavedApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.map.FakeMapPreferencesStore
-import uk.towncrierapp.domain.map.MapViewport
 import uk.towncrierapp.domain.map.aMapViewport
 import uk.towncrierapp.domain.map.aSingleMemberMapCluster
+import uk.towncrierapp.domain.map.area
+import uk.towncrierapp.domain.map.framingKey
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.domain.watchzones.aCoordinate
@@ -69,25 +70,24 @@ class MapViewModelFreshnessTest {
     }
 
     @Test
-    fun `switching zone is not reported as empty while the pins are on their way`() {
+    fun `switching zone shows loading while the pins are on their way`() {
         sut.load()
         hold()
 
         sut.selectZone(office)
 
         assertTrue(sut.uiState.value.isLoading)
-        assertFalse(sut.uiState.value.isEmpty)
     }
 
     @Test
-    fun `changing the filter with no pins is not reported as empty while they are on their way`() {
+    fun `changing the filter with no pins shows loading while they are on their way`() {
         planning.fetchClustersResult = emptyList()
         sut.load()
         hold()
 
         sut.applyStatusFilter(ApplicationStatus.Permitted)
 
-        assertFalse(sut.uiState.value.isEmpty)
+        assertTrue(sut.uiState.value.isLoading)
     }
 
     @Test
@@ -102,14 +102,13 @@ class MapViewModelFreshnessTest {
             )
         sut.load()
         val panned = aMapViewport(west = 1.0, south = 51.0, east = 1.1, north = 51.1)
-        sut.onCameraIdle(panned, rawZoom = 12.0)
+        sut.onCameraIdle(panned)
         hold()
 
         sut.load()
 
         assertFalse(sut.uiState.value.isLoading)
         assertEquals(panned, planning.fetchClustersCalls.last().viewport)
-        assertNull(sut.uiState.value.pendingCameraTarget)
     }
 
     @Test
@@ -120,9 +119,9 @@ class MapViewModelFreshnessTest {
 
         sut.load()
 
-        val (viewport, _) = MapViewport.initial(moved.centre, moved.radiusMetres)
+        val viewport = moved.area.framing
         assertEquals(moved, sut.uiState.value.selectedZone)
-        assertEquals(viewport, sut.uiState.value.pendingCameraTarget)
+        assertEquals(moved.framingKey, sut.uiState.value.framingKey)
         assertEquals(viewport, planning.fetchClustersCalls.last().viewport)
     }
 
@@ -177,16 +176,15 @@ class MapViewModelFreshnessTest {
         sut.load()
 
         assertEquals(1, sut.uiState.value.clusters.size)
-        assertFalse(sut.uiState.value.isEmpty)
     }
 
     @Test
-    fun `an error is not also reported as an empty map`() {
+    fun `a failed first fetch is reported over a map that stays up`() {
         planning.fetchClustersFailWith = DomainError.NetworkUnavailable
 
         sut.load()
 
         assertEquals(DomainError.NetworkUnavailable, sut.uiState.value.error)
-        assertFalse(sut.uiState.value.isEmpty)
+        assertEquals(ScreenPhase.Content, sut.uiState.value.phase)
     }
 }

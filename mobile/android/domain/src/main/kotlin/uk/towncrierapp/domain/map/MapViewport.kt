@@ -22,18 +22,8 @@ public data class MapViewport(
 
     public companion object {
         /**
-         * The minimum lat/lon span (degrees) a zoom-in step will ever
-         * produce — mirrors iOS `MKCoordinateSpan`'s 0.0005° floor so
-         * repeated bubble taps stop shrinking the viewport once it's
-         * already essentially street-level.
-         */
-        public const val MIN_SPAN_DEGREES: Double = 0.0005
-
-        /**
-         * The whole-zone viewport (centre ± 1.25x the radius, matching iOS's
-         * 2.5x-radius camera framing) and its corresponding slippy zoom —
-         * seeds the map before the first real camera-idle event supplies the
-         * exact visible rect.
+         * The viewport that frames a circle (centre ± 1.25x the radius) and
+         * its slippy zoom.
          */
         public fun initial(
             centre: Coordinate,
@@ -64,31 +54,10 @@ public data class MapViewport(
             return zoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
         }
 
-        /** Clamps a raw (possibly fractional, possibly out-of-range) camera zoom into the API's accepted 0..20 slippy range. */
-        public fun clampZoom(rawZoom: Double): Int = Math.round(rawZoom).toInt().coerceIn(MIN_ZOOM, MAX_ZOOM)
-
         private const val MIN_ZOOM = 0
         private const val MAX_ZOOM = 20
         private const val FULL_LONGITUDE_SPAN_DEGREES = 360.0
     }
-}
-
-/**
- * The viewport produced by zooming into a splittable bubble tapped at
- * [target]: both spans halve (floored at [MapViewport.MIN_SPAN_DEGREES]) and
- * the new rectangle is centred on [target] — no server round-trip, purely
- * client-side camera math, matching iOS `ClusteredMapView`'s `didSelect`
- * handling.
- */
-public fun MapViewport.zoomedInto(target: Coordinate): MapViewport {
-    val newLatSpan = max((north - south) / 2, MapViewport.MIN_SPAN_DEGREES)
-    val newLonSpan = max((east - west) / 2, MapViewport.MIN_SPAN_DEGREES)
-    return MapViewport(
-        west = target.longitude - newLonSpan / 2,
-        south = target.latitude - newLatSpan / 2,
-        east = target.longitude + newLonSpan / 2,
-        north = target.latitude + newLatSpan / 2,
-    )
 }
 
 /** This viewport's slippy zoom, derived from its longitude span. See [MapViewport.slippyZoom]. */

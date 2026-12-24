@@ -10,6 +10,9 @@ import kotlinx.coroutines.launch
 import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.map.MapViewport
+import uk.towncrierapp.domain.map.area
+import uk.towncrierapp.domain.map.framingKey
+import uk.towncrierapp.domain.map.zoom
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.presentation.features.SlowLoadTracker
 
@@ -25,7 +28,7 @@ internal class ClusterFetcher(
 ) {
     private var job: Job? = null
 
-    /** The visible area of the most recent fetch that got as far as asking. */
+    /** The most recently requested area, set before any debounce so that a filter change fetches it. */
     var viewport: MapViewport? = null
         private set
     var zoom: Int? = null
@@ -39,11 +42,11 @@ internal class ClusterFetcher(
         debounceMillis: Long = 0,
     ) {
         job?.cancel()
+        this.viewport = viewport
+        this.zoom = zoom
         job =
             scope.launch {
                 if (debounceMillis > 0) delay(debounceMillis)
-                this@ClusterFetcher.viewport = viewport
-                this@ClusterFetcher.zoom = zoom
                 slowLoad.endingCurrent { show(viewport, zoom) }
             }
     }
@@ -56,7 +59,7 @@ internal class ClusterFetcher(
 
     /**
      * Shows a fresh read of the zones: the area being looked at is fetched again where [selected] still covers the
-     * same ground, and reframed where it does not.
+     * same ground, and the whole of its area where it does not.
      */
     fun showZones(
         zones: List<WatchZone>,
@@ -70,15 +73,9 @@ internal class ClusterFetcher(
             state.update { it.withoutZone(zones) }
             return
         }
-        val isSameArea = previous?.hasSameAreaAs(selected) == true
+        val isSameArea = previous?.framingKey == selected.framingKey
         val lastViewport = viewport.takeIf { isSameArea }
         val lastZoom = zoom.takeIf { isSameArea }
-        val frame =
-            if (lastViewport != null && lastZoom != null) {
-                lastViewport to lastZoom
-            } else {
-                MapViewport.initial(selected.centre, selected.radiusMetres)
-            }
         state.update {
             val refreshed = it.copy(zones = zones, selectedZone = selected)
             if (previous == null || isSameArea) {
@@ -88,11 +85,15 @@ internal class ClusterFetcher(
                     selectedStatusFilter = it.selectedStatusFilter.takeIf { _ -> previous.id == selected.id },
                     clusters = emptyList(),
                     isLoading = true,
-                    pendingCameraTarget = frame.first,
                 )
             }
         }
-        fetch(frame.first, frame.second)
+        if (lastViewport != null && lastZoom != null) {
+            fetch(lastViewport, lastZoom)
+        } else {
+            val framing = selected.area.framing
+            fetch(framing, framing.zoom)
+        }
     }
 
     // A failed refetch keeps the last good pins; an error is shown only when there is nothing else to show.
@@ -113,9 +114,6 @@ internal class ClusterFetcher(
         }
     }
 }
-
-private fun WatchZone.hasSameAreaAs(other: WatchZone): Boolean =
-    id == other.id && centre == other.centre && radiusMetres == other.radiusMetres && boundary == other.boundary
 
 private fun MapUiState.withoutZone(zones: List<WatchZone>): MapUiState =
     copy(

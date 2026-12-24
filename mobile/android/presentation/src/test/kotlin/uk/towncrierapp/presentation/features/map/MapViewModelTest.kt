@@ -17,7 +17,6 @@ import uk.towncrierapp.domain.watchzones.aWatchZone
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -111,28 +110,6 @@ class MapViewModelTest {
             assertNull(sut.uiState.value.selectedStatusFilter)
             assertEquals(WatchZoneId("wz-office"), mapPreferencesStore.storedZoneId)
             assertEquals(office.id, planningRepository.fetchClustersCalls.last().zoneId)
-        }
-
-    @Test
-    fun `selectZone sets a pending camera target seeded from the zone's whole-zone viewport`() =
-        runTest {
-            val zone = aWatchZone()
-            val sut = makeSut()
-
-            sut.selectZone(zone)
-
-            assertNotNull(sut.uiState.value.pendingCameraTarget)
-        }
-
-    @Test
-    fun `consumeCameraTarget clears the one-shot camera effect`() =
-        runTest {
-            val sut = makeSut()
-            sut.selectZone(aWatchZone())
-
-            sut.consumeCameraTarget()
-
-            assertNull(sut.uiState.value.pendingCameraTarget)
         }
 
     @Test

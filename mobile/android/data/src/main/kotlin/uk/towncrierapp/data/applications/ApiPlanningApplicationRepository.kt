@@ -95,7 +95,7 @@ public class ApiPlanningApplicationRepository(
             .request(
                 ApiEndpoint.get("/v1/me/watch-zones/${zoneId.value}/applications/clusters", query = query),
                 ListSerializer(MapClusterDto.serializer()),
-            ).map { it.toDomain() }
+            ).mapNotNull { it.toDomainOrNull() }
     }
 
     public companion object {
@@ -221,14 +221,18 @@ internal data class MapClusterDto(
 
 internal fun MapClusterApplicationIdDto.toDomain(): PlanningApplicationId = PlanningApplicationId(authority, name)
 
-internal fun MapClusterDto.toDomain(): MapCluster =
-    MapCluster(
+// A cell that cannot be drawn is dropped, as on iOS, rather than failing the whole viewport.
+internal fun MapClusterDto.toDomainOrNull(): MapCluster? {
+    val isDrawable = count > 0 && latitude in -90.0..90.0 && longitude in -180.0..180.0
+    if (!isDrawable) return null
+    return MapCluster(
         coordinate = Coordinate(latitude, longitude),
         count = count,
         statusCounts = statusCounts.mapKeys { (state, _) -> ApplicationStatus.fromWireValue(state) },
         member = applicationId?.toDomain(),
         members = applicationIds.map { it.toDomain() },
     )
+}
 
 // A missing/unparseable createdAt drops just the unread indicator, not the
 // whole row — a stale or malformed event server-side shouldn't hide an

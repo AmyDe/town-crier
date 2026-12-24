@@ -8,11 +8,8 @@ import uk.towncrierapp.domain.applications.aPlanningApplication
 import uk.towncrierapp.domain.applications.aPlanningApplicationId
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.map.FakeMapPreferencesStore
-import uk.towncrierapp.domain.map.MapViewport
 import uk.towncrierapp.domain.map.aSingleMemberMapCluster
-import uk.towncrierapp.domain.map.aSplittableMapCluster
 import uk.towncrierapp.domain.map.aStackedMapCluster
-import uk.towncrierapp.domain.map.zoomedInto
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
 import uk.towncrierapp.domain.watchzones.aWatchZone
 import uk.towncrierapp.presentation.MainDispatcherExtension
@@ -23,9 +20,8 @@ import kotlin.test.assertTrue
 
 /**
  * [MapViewModel.onClusterTapped] routing: a single-member cell point-reads
- * and opens the summary sheet; a splittable bubble computes a client-side
- * zoom-in target with no network call; a stacked cell point-reads every
- * member concurrently, all-or-nothing.
+ * and opens the summary sheet; a stacked cell point-reads every member
+ * concurrently, all-or-nothing.
  */
 @ExtendWith(MainDispatcherExtension::class)
 class MapViewModelTapRoutingTest {
@@ -64,26 +60,6 @@ class MapViewModelTapRoutingTest {
 
             assertNull(sut.uiState.value.selectedApplication)
             assertNull(sut.uiState.value.error)
-        }
-
-    @Test
-    fun `tapping a splittable bubble computes a halved, floored zoom-in target with no network call`() =
-        runTest {
-            val zone = aWatchZone()
-            val planningRepository = FakePlanningApplicationRepository()
-            val sut =
-                makeSut(
-                    planningRepository = planningRepository,
-                    watchZoneRepository = FakeWatchZoneRepository(mutableListOf(zone)),
-                )
-            sut.load()
-            val viewportBeforeTap = MapViewport.initial(zone.centre, zone.radiusMetres).first
-            val cluster = aSplittableMapCluster(coordinate = zone.centre, count = 5)
-
-            sut.onClusterTapped(cluster)
-
-            assertEquals(viewportBeforeTap.zoomedInto(zone.centre), sut.uiState.value.pendingCameraTarget)
-            assertTrue(planningRepository.detailCalls.isEmpty())
         }
 
     @Test

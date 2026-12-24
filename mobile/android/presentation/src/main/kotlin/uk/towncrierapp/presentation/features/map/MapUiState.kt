@@ -2,24 +2,27 @@ package uk.towncrierapp.presentation.features.map
 
 import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.PlanningApplication
+import uk.towncrierapp.domain.applications.PlanningApplicationId
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.map.MapCluster
-import uk.towncrierapp.domain.map.MapViewport
+import uk.towncrierapp.domain.map.ZoneArea
+import uk.towncrierapp.domain.map.area
+import uk.towncrierapp.domain.map.framingKey
+import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.presentation.features.ScreenPhase
 import uk.towncrierapp.presentation.features.screenPhase
 
+// What the map shows someone with no watch zone: central London, as on iOS.
+private val DEFAULT_AREA = ZoneArea(Coordinate(51.5074, -0.1278), radiusMetres = 2_000.0)
+
 /**
  * `MapScreen` state.
  *
- * [stackedApplications] is non-null only while the disambiguation list for an
- * unsplittable cluster is showing — the summary sheet
- * ([selectedApplication]) and the list are never both open (setting one
- * clears the other, see [MapViewModel]). [pendingCameraTarget] is a one-shot
- * effect the Screen reconciles by moving the `GoogleMap` camera and calling
- * [MapViewModel.consumeCameraTarget] — set by a zone switch (seeded
- * whole-zone framing) or a splittable-bubble tap (client-side zoom-in, no
- * server round-trip).
+ * [stackedApplications] is non-null only while the list for an unsplittable
+ * cluster is showing; it and the summary sheet ([selectedApplication]) are
+ * never both open. [zoomTarget] is a one-shot request to zoom in on a tapped
+ * bubble.
  */
 public data class MapUiState(
     val zones: List<WatchZone> = emptyList(),
@@ -31,12 +34,20 @@ public data class MapUiState(
     val hasLoaded: Boolean = false,
     val error: DomainError? = null,
     val selectedApplication: PlanningApplication? = null,
-    val isSelectedApplicationSaved: Boolean = false,
+    val savedApplicationIds: Set<PlanningApplicationId> = emptySet(),
     val stackedApplications: List<PlanningApplication>? = null,
-    val pendingCameraTarget: MapViewport? = null,
+    val zoomTarget: Coordinate? = null,
 ) {
     /** The map itself is the content: it stays up once there is a zone to show, whatever a later fetch does. */
     public val phase: ScreenPhase get() = screenPhase(hasLoaded && selectedZone != null, isLoading, error)
+
+    /** The ground the camera frames and the map outlines. */
+    public val area: ZoneArea get() = selectedZone?.area ?: DEFAULT_AREA
+
+    /** The camera frames [area] again only when this changes. */
+    public val framingKey: String get() = selectedZone?.framingKey ?: "default"
+
+    public val isSelectedApplicationSaved: Boolean get() = selectedApplication?.id in savedApplicationIds
 
     /** Only once a zone has loaded, so a filter that returns zero clusters doesn't make the chips vanish. */
     public val showStatusFilters: Boolean get() = hasLoaded && error == null && selectedZone != null
@@ -44,7 +55,4 @@ public data class MapUiState(
     public val showZonePicker: Boolean get() = zones.size > 1
 
     public val showsLargeZoneLoadingMessage: Boolean get() = loadHasBeenSlow && selectedZone?.isLarge == true
-
-    public val isEmpty: Boolean
-        get() = hasLoaded && clusters.isEmpty() && error == null && !isLoading && !loadHasBeenSlow
 }
