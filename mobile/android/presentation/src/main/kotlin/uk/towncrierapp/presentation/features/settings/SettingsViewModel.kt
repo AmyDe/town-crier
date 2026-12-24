@@ -60,10 +60,11 @@ public class SettingsViewModel(
             .launchIn(viewModelScope)
     }
 
-    /** Loads account display fields from the current session. [uk.towncrierapp.domain.auth.UserProfile.email] may legitimately be blank (SIWA). */
+    /** Loads the account rows and who the plan is paid through. A blank email is normal for Apple sign-in. */
     @Suppress("SwallowedException")
     // Offline, the account rows stay blank; the rest of the screen still works.
     public fun load() {
+        loadSubscriptionSource()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val session =
@@ -81,6 +82,21 @@ public class SettingsViewModel(
                     name = session?.userProfile?.name,
                     authMethod = session?.userProfile?.authMethod,
                 )
+            }
+        }
+    }
+
+    @Suppress("SwallowedException")
+    // A failed read keeps the last known source.
+    private fun loadSubscriptionSource() {
+        viewModelScope.launch {
+            try {
+                val profile = userProfileRepository.fetchProfile() ?: return@launch
+                _uiState.update { it.copy(subscriptionSource = profile.subscriptionSource) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DomainError) {
+                // See above.
             }
         }
     }
@@ -160,36 +176,6 @@ public class SettingsViewModel(
                 isSigningOut = false
             }
         }
-    }
-
-    /**
-     * Fetches the full GDPR data export (`GET /v1/me/data`) and publishes the
-     * raw server bytes, unmodified, for the Route to hand to the share
-     * sheet. A second call while one is already in flight is ignored.
-     */
-    public fun exportData() {
-        if (_uiState.value.isExporting) return
-        _uiState.update { it.copy(isExporting = true, exportError = null, exportedData = null) }
-        viewModelScope.launch {
-            try {
-                val bytes = userProfileRepository.exportData()
-                _uiState.update { it.copy(isExporting = false, exportedData = ExportedData(bytes)) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: DomainError) {
-                _uiState.update { it.copy(isExporting = false, exportError = e) }
-            }
-        }
-    }
-
-    /** Clears the shareable artifact once the share sheet has been dismissed. */
-    public fun dismissExportShare() {
-        _uiState.update { it.copy(exportedData = null) }
-    }
-
-    /** Clears the export error once its message has been shown. */
-    public fun dismissExportError() {
-        _uiState.update { it.copy(exportError = null) }
     }
 
     @Suppress("SwallowedException", "TooGenericExceptionCaught")

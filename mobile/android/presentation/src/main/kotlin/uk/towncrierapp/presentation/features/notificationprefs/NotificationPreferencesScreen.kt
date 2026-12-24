@@ -1,9 +1,13 @@
 package uk.towncrierapp.presentation.features.notificationprefs
 
 import android.Manifest
-import android.content.pm.PackageManager
+import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,15 +39,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import uk.towncrierapp.domain.notifications.NotificationPermissionStatus
 import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.presentation.R
@@ -58,23 +60,37 @@ import uk.towncrierapp.presentation.designsystem.components.ToggleRow
 import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.features.ScreenPhase
 
+private const val DISABLED_ALPHA = 0.4f
+
 @Composable
 public fun NotificationPreferencesRoute(
     viewModel: NotificationPreferencesViewModel,
     onBack: () -> Unit,
+    onZonesClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val isPushPermissionGranted =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            viewModel.onPermissionRequested()
+        }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshPermission()
+        onPauseOrDispose {}
+    }
 
     NotificationPreferencesScreen(
         state = state,
-        isPushPermissionGranted = isPushPermissionGranted,
         onBack = onBack,
+        onTurnOnClick = {
+            // The status is only undetermined where this permission exists.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        },
+        onSystemSettingsClick = { openNotificationSettings(context) },
+        onZonesClick = onZonesClick,
         onSavedDecisionPushChange = viewModel::setSavedDecisionPush,
         onSavedDecisionEmailChange = viewModel::setSavedDecisionEmail,
         onEmailDigestEnabledChange = viewModel::setEmailDigestEnabled,
@@ -84,12 +100,20 @@ public fun NotificationPreferencesRoute(
     )
 }
 
+private fun openNotificationSettings(context: Context) {
+    context.startActivity(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NotificationPreferencesScreen(
     state: NotificationPreferencesUiState,
-    isPushPermissionGranted: Boolean,
     onBack: () -> Unit,
+    onTurnOnClick: () -> Unit,
+    onSystemSettingsClick: () -> Unit,
+    onZonesClick: () -> Unit,
     onSavedDecisionPushChange: (Boolean) -> Unit,
     onSavedDecisionEmailChange: (Boolean) -> Unit,
     onEmailDigestEnabledChange: (Boolean) -> Unit,
@@ -118,9 +142,7 @@ internal fun NotificationPreferencesScreen(
             contentPadding = PaddingValues(TownCrierSpacing.md),
             spacing = TownCrierSpacing.lg,
         ) {
-            if (!isPushPermissionGranted) {
-                PermissionBanner()
-            }
+            PermissionSection(permission = state.permission, onTurnOnClick = onTurnOnClick)
             PreferencesBody(
                 state = state,
                 onSavedDecisionPushChange = onSavedDecisionPushChange,
@@ -129,6 +151,22 @@ internal fun NotificationPreferencesScreen(
                 onDigestDayChange = onDigestDayChange,
                 onRetry = onRetry,
             )
+            WatchZonesSection(
+                zoneCount = state.zoneCount,
+                isCounting = state.isCountingZones,
+                onClick = onZonesClick,
+            )
+            // Android has no per-app notification page worth opening before the user has been asked.
+            if (state.permission != NotificationPermissionStatus.NOT_DETERMINED) {
+                SystemSettingsSection(onClick = onSystemSettingsClick)
+            }
+            state.saveError?.let { error ->
+                Text(
+                    text = errorMessageText(error),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
@@ -164,38 +202,6 @@ private fun PreferencesBody(
             onEmailDigestEnabledChange = onEmailDigestEnabledChange,
             onDigestDayChange = onDigestDayChange,
         )
-        state.saveError?.let { error ->
-            Text(
-                text = errorMessageText(error),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PermissionBanner(modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-    ) {
-        Column(
-            modifier = Modifier.padding(TownCrierSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs),
-        ) {
-            Text(
-                text = stringResource(R.string.notification_prefs_permission_banner_title),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.semantics { heading() },
-                color = MaterialTheme.colorScheme.onErrorContainer,
-            )
-            Text(
-                text = stringResource(R.string.notification_prefs_permission_banner_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-            )
-        }
     }
 }
 
@@ -221,6 +227,7 @@ private fun SavedApplicationsSection(
             checked = savedDecisionEmail,
             onCheckedChange = onEmailChange,
         )
+        SectionFooter(stringResource(R.string.notification_prefs_saved_footer))
     }
 }
 
@@ -243,8 +250,10 @@ private fun DigestSection(
         DigestDayPicker(
             label = stringResource(R.string.notification_prefs_digest_day_label),
             selected = digestDay,
+            enabled = emailDigestEnabled,
             onSelected = onDigestDayChange,
         )
+        SectionFooter(stringResource(R.string.notification_prefs_digest_footer))
     }
 }
 
@@ -252,6 +261,7 @@ private fun DigestSection(
 private fun DigestDayPicker(
     label: String,
     selected: DigestDay,
+    enabled: Boolean,
     onSelected: (DigestDay) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -261,7 +271,8 @@ private fun DigestDayPicker(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = TownCrierSpacing.xxl)
-                .clickable(role = Role.DropdownList) { expanded = true }
+                .clickable(enabled = enabled, role = Role.DropdownList) { expanded = true }
+                .alpha(if (enabled) 1f else DISABLED_ALPHA)
                 .padding(vertical = TownCrierSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -306,36 +317,31 @@ private val aPreviewPreferences =
 @Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun NotificationPreferencesScreenPreview() {
-    TownCrierTheme {
-        NotificationPreferencesScreen(
-            state =
-                NotificationPreferencesUiState(
-                    preferences = aPreviewPreferences,
-                    isLoading = false,
-                ),
-            isPushPermissionGranted = true,
-            onBack = {},
-            onSavedDecisionPushChange = {},
-            onSavedDecisionEmailChange = {},
-            onEmailDigestEnabledChange = {},
-            onDigestDayChange = {},
-            onRetry = {},
-        )
-    }
+    NotificationPreferencesPreview(NotificationPermissionStatus.GRANTED)
 }
 
-@Preview(name = "permission denied")
+@Preview(name = "not asked yet")
 @Composable
-private fun NotificationPreferencesScreenPermissionDeniedPreview() {
+private fun NotificationPreferencesScreenNotAskedPreview() {
+    NotificationPreferencesPreview(NotificationPermissionStatus.NOT_DETERMINED)
+}
+
+@Composable
+private fun NotificationPreferencesPreview(permission: NotificationPermissionStatus) {
     TownCrierTheme {
         NotificationPreferencesScreen(
             state =
                 NotificationPreferencesUiState(
                     preferences = aPreviewPreferences,
                     isLoading = false,
+                    permission = permission,
+                    zoneCount = 2,
+                    isCountingZones = false,
                 ),
-            isPushPermissionGranted = false,
             onBack = {},
+            onTurnOnClick = {},
+            onSystemSettingsClick = {},
+            onZonesClick = {},
             onSavedDecisionPushChange = {},
             onSavedDecisionEmailChange = {},
             onEmailDigestEnabledChange = {},

@@ -57,6 +57,8 @@ internal class AppGraph(
 ) {
     val currentVersion: String = build.versionName
 
+    val displayVersion: String = "${build.versionName} (${build.versionCode})"
+
     val activityProvider: CurrentActivityProvider = platform.activityProvider
 
     val storage: LocalStorage = platform.localStorage

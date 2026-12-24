@@ -8,6 +8,7 @@ import uk.towncrierapp.data.api.ApiEndpoint
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.ServerProfile
+import uk.towncrierapp.domain.profile.SubscriptionSource
 import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.domain.profile.UserProfileRepository
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
@@ -46,11 +47,7 @@ public class ApiUserProfileRepository(
     override suspend fun exportData(): ByteArray = apiClient.requestBytes(ApiEndpoint.get("/v1/me/data"))
 }
 
-/**
- * Shared by `POST`/`GET`/`PATCH /v1/me`: `POST`'s response carries only
- * `userId`/`pushEnabled`/`tier` — the remaining four fields fall back to
- * their declared defaults (the server's own `DefaultPreferences`).
- */
+// `POST /v1/me` answers with only userId, pushEnabled and tier, so the rest must have defaults.
 @Serializable
 internal data class ServerProfileDto(
     val userId: String,
@@ -60,6 +57,7 @@ internal data class ServerProfileDto(
     val emailDigestEnabled: Boolean = true,
     val savedDecisionPush: Boolean = true,
     val savedDecisionEmail: Boolean = true,
+    val subscriptionSource: String? = null,
 )
 
 internal fun ServerProfileDto.toDomain(): ServerProfile =
@@ -73,6 +71,7 @@ internal fun ServerProfileDto.toDomain(): ServerProfile =
         emailDigestEnabled = emailDigestEnabled,
         savedDecisionPush = savedDecisionPush,
         savedDecisionEmail = savedDecisionEmail,
+        subscriptionSource = subscriptionSource?.let(SubscriptionSource::fromWireValue),
     )
 
 /** The `PATCH /v1/me` body — always all five fields, never a partial update. */

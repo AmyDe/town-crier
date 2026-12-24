@@ -85,7 +85,7 @@ internal fun LegalDocumentScreen(
             verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.lg),
         ) {
             Text(
-                text = state.formattedLastUpdated,
+                text = stringResource(R.string.legal_last_updated, state.formattedLastUpdated),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -40,5 +40,9 @@ private fun NotificationPreferencesContent(shell: Shell) {
                 },
         )
     OnScreenAppear(viewModel::load)
-    NotificationPreferencesRoute(viewModel = viewModel, onBack = shell.navController::popBackStack)
+    NotificationPreferencesRoute(
+        viewModel = viewModel,
+        onBack = shell.navController::popBackStack,
+        onZonesClick = { shell.navController.navigateToTab(WatchZones) },
+    )
 }

@@ -42,26 +42,63 @@ public class NotificationPreferencesViewModel(
     private var accepted: UserPreferences? = null
 
     public fun load() {
+        refreshPermission()
+        countZones()
         if (loadJob?.isActive == true) return
-        _uiState.value = NotificationPreferencesUiState()
+        _uiState.update { it.copy(preferences = null, isLoading = true, loadError = null, saveError = null) }
         loadJob =
             viewModelScope.launch {
                 // A read that overtook a write would show the value from before it.
                 saveJob?.join()
-                _uiState.value =
-                    try {
-                        loaded(userProfileRepository.fetchProfile()).also { accepted = it.preferences }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: DomainError) {
-                        NotificationPreferencesUiState(isLoading = false, loadError = e)
+                try {
+                    val profile = userProfileRepository.fetchProfile()
+                    accepted = profile?.toPreferences()
+                    _uiState.update {
+                        it.copy(
+                            preferences = accepted,
+                            isLoading = false,
+                            loadError = if (profile == null) DomainError.Unexpected("No profile") else null,
+                        )
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DomainError) {
+                    _uiState.update { it.copy(isLoading = false, loadError = e) }
+                }
             }
     }
 
-    public fun refreshPermission() {}
+    @Suppress("SwallowedException")
+    // The row then shows no number.
+    private fun countZones() {
+        viewModelScope.launch {
+            val count =
+                try {
+                    watchZoneRepository.zones().size
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DomainError) {
+                    null
+                }
+            _uiState.update { it.copy(zoneCount = count, isCountingZones = false) }
+        }
+    }
 
-    public fun onPermissionRequested() {}
+    /** For a return from system settings, where the permission may have changed. */
+    public fun refreshPermission() {
+        viewModelScope.launch {
+            val status = notificationPermission.status()
+            _uiState.update { it.copy(permission = status) }
+        }
+    }
+
+    /** Call when the system permission dialog has closed, whatever the answer. */
+    public fun onPermissionRequested() {
+        viewModelScope.launch {
+            notificationPermission.recordRequest()
+            refreshPermission()
+        }
+    }
 
     public fun setSavedDecisionPush(value: Boolean) {
         persist { it.copy(savedDecisionPush = value) }
@@ -118,13 +155,6 @@ public class NotificationPreferencesViewModel(
         _uiState.update { it.copy(preferences = it.preferences?.let { preferences }) }
     }
 }
-
-private fun loaded(profile: ServerProfile?): NotificationPreferencesUiState =
-    NotificationPreferencesUiState(
-        preferences = profile?.toPreferences(),
-        isLoading = false,
-        loadError = if (profile == null) DomainError.Unexpected("No profile") else null,
-    )
 
 private fun ServerProfile.toPreferences(): UserPreferences =
     UserPreferences(

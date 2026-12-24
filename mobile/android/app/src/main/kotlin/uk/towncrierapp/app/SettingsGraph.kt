@@ -9,10 +9,13 @@ import uk.towncrierapp.data.settings.DataStoreAppearanceStore
 import uk.towncrierapp.domain.notifications.NotificationPermission
 import uk.towncrierapp.presentation.appearance.AppearanceCoordinator
 import uk.towncrierapp.presentation.features.settings.exportDirectory
+import java.io.File
 
 internal class SettingsGraph(
     core: AppCore,
 ) {
+    val cacheDir: File = core.platform.cacheDir
+
     val appearanceCoordinator = AppearanceCoordinator(core.storage.deviceStore(::DataStoreAppearanceStore))
 
     val notificationPermission: NotificationPermission =
@@ -27,7 +30,7 @@ internal class SettingsGraph(
     init {
         core.storage.accountData.register {
             withContext(Dispatchers.IO) {
-                check(exportDirectory(core.platform.cacheDir).deleteRecursively()) { "Export not deleted" }
+                check(exportDirectory(cacheDir).deleteRecursively()) { "Export not deleted" }
             }
         }
     }
