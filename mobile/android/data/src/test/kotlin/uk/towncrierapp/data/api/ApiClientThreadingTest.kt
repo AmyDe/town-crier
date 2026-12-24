@@ -1,6 +1,9 @@
 package uk.towncrierapp.data.api
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -25,13 +28,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/** Which thread reads bodies, and which one results and session expiry resume on. */
+/** Which thread reads and closes bodies, and which one results and session expiry resume on. */
 class ApiClientThreadingTest {
     private val ioExecutor = Executors.newSingleThreadExecutor { Thread(it, "test-io") }
     private val callerExecutor = Executors.newSingleThreadExecutor { Thread(it, "test-caller") }
     private val io = ioExecutor.asCoroutineDispatcher()
     private val caller = callerExecutor.asCoroutineDispatcher()
     private val readThreads = mutableListOf<String>()
+    private val closeThreads = mutableListOf<String>()
 
     @AfterEach
     fun tearDown() {
@@ -42,6 +46,7 @@ class ApiClientThreadingTest {
     private fun transport(
         code: Int,
         body: String,
+        afterHeaders: () -> Unit = {},
     ) = object : HttpTransport {
         override suspend fun execute(request: Request): Response {
             val source =
@@ -53,7 +58,13 @@ class ApiClientThreadingTest {
                         readThreads += Thread.currentThread().name
                         return super.read(sink, byteCount)
                     }
+
+                    override fun close() {
+                        closeThreads += Thread.currentThread().name
+                        super.close()
+                    }
                 }
+            afterHeaders()
             return Response
                 .Builder()
                 .request(request)
@@ -119,6 +130,78 @@ class ApiClientThreadingTest {
             withContext(caller) { sut.requestBytes(ApiEndpoint.get("/v1/me/data")) }
 
             assertAllOn("test-io", readThreads)
+        }
+
+    @Test
+    fun `a response is closed on the IO dispatcher`() =
+        runTest {
+            val sut = client(transport(200, "\"ok\""))
+
+            withContext(caller) {
+                sut.request(ApiEndpoint.get("/v1/things"), String.serializer())
+                sut.requestBytes(ApiEndpoint.get("/v1/me/data"))
+            }
+
+            assertAllOn("test-io", closeThreads)
+        }
+
+    @Test
+    fun `an error response is closed on the IO dispatcher`() =
+        runTest {
+            val sut = client(transport(500, "broken"))
+
+            withContext(caller) {
+                assertFailsWith<DomainError.ServerError> { sut.requestBytes(ApiEndpoint.get("/v1/me/data")) }
+            }
+
+            assertAllOn("test-io", closeThreads)
+        }
+
+    @Test
+    fun `a response that cannot be decoded is closed on the IO dispatcher`() =
+        runTest {
+            val sut = client(transport(200, "{"))
+
+            withContext(caller) {
+                assertFailsWith<DomainError.Unexpected> {
+                    sut.request(ApiEndpoint.get("/v1/things"), String.serializer())
+                }
+            }
+
+            assertAllOn("test-io", closeThreads)
+        }
+
+    @Test
+    fun `a request cancelled after the headers still closes its response on the IO dispatcher`() =
+        runTest {
+            lateinit var job: Job
+            val sut = client(transport(200, "\"late\"", afterHeaders = { job.cancel() }))
+            job =
+                launch(caller, CoroutineStart.LAZY) { sut.request(ApiEndpoint.get("/v1/things"), String.serializer()) }
+
+            job.join()
+
+            assertTrue(job.isCancelled)
+            assertAllOn("test-io", closeThreads)
+        }
+
+    @Test
+    fun `a version config response is closed on the IO dispatcher, even when cancelled after the headers`() =
+        runTest {
+            lateinit var job: Job
+            val body = """{"minimumVersion":"1.0.0"}"""
+            val sut =
+                ApiVersionConfigService(
+                    "https://api-dev.towncrierapp.uk",
+                    transport(200, body, afterHeaders = { job.cancel() }),
+                    io = io,
+                )
+            job = launch(caller, CoroutineStart.LAZY) { sut.fetchMinimumVersion() }
+
+            job.join()
+
+            assertTrue(job.isCancelled)
+            assertAllOn("test-io", closeThreads)
         }
 
     @Test
