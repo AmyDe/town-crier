@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Settings
@@ -23,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -38,8 +41,10 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.ApplicationRow
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
+import uk.towncrierapp.presentation.designsystem.components.ErrorNotice
+import uk.towncrierapp.presentation.designsystem.components.ErrorState
 import uk.towncrierapp.presentation.designsystem.components.Masthead
-import uk.towncrierapp.presentation.features.applicationlist.applicationErrorMessageRes
+import uk.towncrierapp.presentation.features.ScreenPhase
 
 /** Tapping a row hands the already-cached [PlanningApplication] to the caller so detail renders instantly. */
 @Composable
@@ -53,6 +58,8 @@ public fun SavedListRoute(
     SavedListScreen(
         state = state,
         onFilterSelected = viewModel::selectFilter,
+        onRefresh = viewModel::refresh,
+        onRetry = viewModel::load,
         onApplicationClick = onApplicationSelected,
         onSettingsClick = onSettingsClick,
         modifier = modifier,
@@ -64,6 +71,8 @@ public fun SavedListRoute(
 internal fun SavedListScreen(
     state: SavedListUiState,
     onFilterSelected: (ApplicationStatus?) -> Unit,
+    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
     onApplicationClick: (PlanningApplication) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -87,17 +96,21 @@ internal fun SavedListScreen(
         SavedListContent(
             state = state,
             onFilterSelected = onFilterSelected,
+            onRefresh = onRefresh,
+            onRetry = onRetry,
             onApplicationClick = onApplicationClick,
             modifier = Modifier.padding(contentPadding).fillMaxSize(),
         )
     }
 }
 
-// Split out of SavedListScreen to stay under detekt's LongMethod limit.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SavedListContent(
     state: SavedListUiState,
     onFilterSelected: (ApplicationStatus?) -> Unit,
+    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
     onApplicationClick: (PlanningApplication) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -108,26 +121,47 @@ private fun SavedListContent(
             onFilterSelected = onFilterSelected,
             modifier = Modifier.padding(vertical = TownCrierSpacing.sm),
         )
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val displayed = state.displayed
-            when {
-                state.isLoading && displayed.isEmpty() -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            SavedListBody(state = state, onRetry = onRetry, onApplicationClick = onApplicationClick)
+        }
+    }
+}
 
-                displayed.isEmpty() -> {
-                    SavedEmptyState(modifier = Modifier.align(Alignment.Center))
-                }
+@Composable
+private fun SavedListBody(
+    state: SavedListUiState,
+    onRetry: () -> Unit,
+    onApplicationClick: (PlanningApplication) -> Unit,
+) {
+    when (val phase = state.phase) {
+        ScreenPhase.Loading -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
 
-                else -> {
+        is ScreenPhase.Failed -> {
+            ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxSize())
+        }
+
+        ScreenPhase.Empty -> {
+            SavedEmptyBox()
+        }
+
+        ScreenPhase.Content -> {
+            Column(modifier = Modifier.fillMaxSize()) {
+                state.error?.let { ErrorNotice(error = it, onRetry = onRetry) }
+                val displayed = state.displayed
+                if (displayed.isEmpty()) {
+                    SavedEmptyBox()
+                } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
                         contentPadding =
-                            PaddingValues(
-                                horizontal = TownCrierSpacing.md,
-                                vertical = TownCrierSpacing.sm,
-                            ),
+                            PaddingValues(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
                     ) {
                         items(displayed, key = { it.applicationUid.value }) { saved ->
                             val application = saved.application
@@ -139,14 +173,17 @@ private fun SavedListContent(
                 }
             }
         }
-        state.error?.let { error ->
-            Text(
-                text = stringResource(applicationErrorMessageRes(error)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(TownCrierSpacing.md),
-            )
-        }
+    }
+}
+
+// Scrollable so that pull to refresh still works with nothing in the list.
+@Composable
+private fun SavedEmptyBox() {
+    Box(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.Center,
+    ) {
+        SavedEmptyState()
     }
 }
 
@@ -228,8 +265,10 @@ private fun SavedEmptyState(modifier: Modifier = Modifier) {
 private fun SavedListScreenEmptyPreview() {
     TownCrierTheme {
         SavedListScreen(
-            state = SavedListUiState(),
+            state = SavedListUiState(isLoading = false),
             onFilterSelected = {},
+            onRefresh = {},
+            onRetry = {},
             onApplicationClick = {},
             onSettingsClick = {},
         )

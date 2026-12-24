@@ -3,7 +3,6 @@
 package uk.towncrierapp.app
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -17,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import uk.towncrierapp.domain.legal.LegalDocumentType
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
+import uk.towncrierapp.presentation.features.OnScreenAppear
 import uk.towncrierapp.presentation.features.legal.LegalDocumentRoute
 import uk.towncrierapp.presentation.features.legal.LegalDocumentViewModel
 import uk.towncrierapp.presentation.features.notificationprefs.NotificationPreferencesRoute
@@ -103,7 +103,7 @@ internal fun NotificationPreferencesDestinationContent(
             factory =
                 viewModelFactory { initializer { NotificationPreferencesViewModel(appGraph.userProfileRepository) } },
         )
-    LaunchedEffect(viewModel) { viewModel.load() }
+    OnScreenAppear(viewModel::load)
     NotificationPreferencesRoute(viewModel = viewModel, onBack = navController::popBackStack)
 }
 

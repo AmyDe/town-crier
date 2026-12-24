@@ -93,7 +93,7 @@ public class OnboardingViewModel(
         val raw = _uiState.value.postcodeInput
         val postcode = Postcode.parse(raw)
         if (postcode == null) {
-            _uiState.update { it.copy(postcodeError = DomainError.GeocodingFailed(raw)) }
+            _uiState.update { it.copy(postcodeError = DomainError.InvalidPostcode(raw)) }
             return
         }
         viewModelScope.launch {

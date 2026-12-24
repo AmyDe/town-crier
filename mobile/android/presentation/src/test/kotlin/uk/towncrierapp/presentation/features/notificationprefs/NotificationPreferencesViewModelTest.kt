@@ -1,14 +1,20 @@
 package uk.towncrierapp.presentation.features.notificationprefs
 
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.domain.auth.isRetryable
 import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.FakeUserProfileRepository
 import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.domain.profile.aServerProfile
 import uk.towncrierapp.presentation.MainDispatcherExtension
+import uk.towncrierapp.presentation.features.ScreenPhase
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @ExtendWith(MainDispatcherExtension::class)
 class NotificationPreferencesViewModelTest {
@@ -45,36 +51,107 @@ class NotificationPreferencesViewModelTest {
         viewModel.load()
 
         val state = viewModel.uiState.value
-        assertEquals(false, state.savedDecisionPush)
-        assertEquals(true, state.savedDecisionEmail)
-        assertEquals(false, state.emailDigestEnabled)
-        assertEquals(DigestDay.FRIDAY, state.digestDay)
-        assertEquals(false, state.isLoading)
+        assertEquals(false, state.preferences?.savedDecisionPush)
+        assertEquals(true, state.preferences?.savedDecisionEmail)
+        assertEquals(false, state.preferences?.emailDigestEnabled)
+        assertEquals(DigestDay.FRIDAY, state.preferences?.digestDay)
+        assertEquals(ScreenPhase.Content, state.phase)
+    }
+
+    private val saved =
+        aProfile(
+            pushEnabled = false,
+            digestDay = DigestDay.THURSDAY,
+            emailDigestEnabled = false,
+            savedDecisionPush = false,
+            savedDecisionEmail = false,
+        )
+
+    private fun NotificationPreferencesViewModel.changeEverything() {
+        setSavedDecisionPush(true)
+        setSavedDecisionEmail(true)
+        setEmailDigestEnabled(true)
+        setDigestDay(DigestDay.FRIDAY)
     }
 
     @Test
-    fun `load falls back to defaults when fetchProfile throws`() {
+    fun `nothing can be changed or sent before the saved preferences arrive`() {
+        val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(saved))
+        val viewModel = NotificationPreferencesViewModel(repository)
+
+        viewModel.changeEverything()
+
+        assertEquals(ScreenPhase.Loading, viewModel.uiState.value.phase)
+        assertNull(viewModel.uiState.value.preferences)
+        assertEquals(emptyList(), repository.updatePreferencesCalls)
+    }
+
+    @Test
+    fun `a failed load shows the error, never defaults, and sends nothing`() {
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.failure(DomainError.NetworkUnavailable))
         val viewModel = NotificationPreferencesViewModel(repository)
 
         viewModel.load()
+        viewModel.changeEverything()
 
-        val state = viewModel.uiState.value
-        assertEquals(true, state.savedDecisionPush)
-        assertEquals(true, state.savedDecisionEmail)
-        assertEquals(true, state.emailDigestEnabled)
-        assertEquals(DigestDay.MONDAY, state.digestDay)
-        assertEquals(false, state.isLoading)
+        assertEquals(ScreenPhase.Failed(DomainError.NetworkUnavailable), viewModel.uiState.value.phase)
+        assertNull(viewModel.uiState.value.preferences)
+        assertEquals(emptyList(), repository.updatePreferencesCalls)
     }
 
     @Test
-    fun `load falls back to defaults when no profile exists yet`() {
+    fun `a missing profile is an error that can be retried, and sends nothing`() {
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(null))
         val viewModel = NotificationPreferencesViewModel(repository)
 
         viewModel.load()
+        viewModel.changeEverything()
 
-        assertEquals(true, viewModel.uiState.value.savedDecisionPush)
+        val phase = assertIs<ScreenPhase.Failed>(viewModel.uiState.value.phase)
+        assertTrue(phase.error.isRetryable)
+        assertEquals(emptyList(), repository.updatePreferencesCalls)
+    }
+
+    @Test
+    fun `a retry after a failed load keeps every saved value when one is changed`() {
+        val repository = FakeUserProfileRepository(fetchProfileResult = Result.failure(DomainError.NetworkUnavailable))
+        repository.updatePreferencesResult = Result.success(saved)
+        val viewModel = NotificationPreferencesViewModel(repository)
+        viewModel.load()
+        repository.fetchProfileResult = Result.success(saved)
+
+        viewModel.load()
+        viewModel.setSavedDecisionEmail(true)
+
+        assertEquals(
+            UserPreferences(
+                pushEnabled = false,
+                digestDay = DigestDay.THURSDAY,
+                emailDigestEnabled = false,
+                savedDecisionPush = false,
+                savedDecisionEmail = true,
+            ),
+            repository.updatePreferencesCalls.single(),
+        )
+    }
+
+    @Test
+    fun `a reload waits for a change still being saved, so it cannot read the old value back`() {
+        val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(saved))
+        repository.updatePreferencesResult = Result.success(saved.copy(savedDecisionEmail = true))
+        val viewModel = NotificationPreferencesViewModel(repository)
+        viewModel.load()
+        val gate = CompletableDeferred<Unit>()
+        repository.beforeUpdatePreferences = { gate.await() }
+        viewModel.setSavedDecisionEmail(true)
+
+        viewModel.load()
+        viewModel.setSavedDecisionPush(true)
+
+        assertEquals(1, repository.fetchProfileCalls.size)
+        assertEquals(1, repository.updatePreferencesCalls.size)
+        gate.complete(Unit)
+        assertEquals(2, repository.fetchProfileCalls.size)
     }
 
     @Test
@@ -106,7 +183,11 @@ class NotificationPreferencesViewModelTest {
             ),
             repository.updatePreferencesCalls.single(),
         )
-        assertEquals(false, viewModel.uiState.value.savedDecisionPush)
+        assertEquals(
+            false,
+            viewModel.uiState.value.preferences
+                ?.savedDecisionPush,
+        )
     }
 
     @Test
@@ -136,7 +217,11 @@ class NotificationPreferencesViewModelTest {
             ),
             repository.updatePreferencesCalls.single(),
         )
-        assertEquals(false, viewModel.uiState.value.savedDecisionEmail)
+        assertEquals(
+            false,
+            viewModel.uiState.value.preferences
+                ?.savedDecisionEmail,
+        )
     }
 
     @Test
@@ -166,7 +251,11 @@ class NotificationPreferencesViewModelTest {
             ),
             repository.updatePreferencesCalls.single(),
         )
-        assertEquals(false, viewModel.uiState.value.emailDigestEnabled)
+        assertEquals(
+            false,
+            viewModel.uiState.value.preferences
+                ?.emailDigestEnabled,
+        )
     }
 
     @Test
@@ -196,7 +285,11 @@ class NotificationPreferencesViewModelTest {
             ),
             repository.updatePreferencesCalls.single(),
         )
-        assertEquals(DigestDay.SATURDAY, viewModel.uiState.value.digestDay)
+        assertEquals(
+            DigestDay.SATURDAY,
+            viewModel.uiState.value.preferences
+                ?.digestDay,
+        )
     }
 
     @Test
@@ -209,8 +302,12 @@ class NotificationPreferencesViewModelTest {
 
         viewModel.setSavedDecisionPush(false)
 
-        assertEquals(true, viewModel.uiState.value.savedDecisionPush)
-        assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.error)
+        assertEquals(
+            true,
+            viewModel.uiState.value.preferences
+                ?.savedDecisionPush,
+        )
+        assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.saveError)
     }
 
     @Test
@@ -225,8 +322,8 @@ class NotificationPreferencesViewModelTest {
         viewModel.setSavedDecisionPush(false)
 
         val state = viewModel.uiState.value
-        assertEquals(DigestDay.THURSDAY, state.digestDay)
-        assertEquals(false, state.emailDigestEnabled)
-        assertEquals(false, state.savedDecisionEmail)
+        assertEquals(DigestDay.THURSDAY, state.preferences?.digestDay)
+        assertEquals(false, state.preferences?.emailDigestEnabled)
+        assertEquals(false, state.preferences?.savedDecisionEmail)
     }
 }

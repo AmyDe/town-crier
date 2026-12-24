@@ -14,6 +14,7 @@ import uk.towncrierapp.domain.applications.FakeNotificationStateRepository
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
 import uk.towncrierapp.domain.applications.aLatestUnreadEvent
 import uk.towncrierapp.domain.applications.aPlanningApplication
+import uk.towncrierapp.domain.applications.aPlanningApplicationId
 import uk.towncrierapp.domain.applications.anApplicationPage
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
@@ -62,23 +63,7 @@ class ApplicationListViewModelTest {
     }
 
     @Test
-    fun `load does not refetch once it has already succeeded — tc-hlbx`() {
-        val watchZoneRepository = FakeWatchZoneRepository(mutableListOf(aWatchZone()))
-        val applicationRepository = FakePlanningApplicationRepository()
-        val viewModel =
-            makeSut(applicationRepository = applicationRepository, watchZoneRepository = watchZoneRepository)
-        viewModel.load()
-        val zonesCallsAfterFirstLoad = watchZoneRepository.zonesCallCount
-        val applicationsCallsAfterFirstLoad = applicationRepository.applicationsCalls.size
-
-        viewModel.load()
-
-        assertEquals(zonesCallsAfterFirstLoad, watchZoneRepository.zonesCallCount)
-        assertEquals(applicationsCallsAfterFirstLoad, applicationRepository.applicationsCalls.size)
-    }
-
-    @Test
-    fun `load retries after a previous attempt failed — tc-hlbx`() {
+    fun `load retries after a previous attempt failed`() {
         val watchZoneRepository =
             FakeWatchZoneRepository(mutableListOf(aWatchZone())).apply {
                 zonesFailWith = DomainError.NetworkUnavailable
@@ -162,7 +147,7 @@ class ApplicationListViewModelTest {
 
     @Test
     fun `onItemVisible prefetches the next page once within 10 rows of the end`() {
-        val applications = List(20) { aPlanningApplication() }
+        val applications = List(20) { aPlanningApplication(id = aPlanningApplicationId(name = "$it")) }
         val applicationRepository =
             FakePlanningApplicationRepository().apply {
                 applicationsResult = anApplicationPage(applications = applications, nextCursor = "cursor-2")

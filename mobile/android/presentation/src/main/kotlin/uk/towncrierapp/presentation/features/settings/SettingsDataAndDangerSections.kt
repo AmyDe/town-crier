@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
+import uk.towncrierapp.presentation.errors.errorMessageText
 
 // The second half of SettingsScreen's row/section composables (data
 // attribution through about), split from SettingsSections.kt to keep both
@@ -80,15 +81,24 @@ internal fun LegalSection(
 @Composable
 internal fun ExportDataRow(
     isExporting: Boolean,
+    error: DomainError?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SettingsRow(
-        label = stringResource(R.string.settings_export_row),
-        onClick = onClick,
-        modifier = modifier,
-        trailing = { if (isExporting) CircularProgressIndicator(modifier = Modifier.heightIn(max = 20.dp)) },
-    )
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
+        SettingsRow(
+            label = stringResource(R.string.settings_export_row),
+            onClick = onClick,
+            trailing = { if (isExporting) CircularProgressIndicator(modifier = Modifier.heightIn(max = 20.dp)) },
+        )
+        if (error != null) {
+            Text(
+                text = errorMessageText(error),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
 }
 
 @Composable

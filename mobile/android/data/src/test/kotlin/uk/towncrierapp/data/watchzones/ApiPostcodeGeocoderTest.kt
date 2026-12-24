@@ -33,12 +33,14 @@ class ApiPostcodeGeocoderTest {
         }
 
     @Test
-    fun `an unresolvable postcode surfaces NotFound`() =
+    fun `an unresolvable postcode is a geocoding failure that names the postcode`() =
         runTest {
             val transport = FakeHttpTransport()
             transport.enqueueResponse(404, """{"error":"Postcode 'ZZ99 9ZZ' could not be geocoded."}""")
             val sut = makeSut(transport)
 
-            assertFailsWith<DomainError.NotFound> { sut.geocode("ZZ99 9ZZ") }
+            val error = assertFailsWith<DomainError.GeocodingFailed> { sut.geocode("ZZ99 9ZZ") }
+
+            assertEquals("ZZ99 9ZZ", error.postcode)
         }
 }

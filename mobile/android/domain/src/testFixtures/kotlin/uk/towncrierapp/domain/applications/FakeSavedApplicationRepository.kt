@@ -13,8 +13,12 @@ public class FakeSavedApplicationRepository(
     public val saveCalls: MutableList<PlanningApplicationId> = mutableListOf()
     public val unsaveCalls: MutableList<PlanningApplicationId> = mutableListOf()
 
+    /** Runs after a call is counted and before [stored] is read, so a test can hold a call in flight. */
+    public var beforeSavedApplications: suspend () -> Unit = {}
+
     override suspend fun savedApplications(): List<SavedApplication> {
         savedApplicationsCallCount++
+        beforeSavedApplications()
         savedApplicationsFailWith?.let { throw it }
         return stored.toList()
     }

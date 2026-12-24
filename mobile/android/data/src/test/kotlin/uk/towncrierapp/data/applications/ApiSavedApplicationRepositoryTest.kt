@@ -83,4 +83,22 @@ class ApiSavedApplicationRepositoryTest {
             assertEquals(4, request.url.pathSegments.size)
             assertEquals("42/24/0001", request.url.pathSegments.last())
         }
+
+    @Test
+    fun `save keeps a percent sign in a name from being read as an escape`() =
+        runTest {
+            val transport = FakeHttpTransport()
+            transport.enqueueResponse(200)
+            val sut = makeSut(transport)
+
+            sut.save(PlanningApplicationId(authority = "42", name = "24/0001 %2F?"))
+
+            assertEquals(
+                "42/24/0001 %2F?",
+                transport.requests
+                    .single()
+                    .url.pathSegments
+                    .last(),
+            )
+        }
 }

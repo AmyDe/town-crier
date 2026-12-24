@@ -24,7 +24,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,7 +42,8 @@ import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.StatusBadge
 import uk.towncrierapp.presentation.designsystem.components.StatusTimeline
 import uk.towncrierapp.presentation.designsystem.components.statusDisplay
-import uk.towncrierapp.presentation.features.applicationlist.applicationErrorMessageRes
+import uk.towncrierapp.presentation.errors.errorMessageText
+import uk.towncrierapp.presentation.features.OnScreenAppear
 import uk.towncrierapp.presentation.sharing.ShareUrl
 import java.time.LocalDate
 
@@ -56,7 +56,7 @@ public fun ApplicationDetailRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    LaunchedEffect(Unit) {
+    OnScreenAppear {
         viewModel.refresh()
         viewModel.checkSavedState()
     }
@@ -174,7 +174,7 @@ private fun ApplicationDetailContent(
         }
         state.error?.let { error ->
             Text(
-                text = stringResource(applicationErrorMessageRes(error)),
+                text = errorMessageText(error),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )

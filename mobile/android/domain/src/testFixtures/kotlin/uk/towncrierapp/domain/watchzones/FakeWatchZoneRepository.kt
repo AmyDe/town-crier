@@ -36,8 +36,12 @@ public class FakeWatchZoneRepository(
         stored = stored.map { if (it.id == zone.id) zone else it }.toMutableList()
     }
 
+    /** Runs after a delete is recorded and before it takes effect, so a test can hold it in flight. */
+    public var beforeDelete: suspend () -> Unit = {}
+
     override suspend fun delete(id: WatchZoneId) {
         deleteCalls += id
+        beforeDelete()
         deleteFailWith?.let { throw it }
         stored.removeAll { it.id == id }
     }

@@ -43,10 +43,13 @@ import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.ErrorNotice
+import uk.towncrierapp.presentation.designsystem.components.ErrorState
 import uk.towncrierapp.presentation.designsystem.components.Masthead
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.UpgradeBadge
 import uk.towncrierapp.presentation.designsystem.noticeCard
+import uk.towncrierapp.presentation.features.ScreenPhase
 
 /**
  * The watch-zones tab: list, swipe-to-delete, tap-to-edit, "+" to add (badged
@@ -67,6 +70,7 @@ public fun WatchZonesRoute(
         onZoneSelected = onZoneSelected,
         onZonePreferencesSelected = onZonePreferencesSelected,
         onDeleteZone = viewModel::deleteZone,
+        onRetry = viewModel::load,
         onAddZoneClick = { if (state.canAddZone) onAddZone() },
         onViewPlansClick = { /* no-op until the paywall ships */ },
         onSettingsClick = onSettingsClick,
@@ -81,6 +85,7 @@ internal fun WatchZoneListScreen(
     onZoneSelected: (WatchZone) -> Unit,
     onZonePreferencesSelected: (WatchZone) -> Unit,
     onDeleteZone: (WatchZone) -> Unit,
+    onRetry: () -> Unit,
     onAddZoneClick: () -> Unit,
     onViewPlansClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -98,39 +103,74 @@ internal fun WatchZoneListScreen(
     ) { contentPadding ->
         Column(modifier = Modifier.padding(contentPadding).fillMaxSize()) {
             Masthead(title = stringResource(R.string.watch_zones_title))
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                if (state.zones.isEmpty() && !state.isLoading) {
-                    EmptyState(onAddZoneClick = onAddZoneClick, modifier = Modifier.align(Alignment.Center))
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
-                        contentPadding = PaddingValues(vertical = TownCrierSpacing.sm),
-                    ) {
-                        items(state.zones, key = { it.id.value }) { zone ->
-                            SwipeToDeleteRow(
-                                onDelete = { onDeleteZone(zone) },
-                                modifier = Modifier.padding(horizontal = TownCrierSpacing.md),
-                            ) {
-                                WatchZoneRow(
-                                    zone = zone,
-                                    onClick = { onZoneSelected(zone) },
-                                    onPreferencesClick = { onZonePreferencesSelected(zone) },
-                                )
-                            }
-                        }
-                        if (state.showsFreeTierUpsell) {
-                            item {
-                                WatchZoneInlineUpsellCard(
-                                    onViewPlans = onViewPlansClick,
-                                    modifier = Modifier.padding(horizontal = TownCrierSpacing.md),
-                                )
-                            }
+            WatchZoneListBody(
+                state = state,
+                onZoneSelected = onZoneSelected,
+                onZonePreferencesSelected = onZonePreferencesSelected,
+                onDeleteZone = onDeleteZone,
+                onRetry = onRetry,
+                onAddZoneClick = onAddZoneClick,
+                onViewPlansClick = onViewPlansClick,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WatchZoneListBody(
+    state: WatchZoneListUiState,
+    onZoneSelected: (WatchZone) -> Unit,
+    onZonePreferencesSelected: (WatchZone) -> Unit,
+    onDeleteZone: (WatchZone) -> Unit,
+    onRetry: () -> Unit,
+    onAddZoneClick: () -> Unit,
+    onViewPlansClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        when (val phase = state.phase) {
+            ScreenPhase.Loading -> {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            }
+
+            is ScreenPhase.Failed -> {
+                ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxSize())
+            }
+
+            ScreenPhase.Empty -> {
+                EmptyState(onAddZoneClick = onAddZoneClick, modifier = Modifier.align(Alignment.Center))
+            }
+
+            ScreenPhase.Content -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
+                    contentPadding = PaddingValues(vertical = TownCrierSpacing.sm),
+                ) {
+                    state.error?.let { error ->
+                        item { ErrorNotice(error = error, onRetry = onRetry) }
+                    }
+                    items(state.zones, key = { it.id.value }) { zone ->
+                        SwipeToDeleteRow(
+                            onDelete = { onDeleteZone(zone) },
+                            modifier = Modifier.padding(horizontal = TownCrierSpacing.md),
+                        ) {
+                            WatchZoneRow(
+                                zone = zone,
+                                onClick = { onZoneSelected(zone) },
+                                onPreferencesClick = { onZonePreferencesSelected(zone) },
+                            )
                         }
                     }
-                }
-                if (state.isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    if (state.showsFreeTierUpsell) {
+                        item {
+                            WatchZoneInlineUpsellCard(
+                                onViewPlans = onViewPlansClick,
+                                modifier = Modifier.padding(horizontal = TownCrierSpacing.md),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -191,7 +231,8 @@ private fun SwipeToDeleteRow(
             confirmValueChange = { value ->
                 val dismissed = value == SwipeToDismissBoxValue.EndToStart || value == SwipeToDismissBoxValue.StartToEnd
                 if (dismissed) onDelete()
-                dismissed
+                // Never settle dismissed: a saved dismissed state would hide the row if the delete failed.
+                false
             },
         )
     SwipeToDismissBox(

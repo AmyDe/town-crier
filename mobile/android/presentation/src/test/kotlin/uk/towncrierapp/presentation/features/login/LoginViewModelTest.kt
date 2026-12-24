@@ -49,7 +49,7 @@ class LoginViewModelTest {
 
         viewModel.login()
 
-        assertEquals(R.string.login_error_authentication_failed, viewModel.uiState.value.errorMessageRes)
+        assertEquals(R.string.error_message_sign_in_failed, viewModel.uiState.value.errorMessageRes)
         assertEquals(emptyList(), signedIn)
     }
 
@@ -57,14 +57,14 @@ class LoginViewModelTest {
     fun `an expired session is explained on the login screen`() {
         val state = LoginUiState().showingExpiry(true)
 
-        assertEquals(R.string.login_error_session_expired, state.errorMessageRes)
+        assertEquals(R.string.error_message_session_expired, state.errorMessageRes)
     }
 
     @Test
     fun `a failed sign-in replaces the expiry explanation`() {
-        val state = LoginUiState(errorMessageRes = R.string.login_error_authentication_failed).showingExpiry(true)
+        val state = LoginUiState(errorMessageRes = R.string.error_message_sign_in_failed).showingExpiry(true)
 
-        assertEquals(R.string.login_error_authentication_failed, state.errorMessageRes)
+        assertEquals(R.string.error_message_sign_in_failed, state.errorMessageRes)
     }
 
     @Test

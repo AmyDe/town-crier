@@ -13,7 +13,7 @@ public interface CredentialsStore {
     /** Whether stored credentials are valid — including refresh-token renewability (the real SDK's `hasValidCredentials()` already folds this in). */
     public fun hasValidCredentials(): Boolean
 
-    /** Returns the current credentials, renewing via the refresh token if the access token has expired. Throws [CredentialsStoreException]. */
+    /** Returns the current credentials, renewing via the refresh token if the access token has expired or is about to. Throws [CredentialsStoreException]. */
     public suspend fun credentials(): Credentials
 
     /** The subject of the stored id token, read without renewing anything, or `null` if unreadable. */

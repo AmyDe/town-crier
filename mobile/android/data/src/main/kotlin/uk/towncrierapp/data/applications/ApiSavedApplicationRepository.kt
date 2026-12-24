@@ -31,7 +31,7 @@ public class ApiSavedApplicationRepository(
     }
 }
 
-private fun PlanningApplicationId.encodedPathSegment(): String = value.replace("/", "%2F")
+private fun PlanningApplicationId.encodedPathSegment(): String = value.replace("%", "%25").replace("/", "%2F")
 
 @Serializable
 internal data class SavedApplicationDto(

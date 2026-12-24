@@ -2,6 +2,9 @@ package uk.towncrierapp.data.api
 
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -29,18 +32,18 @@ private class UnauthorizedException : Exception()
  * requires a session first (else [DomainError.SessionExpired], no network
  * call); attaches `Authorization: Bearer`, `Accept: application/json`
  * always, `Content-Type: application/json` only with a body; on 401,
- * refreshes the session once and retries once; 403 is sniffed for an
- * `insufficient_entitlement` body; 404 and other >=400 map to their
- * `DomainError` cases; nothing else retries. A request that ends in
- * [DomainError.SessionExpired] is reported to [sessionExpiry].
+ * refreshes the session once and retries once; other failures map by status and
+ * error code to a [DomainError] and are not retried. A request that ends in
+ * [DomainError.SessionExpired] is reported to [sessionExpiry]. Responses are read,
+ * decoded and closed on [io]; results and [sessionExpiry] resume in the caller's context.
  */
 public class ApiClient(
     private val baseUrl: String,
     private val transport: HttpTransport,
     private val authService: AuthenticationService,
-    private val json: Json = Json { ignoreUnknownKeys = true },
     private val enableDebugLogging: Boolean = false,
     private val sessionExpiry: SessionExpiryReporter = SessionExpiryReporter.None,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     internal suspend fun <T> request(
         endpoint: ApiEndpoint,
@@ -119,33 +122,38 @@ public class ApiClient(
         endpoint: ApiEndpoint,
         accessToken: String,
         serializer: KSerializer<T>,
-    ): PagedResult<T> {
-        val response = executeRaw(endpoint, accessToken)
-        val bodyText = response.body?.string().orEmpty()
-        mapHttpStatus(json, response.code, bodyText)
-        return PagedResult(decode(json, bodyText, serializer), response.header("X-Next-Cursor"))
-    }
+    ): PagedResult<T> =
+        exchange(endpoint, accessToken) { response ->
+            val bodyText = response.body?.string().orEmpty()
+            throwIfFailed(response.code, bodyText)
+            PagedResult(decode(bodyText, serializer), response.header("X-Next-Cursor"))
+        }
 
     private suspend fun executeBytes(
         endpoint: ApiEndpoint,
         accessToken: String,
-    ): ByteArray {
-        val response = executeRaw(endpoint, accessToken)
-        val bytes = response.body?.bytes() ?: ByteArray(0)
-        mapHttpStatus(json, response.code, String(bytes, Charsets.UTF_8))
-        return bytes
-    }
+    ): ByteArray =
+        exchange(endpoint, accessToken) { response ->
+            val bytes = response.body?.bytes() ?: ByteArray(0)
+            throwIfFailed(response.code, String(bytes, Charsets.UTF_8))
+            bytes
+        }
 
-    private suspend fun executeRaw(
+    // The response never leaves [io]: closing one with an unread body does network I/O, which Android
+    // forbids on the main thread, and a cancellation would otherwise skip straight to that close.
+    private suspend fun <T> exchange(
         endpoint: ApiEndpoint,
         accessToken: String,
-    ): Response {
-        val request = buildRequest(baseUrl, endpoint, accessToken)
-        log(enableDebugLogging) { "→ ${endpoint.method} ${endpoint.path}" }
-        val response = transport.execute(request)
-        log(enableDebugLogging) { "← ${endpoint.method} ${endpoint.path} ${response.code}" }
-        return response
-    }
+        read: (Response) -> T,
+    ): T =
+        withContext(io) {
+            val request = buildRequest(baseUrl, endpoint, accessToken)
+            log(enableDebugLogging) { "→ ${endpoint.method} ${endpoint.path}" }
+            transport.execute(request).use { response ->
+                log(enableDebugLogging) { "← ${endpoint.method} ${endpoint.path} ${response.code}" }
+                read(response)
+            }
+        }
 }
 
 private suspend fun <T> SessionExpiryReporter.reporting(block: suspend () -> T): T {
@@ -158,6 +166,18 @@ private suspend fun <T> SessionExpiryReporter.reporting(block: suspend () -> T):
         throw e
     }
 }
+
+private fun throwIfFailed(
+    status: Int,
+    body: String,
+) {
+    when {
+        status == 401 -> throw UnauthorizedException()
+        status >= 400 -> throw apiError(status, body)
+    }
+}
+
+private val json = Json { ignoreUnknownKeys = true }
 
 private inline fun log(
     enableDebugLogging: Boolean,
@@ -212,51 +232,7 @@ private fun buildRequest(
     return builder.build()
 }
 
-// One branch per HTTP status bucket (401/403/404/other) is the contract, not a
-// complexity smell to fix by merging branches.
-@Suppress("ThrowsCount")
-private fun mapHttpStatus(
-    json: Json,
-    code: Int,
-    body: String,
-) {
-    when {
-        code in 200..299 -> return
-        code == 401 -> throw UnauthorizedException()
-        code == 403 -> throw mapForbidden(json, body)
-        code == 404 -> throw DomainError.NotFound
-        code >= 400 -> throw DomainError.ServerError(code, body.ifBlank { null })
-    }
-}
-
-private fun mapForbidden(
-    json: Json,
-    body: String,
-): DomainError {
-    val required = insufficientEntitlementRequired(json, body)
-    return if (required != null) {
-        DomainError.InsufficientEntitlement(required)
-    } else {
-        DomainError.ServerError(403, body.ifBlank { null })
-    }
-}
-
-@Suppress("SwallowedException")
-// Most 403s aren't the entitlement envelope, so a parse failure is routine.
-private fun insufficientEntitlementRequired(
-    json: Json,
-    body: String,
-): String? =
-    try {
-        val decoded = json.decodeFromString(InsufficientEntitlementBody.serializer(), body)
-        decoded.required.takeIf { decoded.error == "insufficient_entitlement" }
-    } catch (e: IllegalArgumentException) {
-        // SerializationException extends IllegalArgumentException.
-        null
-    }
-
 private fun <T> decode(
-    json: Json,
     body: String,
     serializer: KSerializer<T>,
 ): T =
@@ -265,9 +241,3 @@ private fun <T> decode(
     } catch (e: IllegalArgumentException) {
         throw DomainError.Unexpected("Failed to decode response: ${e.message}", cause = e)
     }
-
-@kotlinx.serialization.Serializable
-private data class InsufficientEntitlementBody(
-    val error: String,
-    val required: String,
-)

@@ -63,8 +63,11 @@ public class ApiPlanningApplicationRepository(
         name: String,
     ): PlanningApplication =
         apiClient
-            .request(ApiEndpoint.get("/v1/applications/$authority/$name"), ApplicationDetailDto.serializer())
-            .toDomain()
+            // The client takes path segments as already encoded, so a literal "%" has to be escaped here.
+            .request(
+                ApiEndpoint.get("/v1/applications/$authority/${name.replace("%", "%25")}"),
+                ApplicationDetailDto.serializer(),
+            ).toDomain()
 
     override suspend fun detailBySlug(
         authoritySlug: String,

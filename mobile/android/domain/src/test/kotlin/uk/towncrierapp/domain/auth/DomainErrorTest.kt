@@ -12,6 +12,10 @@ class DomainErrorTest {
         assertTrue(DomainError.ServerError(500, null).isRetryable)
         assertTrue(DomainError.Unexpected("boom").isRetryable)
         assertTrue(DomainError.SessionExpired.isRetryable)
+        assertTrue(DomainError.GeocodingFailed("CB1 2AD").isRetryable)
+        assertTrue(DomainError.PurchaseFailed.isRetryable)
+        assertTrue(DomainError.RestoreFailed.isRetryable)
+        assertTrue(DomainError.WebhookTestCooldown.isRetryable)
     }
 
     @Test
@@ -19,7 +23,11 @@ class DomainErrorTest {
         assertFalse(DomainError.NotFound.isRetryable)
         assertFalse(DomainError.InsufficientEntitlement("personal").isRetryable)
         assertFalse(DomainError.AuthenticationFailed("cancelled").isRetryable)
-        assertFalse(DomainError.GeocodingFailed("NOTAPOSTCODE").isRetryable)
+        assertFalse(DomainError.InvalidPostcode("NOTAPOSTCODE").isRetryable)
+        assertFalse(DomainError.WatchZoneNameTaken.isRetryable)
+        assertFalse(DomainError.TransactionAlreadyClaimed.isRetryable)
+        assertFalse(DomainError.WorkTagsOutOfDate.isRetryable)
+        assertFalse(DomainError.PurchasePending.isRetryable)
     }
 
     @Test

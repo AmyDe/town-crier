@@ -3,12 +3,10 @@ package uk.towncrierapp.presentation.features.map
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,47 +44,37 @@ public class MapViewModel(
     private val _uiState = MutableStateFlow(MapUiState())
     public val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
 
-    /** The viewport/zoom of the most recent cluster fetch, so a status-chip change or a bubble zoom-in can reuse the same visible rect. */
-    private var lastViewport: MapViewport? = null
-    private var lastZoom: Int? = null
-
-    /**
-     * The in-flight (or pending) cluster fetch — [onCameraIdle], [selectZone], and
-     * [applyStatusFilter] each cancel this before launching their own replacement via
-     * [launchFetch]. That keeps exactly one fetch alive at a time, so the last
-     * *request* always wins the map, never whichever happens to be the last to
-     * *complete* (e.g. a debounced pan-fetch for the previous zone landing after an
-     * immediate zone-switch fetch, or two rapid zone switches racing each other).
-     */
-    private var fetchJob: Job? = null
+    private var loadJob: Job? = null
 
     private val slowLoad =
         SlowLoadTracker(viewModelScope, slowLoadDelayMillis) { isSlow ->
             _uiState.update { it.copy(loadHasBeenSlow = isSlow) }
         }
 
+    private val clusters = ClusterFetcher(viewModelScope, repository, _uiState, slowLoad)
+
+    /** Re-reads the zones and the pins, keeping the map and the area being looked at where nothing has changed. */
     public fun load() {
+        if (loadJob?.isActive == true || clusters.isFetching) return
         val loadToken = slowLoad.begin()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            try {
-                val zones = watchZoneRepository.zones()
-                val selected = resolveInitialZone(mapPreferencesStore, zones)
-                _uiState.update { it.copy(zones = zones, selectedZone = selected) }
-                if (selected != null) {
-                    val (viewport, zoom) = MapViewport.initial(selected.centre, selected.radiusMetres)
-                    lastViewport = viewport
-                    lastZoom = zoom
-                    fetchClustersAndUpdateState(repository, _uiState, viewport, zoom)
+        _uiState.update { it.copy(isLoading = it.selectedZone == null, error = null) }
+        loadJob =
+            viewModelScope.launch {
+                try {
+                    val zones = watchZoneRepository.zones()
+                    val previousId = _uiState.value.selectedZone?.id
+                    val selected =
+                        zones.firstOrNull { it.id == previousId } ?: resolveInitialZone(mapPreferencesStore, zones)
+                    clusters.showZones(zones, selected, loadToken)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DomainError) {
+                    _uiState.update {
+                        it.copy(error = e.takeIf { _ -> it.selectedZone == null }, isLoading = false, hasLoaded = true)
+                    }
+                    slowLoad.end(loadToken)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: DomainError) {
-                _uiState.update { it.copy(error = e) }
             }
-            _uiState.update { it.copy(isLoading = false, hasLoaded = true) }
-            slowLoad.end(loadToken)
-        }
     }
 
     /** Camera-idle events drive a ~250ms debounced refetch (coalescing to the latest viewport), never a per-frame fetch. */
@@ -94,65 +82,37 @@ public class MapViewModel(
         viewport: MapViewport,
         rawZoom: Double,
     ) {
-        val zoom = MapViewport.clampZoom(rawZoom)
-        fetchJob?.cancel()
-        fetchJob =
-            launchFetch(
-                scope = viewModelScope,
-                debounceMillis = debounceMillis,
-                debounce = true,
-                onViewportSettled = {
-                    lastViewport = viewport
-                    lastZoom = zoom
-                },
-            ) {
-                slowLoad.endingCurrent { fetchClustersAndUpdateState(repository, _uiState, viewport, zoom) }
-            }
+        clusters.fetch(viewport, MapViewport.clampZoom(rawZoom), debounceMillis)
     }
 
-    /** Switches the active zone: persists the choice, clears the status filter (server/iOS parity), and refetches immediately — never debounced. */
+    /** Switches the active zone: persists the choice, clears the status filter, and refetches immediately — never debounced. */
     public fun selectZone(zone: WatchZone) {
-        _uiState.update { it.copy(selectedZone = zone, selectedStatusFilter = null, clusters = emptyList()) }
-        // Best-effort, independent of the fetch below: cancelling fetchJob (here or from
-        // a later call) must never take this write down with it, and a slow/failed write
-        // must never delay or block the map from refetching.
+        val (viewport, zoom) = MapViewport.initial(zone.centre, zone.radiusMetres)
+        _uiState.update {
+            it.copy(
+                selectedZone = zone,
+                selectedStatusFilter = null,
+                clusters = emptyList(),
+                isLoading = true,
+                error = null,
+                pendingCameraTarget = viewport,
+            )
+        }
+        // Launched apart from the fetch, so that cancelling a fetch never takes the write down with it.
         viewModelScope.launch { mapPreferencesStore.writeLastSelectedZoneId(zone.id) }
         slowLoad.begin()
-        val (viewport, zoom) = MapViewport.initial(zone.centre, zone.radiusMetres)
-        _uiState.update { it.copy(pendingCameraTarget = viewport) }
-        fetchJob?.cancel()
-        fetchJob =
-            launchFetch(
-                scope = viewModelScope,
-                debounceMillis = debounceMillis,
-                debounce = false,
-                onViewportSettled = {
-                    lastViewport = viewport
-                    lastZoom = zoom
-                },
-            ) {
-                slowLoad.endingCurrent { fetchClustersAndUpdateState(repository, _uiState, viewport, zoom) }
-            }
+        clusters.fetch(viewport, zoom)
     }
 
     /** Applies a status filter chip by refetching the current viewport's clusters server-side (`status=`) — never by filtering a held set. */
     public fun applyStatusFilter(status: ApplicationStatus?) {
-        _uiState.update { it.copy(selectedStatusFilter = status) }
-        val viewport = lastViewport ?: return
-        val zoom = lastZoom ?: return
-        fetchJob?.cancel()
-        fetchJob =
-            launchFetch(
-                scope = viewModelScope,
-                debounceMillis = debounceMillis,
-                debounce = false,
-                onViewportSettled = {
-                    lastViewport = viewport
-                    lastZoom = zoom
-                },
-            ) {
-                slowLoad.endingCurrent { fetchClustersAndUpdateState(repository, _uiState, viewport, zoom) }
-            }
+        val viewport = clusters.viewport
+        val zoom = clusters.zoom
+        val canFetch = viewport != null && zoom != null
+        _uiState.update {
+            it.copy(selectedStatusFilter = status, isLoading = canFetch && it.clusters.isEmpty(), error = null)
+        }
+        if (viewport != null && zoom != null) clusters.fetch(viewport, zoom)
     }
 
     /** Clears the one-shot [MapUiState.pendingCameraTarget] once the Screen has moved the camera. */
@@ -190,7 +150,7 @@ public class MapViewModel(
             }
 
             else -> {
-                val current = lastViewport ?: return
+                val current = clusters.viewport ?: return
                 _uiState.update { it.copy(pendingCameraTarget = current.zoomedInto(cluster.coordinate)) }
             }
         }
@@ -241,51 +201,6 @@ public class MapViewModel(
 
     private companion object {
         const val DEBOUNCE_MILLIS = 250L
-    }
-}
-
-/**
- * Cancel-and-replace is the caller's job (see [MapViewModel.fetchJob]). Once the
- * fetch actually starts running (after the optional debounce, so a fetch
- * cancelled mid-delay touches neither), it reports [onViewportSettled] before
- * running [fetch].
- */
-private fun launchFetch(
-    scope: CoroutineScope,
-    debounceMillis: Long,
-    debounce: Boolean,
-    onViewportSettled: () -> Unit,
-    fetch: suspend () -> Unit,
-): Job =
-    scope.launch {
-        if (debounce) delay(debounceMillis)
-        onViewportSettled()
-        fetch()
-    }
-
-/**
- * Fetches the cluster aggregates for a viewport at a zoom and publishes them
- * into [uiState]. A transient refetch failure keeps the last good clusters
- * rather than blanking the map; a screen-level error is surfaced only when
- * there is nothing to show yet. Callers set `lastViewport`/`lastZoom`
- * themselves immediately before calling this.
- */
-private suspend fun fetchClustersAndUpdateState(
-    repository: PlanningApplicationRepository,
-    uiState: MutableStateFlow<MapUiState>,
-    viewport: MapViewport,
-    zoom: Int,
-) {
-    val zoneId = uiState.value.selectedZone?.id ?: return
-    try {
-        val clusters = repository.fetchClusters(zoneId, viewport, zoom, uiState.value.selectedStatusFilter)
-        uiState.update { it.copy(clusters = clusters, error = null) }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: DomainError) {
-        if (uiState.value.clusters.isEmpty()) {
-            uiState.update { it.copy(error = e) }
-        }
     }
 }
 

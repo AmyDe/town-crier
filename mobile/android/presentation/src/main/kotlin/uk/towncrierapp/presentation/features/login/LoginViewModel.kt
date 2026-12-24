@@ -1,6 +1,5 @@
 package uk.towncrierapp.presentation.features.login
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -12,7 +11,7 @@ import kotlinx.coroutines.launch
 import uk.towncrierapp.domain.auth.AuthSession
 import uk.towncrierapp.domain.auth.AuthenticationService
 import uk.towncrierapp.domain.auth.DomainError
-import uk.towncrierapp.presentation.R
+import uk.towncrierapp.presentation.errors.userCopy
 
 /** Interactive sign-in. [onSignedIn] receives the new session. */
 public class LoginViewModel(
@@ -31,16 +30,8 @@ public class LoginViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
-                _uiState.update { it.copy(isLoading = false, errorMessageRes = errorMessageRes(e)) }
+                _uiState.update { it.copy(isLoading = false, errorMessageRes = e.userCopy().messageRes) }
             }
         }
     }
-
-    @StringRes
-    private fun errorMessageRes(error: DomainError): Int =
-        when (error) {
-            is DomainError.AuthenticationFailed -> R.string.login_error_authentication_failed
-            DomainError.SessionExpired -> R.string.login_error_session_expired
-            else -> R.string.login_error_generic
-        }
 }

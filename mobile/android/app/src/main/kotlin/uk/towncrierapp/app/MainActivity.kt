@@ -33,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -49,6 +50,7 @@ import uk.towncrierapp.presentation.features.forceupdate.ForceUpdateViewModel
 import uk.towncrierapp.presentation.features.forceupdate.PLAY_STORE_URL
 import uk.towncrierapp.presentation.features.login.LoginRoute
 import uk.towncrierapp.presentation.features.login.LoginViewModel
+import uk.towncrierapp.presentation.session.AccountEntities
 import uk.towncrierapp.presentation.session.AccountScope
 import uk.towncrierapp.presentation.session.AccountViewModel
 import uk.towncrierapp.presentation.session.SessionState
@@ -229,7 +231,10 @@ private fun AuthedShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    DeepLinkDispatcher(appGraph = appGraph, navController = navController)
+    val entities: AccountEntities =
+        viewModel(viewModelStoreOwner = account, factory = viewModelFactory { initializer { AccountEntities() } })
+
+    DeepLinkDispatcher(appGraph = appGraph, navController = navController, entities = entities)
 
     Scaffold(
         modifier = modifier,
@@ -238,6 +243,7 @@ private fun AuthedShell(
         AuthedNavHost(
             appGraph = appGraph,
             account = account,
+            entities = entities,
             tier = tier,
             navController = navController,
             modifier = Modifier.padding(contentPadding),
@@ -250,6 +256,7 @@ private fun AuthedShell(
 private fun DeepLinkDispatcher(
     appGraph: AppGraph,
     navController: NavHostController,
+    entities: AccountEntities,
 ) {
     val deepLinkViewModel: DeepLinkViewModel =
         viewModel(
@@ -278,7 +285,7 @@ private fun DeepLinkDispatcher(
         when (resolution) {
             is DeepLinkResolution.ShowApplication -> {
                 navController.navigateToTab(Applications)
-                navController.navigate(applicationDetailDestinationFor(resolution.application))
+                navController.openApplication(entities, resolution.application)
             }
 
             DeepLinkResolution.ShowApplicationsList -> {
@@ -293,36 +300,21 @@ private fun DeepLinkDispatcher(
 private fun AuthedNavHost(
     appGraph: AppGraph,
     account: AccountScope,
+    entities: AccountEntities,
     tier: StateFlow<SubscriptionTier>,
     navController: NavHostController,
     modifier: Modifier = Modifier,
 ) {
     val onSettingsClick: () -> Unit = { navController.navigate(SettingsDestination) }
     NavHost(navController = navController, startDestination = Applications, modifier = modifier) {
-        composable<Applications> {
-            ApplicationsTab(appGraph = appGraph, navController = navController, onSettingsClick = onSettingsClick)
-        }
-        composable<WatchZones> { backStackEntry ->
-            WatchZonesTab(
-                appGraph = appGraph,
-                tier = tier,
-                navController = navController,
-                onSettingsClick = onSettingsClick,
-                backStackEntry = backStackEntry,
-            )
-        }
-        composable<Saved> {
-            SavedTab(appGraph = appGraph, navController = navController, onSettingsClick = onSettingsClick)
-        }
-        composable<Map> {
-            MapTab(appGraph = appGraph, navController = navController, onSettingsClick = onSettingsClick)
-        }
+        tabDestinations(appGraph, entities, tier, navController, onSettingsClick)
         composable<WatchZoneEditorDestination> { entry ->
             WatchZoneEditorDestinationContent(
                 entry = entry,
                 appGraph = appGraph,
                 tier = tier,
                 navController = navController,
+                entities = entities,
             )
         }
         composable<ZonePreferencesDestination> { entry ->
@@ -334,7 +326,12 @@ private fun AuthedNavHost(
             )
         }
         composable<ApplicationDetailDestination> { entry ->
-            ApplicationDetailDestinationContent(entry = entry, appGraph = appGraph, navController = navController)
+            ApplicationDetailDestinationContent(
+                entry = entry,
+                appGraph = appGraph,
+                navController = navController,
+                entities = entities,
+            )
         }
         composable<SettingsDestination> {
             SettingsDestinationContent(
@@ -350,6 +347,48 @@ private fun AuthedNavHost(
         composable<LegalDocumentDestination> { entry ->
             LegalDocumentDestinationContent(entry = entry, appGraph = appGraph, navController = navController)
         }
+    }
+}
+
+private fun NavGraphBuilder.tabDestinations(
+    appGraph: AppGraph,
+    entities: AccountEntities,
+    tier: StateFlow<SubscriptionTier>,
+    navController: NavHostController,
+    onSettingsClick: () -> Unit,
+) {
+    composable<Applications> {
+        ApplicationsTab(
+            appGraph = appGraph,
+            navController = navController,
+            onSettingsClick = onSettingsClick,
+            entities = entities,
+        )
+    }
+    composable<WatchZones> {
+        WatchZonesTab(
+            appGraph = appGraph,
+            tier = tier,
+            navController = navController,
+            onSettingsClick = onSettingsClick,
+            entities = entities,
+        )
+    }
+    composable<Saved> {
+        SavedTab(
+            appGraph = appGraph,
+            navController = navController,
+            onSettingsClick = onSettingsClick,
+            entities = entities,
+        )
+    }
+    composable<Map> {
+        MapTab(
+            appGraph = appGraph,
+            navController = navController,
+            onSettingsClick = onSettingsClick,
+            entities = entities,
+        )
     }
 }
 

@@ -1,15 +1,19 @@
 package uk.towncrierapp.presentation.features.notificationprefs
 
 import uk.towncrierapp.domain.auth.DomainError
-import uk.towncrierapp.domain.profile.DigestDay
+import uk.towncrierapp.domain.profile.UserPreferences
+import uk.towncrierapp.presentation.features.ScreenPhase
+import uk.towncrierapp.presentation.features.screenPhase
 
-/** [pushEnabled] has no toggle on this screen; it is round-tripped unchanged on every PATCH. */
+/**
+ * [preferences] is non-null only once the saved values have been read, so there are no defaults to show or to send
+ * back over them. `pushEnabled` has no toggle and is round-tripped unchanged.
+ */
 public data class NotificationPreferencesUiState(
+    val preferences: UserPreferences? = null,
     val isLoading: Boolean = true,
-    val pushEnabled: Boolean = true,
-    val savedDecisionPush: Boolean = true,
-    val savedDecisionEmail: Boolean = true,
-    val emailDigestEnabled: Boolean = true,
-    val digestDay: DigestDay = DigestDay.MONDAY,
-    val error: DomainError? = null,
-)
+    val loadError: DomainError? = null,
+    val saveError: DomainError? = null,
+) {
+    public val phase: ScreenPhase get() = screenPhase(preferences != null, isLoading, loadError)
+}

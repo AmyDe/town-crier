@@ -37,10 +37,11 @@ private val previewParentsZone =
 private fun WatchZoneListScreenPreview() {
     TownCrierTheme {
         WatchZoneListScreen(
-            state = WatchZoneListUiState(zones = listOf(previewHomeZone, previewOfficeZone)),
+            state = WatchZoneListUiState(isLoading = false, zones = listOf(previewHomeZone, previewOfficeZone)),
             onZoneSelected = {},
             onZonePreferencesSelected = {},
             onDeleteZone = {},
+            onRetry = {},
             onAddZoneClick = {},
             onViewPlansClick = {},
             onSettingsClick = {},
@@ -53,10 +54,11 @@ private fun WatchZoneListScreenPreview() {
 private fun WatchZoneListScreenEmptyPreview() {
     TownCrierTheme {
         WatchZoneListScreen(
-            state = WatchZoneListUiState(),
+            state = WatchZoneListUiState(isLoading = false),
             onZoneSelected = {},
             onZonePreferencesSelected = {},
             onDeleteZone = {},
+            onRetry = {},
             onAddZoneClick = {},
             onViewPlansClick = {},
             onSettingsClick = {},
@@ -71,6 +73,7 @@ private fun WatchZoneListScreenFreeAtCapPreview() {
         WatchZoneListScreen(
             state =
                 WatchZoneListUiState(
+                    isLoading = false,
                     zones = listOf(previewHomeZone),
                     canAddZone = false,
                     showUpgradeBadge = true,
@@ -79,6 +82,7 @@ private fun WatchZoneListScreenFreeAtCapPreview() {
             onZoneSelected = {},
             onZonePreferencesSelected = {},
             onDeleteZone = {},
+            onRetry = {},
             onAddZoneClick = {},
             onViewPlansClick = {},
             onSettingsClick = {},
@@ -93,6 +97,7 @@ private fun WatchZoneListScreenPersonalAtCapPreview() {
         WatchZoneListScreen(
             state =
                 WatchZoneListUiState(
+                    isLoading = false,
                     zones = listOf(previewHomeZone, previewOfficeZone, previewParentsZone),
                     canAddZone = false,
                     showUpgradeBadge = true,
@@ -101,6 +106,7 @@ private fun WatchZoneListScreenPersonalAtCapPreview() {
             onZoneSelected = {},
             onZonePreferencesSelected = {},
             onDeleteZone = {},
+            onRetry = {},
             onAddZoneClick = {},
             onViewPlansClick = {},
             onSettingsClick = {},

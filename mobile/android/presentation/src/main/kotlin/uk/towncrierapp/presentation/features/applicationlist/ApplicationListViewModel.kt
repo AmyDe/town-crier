@@ -33,63 +33,62 @@ public class ApplicationListViewModel(
     private val _uiState = MutableStateFlow(ApplicationListUiState())
     public val uiState: StateFlow<ApplicationListUiState> = _uiState.asStateFlow()
 
-    // Guards against a refetch on every tab revisit. markAllRead()/selectZone()/
-    // selectSort()/selectFilter() call fetchFirstPage() directly and bypass it.
-    private var hasLoadedSuccessfully = false
-    private var loadJob: Job? = null
-    private var fetchJob: Job? = null
-    private var loadMoreJob: Job? = null
-    private val slowLoad =
-        SlowLoadTracker(viewModelScope, slowLoadDelayMillis) { isSlow ->
-            _uiState.update { it.copy(loadHasBeenSlow = isSlow) }
-        }
+    private var zonesJob: Job? = null
+    private var hasSort = false
+    private val pager =
+        ApplicationPager(
+            viewModelScope,
+            applicationRepository,
+            _uiState,
+            SlowLoadTracker(viewModelScope, slowLoadDelayMillis) { isSlow ->
+                _uiState.update { it.copy(loadHasBeenSlow = isSlow) }
+            },
+        )
 
+    /** Re-reads the zones and the first page, keeping what is on screen until they arrive. */
     public fun load() {
-        if (hasLoadedSuccessfully) return
-        loadJob?.cancel()
-        loadJob =
-            viewModelScope.launch {
-                _uiState.update { it.copy(isLoading = true, error = null) }
-                try {
-                    val zones = watchZoneRepository.zones()
-                    val persistedZoneId = preferencesStore.readLastSelectedZoneId()
-                    val selected = zones.firstOrNull { it.id == persistedZoneId }?.id ?: zones.firstOrNull()?.id
-                    val sort = preferencesStore.readSort() ?: ApplicationSortOrder.DEFAULT
-                    _uiState.update { it.copy(zones = zones, sort = sort, selectedZoneId = selected) }
-                    hasLoadedSuccessfully = true
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: DomainError) {
-                    _uiState.update { it.copy(isLoading = false, error = e) }
-                    return@launch
-                }
-                fetchFirstPage()
-            }
+        if (zonesJob?.isActive == true || pager.isFetching) return
+        reload(keepsLaterPages = true)
+    }
+
+    /** The reader's own request for fresh data: supersedes any load in flight and drops later pages. */
+    public fun refresh() {
+        if (_uiState.value.isRefreshing) return
+        zonesJob?.cancel()
+        pager.cancel()
+        _uiState.update { it.copy(isRefreshing = true) }
+        reload(keepsLaterPages = false)
     }
 
     public fun selectZone(zoneId: WatchZoneId) {
         viewModelScope.launch { preferencesStore.writeLastSelectedZoneId(zoneId) }
-        _uiState.update { it.copy(selectedZoneId = zoneId, applications = emptyList(), nextCursor = null) }
-        fetchFirstPage()
+        _uiState.update { it.withoutRows().copy(selectedZoneId = zoneId, filter = ApplicationFilter.All) }
+        pager.fetchFirstPage()
     }
 
     public fun selectSort(sort: ApplicationSortOrder) {
         viewModelScope.launch { preferencesStore.writeSort(sort) }
-        _uiState.update { it.copy(sort = sort, applications = emptyList(), nextCursor = null) }
-        fetchFirstPage()
+        hasSort = true
+        _uiState.update { it.reselected { copy(sort = sort) } }
+        pager.fetchFirstPage()
     }
 
     public fun selectFilter(filter: ApplicationFilter) {
-        _uiState.update { it.copy(filter = filter, applications = emptyList(), nextCursor = null) }
-        fetchFirstPage()
+        if (filter == _uiState.value.filter) return
+        _uiState.update { it.reselected { copy(filter = filter) } }
+        pager.fetchFirstPage()
     }
 
     /** Called by the Screen for each composed row index; prefetches the next page once within [PREFETCH_THRESHOLD] rows of the end. */
     public fun onItemVisible(index: Int) {
         val state = _uiState.value
-        if (state.hasMore && !state.isLoadingMore && index >= state.applications.size - PREFETCH_THRESHOLD) {
-            loadMore()
+        if (state.nextPageError == null && index >= state.applications.size - PREFETCH_THRESHOLD) {
+            pager.loadNextPage()
         }
+    }
+
+    public fun retryNextPage() {
+        pager.loadNextPage()
     }
 
     /**
@@ -124,7 +123,7 @@ public class ApplicationListViewModel(
             try {
                 notificationStateRepository.markAllRead()
                 applicationCacheStore.invalidateAll()
-                fetchFirstPage()
+                pager.fetchFirstPage()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
@@ -133,67 +132,37 @@ public class ApplicationListViewModel(
         }
     }
 
-    private fun fetchFirstPage() {
-        fetchJob?.cancel()
-        loadMoreJob?.cancel()
-        _uiState.update { it.copy(isLoadingMore = false) }
-        val loadToken = slowLoad.begin()
-        fetchJob =
-            viewModelScope.launch {
-                fetchPage()
-                slowLoad.end(loadToken)
-            }
-    }
-
-    private suspend fun fetchPage() {
-        val zoneId = _uiState.value.selectedZoneId
-        if (zoneId == null) {
-            _uiState.update { it.copy(isLoading = false) }
-            return
-        }
+    private fun reload(keepsLaterPages: Boolean) {
         _uiState.update { it.copy(isLoading = true, error = null) }
-        try {
-            val state = _uiState.value
-            val page = applicationRepository.applications(zoneId, state.sort, state.filter)
-            _uiState.update {
-                it.copy(
-                    applications = page.applications,
-                    nextCursor = page.nextCursor,
-                    isLoading = false,
-                )
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: DomainError) {
-            _uiState.update { it.copy(isLoading = false, error = e) }
-        }
-    }
-
-    private fun loadMore() {
-        val state = _uiState.value
-        val zoneId = state.selectedZoneId ?: return
-        val cursor = state.nextCursor ?: return
-        loadMoreJob?.cancel()
-        loadMoreJob =
+        zonesJob =
             viewModelScope.launch {
-                _uiState.update { it.copy(isLoadingMore = true) }
                 try {
-                    val page = applicationRepository.applications(zoneId, state.sort, state.filter, cursor)
-                    _uiState.update {
-                        if (it.isSameSelection(state)) {
-                            it.copy(
-                                applications = it.applications + page.applications,
-                                nextCursor = page.nextCursor,
-                                isLoadingMore = false,
-                            )
-                        } else {
-                            it
-                        }
+                    val zones = watchZoneRepository.zones()
+                    val persistedZoneId = preferencesStore.readLastSelectedZoneId()
+                    if (!hasSort) {
+                        val stored = preferencesStore.readSort() ?: ApplicationSortOrder.DEFAULT
+                        // A sort picked during the read wins: its own write may not have landed yet.
+                        if (!hasSort) _uiState.update { it.copy(sort = stored) }
+                        hasSort = true
+                    }
+                    val current = _uiState.value.selectedZoneId
+                    val selected =
+                        listOfNotNull(current, persistedZoneId).firstOrNull { id -> zones.any { it.id == id } }
+                            ?: zones.firstOrNull()?.id
+                    if (selected != current) {
+                        pager.cancel()
+                        _uiState.update { it.withoutRows().copy(filter = ApplicationFilter.All) }
+                    }
+                    _uiState.update { it.copy(zones = zones, selectedZoneId = selected) }
+                    if (selected == null) {
+                        _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
+                    } else {
+                        pager.fetchFirstPage(keepsLaterPages)
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    _uiState.update { it.copy(isLoadingMore = false, error = e) }
+                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, error = e) }
                 }
             }
     }
@@ -203,5 +172,16 @@ public class ApplicationListViewModel(
     }
 }
 
-private fun ApplicationListUiState.isSameSelection(other: ApplicationListUiState): Boolean =
-    selectedZoneId == other.selectedZoneId && sort == other.sort && filter == other.filter
+private fun ApplicationListUiState.withoutRows(): ApplicationListUiState =
+    copy(
+        applications = emptyList(),
+        nextCursor = null,
+        nextPageError = null,
+        isLoading = true,
+        error = null,
+    )
+
+// With no zone there is nothing to fetch, so whatever the screen shows about loading must stay.
+private fun ApplicationListUiState.reselected(
+    change: ApplicationListUiState.() -> ApplicationListUiState,
+): ApplicationListUiState = if (selectedZoneId == null) change() else withoutRows().change()

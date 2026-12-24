@@ -5,7 +5,6 @@
 package uk.towncrierapp.app
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -13,91 +12,32 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
-import uk.towncrierapp.domain.applications.ApplicationStatus
-import uk.towncrierapp.domain.applications.LocalAuthority
 import uk.towncrierapp.domain.applications.PlanningApplication
 import uk.towncrierapp.domain.applications.PlanningApplicationId
-import uk.towncrierapp.domain.applications.StatusEvent
-import uk.towncrierapp.domain.applications.isDecided
-import uk.towncrierapp.domain.applications.wireValue
 import uk.towncrierapp.domain.reviewprompt.ReviewSignal
-import uk.towncrierapp.domain.watchzones.Coordinate
+import uk.towncrierapp.presentation.features.OnScreenAppear
+import uk.towncrierapp.presentation.features.RouteEntity
+import uk.towncrierapp.presentation.features.RouteEntityViewModel
 import uk.towncrierapp.presentation.features.applicationdetail.ApplicationDetailRoute
 import uk.towncrierapp.presentation.features.applicationdetail.ApplicationDetailViewModel
 import uk.towncrierapp.presentation.features.applicationlist.ApplicationListRoute
 import uk.towncrierapp.presentation.features.applicationlist.ApplicationListViewModel
 import uk.towncrierapp.presentation.features.saved.SavedListRoute
 import uk.towncrierapp.presentation.features.saved.SavedListViewModel
-import java.time.LocalDate
+import uk.towncrierapp.presentation.session.AccountEntities
 
-/**
- * The application-detail destination: every field flattened to a primitive
- * nav arg — type-safe Navigation routes only support serializable
- * primitives, and the domain `PlanningApplication` deliberately isn't
- * `@Serializable` (see android-coding-standards skill, data-access.md on
- * domain/DTO separation; same pattern as `WatchZoneEditorDestination`). This
- * is what makes stale-while-revalidate possible: the tapped row's full data
- * travels with the navigation, so [ApplicationDetailViewModel] can render it
- * before its background by-id refresh completes.
- */
 @Serializable
 internal data class ApplicationDetailDestination(
     val authority: String,
     val name: String,
-    val authorityName: String,
-    val status: String,
-    val receivedDate: String,
-    val description: String,
-    val address: String,
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    val portalUrl: String? = null,
-    val decidedDate: String? = null,
 )
 
-internal fun applicationDetailDestinationFor(application: PlanningApplication): ApplicationDetailDestination =
-    ApplicationDetailDestination(
-        authority = application.id.authority,
-        name = application.id.name,
-        authorityName = application.authority.name,
-        status = application.status.wireValue,
-        receivedDate = application.receivedDate.toString(),
-        description = application.description,
-        address = application.address,
-        latitude = application.location?.latitude,
-        longitude = application.location?.longitude,
-        portalUrl = application.portalUrl,
-        // At most 2 statusHistory points by construction: index 0 is always the
-        // Undecided/submitted event, index 1 (if present) is the decided one.
-        decidedDate =
-            application.statusHistory
-                .getOrNull(1)
-                ?.date
-                ?.toString(),
-    )
-
-private fun ApplicationDetailDestination.toInitialApplication(): PlanningApplication {
-    val resolvedStatus = ApplicationStatus.fromWireValue(status)
-    val received = LocalDate.parse(receivedDate)
-    val history =
-        buildList {
-            add(StatusEvent(ApplicationStatus.Undecided, received))
-            if (resolvedStatus.isDecided) {
-                decidedDate?.let { add(StatusEvent(resolvedStatus, LocalDate.parse(it))) }
-            }
-        }
-    return PlanningApplication(
-        id = PlanningApplicationId(authority, name),
-        reference = name,
-        authority = LocalAuthority(code = authority, name = authorityName),
-        status = resolvedStatus,
-        receivedDate = received,
-        description = description,
-        address = address,
-        location = if (latitude != null && longitude != null) Coordinate(latitude, longitude) else null,
-        portalUrl = portalUrl,
-        statusHistory = history,
-    )
+internal fun NavHostController.openApplication(
+    entities: AccountEntities,
+    application: PlanningApplication,
+) {
+    entities.remember(application)
+    navigate(ApplicationDetailDestination(authority = application.id.authority, name = application.id.name))
 }
 
 @Composable
@@ -105,6 +45,7 @@ internal fun ApplicationsTab(
     appGraph: AppGraph,
     navController: NavHostController,
     onSettingsClick: () -> Unit,
+    entities: AccountEntities,
 ) {
     val listViewModel: ApplicationListViewModel =
         viewModel(
@@ -121,10 +62,10 @@ internal fun ApplicationsTab(
                     }
                 },
         )
-    LaunchedEffect(listViewModel) { listViewModel.load() }
+    OnScreenAppear(listViewModel::load)
     ApplicationListRoute(
         viewModel = listViewModel,
-        onApplicationSelected = { application -> navController.navigate(applicationDetailDestinationFor(application)) },
+        onApplicationSelected = { application -> navController.openApplication(entities, application) },
         onAddZoneClick = { navController.navigate(WatchZoneEditorDestination()) },
         onSettingsClick = onSettingsClick,
     )
@@ -135,15 +76,16 @@ internal fun SavedTab(
     appGraph: AppGraph,
     navController: NavHostController,
     onSettingsClick: () -> Unit,
+    entities: AccountEntities,
 ) {
     val savedViewModel: SavedListViewModel =
         viewModel(
             factory = viewModelFactory { initializer { SavedListViewModel(appGraph.savedApplicationRepository) } },
         )
-    LaunchedEffect(savedViewModel) { savedViewModel.load() }
+    OnScreenAppear(savedViewModel::load)
     SavedListRoute(
         viewModel = savedViewModel,
-        onApplicationSelected = { application -> navController.navigate(applicationDetailDestinationFor(application)) },
+        onApplicationSelected = { application -> navController.openApplication(entities, application) },
         onSettingsClick = onSettingsClick,
     )
 }
@@ -153,21 +95,32 @@ internal fun ApplicationDetailDestinationContent(
     entry: NavBackStackEntry,
     appGraph: AppGraph,
     navController: NavHostController,
+    entities: AccountEntities,
 ) {
     val route = entry.toRoute<ApplicationDetailDestination>()
-    val detailViewModel: ApplicationDetailViewModel =
-        viewModel(
-            factory =
-                viewModelFactory {
-                    initializer {
-                        ApplicationDetailViewModel(
-                            appGraph.planningApplicationRepository,
-                            appGraph.savedApplicationRepository,
-                            route.toInitialApplication(),
-                            onSaved = { appGraph.reviewPromptTracker.recordSignal(ReviewSignal.SavedApplication) },
-                        )
-                    }
-                },
-        )
-    ApplicationDetailRoute(viewModel = detailViewModel, onBack = navController::popBackStack)
+    val applicationViewModel =
+        viewModel {
+            RouteEntityViewModel(entities.application(PlanningApplicationId(route.authority, route.name))) {
+                appGraph.planningApplicationRepository.detail(route.authority, route.name)
+            }
+        }
+    RouteEntity(applicationViewModel, onBack = navController::popBackStack) { application ->
+        val detailViewModel: ApplicationDetailViewModel =
+            viewModel(
+                factory =
+                    viewModelFactory {
+                        initializer {
+                            ApplicationDetailViewModel(
+                                appGraph.planningApplicationRepository,
+                                appGraph.savedApplicationRepository,
+                                application,
+                                onSaved = {
+                                    appGraph.reviewPromptTracker.recordSignal(ReviewSignal.SavedApplication)
+                                },
+                            )
+                        }
+                    },
+            )
+        ApplicationDetailRoute(viewModel = detailViewModel, onBack = navController::popBackStack)
+    }
 }

@@ -25,6 +25,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
+import uk.towncrierapp.presentation.errors.errorMessageText
 
 /**
  * Create or edit a watch zone: name → postcode lookup (create only) → radius
@@ -138,7 +139,7 @@ internal fun WatchZoneEditorScreen(
                 onUpgradeRequired = onUpgradeRequired,
             )
 
-            state.error?.let { error -> ErrorSection(messageRes = watchZoneErrorMessageRes(error)) }
+            state.error?.let { error -> ErrorSection(message = errorMessageText(error)) }
         }
     }
 }

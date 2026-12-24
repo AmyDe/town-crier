@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DoneAll
@@ -27,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,10 +50,13 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.ApplicationRow
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
+import uk.towncrierapp.presentation.designsystem.components.ErrorNotice
+import uk.towncrierapp.presentation.designsystem.components.ErrorState
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneAwareSpinner
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneLoadingMessage
 import uk.towncrierapp.presentation.designsystem.components.Masthead
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
+import uk.towncrierapp.presentation.features.ScreenPhase
 
 @Composable
 public fun ApplicationListRoute(
@@ -67,6 +73,9 @@ public fun ApplicationListRoute(
         onSortSelected = viewModel::selectSort,
         onFilterSelected = viewModel::selectFilter,
         onItemVisible = viewModel::onItemVisible,
+        onRefresh = viewModel::refresh,
+        onRetry = viewModel::load,
+        onRetryNextPage = viewModel::retryNextPage,
         onApplicationClick = { application ->
             viewModel.markAsRead(application)
             onApplicationSelected(application)
@@ -86,6 +95,9 @@ internal fun ApplicationListScreen(
     onSortSelected: (ApplicationSortOrder) -> Unit,
     onFilterSelected: (ApplicationFilter) -> Unit,
     onItemVisible: (Int) -> Unit,
+    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
+    onRetryNextPage: () -> Unit,
     onApplicationClick: (PlanningApplication) -> Unit,
     onMarkAllReadClick: () -> Unit,
     onAddZoneClick: () -> Unit,
@@ -107,9 +119,7 @@ internal fun ApplicationListScreen(
     ) { contentPadding ->
         Column(modifier = Modifier.padding(contentPadding).fillMaxSize()) {
             Masthead(title = stringResource(R.string.applications_title))
-            if (state.zones.isEmpty() && !state.isLoading) {
-                NoZonesEmptyState(onAddZoneClick = onAddZoneClick, modifier = Modifier.fillMaxSize())
-            } else {
+            if (state.zones.isNotEmpty()) {
                 if (state.zones.size > 1) {
                     ZoneChipsRow(
                         zones = state.zones,
@@ -124,11 +134,19 @@ internal fun ApplicationListScreen(
                     onFilterSelected = onFilterSelected,
                     modifier = Modifier.padding(vertical = TownCrierSpacing.sm),
                 )
+            }
+            PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
                 ApplicationListBody(
                     state = state,
                     onItemVisible = onItemVisible,
                     onApplicationClick = onApplicationClick,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    onRetry = onRetry,
+                    onRetryNextPage = onRetryNextPage,
+                    onAddZoneClick = onAddZoneClick,
                 )
             }
         }
@@ -140,33 +158,44 @@ private fun ApplicationListBody(
     state: ApplicationListUiState,
     onItemVisible: (Int) -> Unit,
     onApplicationClick: (PlanningApplication) -> Unit,
-    modifier: Modifier = Modifier,
+    onRetry: () -> Unit,
+    onRetryNextPage: () -> Unit,
+    onAddZoneClick: () -> Unit,
 ) {
-    Column(modifier = modifier) {
-        if (state.showsLargeZoneLoadingMessage && state.applications.isNotEmpty()) {
-            LargeZoneLoadingMessage(modifier = Modifier.fillMaxWidth().padding(horizontal = TownCrierSpacing.md))
+    when (val phase = state.phase) {
+        ScreenPhase.Loading -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                LargeZoneAwareSpinner(showsLargeZoneMessage = state.showsLargeZoneLoadingMessage)
+            }
         }
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                state.isLoading && state.applications.isEmpty() -> {
-                    LargeZoneAwareSpinner(
-                        showsLargeZoneMessage = state.showsLargeZoneLoadingMessage,
-                        modifier = Modifier.align(Alignment.Center),
+
+        is ScreenPhase.Failed -> {
+            ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxSize())
+        }
+
+        ScreenPhase.Empty -> {
+            val scrollable = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            if (state.zones.isEmpty()) {
+                NoZonesEmptyState(onAddZoneClick = onAddZoneClick, modifier = scrollable)
+            } else {
+                Box(modifier = scrollable, contentAlignment = Alignment.Center) { EmptyApplicationsState() }
+            }
+        }
+
+        ScreenPhase.Content -> {
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (state.showsLargeZoneLoadingMessage) {
+                    LargeZoneLoadingMessage(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = TownCrierSpacing.md),
                     )
                 }
-
-                state.applications.isEmpty() -> {
-                    EmptyApplicationsState(modifier = Modifier.align(Alignment.Center))
-                }
-
-                else -> {
-                    ApplicationsList(
-                        applications = state.applications,
-                        isLoadingMore = state.isLoadingMore,
-                        onItemVisible = onItemVisible,
-                        onApplicationClick = onApplicationClick,
-                    )
-                }
+                state.error?.let { ErrorNotice(error = it, onRetry = onRetry) }
+                ApplicationsList(
+                    state = state,
+                    onItemVisible = onItemVisible,
+                    onApplicationClick = onApplicationClick,
+                    onRetryNextPage = onRetryNextPage,
+                )
             }
         }
     }
@@ -206,10 +235,10 @@ private fun ApplicationListTopBar(
 
 @Composable
 private fun ApplicationsList(
-    applications: List<PlanningApplication>,
-    isLoadingMore: Boolean,
+    state: ApplicationListUiState,
     onItemVisible: (Int) -> Unit,
     onApplicationClick: (PlanningApplication) -> Unit,
+    onRetryNextPage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -217,12 +246,15 @@ private fun ApplicationsList(
         verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
         contentPadding = PaddingValues(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
     ) {
-        itemsIndexed(applications, key = { _, application -> application.id.value }) { index, application ->
-            // Hand-rolled prefetch (deliberately no Paging 3): fires once per row as it enters composition.
-            LaunchedEffect(index) { onItemVisible(index) }
+        itemsIndexed(state.applications, key = { _, application -> application.id.value }) { index, application ->
+            // Hand-rolled prefetch (deliberately no Paging 3); keyed on the cursor so a fresh first page re-arms it.
+            LaunchedEffect(index, state.nextCursor) { onItemVisible(index) }
             ApplicationRow(application = application, onClick = { onApplicationClick(application) })
         }
-        if (isLoadingMore) {
+        state.nextPageError?.let { error ->
+            item { ErrorNotice(error = error, onRetry = onRetryNextPage) }
+        }
+        if (state.isLoadingMore) {
             item {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(TownCrierSpacing.md),
@@ -316,11 +348,19 @@ private val previewZone =
 private fun ApplicationListScreenEmptyPreview() {
     TownCrierTheme {
         ApplicationListScreen(
-            state = ApplicationListUiState(zones = listOf(previewZone), selectedZoneId = previewZone.id),
+            state =
+                ApplicationListUiState(
+                    zones = listOf(previewZone),
+                    selectedZoneId = previewZone.id,
+                    isLoading = false,
+                ),
             onZoneSelected = {},
             onSortSelected = {},
             onFilterSelected = {},
             onItemVisible = {},
+            onRefresh = {},
+            onRetry = {},
+            onRetryNextPage = {},
             onApplicationClick = {},
             onMarkAllReadClick = {},
             onAddZoneClick = {},
@@ -334,11 +374,14 @@ private fun ApplicationListScreenEmptyPreview() {
 private fun ApplicationListScreenNoZonesPreview() {
     TownCrierTheme {
         ApplicationListScreen(
-            state = ApplicationListUiState(),
+            state = ApplicationListUiState(isLoading = false),
             onZoneSelected = {},
             onSortSelected = {},
             onFilterSelected = {},
             onItemVisible = {},
+            onRefresh = {},
+            onRetry = {},
+            onRetryNextPage = {},
             onApplicationClick = {},
             onMarkAllReadClick = {},
             onAddZoneClick = {},

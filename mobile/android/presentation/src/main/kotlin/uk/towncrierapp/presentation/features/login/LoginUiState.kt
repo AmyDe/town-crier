@@ -16,7 +16,7 @@ public data class LoginUiState(
 /** Explains an expired session, unless there is a newer error to show. */
 internal fun LoginUiState.showingExpiry(sessionExpired: Boolean): LoginUiState =
     if (sessionExpired && errorMessageRes == null) {
-        copy(errorMessageRes = R.string.login_error_session_expired)
+        copy(errorMessageRes = R.string.error_message_session_expired)
     } else {
         this
     }

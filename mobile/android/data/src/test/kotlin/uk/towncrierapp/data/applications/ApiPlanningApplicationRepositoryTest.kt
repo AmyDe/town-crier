@@ -377,4 +377,19 @@ class ApiPlanningApplicationRepositoryTest {
                     .url.encodedPath,
             )
         }
+
+    @Test
+    fun `detail sends a name with slashes, spaces and reserved characters intact`() =
+        runTest {
+            val transport = FakeHttpTransport()
+            transport.enqueueResponse(404, "")
+            val sut = makeSut(transport)
+
+            runCatching { sut.detail("42", "24/0001 A?#%2F/LBC") }
+
+            val url = transport.requests.single().url
+            assertEquals(listOf("v1", "applications", "42", "24", "0001 A?#%2F", "LBC"), url.pathSegments)
+            assertNull(url.query)
+            assertNull(url.fragment)
+        }
 }

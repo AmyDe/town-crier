@@ -27,18 +27,7 @@ class SavedListViewModelTest {
     }
 
     @Test
-    fun `load does not refetch once it has already succeeded — tc-hlbx`() {
-        val repository = FakeSavedApplicationRepository(mutableListOf(aSavedApplication()))
-        val viewModel = SavedListViewModel(repository)
-        viewModel.load()
-
-        viewModel.load()
-
-        assertEquals(1, repository.savedApplicationsCallCount)
-    }
-
-    @Test
-    fun `load retries after a previous attempt failed — tc-hlbx`() {
+    fun `load retries after a previous attempt failed`() {
         val repository =
             FakeSavedApplicationRepository().apply {
                 savedApplicationsFailWith =
