@@ -119,6 +119,8 @@ public struct NotificationPreferencesView: View {
         ProgressView()
           .frame(maxWidth: .infinity)
           .accessibilityLabel("Loading notification settings")
+          // A spinner in a reused Form row does not draw, so each load needs a new one.
+          .id(viewModel.loadGeneration)
           .listRowBackground(Color.tcBackground)
       }
     case .loaded(let preferences):

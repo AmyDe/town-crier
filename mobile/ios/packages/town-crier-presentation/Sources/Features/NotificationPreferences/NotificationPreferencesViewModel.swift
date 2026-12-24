@@ -44,8 +44,8 @@ public final class NotificationPreferencesViewModel: ObservableObject, ErrorHand
     return preferences
   }
 
-  /// Lets a superseded load or update discard its result.
-  private var loadGeneration = 0
+  /// Changes on every `load()`, so work from an earlier load can be told apart.
+  public private(set) var loadGeneration = 0
 
   private let userProfileRepository: UserProfileRepository
   private let watchZoneRepository: WatchZoneRepository
