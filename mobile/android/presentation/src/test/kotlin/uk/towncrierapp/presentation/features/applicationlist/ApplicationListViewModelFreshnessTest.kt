@@ -163,6 +163,33 @@ class ApplicationListViewModelFreshnessTest {
     }
 
     @Test
+    fun `a sort picked while the stored sort is being read is not replaced by it`() {
+        val gate = CompletableDeferred<Unit>()
+        val slowToRead =
+            object : ApplicationListPreferencesStore by FakeApplicationListPreferencesStore() {
+                override suspend fun readSort(): ApplicationSortOrder {
+                    gate.await()
+                    return ApplicationSortOrder.OLDEST
+                }
+            }
+        val sut =
+            ApplicationListViewModel(
+                applications,
+                zones,
+                FakeNotificationStateRepository(),
+                FakeApplicationCacheStore(),
+                slowToRead,
+            )
+        sut.load()
+
+        sut.selectSort(ApplicationSortOrder.NEWEST)
+        gate.complete(Unit)
+
+        assertEquals(ApplicationSortOrder.NEWEST, sut.uiState.value.sort)
+        assertEquals(ApplicationSortOrder.NEWEST, applications.applicationsCalls.last().sort)
+    }
+
+    @Test
     fun `choosing a sort or filter with no zone stays empty`() {
         zones.stored = mutableListOf()
         val sut = makeSut()
