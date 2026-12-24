@@ -16,9 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import uk.towncrierapp.domain.auth.DomainError
-import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
+import uk.towncrierapp.presentation.errors.errorMessageText
 
 // The second half of SettingsScreen's row/section composables (data
 // attribution through about), split from SettingsSections.kt to keep both

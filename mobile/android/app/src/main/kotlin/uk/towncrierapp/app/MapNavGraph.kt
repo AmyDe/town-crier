@@ -8,6 +8,7 @@ import androidx.navigation.NavHostController
 import uk.towncrierapp.presentation.features.OnScreenAppear
 import uk.towncrierapp.presentation.features.map.MapRoute
 import uk.towncrierapp.presentation.features.map.MapViewModel
+import uk.towncrierapp.presentation.session.AccountEntities
 
 /** The Map tab — 4th bottom-nav destination. Full application detail is an existing destination, so a "View full details" tap navigates straight there. */
 @Composable
@@ -15,6 +16,7 @@ internal fun MapTab(
     appGraph: AppGraph,
     navController: NavHostController,
     onSettingsClick: () -> Unit,
+    entities: AccountEntities,
 ) {
     val mapViewModel: MapViewModel =
         viewModel(
@@ -34,6 +36,6 @@ internal fun MapTab(
     MapRoute(
         viewModel = mapViewModel,
         onSettingsClick = onSettingsClick,
-        onViewFullDetails = { application -> navController.navigate(applicationDetailDestinationFor(application)) },
+        onViewFullDetails = { application -> navController.openApplication(entities, application) },
     )
 }

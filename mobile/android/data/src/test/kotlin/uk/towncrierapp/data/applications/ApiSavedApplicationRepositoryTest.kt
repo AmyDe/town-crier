@@ -93,6 +93,12 @@ class ApiSavedApplicationRepositoryTest {
 
             sut.save(PlanningApplicationId(authority = "42", name = "24/0001 %2F?"))
 
-            assertEquals("42/24/0001 %2F?", transport.requests.single().url.pathSegments.last())
+            assertEquals(
+                "42/24/0001 %2F?",
+                transport.requests
+                    .single()
+                    .url.pathSegments
+                    .last(),
+            )
         }
 }

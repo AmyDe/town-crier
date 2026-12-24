@@ -10,36 +10,26 @@ import androidx.navigation.NavHostController
 import androidx.navigation.toRoute
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
-import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneId
+import uk.towncrierapp.domain.watchzones.WatchZoneRepository
 import uk.towncrierapp.presentation.features.OnScreenAppear
+import uk.towncrierapp.presentation.features.RouteEntity
+import uk.towncrierapp.presentation.features.RouteEntityViewModel
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorRoute
-import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorUiState
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorViewModel
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneListViewModel
 import uk.towncrierapp.presentation.features.watchzones.WatchZonesRoute
 import uk.towncrierapp.presentation.features.watchzones.ZonePreferencesRoute
 import uk.towncrierapp.presentation.features.watchzones.ZonePreferencesViewModel
+import uk.towncrierapp.presentation.session.AccountEntities
 
-/**
- * The watch-zone editor destination. `zoneId == null` means "create"; a
- * non-null [zoneId] carries the rest of the zone's fields as plain nav args
- * (type-safe Navigation routes only support serializable primitives, and the
- * domain `WatchZone` deliberately isn't `@Serializable` — see
- * android-coding-standards skill, data-access.md on domain/DTO separation).
- */
+/** The watch-zone editor destination. A null [zoneId] means "create". */
 @Serializable
 internal data class WatchZoneEditorDestination(
     val zoneId: String? = null,
-    val name: String? = null,
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    val radiusMetres: Double? = null,
-    val authorityId: Int? = null,
-    val pushEnabled: Boolean? = null,
-    val emailInstantEnabled: Boolean? = null,
 )
 
 /** The per-zone notification-preferences destination, reached from a watch-zone row. */
@@ -49,30 +39,11 @@ internal data class ZonePreferencesDestination(
     val zoneName: String,
 )
 
-internal fun watchZoneEditorDestinationFor(zone: WatchZone) =
-    WatchZoneEditorDestination(
-        zoneId = zone.id.value,
-        name = zone.name,
-        latitude = zone.centre.latitude,
-        longitude = zone.centre.longitude,
-        radiusMetres = zone.radiusMetres,
-        authorityId = zone.authorityId,
-        pushEnabled = zone.pushEnabled,
-        emailInstantEnabled = zone.emailInstantEnabled,
-    )
+internal fun watchZoneEditorDestinationFor(zone: WatchZone) = WatchZoneEditorDestination(zoneId = zone.id.value)
 
-private fun WatchZoneEditorDestination.toEditingZone(): WatchZone? {
-    val id = zoneId ?: return null
-    return WatchZone(
-        id = WatchZoneId(id),
-        name = name.orEmpty(),
-        centre = Coordinate(latitude ?: 0.0, longitude ?: 0.0),
-        radiusMetres = radiusMetres ?: WatchZoneEditorUiState.DEFAULT_RADIUS_METRES.toDouble(),
-        authorityId = authorityId ?: 0,
-        pushEnabled = pushEnabled ?: true,
-        emailInstantEnabled = emailInstantEnabled ?: true,
-    )
-}
+// There is no endpoint for one zone, so the list is the source.
+internal suspend fun WatchZoneRepository.zone(id: WatchZoneId): WatchZone =
+    zones().firstOrNull { it.id == id } ?: throw DomainError.Unexpected("Watch zone not found")
 
 @Composable
 internal fun WatchZonesTab(
@@ -80,6 +51,7 @@ internal fun WatchZonesTab(
     tier: StateFlow<SubscriptionTier>,
     navController: NavHostController,
     onSettingsClick: () -> Unit,
+    entities: AccountEntities,
 ) {
     val listViewModel: WatchZoneListViewModel =
         viewModel(
@@ -91,7 +63,10 @@ internal fun WatchZonesTab(
     OnScreenAppear(listViewModel::load)
     WatchZonesRoute(
         viewModel = listViewModel,
-        onZoneSelected = { zone -> navController.navigate(watchZoneEditorDestinationFor(zone)) },
+        onZoneSelected = { zone ->
+            entities.remember(zone)
+            navController.navigate(watchZoneEditorDestinationFor(zone))
+        },
         onZonePreferencesSelected = { zone ->
             navController.navigate(ZonePreferencesDestination(zoneId = zone.id.value, zoneName = zone.name))
         },
@@ -107,9 +82,29 @@ internal fun WatchZoneEditorDestinationContent(
     appGraph: AppGraph,
     tier: StateFlow<SubscriptionTier>,
     navController: NavHostController,
+    entities: AccountEntities,
 ) {
-    val route = entry.toRoute<WatchZoneEditorDestination>()
-    val editingZone = route.toEditingZone()
+    val zoneId = entry.toRoute<WatchZoneEditorDestination>().zoneId?.let(::WatchZoneId)
+    if (zoneId == null) {
+        WatchZoneEditor(appGraph, tier, navController, editingZone = null)
+    } else {
+        val zoneViewModel =
+            viewModel {
+                RouteEntityViewModel(entities.zone(zoneId)) { appGraph.watchZoneRepository.zone(zoneId) }
+            }
+        RouteEntity(zoneViewModel, onBack = navController::popBackStack) { zone ->
+            WatchZoneEditor(appGraph, tier, navController, editingZone = zone)
+        }
+    }
+}
+
+@Composable
+private fun WatchZoneEditor(
+    appGraph: AppGraph,
+    tier: StateFlow<SubscriptionTier>,
+    navController: NavHostController,
+    editingZone: WatchZone?,
+) {
     val editorViewModel: WatchZoneEditorViewModel =
         viewModel(
             factory =
