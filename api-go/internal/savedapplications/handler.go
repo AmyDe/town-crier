@@ -21,6 +21,8 @@ const maxBodyBytes = 1 << 20
 
 const invalidBodyMessage = "Body must include a non-empty uid and name."
 
+const invalidUIDMessage = "Application uid must be {areaId}/{name}."
+
 // The save path refuses to create master records; the poller is the source of truth.
 const applicationNotFoundMessage = "Application not found."
 
@@ -52,28 +54,22 @@ func Routes(mux *http.ServeMux, store savedStore, apps appStore, now func() time
 	mux.HandleFunc("GET /v1/me/saved-applications", h.list)
 }
 
-// saveRequest is the PUT body. Only Name, UID, and AreaID are used; the
-// remaining fields are decoded but never trusted. The path uid is ignored;
-// identity is derived from the body's (areaId, name) pair.
+// saveRequest is the optional PUT body. When it carries neither UID nor Name,
+// the application is identified by the {areaId}/{name} path uid instead.
 type saveRequest struct {
-	Name          string              `json:"name"`
-	UID           string              `json:"uid"`
-	AreaName      string              `json:"areaName"`
-	AreaID        int                 `json:"areaId"`
-	Address       string              `json:"address"`
-	Postcode      *string             `json:"postcode"`
-	Description   string              `json:"description"`
-	AppType       *string             `json:"appType"`
-	AppState      *string             `json:"appState"`
-	AppSize       *string             `json:"appSize"`
-	StartDate     *platform.DateOnly  `json:"startDate"`
-	DecidedDate   *platform.DateOnly  `json:"decidedDate"`
-	ConsultedDate *platform.DateOnly  `json:"consultedDate"`
-	Longitude     *float64            `json:"longitude"`
-	Latitude      *float64            `json:"latitude"`
-	URL           *string             `json:"url"`
-	Link          *string             `json:"link"`
-	LastDifferent platform.DotNetTime `json:"lastDifferent"`
+	Name   string `json:"name"`
+	UID    string `json:"uid"`
+	AreaID int    `json:"areaId"`
+}
+
+// parseApplicationUID splits at the first "/" only, because names contain slashes.
+func parseApplicationUID(uid string) (areaID int, name string, ok bool) {
+	area, name, found := strings.Cut(uid, "/")
+	areaID, err := strconv.Atoi(area)
+	if !found || err != nil || areaID <= 0 || strings.TrimSpace(name) == "" {
+		return 0, "", false
+	}
+	return areaID, name, true
 }
 
 func (h *handler) save(w http.ResponseWriter, r *http.Request) {
@@ -85,13 +81,23 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	if strings.TrimSpace(req.UID) == "" || strings.TrimSpace(req.Name) == "" {
+	areaID, name := req.AreaID, req.Name
+	hasUID := strings.TrimSpace(req.UID) != ""
+	hasName := strings.TrimSpace(req.Name) != ""
+	switch {
+	case !hasUID && !hasName:
+		var ok bool
+		areaID, name, ok = parseApplicationUID(r.PathValue("applicationUid"))
+		if !ok {
+			h.writeError(w, r, http.StatusBadRequest, invalidUIDMessage)
+			return
+		}
+	case !hasUID || !hasName:
 		h.writeError(w, r, http.StatusBadRequest, invalidBodyMessage)
 		return
 	}
 
-	authorityCode := strconv.Itoa(req.AreaID)
-	app, found, err := h.apps.GetByAuthorityAndName(r.Context(), authorityCode, req.Name)
+	app, found, err := h.apps.GetByAuthorityAndName(r.Context(), strconv.Itoa(areaID), name)
 	if err != nil {
 		h.serverError(w, r, "look up application", err)
 		return
