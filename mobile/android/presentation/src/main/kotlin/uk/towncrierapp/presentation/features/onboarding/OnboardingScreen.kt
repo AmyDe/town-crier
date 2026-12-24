@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -114,7 +115,7 @@ internal fun OnboardingScreen(
             }
         },
     ) { contentPadding ->
-        Column(modifier = Modifier.padding(contentPadding).fillMaxSize()) {
+        Column(modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).fillMaxSize()) {
             when (state.step) {
                 OnboardingStep.Welcome -> {
                     WelcomeStep(onGetStartedClick = onGetStartedClick, modifier = Modifier.weight(1f))

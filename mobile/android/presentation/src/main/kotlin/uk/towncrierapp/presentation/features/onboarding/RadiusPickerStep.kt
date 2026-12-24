@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
@@ -27,6 +25,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.CustomShapeUpsellGraphic
+import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.UnlockLargerZonesChip
@@ -56,9 +55,11 @@ internal fun RadiusPickerStep(
     onDrawCustomShapeClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(TownCrierSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md),
+    FormColumn(
+        modifier = modifier,
+        actions = {
+            PrimaryButton(text = stringResource(R.string.onboarding_radius_confirm_button), onClick = onConfirmClick)
+        },
     ) {
         Text(
             text = stringResource(R.string.onboarding_radius_title),
@@ -101,8 +102,6 @@ internal fun RadiusPickerStep(
         if (state.showsLargeZoneWarning) {
             LargeZoneWarning()
         }
-        Spacer(modifier = Modifier.weight(1f))
-        PrimaryButton(text = stringResource(R.string.onboarding_radius_confirm_button), onClick = onConfirmClick)
     }
 }
 

@@ -42,6 +42,7 @@ import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.StatusBadge
 import uk.towncrierapp.presentation.designsystem.components.StatusTimeline
 import uk.towncrierapp.presentation.designsystem.components.statusDisplay
+import uk.towncrierapp.presentation.designsystem.contentWidth
 import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.features.OnScreenAppear
 import uk.towncrierapp.presentation.sharing.ShareUrl
@@ -98,7 +99,7 @@ internal fun ApplicationDetailScreen(
         ApplicationDetailContent(
             state = state,
             onPortalClick = onPortalClick,
-            modifier = Modifier.padding(contentPadding).fillMaxSize(),
+            modifier = Modifier.padding(contentPadding).fillMaxSize().contentWidth(),
         )
     }
 }

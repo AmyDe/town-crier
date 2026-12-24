@@ -7,12 +7,13 @@ import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.profile.DigestDay
@@ -48,6 +50,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.ErrorState
+import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.features.ScreenPhase
 
@@ -103,9 +106,10 @@ internal fun NotificationPreferencesScreen(
             )
         },
     ) { contentPadding ->
-        Column(
-            modifier = Modifier.padding(contentPadding).fillMaxSize().padding(TownCrierSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.lg),
+        FormColumn(
+            modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).fillMaxSize(),
+            contentPadding = PaddingValues(TownCrierSpacing.md),
+            spacing = TownCrierSpacing.lg,
         ) {
             if (!isPushPermissionGranted) {
                 PermissionBanner()
@@ -132,42 +136,33 @@ private fun PreferencesBody(
     onRetry: () -> Unit,
 ) {
     val preferences = state.preferences
-    when (val phase = state.phase) {
-        is ScreenPhase.Failed -> {
-            ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxSize())
+    val phase = state.phase
+    if (phase is ScreenPhase.Failed) {
+        // The form already scrolls, so the error takes only the height it needs.
+        ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp))
+    } else if (preferences == null) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
         }
-
-        else -> {
-            if (preferences == null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.lg),
-                ) {
-                    SavedApplicationsSection(
-                        savedDecisionPush = preferences.savedDecisionPush,
-                        savedDecisionEmail = preferences.savedDecisionEmail,
-                        onPushChange = onSavedDecisionPushChange,
-                        onEmailChange = onSavedDecisionEmailChange,
-                    )
-                    DigestSection(
-                        emailDigestEnabled = preferences.emailDigestEnabled,
-                        digestDay = preferences.digestDay,
-                        onEmailDigestEnabledChange = onEmailDigestEnabledChange,
-                        onDigestDayChange = onDigestDayChange,
-                    )
-                    state.saveError?.let { error ->
-                        Text(
-                            text = errorMessageText(error),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
+    } else {
+        SavedApplicationsSection(
+            savedDecisionPush = preferences.savedDecisionPush,
+            savedDecisionEmail = preferences.savedDecisionEmail,
+            onPushChange = onSavedDecisionPushChange,
+            onEmailChange = onSavedDecisionEmailChange,
+        )
+        DigestSection(
+            emailDigestEnabled = preferences.emailDigestEnabled,
+            digestDay = preferences.digestDay,
+            onEmailDigestEnabledChange = onEmailDigestEnabledChange,
+            onDigestDayChange = onDigestDayChange,
+        )
+        state.saveError?.let { error ->
+            Text(
+                text = errorMessageText(error),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }

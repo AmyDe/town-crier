@@ -1,10 +1,6 @@
 package uk.towncrierapp.presentation.features.onboarding
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,8 +9,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.presentation.R
-import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.features.watchzones.PolygonDrawingSection
@@ -34,9 +30,15 @@ internal fun BoundaryDrawingStep(
     modifier: Modifier = Modifier,
 ) {
     val coordinate = state.geocodedCoordinate
-    Column(
-        modifier = modifier.fillMaxSize().padding(TownCrierSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md),
+    FormColumn(
+        modifier = modifier,
+        actions = {
+            PrimaryButton(
+                text = stringResource(R.string.onboarding_boundary_drawing_confirm_button),
+                onClick = onConfirmClick,
+                enabled = state.isPolygonClosed,
+            )
+        },
     ) {
         Text(
             text = stringResource(R.string.onboarding_boundary_drawing_title),
@@ -55,17 +57,11 @@ internal fun BoundaryDrawingStep(
                 boundaryError = state.boundaryError,
                 centre = coordinate,
                 onShapeEvent = onShapeEvent,
-                modifier = Modifier.weight(1f),
             )
         }
         if (state.showsLargeZoneWarning) {
             LargeZoneWarning()
         }
-        PrimaryButton(
-            text = stringResource(R.string.onboarding_boundary_drawing_confirm_button),
-            onClick = onConfirmClick,
-            enabled = state.isPolygonClosed,
-        )
     }
 }
 
