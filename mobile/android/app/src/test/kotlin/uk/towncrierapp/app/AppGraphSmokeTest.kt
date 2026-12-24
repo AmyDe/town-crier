@@ -90,7 +90,6 @@ class AppGraphSmokeTest {
         assertNotNull(graph.newAuthCoordinator())
         assertNotNull(graph.sessionController)
         assertNotNull(graph.watchZoneRepository)
-        assertNotNull(graph.zonePreferencesRepository)
         assertNotNull(graph.postcodeGeocoder)
         assertNotNull(graph.applicationCacheStore)
         assertNotNull(graph.planningApplicationRepository)

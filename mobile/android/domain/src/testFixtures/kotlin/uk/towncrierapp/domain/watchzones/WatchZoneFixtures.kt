@@ -27,19 +27,3 @@ public fun aWatchZone(
         emailInstantEnabled = emailInstantEnabled,
         boundary = boundary,
     )
-
-/** Fixture factory for [ZoneNotificationPreferences]. */
-public fun aZoneNotificationPreferences(
-    zoneId: WatchZoneId = WatchZoneId("wz-1"),
-    newApplicationPush: Boolean = true,
-    newApplicationEmail: Boolean = true,
-    decisionPush: Boolean = true,
-    decisionEmail: Boolean = true,
-): ZoneNotificationPreferences =
-    ZoneNotificationPreferences(
-        zoneId = zoneId,
-        newApplicationPush = newApplicationPush,
-        newApplicationEmail = newApplicationEmail,
-        decisionPush = decisionPush,
-        decisionEmail = decisionEmail,
-    )

@@ -30,8 +30,7 @@ import java.util.UUID
  * (dismiss-on-save, route-to-paywall) is modelled as state the Route reconciles — see [WatchZoneEditorUiState].
  */
 @Suppress("TooManyFunctions")
-// Eleven independent single-purpose interactions; splitting further would
-// break the consumeX() convention shared with ZonePreferencesViewModel.
+// One function per independent editor interaction.
 public class WatchZoneEditorViewModel(
     private val geocoder: PostcodeGeocoder,
     private val repository: WatchZoneRepository,

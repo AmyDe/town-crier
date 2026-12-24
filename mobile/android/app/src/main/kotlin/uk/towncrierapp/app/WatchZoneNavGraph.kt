@@ -1,3 +1,6 @@
+// Groups the watch-zone destinations.
+@file:Suppress("MatchingDeclarationName")
+
 package uk.towncrierapp.app
 
 import androidx.compose.runtime.Composable
@@ -22,21 +25,12 @@ import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorRoute
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorViewModel
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneListViewModel
 import uk.towncrierapp.presentation.features.watchzones.WatchZonesRoute
-import uk.towncrierapp.presentation.features.watchzones.ZonePreferencesRoute
-import uk.towncrierapp.presentation.features.watchzones.ZonePreferencesViewModel
 import uk.towncrierapp.presentation.session.AccountEntities
 
 /** The watch-zone editor destination. A null [zoneId] means "create". */
 @Serializable
 internal data class WatchZoneEditorDestination(
     val zoneId: String? = null,
-)
-
-/** The per-zone notification-preferences destination, reached from a watch-zone row. */
-@Serializable
-internal data class ZonePreferencesDestination(
-    val zoneId: String,
-    val zoneName: String,
 )
 
 internal fun watchZoneEditorDestinationFor(zone: WatchZone) = WatchZoneEditorDestination(zoneId = zone.id.value)
@@ -66,9 +60,6 @@ internal fun WatchZonesTab(
         onZoneSelected = { zone ->
             entities.remember(zone)
             navController.navigate(watchZoneEditorDestinationFor(zone))
-        },
-        onZonePreferencesSelected = { zone ->
-            navController.navigate(ZonePreferencesDestination(zoneId = zone.id.value, zoneName = zone.name))
         },
         onAddZone = { navController.navigate(WatchZoneEditorDestination()) },
         onSettingsClick = onSettingsClick,
@@ -127,30 +118,4 @@ private fun WatchZoneEditor(
         // No paywall destination yet: dismiss the editor.
         onUpgradeRequired = { navController.popBackStack() },
     )
-}
-
-/** Per-zone notification preferences, reached from a watch-zone row. */
-@Composable
-internal fun ZonePreferencesDestinationContent(
-    entry: NavBackStackEntry,
-    appGraph: AppGraph,
-    tier: StateFlow<SubscriptionTier>,
-    navController: NavHostController,
-) {
-    val route = entry.toRoute<ZonePreferencesDestination>()
-    val preferencesViewModel: ZonePreferencesViewModel =
-        viewModel(
-            factory =
-                viewModelFactory {
-                    initializer {
-                        ZonePreferencesViewModel(
-                            appGraph.zonePreferencesRepository,
-                            WatchZoneId(route.zoneId),
-                            route.zoneName,
-                            tier,
-                        )
-                    }
-                },
-        )
-    ZonePreferencesRoute(viewModel = preferencesViewModel, onDismiss = navController::popBackStack)
 }

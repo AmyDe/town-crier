@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,7 +58,6 @@ import uk.towncrierapp.presentation.features.ScreenPhase
 public fun WatchZonesRoute(
     viewModel: WatchZoneListViewModel,
     onZoneSelected: (WatchZone) -> Unit,
-    onZonePreferencesSelected: (WatchZone) -> Unit,
     onAddZone: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -68,7 +66,6 @@ public fun WatchZonesRoute(
     WatchZoneListScreen(
         state = state,
         onZoneSelected = onZoneSelected,
-        onZonePreferencesSelected = onZonePreferencesSelected,
         onDeleteZone = viewModel::deleteZone,
         onRetry = viewModel::load,
         onAddZoneClick = { if (state.canAddZone) onAddZone() },
@@ -83,7 +80,6 @@ public fun WatchZonesRoute(
 internal fun WatchZoneListScreen(
     state: WatchZoneListUiState,
     onZoneSelected: (WatchZone) -> Unit,
-    onZonePreferencesSelected: (WatchZone) -> Unit,
     onDeleteZone: (WatchZone) -> Unit,
     onRetry: () -> Unit,
     onAddZoneClick: () -> Unit,
@@ -106,7 +102,6 @@ internal fun WatchZoneListScreen(
             WatchZoneListBody(
                 state = state,
                 onZoneSelected = onZoneSelected,
-                onZonePreferencesSelected = onZonePreferencesSelected,
                 onDeleteZone = onDeleteZone,
                 onRetry = onRetry,
                 onAddZoneClick = onAddZoneClick,
@@ -121,7 +116,6 @@ internal fun WatchZoneListScreen(
 private fun WatchZoneListBody(
     state: WatchZoneListUiState,
     onZoneSelected: (WatchZone) -> Unit,
-    onZonePreferencesSelected: (WatchZone) -> Unit,
     onDeleteZone: (WatchZone) -> Unit,
     onRetry: () -> Unit,
     onAddZoneClick: () -> Unit,
@@ -156,11 +150,7 @@ private fun WatchZoneListBody(
                             onDelete = { onDeleteZone(zone) },
                             modifier = Modifier.padding(horizontal = TownCrierSpacing.md),
                         ) {
-                            WatchZoneRow(
-                                zone = zone,
-                                onClick = { onZoneSelected(zone) },
-                                onPreferencesClick = { onZonePreferencesSelected(zone) },
-                            )
+                            WatchZoneRow(zone = zone, onClick = { onZoneSelected(zone) })
                         }
                     }
                     if (state.showsFreeTierUpsell) {
@@ -258,18 +248,10 @@ private fun SwipeToDeleteRow(
     )
 }
 
-/**
- * A single watch-zone row, styled as a Public Notice "filed notice" card
- * ([noticeCard]). The radius reads as the row's mono metadata
- * line ahead of the zone's name — mirrors the planning-reference strip on
- * [uk.towncrierapp.presentation.designsystem.components.ApplicationRow] and
- * iOS `WatchZoneRow`.
- */
 @Composable
 private fun WatchZoneRow(
     zone: WatchZone,
     onClick: () -> Unit,
-    onPreferencesClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -295,13 +277,6 @@ private fun WatchZoneRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(text = zone.name, style = MaterialTheme.typography.titleMedium)
-        }
-        IconButton(onClick = onPreferencesClick) {
-            Icon(
-                imageVector = Icons.Filled.Notifications,
-                contentDescription = stringResource(R.string.watch_zones_preferences_content_description),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,

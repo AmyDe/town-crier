@@ -317,14 +317,6 @@ private fun AuthedNavHost(
                 entities = entities,
             )
         }
-        composable<ZonePreferencesDestination> { entry ->
-            ZonePreferencesDestinationContent(
-                entry = entry,
-                appGraph = appGraph,
-                tier = tier,
-                navController = navController,
-            )
-        }
         composable<ApplicationDetailDestination> { entry ->
             ApplicationDetailDestinationContent(
                 entry = entry,

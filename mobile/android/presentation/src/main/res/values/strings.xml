@@ -24,7 +24,6 @@
     <string name="watch_zones_title">Watch Zones</string>
     <string name="watch_zones_add_content_description">Add watch zone</string>
     <string name="watch_zones_delete_content_description">Delete watch zone</string>
-    <string name="watch_zones_preferences_content_description">Notification preferences</string>
     <string name="watch_zones_empty_title">No Watch Zones</string>
     <string name="watch_zones_empty_message">Add a watch zone to start monitoring planning applications in your area.</string>
     <string name="watch_zones_empty_cta">Add Watch Zone</string>
@@ -77,16 +76,6 @@
     <string name="large_zone_loading_message">Loading a large zone. This can take a few seconds.</string>
     <string name="unlock_larger_zones_title">Do more with a plan</string>
     <string name="unlock_larger_zones_body">Bigger watch zones up to 10 km, more than one zone, and instant alerts by push and email. Free gives you a weekly digest.</string>
-
-    <!-- Per-zone notification preferences (tc-z95t) -->
-    <string name="zone_preferences_new_applications_header">New applications</string>
-    <string name="zone_preferences_new_applications_footer">Get notified when a new planning application is submitted in this zone.</string>
-    <string name="zone_preferences_decision_updates_header">Decision updates</string>
-    <string name="zone_preferences_decision_updates_footer">Get notified when a decision is made on an application in this zone.</string>
-    <string name="zone_preferences_push_label">Push</string>
-    <string name="zone_preferences_email_label">Email</string>
-    <string name="zone_preferences_save_button">Save</string>
-    <string name="zone_preferences_cancel_button">Cancel</string>
 
     <!-- Application status display mapping (GH#775, ported byte-exact from the spec table) -->
     <string name="application_status_pending">Pending</string>

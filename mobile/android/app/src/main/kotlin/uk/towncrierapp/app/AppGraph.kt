@@ -23,7 +23,6 @@ import uk.towncrierapp.data.profile.ApiUserProfileRepository
 import uk.towncrierapp.data.versionconfig.ApiVersionConfigService
 import uk.towncrierapp.data.watchzones.ApiPostcodeGeocoder
 import uk.towncrierapp.data.watchzones.ApiWatchZoneRepository
-import uk.towncrierapp.data.watchzones.ApiZonePreferencesRepository
 import uk.towncrierapp.domain.applications.ApplicationCacheStore
 import uk.towncrierapp.domain.applications.ApplicationListPreferencesStore
 import uk.towncrierapp.domain.applications.NotificationStateRepository
@@ -43,7 +42,6 @@ import uk.towncrierapp.domain.subscriptions.SubscriptionTierCache
 import uk.towncrierapp.domain.versionconfig.VersionConfigService
 import uk.towncrierapp.domain.watchzones.PostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
-import uk.towncrierapp.domain.watchzones.ZonePreferencesRepository
 import uk.towncrierapp.presentation.appearance.AppearanceCoordinator
 import uk.towncrierapp.presentation.auth.AuthCoordinator
 import uk.towncrierapp.presentation.reviewprompt.ReviewPromptTracker
@@ -188,8 +186,6 @@ public class AppGraph(
             onboardingRepository,
             onOnboardingRequired = reviewPromptTracker::suppressThisSession,
         )
-
-    public val zonePreferencesRepository: ZonePreferencesRepository = ApiZonePreferencesRepository(apiClient)
 
     public val postcodeGeocoder: PostcodeGeocoder = ApiPostcodeGeocoder(apiClient)
 
