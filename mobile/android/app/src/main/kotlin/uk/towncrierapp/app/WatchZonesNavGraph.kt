@@ -52,7 +52,13 @@ private fun WatchZonesTab(shell: Shell) {
         viewModel(
             factory =
                 viewModelFactory {
-                    initializer { WatchZoneListViewModel(shell.appGraph.watchZones.repository, shell.tier) }
+                    initializer {
+                        WatchZoneListViewModel(
+                            shell.appGraph.watchZones.repository,
+                            shell.tier,
+                            shell.appGraph.watchZones.workTagCatalog,
+                        )
+                    }
                 },
         )
     OnScreenAppear(listViewModel::load)
@@ -106,6 +112,7 @@ private fun WatchZoneEditor(
                             shell.appGraph.watchZones.repository,
                             shell.tier,
                             editingZone,
+                            shell.appGraph.watchZones.workTagCatalog,
                         )
                     }
                 },
