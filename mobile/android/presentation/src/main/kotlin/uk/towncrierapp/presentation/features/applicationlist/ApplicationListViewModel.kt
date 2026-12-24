@@ -34,6 +34,7 @@ public class ApplicationListViewModel(
     public val uiState: StateFlow<ApplicationListUiState> = _uiState.asStateFlow()
 
     private var zonesJob: Job? = null
+    private var hasSort = false
     private val pager =
         ApplicationPager(
             viewModelScope,
@@ -67,13 +68,14 @@ public class ApplicationListViewModel(
 
     public fun selectSort(sort: ApplicationSortOrder) {
         viewModelScope.launch { preferencesStore.writeSort(sort) }
-        _uiState.update { it.withoutRows().copy(sort = sort) }
+        hasSort = true
+        _uiState.update { it.reselected { copy(sort = sort) } }
         pager.fetchFirstPage()
     }
 
     public fun selectFilter(filter: ApplicationFilter) {
         if (filter == _uiState.value.filter) return
-        _uiState.update { it.withoutRows().copy(filter = filter) }
+        _uiState.update { it.reselected { copy(filter = filter) } }
         pager.fetchFirstPage()
     }
 
@@ -137,7 +139,12 @@ public class ApplicationListViewModel(
                 try {
                     val zones = watchZoneRepository.zones()
                     val persistedZoneId = preferencesStore.readLastSelectedZoneId()
-                    val sort = preferencesStore.readSort() ?: ApplicationSortOrder.DEFAULT
+                    if (!hasSort) {
+                        val stored = preferencesStore.readSort() ?: ApplicationSortOrder.DEFAULT
+                        // A sort picked during the read wins: its own write may not have landed yet.
+                        if (!hasSort) _uiState.update { it.copy(sort = stored) }
+                        hasSort = true
+                    }
                     val current = _uiState.value.selectedZoneId
                     val selected =
                         listOfNotNull(current, persistedZoneId).firstOrNull { id -> zones.any { it.id == id } }
@@ -146,7 +153,7 @@ public class ApplicationListViewModel(
                         pager.cancel()
                         _uiState.update { it.withoutRows().copy(filter = ApplicationFilter.All) }
                     }
-                    _uiState.update { it.copy(zones = zones, sort = sort, selectedZoneId = selected) }
+                    _uiState.update { it.copy(zones = zones, selectedZoneId = selected) }
                     if (selected == null) {
                         _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
                     } else {
@@ -173,3 +180,8 @@ private fun ApplicationListUiState.withoutRows(): ApplicationListUiState =
         isLoading = true,
         error = null,
     )
+
+// With no zone there is nothing to fetch, so whatever the screen shows about loading must stay.
+private fun ApplicationListUiState.reselected(
+    change: ApplicationListUiState.() -> ApplicationListUiState,
+): ApplicationListUiState = if (selectedZoneId == null) change() else withoutRows().change()
