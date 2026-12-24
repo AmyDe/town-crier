@@ -5,16 +5,20 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,9 +43,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.profile.DigestDay
+import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.ErrorState
+import uk.towncrierapp.presentation.errors.errorMessageText
+import uk.towncrierapp.presentation.features.ScreenPhase
 
 @Composable
 public fun NotificationPreferencesRoute(
@@ -64,6 +72,7 @@ public fun NotificationPreferencesRoute(
         onSavedDecisionEmailChange = viewModel::setSavedDecisionEmail,
         onEmailDigestEnabledChange = viewModel::setEmailDigestEnabled,
         onDigestDayChange = viewModel::setDigestDay,
+        onRetry = viewModel::load,
         modifier = modifier,
     )
 }
@@ -78,6 +87,7 @@ internal fun NotificationPreferencesScreen(
     onSavedDecisionEmailChange: (Boolean) -> Unit,
     onEmailDigestEnabledChange: (Boolean) -> Unit,
     onDigestDayChange: (DigestDay) -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -100,18 +110,45 @@ internal fun NotificationPreferencesScreen(
             if (!isPushPermissionGranted) {
                 PermissionBanner()
             }
-            SavedApplicationsSection(
-                savedDecisionPush = state.savedDecisionPush,
-                savedDecisionEmail = state.savedDecisionEmail,
-                onPushChange = onSavedDecisionPushChange,
-                onEmailChange = onSavedDecisionEmailChange,
-            )
-            DigestSection(
-                emailDigestEnabled = state.emailDigestEnabled,
-                digestDay = state.digestDay,
-                onEmailDigestEnabledChange = onEmailDigestEnabledChange,
-                onDigestDayChange = onDigestDayChange,
-            )
+            when (val phase = state.phase) {
+                is ScreenPhase.Failed -> {
+                    ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxSize())
+                }
+
+                else -> {
+                    val preferences = state.preferences
+                    if (preferences == null) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.lg),
+                        ) {
+                            SavedApplicationsSection(
+                                savedDecisionPush = preferences.savedDecisionPush,
+                                savedDecisionEmail = preferences.savedDecisionEmail,
+                                onPushChange = onSavedDecisionPushChange,
+                                onEmailChange = onSavedDecisionEmailChange,
+                            )
+                            DigestSection(
+                                emailDigestEnabled = preferences.emailDigestEnabled,
+                                digestDay = preferences.digestDay,
+                                onEmailDigestEnabledChange = onEmailDigestEnabledChange,
+                                onDigestDayChange = onDigestDayChange,
+                            )
+                            state.saveError?.let { error ->
+                                Text(
+                                    text = errorMessageText(error),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -243,19 +280,33 @@ private fun DigestDayPicker(
     }
 }
 
+private val aPreviewPreferences =
+    UserPreferences(
+        pushEnabled = true,
+        digestDay = DigestDay.MONDAY,
+        emailDigestEnabled = true,
+        savedDecisionPush = true,
+        savedDecisionEmail = true,
+    )
+
 @Preview(name = "light")
 @Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun NotificationPreferencesScreenPreview() {
     TownCrierTheme {
         NotificationPreferencesScreen(
-            state = NotificationPreferencesUiState(isLoading = false),
+            state =
+                NotificationPreferencesUiState(
+                    preferences = aPreviewPreferences,
+                    isLoading = false,
+                ),
             isPushPermissionGranted = true,
             onBack = {},
             onSavedDecisionPushChange = {},
             onSavedDecisionEmailChange = {},
             onEmailDigestEnabledChange = {},
             onDigestDayChange = {},
+            onRetry = {},
         )
     }
 }
@@ -265,13 +316,18 @@ private fun NotificationPreferencesScreenPreview() {
 private fun NotificationPreferencesScreenPermissionDeniedPreview() {
     TownCrierTheme {
         NotificationPreferencesScreen(
-            state = NotificationPreferencesUiState(isLoading = false),
+            state =
+                NotificationPreferencesUiState(
+                    preferences = aPreviewPreferences,
+                    isLoading = false,
+                ),
             isPushPermissionGranted = false,
             onBack = {},
             onSavedDecisionPushChange = {},
             onSavedDecisionEmailChange = {},
             onEmailDigestEnabledChange = {},
             onDigestDayChange = {},
+            onRetry = {},
         )
     }
 }

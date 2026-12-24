@@ -183,7 +183,11 @@ class NotificationPreferencesViewModelTest {
             ),
             repository.updatePreferencesCalls.single(),
         )
-        assertEquals(false, viewModel.uiState.value.preferences?.savedDecisionPush)
+        assertEquals(
+            false,
+            viewModel.uiState.value.preferences
+                ?.savedDecisionPush,
+        )
     }
 
     @Test
@@ -213,7 +217,11 @@ class NotificationPreferencesViewModelTest {
             ),
             repository.updatePreferencesCalls.single(),
         )
-        assertEquals(false, viewModel.uiState.value.preferences?.savedDecisionEmail)
+        assertEquals(
+            false,
+            viewModel.uiState.value.preferences
+                ?.savedDecisionEmail,
+        )
     }
 
     @Test
@@ -243,7 +251,11 @@ class NotificationPreferencesViewModelTest {
             ),
             repository.updatePreferencesCalls.single(),
         )
-        assertEquals(false, viewModel.uiState.value.preferences?.emailDigestEnabled)
+        assertEquals(
+            false,
+            viewModel.uiState.value.preferences
+                ?.emailDigestEnabled,
+        )
     }
 
     @Test
@@ -273,7 +285,11 @@ class NotificationPreferencesViewModelTest {
             ),
             repository.updatePreferencesCalls.single(),
         )
-        assertEquals(DigestDay.SATURDAY, viewModel.uiState.value.preferences?.digestDay)
+        assertEquals(
+            DigestDay.SATURDAY,
+            viewModel.uiState.value.preferences
+                ?.digestDay,
+        )
     }
 
     @Test
@@ -286,8 +302,12 @@ class NotificationPreferencesViewModelTest {
 
         viewModel.setSavedDecisionPush(false)
 
-        assertEquals(true, viewModel.uiState.value.preferences?.savedDecisionPush)
-        assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.error)
+        assertEquals(
+            true,
+            viewModel.uiState.value.preferences
+                ?.savedDecisionPush,
+        )
+        assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.saveError)
     }
 
     @Test
