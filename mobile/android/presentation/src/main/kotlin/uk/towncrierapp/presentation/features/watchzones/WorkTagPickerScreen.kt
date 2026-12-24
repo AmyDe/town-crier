@@ -167,6 +167,7 @@ private fun GroupRow(
     PickerRow(
         title = group.label,
         detail = detail,
+        detailMaxLines = if (group.key == OTHER_KEY) Int.MAX_VALUE else 1,
         isSelected = group.key in selection.groups,
         isLocked = false,
         onToggle = { onEvent(WorkFilterEvent.GroupToggled(group.key)) },
@@ -214,6 +215,7 @@ private fun PickerRow(
     isSelected: Boolean,
     isLocked: Boolean,
     onToggle: () -> Unit,
+    detailMaxLines: Int = Int.MAX_VALUE,
 ) {
     Row(
         modifier =
@@ -237,7 +239,7 @@ private fun PickerRow(
                     text = detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = detailMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
