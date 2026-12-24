@@ -22,19 +22,26 @@ enum IOSContract: String, CaseIterable {
   case zoneApplicationList = "zone-application-list"
   case savedApplicationList = "saved-application-list"
   case savedApplicationSaveLegacy = "saved-application-save-legacy"
+  case webhookGet = "webhook-get"
+  case webhookCreate = "webhook-create"
+  case webhookReplace = "webhook-replace"
+  case webhookDelete = "webhook-delete"
+  case webhookSecret = "webhook-secret"
+  case webhookTest = "webhook-test"
 
   /// The golden files the test reads. A golden added to or removed from a
   /// contract must be reflected here and in its test.
   var goldens: (request: Bool, response: Bool) {
     switch self {
     case .meGet, .meGetFree, .zonePreferencesGet, .zoneList, .zoneApplicationList,
-      .savedApplicationList:
+      .savedApplicationList, .webhookGet:
       (request: false, response: true)
-    case .zoneCreateAlertsOff, .savedApplicationSaveLegacy:
+    case .zoneCreateAlertsOff, .savedApplicationSaveLegacy, .webhookDelete:
       (request: true, response: false)
     case .meUpdate, .meUpdateOff, .zonePreferencesSave, .zonePreferencesSaveMixed, .zoneCreate,
       .zoneCreateShape, .zoneCreateWorkTags, .zoneUpdate, .zoneUpdateShape,
-      .zoneUpdateAlertsOff, .zoneUpdateWorkTags:
+      .zoneUpdateAlertsOff, .zoneUpdateWorkTags, .webhookCreate, .webhookReplace,
+      .webhookSecret, .webhookTest:
       (request: true, response: true)
     }
   }
@@ -58,6 +65,9 @@ enum IOSContract: String, CaseIterable {
       try await verifySavedApplicationList(harness)
     case .savedApplicationSaveLegacy:
       try await verifySavedApplicationSaveLegacy(harness)
+    case .webhookGet, .webhookCreate, .webhookReplace, .webhookDelete, .webhookSecret,
+      .webhookTest:
+      try await verifyWebhook(harness)
     }
   }
 }

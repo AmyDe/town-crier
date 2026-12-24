@@ -38,6 +38,9 @@ public class ApiClient(
     private val sessionExpiry: SessionExpiryReporter = SessionExpiryReporter.None,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    // Replaceable so that a JVM test, which has no android.util.Log, can read the debug log.
+    internal var logLine: (String) -> Unit = ::logToLogcat
+
     internal suspend fun <T> request(
         endpoint: ApiEndpoint,
         serializer: KSerializer<T>,
@@ -89,9 +92,9 @@ public class ApiClient(
         }
 
     private suspend fun requireSession(): AuthSession {
-        log(enableDebugLogging) { "▶ requesting session" }
+        log(enableDebugLogging, logLine) { "▶ requesting session" }
         return authService.currentSession() ?: run {
-            log(enableDebugLogging) { "✗ no active session" }
+            log(enableDebugLogging, logLine) { "✗ no active session" }
             throw DomainError.SessionExpired
         }
     }
@@ -138,7 +141,7 @@ public class ApiClient(
         read: (Response) -> T,
     ): T {
         val request = requestBuilder(baseUrl, endpoint).header("Authorization", "Bearer $accessToken").build()
-        return transport.exchange(request, io, enableDebugLogging, read)
+        return transport.exchange(request, io, enableDebugLogging, logLine, read)
     }
 }
 

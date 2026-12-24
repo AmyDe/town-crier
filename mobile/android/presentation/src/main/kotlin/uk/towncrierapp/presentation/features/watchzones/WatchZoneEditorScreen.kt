@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -39,8 +40,8 @@ import uk.towncrierapp.presentation.features.LeaveGuard
 
 /**
  * Create or edit a watch zone: name → postcode lookup (create only) → radius
- * slider → static map placeholder ([ZoneMapPlaceholder]) →
- * gated instant-alert toggles → save. Section composables live in
+ * slider → static map placeholder ([ZoneMapPlaceholder]) → trade filter →
+ * gated instant-alert toggles → save. The trade filter picker takes over the screen while it is open. Section composables live in
  * `WatchZoneEditorSections.kt`.
  * [onSaveSuccess]/[onDismiss]/[onUpgradeRequired] are one-shot navigation
  * reconciliations driven by
@@ -60,18 +61,7 @@ public fun WatchZoneEditorRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(state.saveCompleted) {
-        if (state.saveCompleted) {
-            viewModel.consumeSaveCompleted()
-            onSaveSuccess()
-        }
-    }
-    LaunchedEffect(state.navigateToPaywall) {
-        if (state.navigateToPaywall) {
-            viewModel.consumeNavigateToPaywall()
-            onUpgradeRequired()
-        }
-    }
+    OneShotSignals(state, viewModel, onSaveSuccess, onUpgradeRequired)
 
     var isAskingToDiscard by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = state.hasUnsavedChanges) { isAskingToDiscard = true }
@@ -89,22 +79,62 @@ public fun WatchZoneEditorRoute(
         )
     }
 
-    WatchZoneEditorScreen(
-        state = state,
-        onNameChange = viewModel::updateName,
-        onPostcodeChange = viewModel::updatePostcode,
-        onLookUpClick = viewModel::submitPostcode,
-        onRadiusChange = viewModel::updateRadius,
-        onPushEnabledChange = viewModel::updatePushEnabled,
-        onEmailInstantEnabledChange = viewModel::updateEmailInstantEnabled,
-        onUnlockLargerZonesClick = onUpgradeRequired,
-        onUpgradeRequired = viewModel::requestInstantAlertUpgrade,
-        onShapeEvent = viewModel::onShapeEvent,
-        onCustomShapeUpsellClick = onUpgradeRequired,
-        onSaveClick = viewModel::save,
-        onCancelClick = { if (state.hasUnsavedChanges) isAskingToDiscard = true else onDismiss() },
-        modifier = modifier,
-    )
+    val catalog = state.workFilter.catalog
+    // The editor keeps its scroll position while the picker is on top of it.
+    val editorState = rememberSaveableStateHolder()
+    if (state.workFilter.isPickerShown && catalog != null) {
+        BackHandler { viewModel.onWorkFilterEvent(WorkFilterEvent.PickerClosed) }
+        WorkTagPickerScreen(
+            catalog = catalog,
+            selection = state.workFilter.selection,
+            onEvent = viewModel::onWorkFilterEvent,
+            modifier = modifier,
+        )
+        return
+    }
+
+    editorState.SaveableStateProvider(EDITOR_STATE_KEY) {
+        WatchZoneEditorScreen(
+            state = state,
+            onWorkFilterClick = { viewModel.onWorkFilterEvent(WorkFilterEvent.RowClicked) },
+            onNameChange = viewModel::updateName,
+            onPostcodeChange = viewModel::updatePostcode,
+            onLookUpClick = viewModel::submitPostcode,
+            onRadiusChange = viewModel::updateRadius,
+            onPushEnabledChange = viewModel::updatePushEnabled,
+            onEmailInstantEnabledChange = viewModel::updateEmailInstantEnabled,
+            onUnlockLargerZonesClick = onUpgradeRequired,
+            onUpgradeRequired = viewModel::requestInstantAlertUpgrade,
+            onShapeEvent = viewModel::onShapeEvent,
+            onCustomShapeUpsellClick = onUpgradeRequired,
+            onSaveClick = viewModel::save,
+            onCancelClick = { if (state.hasUnsavedChanges) isAskingToDiscard = true else onDismiss() },
+            modifier = modifier,
+        )
+    }
+}
+
+private const val EDITOR_STATE_KEY = "editor"
+
+@Composable
+private fun OneShotSignals(
+    state: WatchZoneEditorUiState,
+    viewModel: WatchZoneEditorViewModel,
+    onSaveSuccess: () -> Unit,
+    onUpgradeRequired: () -> Unit,
+) {
+    LaunchedEffect(state.saveCompleted) {
+        if (state.saveCompleted) {
+            viewModel.consumeSaveCompleted()
+            onSaveSuccess()
+        }
+    }
+    LaunchedEffect(state.navigateToPaywall) {
+        if (state.navigateToPaywall) {
+            viewModel.consumeNavigateToPaywall()
+            onUpgradeRequired()
+        }
+    }
 }
 
 @Composable
@@ -141,6 +171,7 @@ internal fun WatchZoneEditorScreen(
     onCustomShapeUpsellClick: () -> Unit,
     onSaveClick: () -> Unit,
     onCancelClick: () -> Unit,
+    onWorkFilterClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -172,6 +203,8 @@ internal fun WatchZoneEditorScreen(
                     onCustomShapeUpsellClick = onCustomShapeUpsellClick,
                 )
             }
+
+            WorkFilterSection(filter = state.workFilter, onOpen = onWorkFilterClick)
 
             NotificationsSection(
                 state = state,
@@ -279,6 +312,7 @@ private fun WatchZoneEditorScreenNewPreview() {
             onShapeEvent = {},
             onCustomShapeUpsellClick = {},
             onSaveClick = {},
+            onWorkFilterClick = {},
             onCancelClick = {},
         )
     }
@@ -309,6 +343,7 @@ private fun WatchZoneEditorScreenGeocodedPreview() {
             onShapeEvent = {},
             onCustomShapeUpsellClick = {},
             onSaveClick = {},
+            onWorkFilterClick = {},
             onCancelClick = {},
         )
     }
@@ -340,6 +375,7 @@ private fun WatchZoneEditorScreenShapeTogglePreview() {
             onShapeEvent = {},
             onCustomShapeUpsellClick = {},
             onSaveClick = {},
+            onWorkFilterClick = {},
             onCancelClick = {},
         )
     }

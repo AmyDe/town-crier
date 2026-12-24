@@ -410,6 +410,7 @@ class SettingsViewModelTest {
                 "ACCOUNT",
                 "APPEARANCE",
                 "NOTIFICATIONS",
+                "WEBHOOKS",
                 "SUBSCRIPTION",
                 "ATTRIBUTION",
                 "LEGAL",

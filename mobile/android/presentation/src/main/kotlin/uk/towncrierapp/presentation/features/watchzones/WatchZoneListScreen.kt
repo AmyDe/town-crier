@@ -166,7 +166,11 @@ private fun WatchZoneListBody(
                         onDelete = { onDeleteZone(zone) },
                         modifier = Modifier.padding(horizontal = TownCrierSpacing.md),
                     ) {
-                        WatchZoneRow(zone = zone, onClick = { onZoneSelected(zone) })
+                        WatchZoneRow(
+                            zone = zone,
+                            tradeFilterLine = state.tradeFilterLine(zone),
+                            onClick = { onZoneSelected(zone) },
+                        )
                     }
                 }
                 if (state.showsFreeTierUpsell) {
@@ -265,6 +269,7 @@ private fun SwipeToDeleteRow(
 @Composable
 private fun WatchZoneRow(
     zone: WatchZone,
+    tradeFilterLine: TradeFilterLine?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -291,6 +296,17 @@ private fun WatchZoneRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(text = zone.name, style = MaterialTheme.typography.titleMedium)
+            tradeFilterLine?.let { line ->
+                Text(
+                    text =
+                        stringResource(
+                            if (line.isOff) R.string.trade_filters_list_line_off else R.string.trade_filters_list_line,
+                            workFilterSummaryText(line.summary),
+                        ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,

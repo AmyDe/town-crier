@@ -8,6 +8,7 @@ import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
+import uk.towncrierapp.domain.watchzones.FakeWorkTagCatalogRepository
 import uk.towncrierapp.domain.watchzones.aCoordinate
 import uk.towncrierapp.domain.watchzones.aWatchZone
 import uk.towncrierapp.presentation.MainDispatcherExtension
@@ -31,6 +32,7 @@ class WatchZoneEditorViewModelTest {
                 FakePostcodeGeocoder(),
                 FakeWatchZoneRepository(),
                 MutableStateFlow(SubscriptionTier.FREE),
+                catalogRepository = FakeWorkTagCatalogRepository(),
             )
 
         val state = viewModel.uiState.value
@@ -48,6 +50,7 @@ class WatchZoneEditorViewModelTest {
                 FakeWatchZoneRepository(),
                 MutableStateFlow(SubscriptionTier.PERSONAL),
                 editingZone = zone,
+                catalogRepository = FakeWorkTagCatalogRepository(),
             )
 
         val state = viewModel.uiState.value
@@ -63,7 +66,12 @@ class WatchZoneEditorViewModelTest {
     fun `submitting a postcode geocodes and enables save once a name is present`() {
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
         val viewModel =
-            WatchZoneEditorViewModel(geocoder, FakeWatchZoneRepository(), MutableStateFlow(SubscriptionTier.FREE))
+            WatchZoneEditorViewModel(
+                geocoder,
+                FakeWatchZoneRepository(),
+                MutableStateFlow(SubscriptionTier.FREE),
+                catalogRepository = FakeWorkTagCatalogRepository(),
+            )
         viewModel.updateName("Home")
         viewModel.updatePostcode("CB1 2AD")
 
@@ -79,7 +87,12 @@ class WatchZoneEditorViewModelTest {
     fun `submitting a postcode defaults a blank name to the postcode`() {
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
         val viewModel =
-            WatchZoneEditorViewModel(geocoder, FakeWatchZoneRepository(), MutableStateFlow(SubscriptionTier.FREE))
+            WatchZoneEditorViewModel(
+                geocoder,
+                FakeWatchZoneRepository(),
+                MutableStateFlow(SubscriptionTier.FREE),
+                catalogRepository = FakeWorkTagCatalogRepository(),
+            )
         viewModel.updatePostcode("CB1 2AD")
 
         viewModel.submitPostcode()
@@ -91,7 +104,12 @@ class WatchZoneEditorViewModelTest {
     fun `a geocoding failure sets the inline error and does not enable save`() {
         val geocoder = FakePostcodeGeocoder(Result.failure(DomainError.NotFound))
         val viewModel =
-            WatchZoneEditorViewModel(geocoder, FakeWatchZoneRepository(), MutableStateFlow(SubscriptionTier.FREE))
+            WatchZoneEditorViewModel(
+                geocoder,
+                FakeWatchZoneRepository(),
+                MutableStateFlow(SubscriptionTier.FREE),
+                catalogRepository = FakeWorkTagCatalogRepository(),
+            )
         viewModel.updatePostcode("ZZ99 9ZZ")
 
         viewModel.submitPostcode()
@@ -106,7 +124,12 @@ class WatchZoneEditorViewModelTest {
     fun `save without geocoding does nothing`() {
         val repository = FakeWatchZoneRepository()
         val viewModel =
-            WatchZoneEditorViewModel(FakePostcodeGeocoder(), repository, MutableStateFlow(SubscriptionTier.FREE))
+            WatchZoneEditorViewModel(
+                FakePostcodeGeocoder(),
+                repository,
+                MutableStateFlow(SubscriptionTier.FREE),
+                catalogRepository = FakeWorkTagCatalogRepository(),
+            )
         viewModel.updateName("Home")
 
         viewModel.save()
@@ -119,7 +142,13 @@ class WatchZoneEditorViewModelTest {
     fun `radius is clamped to the tier max on save`() {
         val repository = FakeWatchZoneRepository()
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
-        val viewModel = WatchZoneEditorViewModel(geocoder, repository, MutableStateFlow(SubscriptionTier.FREE))
+        val viewModel =
+            WatchZoneEditorViewModel(
+                geocoder,
+                repository,
+                MutableStateFlow(SubscriptionTier.FREE),
+                catalogRepository = FakeWorkTagCatalogRepository(),
+            )
         viewModel.updateName("Home")
         viewModel.updatePostcode("CB1 2AD")
         viewModel.submitPostcode()
@@ -137,6 +166,7 @@ class WatchZoneEditorViewModelTest {
                 FakePostcodeGeocoder(),
                 FakeWatchZoneRepository(),
                 MutableStateFlow(SubscriptionTier.PRO),
+                catalogRepository = FakeWorkTagCatalogRepository(),
             )
 
         viewModel.updateRadius(2_001f)
@@ -153,6 +183,7 @@ class WatchZoneEditorViewModelTest {
                 FakePostcodeGeocoder(),
                 FakeWatchZoneRepository(),
                 MutableStateFlow(SubscriptionTier.PRO),
+                catalogRepository = FakeWorkTagCatalogRepository(),
             )
 
         viewModel.updateRadius(2_000.0001f)
@@ -167,6 +198,7 @@ class WatchZoneEditorViewModelTest {
                 FakePostcodeGeocoder(),
                 FakeWatchZoneRepository(),
                 MutableStateFlow(SubscriptionTier.PRO),
+                catalogRepository = FakeWorkTagCatalogRepository(),
             )
         viewModel.onShapeEvent(WatchZoneShapeEvent.ModeSelected(WatchZoneShapeMode.CUSTOM))
         listOf(
@@ -190,6 +222,7 @@ class WatchZoneEditorViewModelTest {
                 FakePostcodeGeocoder(),
                 FakeWatchZoneRepository(),
                 MutableStateFlow(SubscriptionTier.PRO),
+                catalogRepository = FakeWorkTagCatalogRepository(),
             )
         viewModel.updateRadius(5_000f)
         viewModel.onShapeEvent(WatchZoneShapeEvent.ModeSelected(WatchZoneShapeMode.CUSTOM))

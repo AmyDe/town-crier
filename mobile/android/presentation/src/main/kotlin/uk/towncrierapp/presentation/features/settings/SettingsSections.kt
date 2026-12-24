@@ -167,3 +167,14 @@ internal fun NotificationsSection(
         )
     }
 }
+
+@Composable
+internal fun WebhooksSection(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
+        SectionHeader(stringResource(R.string.webhooks_title))
+        SettingsRow(label = stringResource(R.string.webhooks_title), onClick = onClick)
+    }
+}

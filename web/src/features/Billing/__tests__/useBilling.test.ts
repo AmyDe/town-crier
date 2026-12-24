@@ -112,6 +112,12 @@ describe('useBilling actions', () => {
     ['apple_lifetime', 'app_store'],
     ['stripe', 'website'],
     ['stripe_lifetime', 'website'],
+    ['google', 'google_play'],
+    ['google_lifetime', 'google_play'],
+    ['carrier_pigeon', 'elsewhere'],
+    ['toString', 'elsewhere'],
+    ['offer_code', 'retry'],
+    ['admin', 'retry'],
   ])('reports a 409 from %s', async (source, kind) => {
     repository.createCheckoutError = new ApiRequestError(409, 'x', undefined, {
       code: 'already_subscribed',

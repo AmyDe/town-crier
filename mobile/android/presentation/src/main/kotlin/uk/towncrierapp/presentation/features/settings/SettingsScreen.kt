@@ -46,6 +46,7 @@ public fun SettingsRoute(
     exportViewModel: DataExportViewModel,
     onBack: () -> Unit,
     onNotificationPreferencesClick: () -> Unit,
+    onWebhooksClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
     onRateAppClick: () -> Unit,
@@ -70,6 +71,7 @@ public fun SettingsRoute(
         onBack = onBack,
         onAppearanceSelected = viewModel::setAppearance,
         onNotificationPreferencesClick = onNotificationPreferencesClick,
+        onWebhooksClick = onWebhooksClick,
         onPrivacyPolicyClick = onPrivacyPolicyClick,
         onTermsOfServiceClick = onTermsOfServiceClick,
         onExportDataClick = exportViewModel::export,
@@ -90,6 +92,7 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     onAppearanceSelected: (Appearance) -> Unit,
     onNotificationPreferencesClick: () -> Unit,
+    onWebhooksClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
     onExportDataClick: () -> Unit,
@@ -114,6 +117,10 @@ internal fun SettingsScreen(
 
                 SettingsSection.NOTIFICATIONS -> {
                     NotificationsSection(onPreferencesClick = onNotificationPreferencesClick)
+                }
+
+                SettingsSection.WEBHOOKS -> {
+                    WebhooksSection(onClick = onWebhooksClick)
                 }
 
                 SettingsSection.SUBSCRIPTION -> {
@@ -266,6 +273,7 @@ private fun SettingsScreenPreview() {
             onBack = {},
             onAppearanceSelected = {},
             onNotificationPreferencesClick = {},
+            onWebhooksClick = {},
             onPrivacyPolicyClick = {},
             onTermsOfServiceClick = {},
             onExportDataClick = {},
@@ -295,6 +303,7 @@ private fun SettingsScreenSiwaPreview() {
             onBack = {},
             onAppearanceSelected = {},
             onNotificationPreferencesClick = {},
+            onWebhooksClick = {},
             onPrivacyPolicyClick = {},
             onTermsOfServiceClick = {},
             onExportDataClick = {},

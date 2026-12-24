@@ -17,11 +17,13 @@ import uk.towncrierapp.domain.subscriptions.Quota
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
+import uk.towncrierapp.domain.watchzones.WorkTagCatalogRepository
 
 /** Lists the user's watch zones with proactive tier-based gating that follows [tier]. */
 public class WatchZoneListViewModel(
     private val repository: WatchZoneRepository,
     private val tier: StateFlow<SubscriptionTier>,
+    private val catalogRepository: WorkTagCatalogRepository,
 ) : ViewModel() {
     private val featureGate: FeatureGate
         get() = FeatureGate(tier.value)
@@ -30,6 +32,7 @@ public class WatchZoneListViewModel(
     public val uiState: StateFlow<WatchZoneListUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var catalogJob: Job? = null
 
     init {
         tier.onEach { _uiState.update { it.deriveFromGate() } }.launchIn(viewModelScope)
@@ -37,6 +40,7 @@ public class WatchZoneListViewModel(
 
     /** Re-reads the zones, keeping what is on screen until they arrive. */
     public fun load() {
+        loadCatalog()
         if (loadJob?.isActive == true) return
         _uiState.update { it.copy(isLoading = true, error = null) }
         loadJob =
@@ -48,6 +52,23 @@ public class WatchZoneListViewModel(
                     throw e
                 } catch (e: DomainError) {
                     _uiState.update { it.copy(isLoading = false, hasLoaded = false, error = e) }
+                }
+            }
+    }
+
+    @Suppress("SwallowedException")
+    // The filter lines fall back to a count, so the failure is not worth an error on the list.
+    private fun loadCatalog() {
+        if (catalogJob?.isActive == true) return
+        catalogJob =
+            viewModelScope.launch {
+                try {
+                    val catalog = catalogRepository.catalog()
+                    _uiState.update { it.copy(catalog = catalog) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DomainError) {
+                    // Tried again the next time the tab appears.
                 }
             }
     }
@@ -77,6 +98,7 @@ public class WatchZoneListViewModel(
 
     private fun WatchZoneListUiState.deriveFromGate(): WatchZoneListUiState =
         copy(
+            isPro = featureGate.tier == SubscriptionTier.PRO,
             canAddZone = featureGate.canAdd(Quota.WATCH_ZONES, zones.size),
             showUpgradeBadge = featureGate.shouldShowUpgradeBadge(Quota.WATCH_ZONES, zones.size),
             // Single source of truth for the richer free-tier inline upsell card:

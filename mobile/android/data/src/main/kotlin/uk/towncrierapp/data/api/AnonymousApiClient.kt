@@ -26,7 +26,12 @@ public class AnonymousApiClient(
     @Suppress("SwallowedException")
     internal suspend fun send(endpoint: ApiEndpoint): String =
         try {
-            transport.exchange(requestBuilder(baseUrl, endpoint).build(), io, enableDebugLogging) { response ->
+            transport.exchange(
+                requestBuilder(baseUrl, endpoint).build(),
+                io,
+                enableDebugLogging,
+                ::logToLogcat,
+            ) { response ->
                 val bodyText = response.bodyText()
                 if (response.code >= 400) throw apiError(response.code, bodyText)
                 bodyText

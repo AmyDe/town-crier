@@ -71,6 +71,7 @@ private fun SettingsContent(shell: Shell) {
         exportViewModel = exportViewModel,
         onBack = navController::popBackStack,
         onNotificationPreferencesClick = { navController.navigate(NotificationPreferencesDestination) },
+        onWebhooksClick = { navController.navigate(WebhooksDestination) },
         onPrivacyPolicyClick = { navController.openLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
         onTermsOfServiceClick = { navController.openLegalDocument(LegalDocumentType.TERMS_OF_SERVICE) },
         onRateAppClick = { openStoreListing { url -> context.tryView(url) } },

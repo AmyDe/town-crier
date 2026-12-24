@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.watchzones
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,11 +21,14 @@ import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.domain.watchzones.WatchZoneLimits
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
+import uk.towncrierapp.domain.watchzones.WorkFilterUpdate
+import uk.towncrierapp.domain.watchzones.WorkTagCatalog
+import uk.towncrierapp.domain.watchzones.WorkTagCatalogRepository
 import java.util.UUID
 
 /**
  * Drives create/edit of a single watch zone: postcode geocoding, tier-based
- * radius limits, and the two instant-alert toggles. Navigation
+ * radius limits, the Pro trade filter, and the two instant-alert toggles. Navigation
  * (dismiss-on-save, route-to-paywall) is modelled as state the Route reconciles — see [WatchZoneEditorUiState].
  */
 @Suppress("TooManyFunctions")
@@ -34,6 +38,7 @@ public class WatchZoneEditorViewModel(
     private val repository: WatchZoneRepository,
     private val tier: StateFlow<SubscriptionTier>,
     private val editingZone: WatchZone? = null,
+    private val catalogRepository: WorkTagCatalogRepository,
 ) : ViewModel() {
     private val limits: WatchZoneLimits
         get() = WatchZoneLimits(tier.value)
@@ -41,8 +46,11 @@ public class WatchZoneEditorViewModel(
     private val _uiState = MutableStateFlow(initialState(tier.value, limits, editingZone))
     public val uiState: StateFlow<WatchZoneEditorUiState> = _uiState.asStateFlow()
 
+    private var catalogJob: Job? = null
+
     init {
         tier.onEach { value -> _uiState.update { it.withTier(value) } }.launchIn(viewModelScope)
+        loadCatalog()
     }
 
     public fun updateName(value: String) {
@@ -83,6 +91,66 @@ public class WatchZoneEditorViewModel(
                 .withPolygonDrawing(state.toPolygonDrawingState().applyShapeEvent(event, limits.allowsCustomBoundary))
                 .withSaveEnabled()
         }
+    }
+
+    public fun onWorkFilterEvent(event: WorkFilterEvent) {
+        when (event) {
+            WorkFilterEvent.RowClicked -> openWorkTagPicker()
+            WorkFilterEvent.PickerClosed -> updateWorkFilter { it.copy(isPickerShown = false) }
+            is WorkFilterEvent.GroupToggled -> updateSelection { toggleGroup(event.key) }
+            is WorkFilterEvent.TagToggled -> updateSelection { toggleTag(event.key, it) }
+            WorkFilterEvent.Cleared -> updateSelection { WorkTagSelection() }
+        }
+    }
+
+    private fun updateWorkFilter(change: (WorkFilterState) -> WorkFilterState) {
+        _uiState.update { it.copy(workFilter = change(it.workFilter)) }
+    }
+
+    private fun updateSelection(change: WorkTagSelection.(WorkTagCatalog?) -> WorkTagSelection) {
+        updateWorkFilter { it.copy(selection = it.selection.change(it.catalog)) }
+    }
+
+    private fun openWorkTagPicker() {
+        val filter = _uiState.value.workFilter
+        if (filter.isLocked) return
+        when (filter.catalogState) {
+            is WorkTagCatalogState.Loaded -> {
+                updateWorkFilter { it.copy(isPickerShown = true) }
+            }
+
+            WorkTagCatalogState.Failed -> {
+                updateWorkFilter { it.copy(catalogState = WorkTagCatalogState.Loading) }
+                loadCatalog(thenOpenPicker = true)
+            }
+
+            WorkTagCatalogState.Loading -> {}
+        }
+    }
+
+    @Suppress("SwallowedException")
+    // The row says "Unavailable" and a tap tries again; the cause makes no difference to the user.
+    private fun loadCatalog(
+        bypassCache: Boolean = false,
+        thenOpenPicker: Boolean = false,
+    ) {
+        catalogJob?.cancel()
+        catalogJob =
+            viewModelScope.launch {
+                try {
+                    val catalog = catalogRepository.catalog(bypassCache)
+                    updateWorkFilter {
+                        it.copy(
+                            catalogState = WorkTagCatalogState.Loaded(catalog),
+                            isPickerShown = it.isPickerShown || (thenOpenPicker && it.isPro),
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DomainError) {
+                    updateWorkFilter { it.copy(catalogState = WorkTagCatalogState.Failed, isPickerShown = false) }
+                }
+            }
     }
 
     public fun submitPostcode() {
@@ -137,6 +205,7 @@ public class WatchZoneEditorViewModel(
                     return
                 }
             }
+        val workFilter = state.workFilterUpdate()
         viewModelScope.launch {
             _uiState.update { it.copy(error = null) }
             val zone =
@@ -151,22 +220,28 @@ public class WatchZoneEditorViewModel(
                     pushEnabled = state.pushEnabled,
                     emailInstantEnabled = state.emailInstantEnabled,
                     boundary = boundary,
-                )
+                ).withWorkFilter(workFilter, stored = editingZone)
             try {
-                if (editingZone != null) {
-                    repository.update(zone)
-                } else {
-                    repository.create(zone)
-                }
+                persist(zone, workFilter)
                 _uiState.update { it.copy(saveCompleted = true) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError.InsufficientEntitlement) {
                 _uiState.update { it.copy(navigateToPaywall = true) }
+            } catch (e: DomainError.WorkTagsOutOfDate) {
+                _uiState.update { it.copy(error = e) }
+                loadCatalog(bypassCache = true)
             } catch (e: DomainError) {
                 _uiState.update { it.copy(error = e) }
             }
         }
+    }
+
+    private suspend fun persist(
+        zone: WatchZone,
+        workFilter: WorkFilterUpdate,
+    ) {
+        if (editingZone != null) repository.update(zone, workFilter) else repository.create(zone)
     }
 
     /** Resets the one-shot dismiss-editor signal once the Route has acted on it. */
@@ -180,6 +255,32 @@ public class WatchZoneEditorViewModel(
     }
 }
 
+// Only a Pro user changes the filter. An edit that leaves it alone sends nothing, so a downgraded user can still
+// save the zone and keys this app does not know survive.
+private fun WatchZoneEditorUiState.workFilterUpdate(): WorkFilterUpdate {
+    val filter = workFilter
+    val isChange = if (isEditing) filter.selection != filter.stored else !filter.selection.isEmpty
+    return if (filter.isPro && isChange) {
+        WorkFilterUpdate.Set(filter.tagsToSend(), filter.groupsToSend())
+    } else {
+        WorkFilterUpdate.Unchanged
+    }
+}
+
+private fun WatchZone.withWorkFilter(
+    update: WorkFilterUpdate,
+    stored: WatchZone?,
+): WatchZone =
+    when (update) {
+        is WorkFilterUpdate.Set -> {
+            copy(workTags = update.tags, workTagGroups = update.groups)
+        }
+
+        WorkFilterUpdate.Unchanged -> {
+            copy(workTags = stored?.workTags.orEmpty(), workTagGroups = stored?.workTagGroups.orEmpty())
+        }
+    }
+
 // Leaves everything the user has entered alone; save() clamps the radius to the tier in force then.
 private fun WatchZoneEditorUiState.withTier(tier: SubscriptionTier): WatchZoneEditorUiState {
     val limits = WatchZoneLimits(tier)
@@ -188,6 +289,11 @@ private fun WatchZoneEditorUiState.withTier(tier: SubscriptionTier): WatchZoneEd
         featureGate = FeatureGate(tier),
         canUnlockLargerRadius = tier < SubscriptionTier.PRO,
         allowsCustomBoundary = limits.allowsCustomBoundary,
+        workFilter =
+            workFilter.copy(
+                isPro = tier == SubscriptionTier.PRO,
+                isPickerShown = workFilter.isPickerShown && tier == SubscriptionTier.PRO,
+            ),
     )
 }
 
@@ -251,6 +357,12 @@ private fun initialState(
             polygonVertices = polygonVertices,
             isPolygonClosed = boundary != null,
             canClosePolygon = polygonVertices.size >= WatchZoneBoundary.MIN_VERTICES,
+            workFilter =
+                WorkFilterState(
+                    selection = WorkTagSelection.of(editingZone),
+                    stored = WorkTagSelection.of(editingZone),
+                    isPro = tier == SubscriptionTier.PRO,
+                ),
         )
     return opened.copy(savedDraft = opened.draft())
 }

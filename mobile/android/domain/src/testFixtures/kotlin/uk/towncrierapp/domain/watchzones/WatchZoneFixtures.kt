@@ -16,6 +16,8 @@ public fun aWatchZone(
     pushEnabled: Boolean = true,
     emailInstantEnabled: Boolean = true,
     boundary: WatchZoneBoundary? = null,
+    workTags: List<String> = emptyList(),
+    workTagGroups: List<String> = emptyList(),
 ): WatchZone =
     WatchZone(
         id = id,
@@ -26,4 +28,6 @@ public fun aWatchZone(
         pushEnabled = pushEnabled,
         emailInstantEnabled = emailInstantEnabled,
         boundary = boundary,
+        workTags = workTags,
+        workTagGroups = workTagGroups,
     )
