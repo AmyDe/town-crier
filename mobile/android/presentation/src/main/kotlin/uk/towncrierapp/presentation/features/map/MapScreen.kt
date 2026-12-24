@@ -54,6 +54,7 @@ import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
 import uk.towncrierapp.presentation.designsystem.components.ErrorNotice
 import uk.towncrierapp.presentation.designsystem.components.ErrorState
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneAwareSpinner
+import uk.towncrierapp.presentation.designsystem.components.MapSkeleton
 import uk.towncrierapp.presentation.features.ScreenPhase
 
 /**
@@ -232,6 +233,7 @@ private fun BoxScope.MapBody(
 ) {
     when (val phase = state.phase) {
         ScreenPhase.Loading -> {
+            MapSkeleton(modifier = Modifier.matchParentSize())
             LargeZoneAwareSpinner(
                 showsLargeZoneMessage = state.showsLargeZoneLoadingMessage,
                 modifier = Modifier.align(Alignment.Center).padding(TownCrierSpacing.xl),

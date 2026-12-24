@@ -152,7 +152,7 @@ public class ApplicationListViewModel(
                     }
                     _uiState.update { it.copy(zones = zones, selectedZoneId = selected) }
                     if (selected == null) {
-                        _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
+                        _uiState.update { it.copy(isLoading = false, isRefreshing = false, hasLoaded = true) }
                     } else {
                         pager.fetchFirstPage(keepsLaterPages)
                     }
@@ -176,6 +176,7 @@ private fun ApplicationListUiState.withoutRows(): ApplicationListUiState =
         nextPageError = null,
         isLoading = true,
         error = null,
+        hasLoaded = false,
     )
 
 // With no zone there is nothing to fetch, so whatever the screen shows about loading must stay.

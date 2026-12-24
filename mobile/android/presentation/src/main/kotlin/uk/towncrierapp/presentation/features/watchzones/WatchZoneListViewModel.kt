@@ -43,7 +43,7 @@ public class WatchZoneListViewModel(
             viewModelScope.launch {
                 try {
                     val zones = repository.zones()
-                    _uiState.update { it.copy(zones = zones, isLoading = false).deriveFromGate() }
+                    _uiState.update { it.copy(zones = zones, isLoading = false, hasLoaded = true).deriveFromGate() }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {

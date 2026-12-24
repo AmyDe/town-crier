@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.saved
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.FakeSavedApplicationRepository
 import uk.towncrierapp.domain.applications.aSavedApplication
 import uk.towncrierapp.domain.auth.DomainError
@@ -87,5 +88,29 @@ class SavedListViewModelFreshnessTest {
 
         assertEquals(null, sut.uiState.value.error)
         assertEquals(ScreenPhase.Content, sut.uiState.value.phase)
+    }
+
+    @Test
+    fun `pull to refresh on an empty list keeps the empty state`() {
+        repository.stored.clear()
+        sut.load()
+        val gate = CompletableDeferred<Unit>()
+        repository.beforeSavedApplications = { gate.await() }
+
+        sut.refresh()
+
+        assertEquals(ScreenPhase.Empty, sut.uiState.value.phase)
+        assertTrue(sut.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `a status filter with no matches says so, not that nothing is saved`() {
+        sut.load()
+        assertEquals(SavedListEmptyState.NothingSaved, sut.uiState.value.emptyState)
+
+        sut.selectFilter(ApplicationStatus.Appealed)
+
+        assertEquals(emptyList(), sut.uiState.value.displayed)
+        assertEquals(SavedListEmptyState.NoMatches, sut.uiState.value.emptyState)
     }
 }

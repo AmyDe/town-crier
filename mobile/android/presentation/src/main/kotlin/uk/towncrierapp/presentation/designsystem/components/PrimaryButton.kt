@@ -4,12 +4,16 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
@@ -22,6 +26,7 @@ public fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
 ) {
     Button(
         onClick = onClick,
@@ -40,7 +45,10 @@ public fun PrimaryButton(
             ),
         contentPadding = PaddingValues(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
     ) {
-        Text(text = text, style = TownCrierTheme.bodyEmphasis)
+        if (icon != null) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.padding(end = TownCrierSpacing.xs))
+        }
+        Text(text = text, style = TownCrierTheme.bodyEmphasis, textAlign = TextAlign.Center)
     }
 }
 

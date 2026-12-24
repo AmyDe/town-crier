@@ -1,21 +1,21 @@
 package uk.towncrierapp.presentation.designsystem.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.NoAccounts
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.auth.isRetryable
@@ -31,30 +31,40 @@ internal fun ErrorState(
     error: DomainError,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
 ) {
     val copy = error.userCopy()
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(TownCrierSpacing.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md, Alignment.CenterVertically),
+    val glyph = errorGlyph(error)
+    CentredMessage(
+        icon = glyph.icon(),
+        iconTint =
+            if (glyph == ErrorGlyph.NO_CONNECTION) {
+                TownCrierTheme.colors.statusPending
+            } else {
+                TownCrierTheme.colors.statusRejected
+            },
+        title = stringResource(copy.titleRes),
+        message = errorMessageText(error),
+        modifier = modifier,
+        header = header,
     ) {
-        Text(
-            text = stringResource(copy.titleRes),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = errorMessageText(error),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
         if (error.isRetryable) {
-            PrimaryButton(text = stringResource(R.string.error_try_again), onClick = onRetry)
+            PrimaryButton(
+                text = stringResource(R.string.error_try_again),
+                onClick = onRetry,
+                icon = Icons.Filled.Refresh,
+            )
         }
     }
 }
+
+private fun ErrorGlyph.icon(): ImageVector =
+    when (this) {
+        ErrorGlyph.NO_CONNECTION -> Icons.Filled.WifiOff
+        ErrorGlyph.SESSION_EXPIRED -> Icons.Filled.Lock
+        ErrorGlyph.SIGN_IN_FAILED -> Icons.Filled.NoAccounts
+        ErrorGlyph.WARNING -> Icons.Filled.Warning
+    }
 
 /** An error reported beside content that is still on screen. */
 @Composable

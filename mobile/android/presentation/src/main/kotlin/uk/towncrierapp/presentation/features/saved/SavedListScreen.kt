@@ -2,28 +2,23 @@ package uk.towncrierapp.presentation.features.saved
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -32,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.PlanningApplication
@@ -41,9 +35,12 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.ApplicationRow
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
+import uk.towncrierapp.presentation.designsystem.components.EmptyState
 import uk.towncrierapp.presentation.designsystem.components.ErrorNotice
 import uk.towncrierapp.presentation.designsystem.components.ErrorState
+import uk.towncrierapp.presentation.designsystem.components.ListSkeleton
 import uk.towncrierapp.presentation.designsystem.components.Masthead
+import uk.towncrierapp.presentation.designsystem.contentWidth
 import uk.towncrierapp.presentation.features.ScreenPhase
 
 /** Tapping a row hands the already-cached [PlanningApplication] to the caller so detail renders instantly. */
@@ -82,7 +79,7 @@ internal fun SavedListScreen(
         topBar = {
             TopAppBar(
                 // The Masthead is the title.
-        title = {},
+                title = {},
                 actions = {
                     IconButton(onClick = onSettingsClick) {
                         Icon(
@@ -115,77 +112,108 @@ private fun SavedListContent(
     onApplicationClick: (PlanningApplication) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        Masthead(title = stringResource(R.string.saved_title))
-        SavedFilterChipsRow(
-            filter = state.filter,
-            onFilterSelected = onFilterSelected,
-            modifier = Modifier.padding(vertical = TownCrierSpacing.sm),
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier,
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        SavedListBody(
+            state = state,
+            header = {
+                Column {
+                    Masthead(title = stringResource(R.string.saved_title))
+                    SavedFilterChipsRow(
+                        filter = state.filter,
+                        onFilterSelected = onFilterSelected,
+                        modifier = Modifier.padding(vertical = TownCrierSpacing.sm),
+                    )
+                }
+            },
+            onRetry = onRetry,
+            onApplicationClick = onApplicationClick,
+            modifier = Modifier.contentWidth().fillMaxHeight(),
         )
-        PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
-            onRefresh = onRefresh,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) {
-            SavedListBody(state = state, onRetry = onRetry, onApplicationClick = onApplicationClick)
-        }
     }
 }
 
 @Composable
 private fun SavedListBody(
     state: SavedListUiState,
+    header: @Composable () -> Unit,
     onRetry: () -> Unit,
     onApplicationClick: (PlanningApplication) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     when (val phase = state.phase) {
         ScreenPhase.Loading -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            ListSkeleton(modifier = modifier, header = header)
         }
 
         is ScreenPhase.Failed -> {
-            ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxSize())
+            ErrorState(error = phase.error, onRetry = onRetry, modifier = modifier, header = header)
         }
 
         ScreenPhase.Empty -> {
-            SavedEmptyBox()
+            SavedEmpty(state.emptyState, header, modifier)
         }
 
         ScreenPhase.Content -> {
-            Column(modifier = Modifier.fillMaxSize()) {
-                state.error?.let { ErrorNotice(error = it, onRetry = onRetry) }
-                val displayed = state.displayed
-                if (displayed.isEmpty()) {
-                    SavedEmptyBox()
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
-                        contentPadding =
-                            PaddingValues(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
-                    ) {
-                        items(displayed, key = { it.applicationUid.value }) { saved ->
-                            val application = saved.application
-                            if (application != null) {
-                                ApplicationRow(application = application, onClick = { onApplicationClick(application) })
-                            }
-                        }
-                    }
+            val headerAndError: @Composable () -> Unit = {
+                Column {
+                    header()
+                    state.error?.let { ErrorNotice(error = it, onRetry = onRetry) }
                 }
+            }
+            if (state.displayed.isEmpty()) {
+                SavedEmpty(state.emptyState, headerAndError, modifier)
+            } else {
+                SavedRows(state, headerAndError, onApplicationClick, modifier)
             }
         }
     }
 }
 
-// Scrollable so that pull to refresh still works with nothing in the list.
 @Composable
-private fun SavedEmptyBox() {
-    Box(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        contentAlignment = Alignment.Center,
+private fun SavedRows(
+    state: SavedListUiState,
+    header: @Composable () -> Unit,
+    onApplicationClick: (PlanningApplication) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
+        contentPadding = PaddingValues(bottom = TownCrierSpacing.sm),
     ) {
-        SavedEmptyState()
+        item { header() }
+        items(state.displayed, key = { it.applicationUid.value }) { saved ->
+            val application = saved.application
+            if (application != null) {
+                ApplicationRow(
+                    application = application,
+                    onClick = { onApplicationClick(application) },
+                    modifier = Modifier.padding(horizontal = TownCrierSpacing.md),
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun SavedEmpty(
+    emptyState: SavedListEmptyState,
+    header: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val noMatches = emptyState == SavedListEmptyState.NoMatches
+    EmptyState(
+        icon = if (noMatches) Icons.Filled.FilterList else Icons.Filled.BookmarkBorder,
+        title = stringResource(if (noMatches) R.string.saved_no_matches_title else R.string.saved_empty_title),
+        message = stringResource(if (noMatches) R.string.saved_no_matches_message else R.string.saved_empty_message),
+        modifier = modifier,
+        header = header,
+    )
 }
 
 private val SAVED_FILTERABLE_STATUSES =
@@ -237,28 +265,6 @@ private fun savedStatusLabel(status: ApplicationStatus): String =
         ApplicationStatus.Appealed -> stringResource(R.string.application_status_appealed)
         else -> stringResource(R.string.application_status_unknown)
     }
-
-@Composable
-private fun SavedEmptyState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(TownCrierSpacing.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md),
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Bookmark,
-            contentDescription = null,
-            tint = TownCrierTheme.colors.textTertiary,
-            modifier = Modifier.size(48.dp),
-        )
-        Text(text = stringResource(R.string.saved_empty_title), style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = stringResource(R.string.saved_empty_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
 
 @Preview(name = "empty, light")
 @Preview(name = "empty, dark", uiMode = Configuration.UI_MODE_NIGHT_YES)

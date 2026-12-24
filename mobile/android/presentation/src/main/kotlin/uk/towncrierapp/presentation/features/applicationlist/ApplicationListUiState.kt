@@ -26,8 +26,19 @@ public data class ApplicationListUiState(
     val loadHasBeenSlow: Boolean = false,
     val error: DomainError? = null,
     val nextPageError: DomainError? = null,
+    // True once the current selection has been read, so that reading it again keeps what is on screen.
+    val hasLoaded: Boolean = false,
 ) {
-    public val phase: ScreenPhase get() = screenPhase(applications.isNotEmpty(), isLoading, error)
+    public val phase: ScreenPhase get() = screenPhase(applications.isNotEmpty(), isLoading && !hasLoaded, error)
+
+    /** Why the list is empty, when [phase] is [ScreenPhase.Empty]. */
+    public val emptyState: ApplicationListEmptyState
+        get() =
+            when {
+                zones.isEmpty() -> ApplicationListEmptyState.NoZones
+                filter == ApplicationFilter.All -> ApplicationListEmptyState.NoApplications
+                else -> ApplicationListEmptyState.NoMatches
+            }
 
     public val showsLargeZoneLoadingMessage: Boolean
         get() = loadHasBeenSlow && zones.any { it.id == selectedZoneId && it.isLarge }
@@ -36,4 +47,10 @@ public data class ApplicationListUiState(
 
     public val availableSorts: List<ApplicationSortOrder>
         get() = ApplicationSortOrder.entries.filter { it != ApplicationSortOrder.DISTANCE || selectedZoneId != null }
+}
+
+public enum class ApplicationListEmptyState {
+    NoZones,
+    NoApplications,
+    NoMatches,
 }

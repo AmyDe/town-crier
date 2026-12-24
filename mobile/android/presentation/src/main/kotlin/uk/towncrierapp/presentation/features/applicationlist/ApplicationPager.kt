@@ -90,7 +90,7 @@ internal class ApplicationPager(
         val keeps = keepsLaterPages && isSameHead
         if (!keeps) cancelNextPage()
         state.update {
-            val refreshed = it.copy(isLoading = false, isRefreshing = false)
+            val refreshed = it.copy(isLoading = false, isRefreshing = false, hasLoaded = true)
             if (keeps) {
                 refreshed.copy(applications = fresh + it.applications.drop(fresh.size))
             } else {
