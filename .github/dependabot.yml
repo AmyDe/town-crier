@@ -74,3 +74,36 @@ updates:
     groups:
       swift-minor-patch:
         update-types: [minor, patch]
+
+  - package-ecosystem: gradle
+    directory: /mobile/android
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/London
+    cooldown:
+      default-days: 7
+    groups:
+      gradle-minor-patch:
+        update-types: [minor, patch]
+    # These ranges need compileSdk 37 or AGP 9, or (okhttp) break with the Auth0 SDK.
+    ignore:
+      - dependency-name: "com.android.application"
+        versions: ["[9.0.0,)"]
+      - dependency-name: "com.android.library"
+        versions: ["[9.0.0,)"]
+      - dependency-name: "gradle-wrapper"
+        versions: ["[9.6.0,)"]
+      - dependency-name: "androidx.core:core-ktx"
+        versions: ["[1.19.0,)"]
+      - dependency-name: "androidx.lifecycle:*"
+        versions: ["[2.11.0,)"]
+      - dependency-name: "androidx.navigation:*"
+        versions: ["[2.10.0,)"]
+      - dependency-name: "androidx.compose:compose-bom"
+        versions: ["[2026.08.00,)"]
+      - dependency-name: "com.google.maps.android:maps-compose"
+        versions: ["[8.3.1,)"]
+      - dependency-name: "com.squareup.okhttp3:*"
+        versions: ["[5.0.0,)"]
