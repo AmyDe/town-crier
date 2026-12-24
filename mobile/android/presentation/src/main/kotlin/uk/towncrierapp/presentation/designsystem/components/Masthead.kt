@@ -10,8 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -30,8 +31,7 @@ private val MASTHEAD_LETTER_SPACING = 0.1.em
  * The Public Notice masthead: a small-caps [title] over a double rule
  * (2.5dp then 1dp, with a small gap).
  *
- * Rendered as ordinary scrollable content, not the app bar's title: the
- * `TopAppBar` title stays in place for back-button/VoiceOver correctness.
+ * It is the screen's only title, so an app bar above it has none.
  */
 @Composable
 public fun Masthead(
@@ -43,7 +43,11 @@ public fun Masthead(
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm)
-                .semantics(mergeDescendants = true) { heading() },
+                // Spoken in normal case, not the small capitals on screen.
+                .clearAndSetSemantics {
+                    heading()
+                    contentDescription = title
+                },
         verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs),
     ) {
         Text(

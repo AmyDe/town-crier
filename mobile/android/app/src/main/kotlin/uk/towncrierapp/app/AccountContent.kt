@@ -1,5 +1,6 @@
 package uk.towncrierapp.app
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -83,6 +84,7 @@ private fun AuthedShell(
             )
         },
     ) { contentPadding ->
-        ShellNavHost(shell = shell, modifier = Modifier.padding(contentPadding))
+        // Consumed so that the screens' own app bars and scaffolds do not add the insets again.
+        ShellNavHost(shell = shell, modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding))
     }
 }

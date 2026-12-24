@@ -175,7 +175,8 @@ private fun WatchZoneListTopBar(
     onSettingsClick: () -> Unit,
 ) {
     TopAppBar(
-        title = { Text(stringResource(R.string.watch_zones_title)) },
+        // The Masthead is the title.
+        title = {},
         actions = {
             if (showUpgradeBadge) {
                 // Not an IconButton: its fixed-size (40dp) content box clips a

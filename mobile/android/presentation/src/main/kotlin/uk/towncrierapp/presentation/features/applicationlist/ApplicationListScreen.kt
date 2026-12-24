@@ -212,7 +212,8 @@ private fun ApplicationListTopBar(
     onSettingsClick: () -> Unit,
 ) {
     TopAppBar(
-        title = { Text(stringResource(R.string.applications_title)) },
+        // The Masthead is the title.
+        title = {},
         actions = {
             if (unreadCount > 0) {
                 IconButton(onClick = onMarkAllReadClick) {

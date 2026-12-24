@@ -81,7 +81,8 @@ internal fun SavedListScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.saved_title)) },
+                // The Masthead is the title.
+        title = {},
                 actions = {
                     IconButton(onClick = onSettingsClick) {
                         Icon(
