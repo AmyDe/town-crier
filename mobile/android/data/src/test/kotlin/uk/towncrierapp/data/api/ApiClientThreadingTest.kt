@@ -191,11 +191,7 @@ class ApiClientThreadingTest {
             lateinit var job: Job
             val body = """{"minimumVersion":"1.0.0"}"""
             val sut =
-                ApiVersionConfigService(
-                    "https://api-dev.towncrierapp.uk",
-                    transport(200, body, afterHeaders = { job.cancel() }),
-                    io = io,
-                )
+                ApiVersionConfigService(AnonymousApiClient("https://api-dev.towncrierapp.uk", transport(200, body, afterHeaders = { job.cancel() }), io = io))
             job = launch(caller, CoroutineStart.LAZY) { sut.fetchMinimumVersion() }
 
             job.join()
@@ -233,11 +229,7 @@ class ApiClientThreadingTest {
     fun `the version config body is read on the IO dispatcher`() =
         runTest {
             val sut =
-                ApiVersionConfigService(
-                    "https://api-dev.towncrierapp.uk",
-                    transport(200, """{"minimumVersion":"1.0.0"}"""),
-                    io = io,
-                )
+                ApiVersionConfigService(AnonymousApiClient("https://api-dev.towncrierapp.uk", transport(200, """{"minimumVersion":"1.0.0"}"""), io = io))
 
             withContext(caller) { sut.fetchMinimumVersion() }
 
@@ -267,7 +259,7 @@ class ApiClientThreadingTest {
                             .build()
                     }
                 }
-            val sut = ApiVersionConfigService("https://api-dev.towncrierapp.uk", failing)
+            val sut = ApiVersionConfigService(AnonymousApiClient("https://api-dev.towncrierapp.uk", failing))
 
             assertFailsWith<DomainError.NetworkUnavailable> { sut.fetchMinimumVersion() }
         }

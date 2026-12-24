@@ -2,6 +2,7 @@ package uk.towncrierapp.data.versionconfig
 
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import uk.towncrierapp.data.api.AnonymousApiClient
 import uk.towncrierapp.data.api.FakeHttpTransport
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.versionconfig.AppVersion
@@ -19,7 +20,7 @@ class ApiVersionConfigServiceTest {
         runTest {
             val transport = FakeHttpTransport()
             transport.enqueueResponse(200, """{"minimumVersion":"1.2.0"}""")
-            val sut = ApiVersionConfigService(baseUrl, transport)
+            val sut = ApiVersionConfigService(AnonymousApiClient(baseUrl, transport))
 
             val version = sut.fetchMinimumVersion()
 
@@ -36,7 +37,7 @@ class ApiVersionConfigServiceTest {
         runTest {
             val transport = FakeHttpTransport()
             transport.enqueueFailure(IOException("down"))
-            val sut = ApiVersionConfigService(baseUrl, transport)
+            val sut = ApiVersionConfigService(AnonymousApiClient(baseUrl, transport))
 
             assertIs<DomainError.NetworkUnavailable>(assertFailsWith<DomainError> { sut.fetchMinimumVersion() })
         }
@@ -46,7 +47,7 @@ class ApiVersionConfigServiceTest {
         runTest {
             val transport = FakeHttpTransport()
             transport.enqueueResponse(500, "boom")
-            val sut = ApiVersionConfigService(baseUrl, transport)
+            val sut = ApiVersionConfigService(AnonymousApiClient(baseUrl, transport))
 
             assertFailsWith<DomainError> { sut.fetchMinimumVersion() }
         }
