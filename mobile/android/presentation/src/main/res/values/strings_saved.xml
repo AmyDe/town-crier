@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bottom_nav_saved">Saved</string>
+    <string name="saved_title">Saved</string>
+    <string name="saved_empty_title">No saved applications</string>
+    <string name="saved_empty_message">Applications you save will show up here.</string>
+</resources>

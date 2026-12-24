@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="force_update_title">Update Required</string>
+    <string name="force_update_message">A newer version of Town Crier is available. Please update to continue using the app.</string>
+    <string name="force_update_button">Update Now</string>
+</resources>

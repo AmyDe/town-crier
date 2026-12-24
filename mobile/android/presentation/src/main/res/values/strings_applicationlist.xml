@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bottom_nav_applications">Applications</string>
+    <string name="applications_title">Applications</string>
+    <string name="applications_filter_unread">Unread</string>
+    <string name="applications_sort_content_description">Sort</string>
+    <string name="applications_sort_distance">Distance</string>
+    <string name="applications_sort_newest">Newest</string>
+    <string name="applications_sort_oldest">Oldest</string>
+    <string name="applications_sort_status">Status</string>
+    <string name="applications_sort_recent_activity">Recent activity</string>
+    <string name="applications_mark_all_read">Mark all read</string>
+    <string name="applications_empty_title">No applications yet</string>
+    <string name="applications_empty_message">We haven\'t seen any planning applications in this watch zone yet. Check back soon.</string>
+    <string name="applications_no_zones_title">No watch zones yet</string>
+    <string name="applications_no_zones_message">Add a watch zone to start browsing planning applications near you.</string>
+    <string name="applications_no_zones_cta">Add Watch Zone</string>
+</resources>
