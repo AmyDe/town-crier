@@ -7,6 +7,7 @@ import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundaryResult
 import uk.towncrierapp.domain.watchzones.WatchZoneId
+import uk.towncrierapp.domain.watchzones.WorkFilterUpdate
 import uk.towncrierapp.domain.watchzones.aWatchZone
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -49,6 +50,9 @@ private val aFieldZone =
         boundary = fieldBoundary,
     )
 
+private val tags = listOf("loft_dormer", "solar_pv")
+private val groups = listOf("renewables")
+
 private val listedZones =
     listOf(
         WatchZone(
@@ -58,6 +62,8 @@ private val listedZones =
             radiusMetres = 1500.0,
             pushEnabled = true,
             emailInstantEnabled = false,
+            workTags = listOf("loft_dormer"),
+            workTagGroups = listOf("renewables"),
         ),
         WatchZone(
             id = WatchZoneId("00000000-0000-4000-8000-0000000000a2"),
@@ -67,6 +73,8 @@ private val listedZones =
             pushEnabled = false,
             emailInstantEnabled = true,
             boundary = fieldBoundary,
+            workTags = listOf("solar_pv"),
+            workTagGroups = listOf("builders"),
         ),
     )
 
@@ -80,10 +88,12 @@ private fun createCase(
     ApiWatchZoneRepository(client).create(zone)
 }
 
-private fun updateCase(zone: WatchZone) =
-    ContractCase(path = ZONE_PATH, ignoredKeys = setOf("zone")) { client ->
-        ApiWatchZoneRepository(client).update(zone)
-    }
+private fun updateCase(
+    zone: WatchZone,
+    workFilter: WorkFilterUpdate = WorkFilterUpdate.Unchanged,
+) = ContractCase(path = ZONE_PATH, ignoredKeys = setOf("zone")) { client ->
+    ApiWatchZoneRepository(client).update(zone, workFilter)
+}
 
 internal val watchZoneContractCases: Map<String, ContractCase> =
     mapOf(
@@ -91,14 +101,17 @@ internal val watchZoneContractCases: Map<String, ContractCase> =
             ContractCase(
                 path = ZONES_PATH,
                 responseDescriptor = ListWatchZonesResponseDto.serializer().descriptor,
-                ignoredKeys = setOf("zones[].paused", "zones[].workTags", "zones[].workTagGroups"),
+                ignoredKeys = setOf("zones[].paused"),
             ) { client ->
                 assertEquals(listedZones, ApiWatchZoneRepository(client).zones())
             },
         "zone-create" to createCase(aSquareZone(alertsOn = true), createResponseKeys),
         "zone-create-shape" to createCase(aFieldZone, createResponseKeys),
         "zone-create-alerts-off" to createCase(aSquareZone(alertsOn = false)),
+        "zone-create-work-tags" to
+            createCase(aFieldZone.copy(workTags = tags, workTagGroups = groups), createResponseKeys),
         "zone-update" to updateCase(aSquareZone(alertsOn = true)),
         "zone-update-shape" to updateCase(aFieldZone),
         "zone-update-alerts-off" to updateCase(aSquareZone(alertsOn = false)),
+        "zone-update-work-tags" to updateCase(aFieldZone, WorkFilterUpdate.Set(tags, groups)),
     )
