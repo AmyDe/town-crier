@@ -40,7 +40,8 @@
 # Trigger files:
 #   Workflow files (e.g., cd-dev.yml, pr-gate.yml) can force categories
 #   to true when they themselves change. Pass trigger-files as a
-#   newline-separated list of "file:cat1,cat2" pairs.
+#   newline-separated list of "path:cat1,cat2" pairs. A path ending in "/"
+#   matches every file beneath that directory.
 #
 # Coverage assertion:
 #   A second, unconditional step (independent of mode/diff) asserts every
@@ -74,8 +75,9 @@ inputs:
     required: true
   trigger-files:
     description: |
-      Newline-separated list of workflow files that force categories when changed.
-      Format: "path:cat1,cat2,..." per line.
+      Newline-separated list of paths that force categories when changed.
+      Format: "path:cat1,cat2,..." per line. A path ending in "/" matches every
+      file beneath that directory; any other path must match exactly.
       Example:
         .github/workflows/pr-gate.yml:ios,web,infra
         .github/workflows/cd-dev.yml:web,infra
@@ -177,12 +179,10 @@ runs:
             trigger_path="${line%%:*}"
             trigger_cats="${line#*:}"
             known_trigger_paths["$trigger_path"]=1
-            # Fixed-string, whole-line match: a trigger_path must equal one
-            # of the newline-separated $CHANGED entries exactly, so a path
-            # that merely contains trigger_path as a substring (or where
-            # "." would otherwise be read as a regex wildcard) can't
-            # false-positive.
-            if echo "$CHANGED" | grep -qxF "$trigger_path"; then
+            # Both forms match literally, so "." is never a wildcard. The
+            # leading newline anchors a directory match to a line start.
+            if { [[ "$trigger_path" == */ ]] && [[ $'\n'"$CHANGED" == *$'\n'"$trigger_path"* ]]; } ||
+              echo "$CHANGED" | grep -qxF "$trigger_path"; then
               IFS=',' read -ra tcats <<< "$trigger_cats"
               for tc in "${tcats[@]}"; do
                 if [[ -v "flags[$tc]" ]]; then
