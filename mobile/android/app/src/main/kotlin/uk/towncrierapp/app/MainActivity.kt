@@ -66,6 +66,7 @@ public class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val appGraph = (application as TownCrierApplication).appGraph
+        appGraph.activityHosts.attach(this)
         openAppLink(appGraph, intent, isRecreation = savedInstanceState != null)
         setContent {
             val appearance by appGraph.appearanceCoordinator.appearance.collectAsStateWithLifecycle()
@@ -84,7 +85,7 @@ public class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) (application as TownCrierApplication).appGraph.sessionController.releaseViewModels()
+        (application as TownCrierApplication).appGraph.activityHosts.detach(this, isFinishing)
     }
 }
 

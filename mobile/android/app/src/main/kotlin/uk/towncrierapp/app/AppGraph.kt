@@ -47,6 +47,7 @@ import uk.towncrierapp.presentation.appearance.AppearanceCoordinator
 import uk.towncrierapp.presentation.auth.AuthCoordinator
 import uk.towncrierapp.presentation.reviewprompt.ReviewPromptTracker
 import uk.towncrierapp.presentation.session.AccountData
+import uk.towncrierapp.presentation.session.ActivityHosts
 import uk.towncrierapp.presentation.session.SessionController
 import uk.towncrierapp.presentation.sharing.PendingLinkHolder
 import java.time.Clock
@@ -146,6 +147,8 @@ public class AppGraph(
                     androidLeaves.settingsLeaves.deleteExportedData()
                 },
         )
+
+    public val activityHosts: ActivityHosts = ActivityHosts(sessionController::releaseViewModels)
 
     private val apiClient =
         ApiClient(

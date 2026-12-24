@@ -94,7 +94,7 @@ public class SessionController(
         }
     }
 
-    /** Drops the account's ViewModels without ending its session, for when the Activity is gone for good. */
+    /** Drops the account's ViewModels without ending its session, for when no Activity is left. */
     public fun releaseViewModels() {
         currentAccount?.viewModelStore?.clear()
     }
