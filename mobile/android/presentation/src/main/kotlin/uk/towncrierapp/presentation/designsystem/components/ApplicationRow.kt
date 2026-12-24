@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -55,15 +56,23 @@ public fun ApplicationRow(
     ) {
         UnreadDot(isUnread = isUnread, modifier = Modifier.padding(top = 6.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
-            DocHeaderStrip(reference = application.reference, receivedDate = application.receivedDate)
-            val display = statusDisplay(application.status)
-            StatusBadge(label = display.label, color = display.color, icon = display.icon)
-            Text(text = application.address, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = application.reference,
+                style = TownCrierTheme.mono,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            StatusAndDate(application)
             Text(
                 text = application.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = application.address,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -71,23 +80,21 @@ public fun ApplicationRow(
 }
 
 @Composable
-private fun DocHeaderStrip(
-    reference: String,
-    receivedDate: LocalDate,
-    modifier: Modifier = Modifier,
-) {
-    // A date that does not fit beside the reference takes its own line.
-    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            text = reference,
-            style = TownCrierTheme.mono,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun StatusAndDate(application: PlanningApplication) {
+    // A date that does not fit beside the status takes its own line.
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        val display = statusDisplay(application.status)
+        StatusBadge(
+            label = display.label,
+            color = display.color,
+            icon = display.icon,
             modifier = Modifier.padding(end = TownCrierSpacing.sm),
         )
         Text(
-            text = DateDisplayFormatter.format(receivedDate),
-            style = TownCrierTheme.mono,
+            text = DateDisplayFormatter.format(application.receivedDate),
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterVertically),
         )
     }
 }

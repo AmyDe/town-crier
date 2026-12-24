@@ -10,8 +10,7 @@ import uk.towncrierapp.presentation.features.ScreenPhase
 import uk.towncrierapp.presentation.features.screenPhase
 
 /**
- * [unreadCount] is derived from the loaded [applications], never the server `totalUnreadCount` (which drives
- * the OS badge only). [availableSorts] hides [ApplicationSortOrder.DISTANCE] whenever no zone is active.
+ * [unreadCount] counts the loaded [applications]; [globalUnreadCount] is the server's count across every zone. [availableSorts] hides [ApplicationSortOrder.DISTANCE] whenever no zone is active.
  */
 public data class ApplicationListUiState(
     val zones: List<WatchZone> = emptyList(),
@@ -26,6 +25,7 @@ public data class ApplicationListUiState(
     val loadHasBeenSlow: Boolean = false,
     val error: DomainError? = null,
     val nextPageError: DomainError? = null,
+    val globalUnreadCount: Int = 0,
     // True while what is on screen is a successful read, which reading again must not replace with a skeleton.
     val hasLoaded: Boolean = false,
 ) {
@@ -44,6 +44,12 @@ public data class ApplicationListUiState(
         get() = loadHasBeenSlow && zones.any { it.id == selectedZoneId && it.isLarge }
 
     public val unreadCount: Int get() = applications.count { it.latestUnreadEvent != null }
+
+    public val canMarkAllRead: Boolean get() = globalUnreadCount > 0
+
+    // Kept while the Unread filter reloads, so the selected chip does not blink out.
+    public val showsUnreadChip: Boolean
+        get() = unreadCount > 0 || (filter == ApplicationFilter.Unread && isLoading)
 
     public val availableSorts: List<ApplicationSortOrder>
         get() = ApplicationSortOrder.entries.filter { it != ApplicationSortOrder.DISTANCE || selectedZoneId != null }

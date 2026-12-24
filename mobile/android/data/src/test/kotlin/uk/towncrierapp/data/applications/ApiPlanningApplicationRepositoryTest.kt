@@ -22,6 +22,10 @@ import kotlin.test.assertTrue
  * shape, exercised here at the query-building boundary), and DTO->domain
  * mapping including `statusHistory` synthesis.
  */
+private const val COUNCIL = "https://council.example/24-0001"
+
+private const val PLANIT = "https://planit.example/planapplic/24-0001"
+
 class ApiPlanningApplicationRepositoryTest {
     private val zoneId = WatchZoneId("wz-1")
 
@@ -33,14 +37,17 @@ class ApiPlanningApplicationRepositoryTest {
     // name/areaId never vary across this file's tests — dropped as parameters
     // (rather than left as unused-in-practice knobs) to keep this fixture
     // under detekt's LongParameterList budget.
+    private fun detailBody(urls: String): String = row(urls = urls)
+
     private fun row(
         appState: String? = "Undecided",
         startDate: String? = "2026-01-10",
         decidedDate: String? = null,
         latestUnreadEvent: String? = null,
+        urls: String = "",
     ): String =
         """{"name":"24/0001","uid":"uid-1","areaName":"Camden","areaId":42,"address":"1 Example Street",""" +
-            """"description":"Extension","appState":${appState?.let { "\"$it\"" }},""" +
+            """"description":"Extension",$urls"appState":${appState?.let { "\"$it\"" }},""" +
             """"startDate":${startDate?.let { "\"$it\"" }},"decidedDate":${decidedDate?.let { "\"$it\"" }},""" +
             """"lastDifferent":"2026-01-11T09:00:00Z","latestUnreadEvent":$latestUnreadEvent}"""
 
@@ -291,21 +298,33 @@ class ApiPlanningApplicationRepositoryTest {
         }
 
     @Test
-    fun `portalUrl prefers link over url when both are present`() =
+    fun `the portal link is the council page in url, never the link field`() =
         runTest {
             val transport = FakeHttpTransport()
-            transport.enqueueResponse(
-                200,
-                """[{"name":"24/0001","uid":"uid-1","areaName":"Camden","areaId":42,"address":"1 Example Street",""" +
-                    """"description":"Extension","appState":"Undecided","startDate":"2026-01-10",""" +
-                    """"url":"https://planit.example/24-0001","link":"https://council.example/24-0001",""" +
-                    """"lastDifferent":"2026-01-11T09:00:00Z"}]""",
-            )
+            transport.enqueueResponse(200, "[${row(urls = """"url":"$COUNCIL","link":"$PLANIT",""")}]")
+            transport.enqueueResponse(200, detailBody(urls = """"url":"$COUNCIL","link":"$PLANIT","""))
             val sut = makeSut(transport)
 
-            val application = sut.applications(zoneId, ApplicationSortOrder.NEWEST).applications.single()
+            val listed = sut.applications(zoneId, ApplicationSortOrder.NEWEST).applications.single()
+            val detailed = sut.detail("42", "24/0001")
 
-            assertEquals("https://council.example/24-0001", application.portalUrl)
+            assertEquals(COUNCIL, listed.portalUrl)
+            assertEquals(COUNCIL, detailed.portalUrl)
+        }
+
+    @Test
+    fun `there is no portal link when only the link field is present`() =
+        runTest {
+            val transport = FakeHttpTransport()
+            transport.enqueueResponse(200, "[${row(urls = """"link":"$PLANIT",""")}]")
+            transport.enqueueResponse(200, detailBody(urls = """"link":"$PLANIT","""))
+            val sut = makeSut(transport)
+
+            val listed = sut.applications(zoneId, ApplicationSortOrder.NEWEST).applications.single()
+            val detailed = sut.detail("42", "24/0001")
+
+            assertNull(listed.portalUrl)
+            assertNull(detailed.portalUrl)
         }
 
     @Test

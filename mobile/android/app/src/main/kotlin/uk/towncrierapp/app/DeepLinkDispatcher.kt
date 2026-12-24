@@ -10,8 +10,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import uk.towncrierapp.domain.reviewprompt.ReviewSignal
 import uk.towncrierapp.presentation.sharing.DeepLinkResolution
 import uk.towncrierapp.presentation.sharing.DeepLinkViewModel
+import uk.towncrierapp.presentation.sharing.LinkErrorDialog
 
-/** Resolves the ready App Link and navigates to it. A link that fails to resolve is dropped. */
+/** Resolves the ready App Link and navigates to it, or says why it could not. */
 @Composable
 internal fun DeepLinkDispatcher(shell: Shell) {
     val appGraph = shell.appGraph
@@ -50,5 +51,9 @@ internal fun DeepLinkDispatcher(shell: Shell) {
             }
         }
         deepLinkViewModel.consumeResolution()
+    }
+
+    deepLinkState.error?.let { error ->
+        LinkErrorDialog(error = error, onDismiss = deepLinkViewModel::consumeError)
     }
 }

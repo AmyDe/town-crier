@@ -24,12 +24,14 @@ import uk.towncrierapp.presentation.features.SlowLoadTracker
 public class ApplicationListViewModel(
     private val applicationRepository: PlanningApplicationRepository,
     private val watchZoneRepository: WatchZoneRepository,
-    private val notificationStateRepository: NotificationStateRepository,
+    notificationStateRepository: NotificationStateRepository,
     private val preferencesStore: ApplicationListPreferencesStore,
     slowLoadDelayMillis: Long = SLOW_LOAD_DELAY_MILLIS,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ApplicationListUiState())
     public val uiState: StateFlow<ApplicationListUiState> = _uiState.asStateFlow()
+
+    private val unread = ApplicationUnread(viewModelScope, notificationStateRepository, _uiState)
 
     private var zonesJob: Job? = null
     private var hasSort = false
@@ -71,9 +73,12 @@ public class ApplicationListViewModel(
         pager.fetchFirstPage()
     }
 
+    /** Choosing the selected Unread filter again goes back to All. */
     public fun selectFilter(filter: ApplicationFilter) {
-        if (filter == _uiState.value.filter) return
-        _uiState.update { it.reselected { copy(filter = filter) } }
+        val isSelected = filter == _uiState.value.filter
+        if (isSelected && filter != ApplicationFilter.Unread) return
+        val next = if (isSelected) ApplicationFilter.All else filter
+        _uiState.update { it.reselected { copy(filter = next) } }
         pager.fetchFirstPage()
     }
 
@@ -89,48 +94,19 @@ public class ApplicationListViewModel(
         pager.loadNextPage()
     }
 
-    /**
-     * Optimistically clears [application]'s unread state, then fires-and-forgets the mark-read request;
-     * a failed sync is deliberately silent.
-     */
-    @Suppress("SwallowedException")
+    /** Clears [application]'s unread state at once and tells the server, ignoring a failure. */
     public fun markAsRead(application: PlanningApplication) {
-        if (application.latestUnreadEvent == null) return
-        _uiState.update { state ->
-            state.copy(
-                applications =
-                    state.applications.map { row ->
-                        if (row.id == application.id) row.copy(latestUnreadEvent = null) else row
-                    },
-            )
-        }
-        viewModelScope.launch {
-            try {
-                notificationStateRepository.markRead(listOf(application.id))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: DomainError) {
-                // Swallowed — see the function doc.
-            }
-        }
+        unread.markAsRead(application)
     }
 
     /** Marks every application read server-side, then refetches the active zone. */
     public fun markAllRead() {
-        viewModelScope.launch {
-            try {
-                notificationStateRepository.markAllRead()
-                pager.fetchFirstPage()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: DomainError) {
-                _uiState.update { it.copy(error = e) }
-            }
-        }
+        unread.markAllRead { pager.fetchFirstPage() }
     }
 
     private fun reload(keepsLaterPages: Boolean) {
         _uiState.update { it.copy(isLoading = true, error = null) }
+        unread.refreshGlobalCount()
         zonesJob =
             viewModelScope.launch {
                 try {

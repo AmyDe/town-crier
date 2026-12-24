@@ -91,4 +91,5 @@ tasks.register("verifyModuleGraph") {
 tasks.register("test") {
     group = "verification"
     dependsOn("verifyModuleGraph")
+    dependsOn(gradle.includedBuild("build-logic").task(":test"))
 }

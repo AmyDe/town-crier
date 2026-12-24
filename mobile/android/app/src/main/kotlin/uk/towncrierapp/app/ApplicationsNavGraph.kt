@@ -4,6 +4,7 @@
 package uk.towncrierapp.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -109,6 +110,11 @@ private fun ApplicationDetail(
                         }
                     },
             )
-        ApplicationDetailRoute(viewModel = detailViewModel, onBack = navController::popBackStack)
+        val context = LocalContext.current
+        ApplicationDetailRoute(
+            viewModel = detailViewModel,
+            onBack = navController::popBackStack,
+            onShare = { url -> openShareSheet(context, url) },
+        )
     }
 }

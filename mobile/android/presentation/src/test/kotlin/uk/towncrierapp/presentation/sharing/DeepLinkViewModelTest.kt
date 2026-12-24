@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.sharing
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
@@ -110,5 +111,32 @@ class DeepLinkViewModelTest {
             viewModel.consumeResolution()
 
             assertNull(viewModel.uiState.value.resolution)
+        }
+
+    @Test
+    fun `a second link abandons the one still loading`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val repository = FakePlanningApplicationRepository()
+            repository.beforeDetail = { gate.await() }
+            val viewModel = DeepLinkViewModel(repository)
+            viewModel.resolve(DeepLink.ApplicationDetail(PlanningApplicationId(authority = "42", name = "24/0001")))
+
+            viewModel.resolve(DeepLink.ApplicationsList)
+            gate.complete(Unit)
+
+            assertEquals(DeepLinkResolution.ShowApplicationsList, viewModel.uiState.value.resolution)
+        }
+
+    @Test
+    fun `dismissing a link failure clears it`() =
+        runTest {
+            val repository = FakePlanningApplicationRepository().apply { detailBySlugFailWith = DomainError.NotFound }
+            val viewModel = DeepLinkViewModel(repository)
+            viewModel.resolve(DeepLink.ShareApplication(authoritySlug = "camden", ref = "24/0001"))
+
+            viewModel.consumeError()
+
+            assertNull(viewModel.uiState.value.error)
         }
 }

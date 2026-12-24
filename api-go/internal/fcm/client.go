@@ -4,16 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
+	"github.com/AmyDe/town-crier/api-go/internal/platform/googleauth"
 )
 
 // tracerName labels the "FCM delivery" wrapper span, distinct from the
@@ -28,15 +31,17 @@ const (
 	requestTimeout = 30 * time.Second
 )
 
-// fcmErrorResponse is the FCM v1 non-2xx body. The google.rpc.Status carries the
-// canonical status (e.g. NOT_FOUND); the FcmError detail carries the
-// FCM-specific errorCode (e.g. UNREGISTERED) used to decide whether a token is
-// permanently invalid.
+// fcmErrorResponse is the FCM v1 non-2xx body, a google.rpc.Status. Its details
+// mix types: FcmError carries errorCode, BadRequest carries fieldViolations.
 type fcmErrorResponse struct {
 	Error struct {
 		Status  string `json:"status"`
+		Message string `json:"message"`
 		Details []struct {
-			ErrorCode string `json:"errorCode"`
+			ErrorCode       string `json:"errorCode"`
+			FieldViolations []struct {
+				Field string `json:"field"`
+			} `json:"fieldViolations"`
 		} `json:"details"`
 	} `json:"error"`
 }
@@ -44,11 +49,10 @@ type fcmErrorResponse struct {
 // Client is a direct FCM HTTP v1 push sender. It posts one request per device
 // token (v1 has no multicast), attaches a cached service-account OAuth bearer,
 // injects each token into the message body, and reports tokens FCM has rejected
-// as permanently invalid (UNREGISTERED / INVALID_ARGUMENT) so the caller can
-// prune them.
+// as permanently invalid (see isDeadToken) so the caller can prune them.
 type Client struct {
 	http      *http.Client
-	tokens    *tokenProvider
+	tokens    *googleauth.Provider
 	projectID string
 	baseURL   string
 	logger    *slog.Logger
@@ -88,9 +92,13 @@ func NewClient(opts Options, logger *slog.Logger, now func() time.Time) (*Client
 // takes an explicit FCM base URL and HTTP client; the token endpoint URL comes
 // from the service-account JSON, so a test can point both at httptest servers.
 func newClientWithBaseURL(opts Options, baseURL string, httpClient *http.Client, logger *slog.Logger, now func() time.Time) (*Client, error) {
-	tokens, err := newTokenProvider([]byte(opts.ServiceAccountJSON), httpClient, now)
+	tokens, err := googleauth.NewProvider([]byte(opts.ServiceAccountJSON), firebaseMessagingScope, httpClient, now)
 	if err != nil {
-		return nil, err
+		var saErr *googleauth.ServiceAccountError
+		if errors.As(err, &saErr) {
+			return nil, fmt.Errorf("fcm: %w: %w", ErrInvalidServiceAccount, saErr.Err)
+		}
+		return nil, fmt.Errorf("fcm: %w", err)
 	}
 	return &Client{
 		http:      httpClient,
@@ -142,12 +150,13 @@ func (c *Client) sendOneTraced(ctx context.Context, token string, payload json.R
 }
 
 // sendOne posts payload to a single device token, returning rejected=true when
-// FCM reports the token is permanently invalid. There is no retry loop: a
-// transient 5xx/429 is logged and skipped, the token left for the next cycle.
+// FCM reports the token is permanently invalid, and an error for every other
+// failure. There is no retry loop: the token is left for the next cycle.
 func (c *Client) sendOne(ctx context.Context, token string, payload json.RawMessage) (rejected bool, err error) {
-	bearer, err := c.tokens.current(ctx)
+	bearer, err := c.tokens.Token(ctx)
 	if err != nil {
-		return false, fmt.Errorf("fcm: obtain access token: %w", err)
+		// googleauth leaves token errors unprefixed for the caller to name.
+		return false, fmt.Errorf("fcm: obtain access token: fcm: %w", err)
 	}
 
 	body, err := withToken(payload, token)
@@ -181,41 +190,46 @@ func (c *Client) sendOne(ctx context.Context, token string, payload json.RawMess
 		return false, nil
 	}
 
-	status, errorCode := parseError(respBody)
-	if isInvalidToken(resp.StatusCode, status, errorCode) {
-		c.logger.InfoContext(ctx, "fcm token rejected", "token", redactToken(token), "status", status, "errorCode", errorCode)
+	var failure fcmErrorResponse
+	if err := json.Unmarshal(respBody, &failure); err != nil {
+		return false, fmt.Errorf("fcm: http %d with an unrecognised body", resp.StatusCode)
+	}
+	status, errorCodes := failure.Error.Status, failure.errorCodes()
+	if isDeadToken(failure) {
+		c.logger.InfoContext(ctx, "fcm token rejected", "token", redactToken(token), "status", status, "errorCode", errorCodes)
 		return true, nil
 	}
-	c.logger.WarnContext(ctx, "fcm unhandled status", "http", resp.StatusCode, "status", status, "errorCode", errorCode, "token", redactToken(token))
-	return false, nil
+	// The body's message is left out: it can echo the device token.
+	return false, fmt.Errorf("fcm: http %d, status %q, errorCode %q", resp.StatusCode, status, errorCodes)
 }
 
-// isInvalidToken reports whether an FCM error marks the device token as
-// permanently invalid. UNREGISTERED and INVALID_ARGUMENT are terminal; a
-// NOT_FOUND status (HTTP 404) covers a gone token with no FcmError detail.
-func isInvalidToken(httpStatus int, status, errorCode string) bool {
-	switch errorCode {
-	case "UNREGISTERED", "INVALID_ARGUMENT":
-		return true
+func (r fcmErrorResponse) errorCodes() string {
+	var codes []string
+	for _, d := range r.Error.Details {
+		if d.ErrorCode != "" {
+			codes = append(codes, d.ErrorCode)
+		}
 	}
-	return status == "NOT_FOUND" || httpStatus == http.StatusNotFound
+	return strings.Join(codes, ",")
 }
 
-// parseError extracts the canonical status and the FCM-specific errorCode from a
-// non-2xx FCM body, returning empty strings when the body is absent or not the
-// expected shape.
-func parseError(body []byte) (status, errorCode string) {
-	if len(body) == 0 {
-		return "", ""
+// isDeadToken reports whether an FCM error proves the device token is dead:
+// UNREGISTERED, or INVALID_ARGUMENT that names the token. Nothing else counts,
+// because a wrong project ID (404) or a bad payload (INVALID_ARGUMENT) fails
+// every token and would delete every Android registration.
+func isDeadToken(r fcmErrorResponse) bool {
+	namesToken := strings.Contains(r.Error.Message, "not a valid FCM registration token")
+	for _, d := range r.Error.Details {
+		if d.ErrorCode == "UNREGISTERED" {
+			return true
+		}
+		for _, v := range d.FieldViolations {
+			if v.Field == "message.token" {
+				namesToken = true
+			}
+		}
 	}
-	var parsed fcmErrorResponse
-	if err := json.Unmarshal(body, &parsed); err != nil {
-		return "", ""
-	}
-	if len(parsed.Error.Details) > 0 {
-		errorCode = parsed.Error.Details[0].ErrorCode
-	}
-	return parsed.Error.Status, errorCode
+	return r.Error.Status == "INVALID_ARGUMENT" && namesToken
 }
 
 // withToken injects the per-recipient token into a token-less FCM message object

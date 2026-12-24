@@ -106,6 +106,7 @@ internal class AppGraph(
 
     val applications = ApplicationsGraph(core)
     val saved = SavedGraph(core)
+    val sharing = SharingGraph(core)
     val watchZones = WatchZonesGraph(core)
     val map = MapGraph(core)
     val onboarding = OnboardingGraph(core)

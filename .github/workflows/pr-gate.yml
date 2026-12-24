@@ -348,6 +348,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       - run: ./gradlew :app:bundleProdRelease :app:lintProdRelease --continue
         working-directory: mobile/android
+        env:
+          # A release build fails without a Maps key. Any signed build rejects this placeholder, so it cannot reach Play.
+          ORG_GRADLE_PROJECT_MAPS_API_KEY: PLACEHOLDER_MAPS_API_KEY_NOT_FOR_PLAY
       # The log names only the first few lint errors.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

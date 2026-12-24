@@ -26,9 +26,17 @@ public data class SavedListUiState(
             error,
         )
 
+    /** The status chips mean nothing until something is saved. */
+    public val showsFilterChips: Boolean get() = savedApplications.any { it.application != null }
+
     /** What to say when [displayed] is empty. */
     public val emptyState: SavedListEmptyState
-        get() = if (filter == null) SavedListEmptyState.NothingSaved else SavedListEmptyState.NoMatches
+        get() =
+            if (filter == null || !showsFilterChips) {
+                SavedListEmptyState.NothingSaved
+            } else {
+                SavedListEmptyState.NoMatches
+            }
 
     public val displayed: List<SavedApplication>
         get() =

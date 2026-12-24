@@ -17,13 +17,16 @@ public object ShareUrl {
      * empty. Only unsafe characters in [ref] are percent-encoded —
      * [encodePathAllowed] keeps `/`, so the ref's slashes remain path
      * separators. [authoritySlug] is already URL-safe (API-emitted slug).
+     * A non-null [linkCode] is appended as `?s=<code>`.
      */
     public fun build(
         authoritySlug: String,
         ref: String,
+        linkCode: String? = null,
     ): String? {
         if (authoritySlug.isEmpty() || ref.isEmpty()) return null
-        return "$ORIGIN/a/$authoritySlug/${encodePathAllowed(ref)}"
+        val url = "$ORIGIN/a/$authoritySlug/${encodePathAllowed(ref)}"
+        return if (linkCode == null) url else "$url?s=$linkCode"
     }
 }
 

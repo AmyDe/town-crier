@@ -1,10 +1,12 @@
 package uk.towncrierapp.presentation.designsystem.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
@@ -85,7 +87,7 @@ public fun statusDisplay(status: ApplicationStatus): StatusDisplay {
         }
 
         ApplicationStatus.Unresolved, ApplicationStatus.Referred, ApplicationStatus.NotAvailable -> {
-            StatusDisplay(status.wireValue, colors.textTertiary, Icons.AutoMirrored.Filled.HelpOutline)
+            StatusDisplay(status.wireValue, colors.textTertiary, wireStatusIcon(status))
         }
 
         is ApplicationStatus.Unknown -> {
@@ -97,3 +99,10 @@ public fun statusDisplay(status: ApplicationStatus): StatusDisplay {
         }
     }
 }
+
+private fun wireStatusIcon(status: ApplicationStatus): ImageVector =
+    when (status) {
+        ApplicationStatus.Referred -> Icons.AutoMirrored.Filled.Forward
+        ApplicationStatus.NotAvailable -> Icons.Filled.RemoveCircleOutline
+        else -> Icons.AutoMirrored.Filled.HelpOutline
+    }

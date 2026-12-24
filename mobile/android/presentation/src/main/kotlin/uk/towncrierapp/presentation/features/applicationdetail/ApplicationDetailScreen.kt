@@ -1,7 +1,6 @@
 package uk.towncrierapp.presentation.features.applicationdetail
 
 import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
@@ -39,19 +38,20 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
+import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 import uk.towncrierapp.presentation.designsystem.components.StatusBadge
 import uk.towncrierapp.presentation.designsystem.components.StatusTimeline
 import uk.towncrierapp.presentation.designsystem.components.statusDisplay
 import uk.towncrierapp.presentation.designsystem.contentWidth
 import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.features.OnScreenAppear
-import uk.towncrierapp.presentation.sharing.ShareUrl
 import java.time.LocalDate
 
 @Composable
 public fun ApplicationDetailRoute(
     viewModel: ApplicationDetailViewModel,
     onBack: () -> Unit,
+    onShare: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -70,7 +70,7 @@ public fun ApplicationDetailRoute(
             viewModel.portalOpened()
             openCouncilPortal(context, url)
         },
-        onShareClick = { url -> shareApplication(context, url) },
+        onShareClick = { viewModel.makeShareLink()?.let(onShare) },
         modifier = modifier,
     )
 }
@@ -82,17 +82,15 @@ internal fun ApplicationDetailScreen(
     onBack: () -> Unit,
     onSaveToggleClick: () -> Unit,
     onPortalClick: (String) -> Unit,
-    onShareClick: (String) -> Unit,
+    onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val application = state.application
     Scaffold(
         modifier = modifier,
         topBar = {
             ApplicationDetailTopBar(
                 isSaved = state.isSaved,
-                authoritySlug = state.authoritySlug,
-                applicationName = application.id.name,
+                canShare = state.canShare,
                 onBack = onBack,
                 onSaveToggleClick = onSaveToggleClick,
                 onShareClick = onShareClick,
@@ -111,14 +109,13 @@ internal fun ApplicationDetailScreen(
 @Composable
 private fun ApplicationDetailTopBar(
     isSaved: Boolean,
-    authoritySlug: String?,
-    applicationName: String,
+    canShare: Boolean,
     onBack: () -> Unit,
     onSaveToggleClick: () -> Unit,
-    onShareClick: (String) -> Unit,
+    onShareClick: () -> Unit,
 ) {
     TopAppBar(
-        title = {},
+        title = { Text(stringResource(R.string.application_detail_title)) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(
@@ -141,10 +138,9 @@ private fun ApplicationDetailTopBar(
                         ),
                 )
             }
-            // Hidden, never disabled, until the by-id refresh supplies a slug or when ShareUrl.build declines the pair.
-            val shareUrl = authoritySlug?.let { slug -> ShareUrl.build(authoritySlug = slug, ref = applicationName) }
-            if (shareUrl != null) {
-                IconButton(onClick = { onShareClick(shareUrl) }) {
+            // Hidden, never disabled, until the by-id refresh supplies a slug.
+            if (canShare) {
+                IconButton(onClick = onShareClick) {
                     Icon(
                         imageVector = Icons.Filled.Share,
                         contentDescription = stringResource(R.string.application_detail_share_content_description),
@@ -170,8 +166,9 @@ private fun ApplicationDetailContent(
         StatusBadge(label = display.label, color = display.color, icon = display.icon)
         Text(text = application.description, style = MaterialTheme.typography.titleLarge)
         FieldsCard(application)
-        if (application.statusHistory.isNotEmpty()) {
-            StatusTimeline(events = application.statusHistory)
+        Column(verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
+            SectionHeader(text = stringResource(R.string.application_detail_timeline_heading))
+            StatusTimeline(items = state.timeline)
         }
         application.portalUrl?.let { url ->
             PrimaryButton(
@@ -194,18 +191,6 @@ private fun openCouncilPortal(
     url: String,
 ) {
     CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(url))
-}
-
-private fun shareApplication(
-    context: Context,
-    url: String,
-) {
-    val sendIntent =
-        Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, url)
-        }
-    context.startActivity(Intent.createChooser(sendIntent, null))
 }
 
 // Previews cannot see :domain's testFixtures from the main source set.
