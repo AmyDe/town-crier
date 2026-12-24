@@ -56,7 +56,7 @@ func assertZoneEqual(t *testing.T, got, want WatchZone) {
 	}
 	g, w := got, want
 	g.CreatedAt, w.CreatedAt = time.Time{}, time.Time{}
-	w.WorkTags, w.WorkTagGroups = nonNil(w.WorkTags), nonNil(w.WorkTagGroups)
+	w.WorkTags, w.WorkTagGroups = emptyIfNil(w.WorkTags), emptyIfNil(w.WorkTagGroups)
 	if !reflect.DeepEqual(g, w) {
 		t.Errorf("watch zone mismatch:\n got = %+v\nwant = %+v", g, w)
 	}
@@ -91,7 +91,7 @@ func assertZoneEqualExceptBoundary(t *testing.T, got, want WatchZone) {
 	g, w := got, want
 	g.CreatedAt, w.CreatedAt = time.Time{}, time.Time{}
 	g.Boundary, w.Boundary = nil, nil
-	w.WorkTags, w.WorkTagGroups = nonNil(w.WorkTags), nonNil(w.WorkTagGroups)
+	w.WorkTags, w.WorkTagGroups = emptyIfNil(w.WorkTags), emptyIfNil(w.WorkTagGroups)
 	if !reflect.DeepEqual(g, w) {
 		t.Errorf("watch zone mismatch (excluding boundary):\n got = %+v\nwant = %+v", g, w)
 	}
@@ -680,11 +680,4 @@ func TestWatchZonePostgresStore_FindZonesContaining_HydratesWorkTags(t *testing.
 		t.Fatalf("zones = %d, want 1", len(zones))
 	}
 	assertStrings(t, zones[0].WorkTags, []string{"solar_pv"})
-}
-
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
 }

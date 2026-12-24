@@ -1,8 +1,7 @@
 /// Per-zone notification preferences controlling which alert channels the user receives
 /// for a specific watch zone.
 ///
-/// The API shape matches `GET/PUT /v1/me/watch-zones/{zoneId}/preferences` (see
-/// `GetZonePreferencesResult` / `UpdateZonePreferencesCommand` on the API). The four
+/// The API shape matches `GET/PUT /v1/me/watch-zones/{zoneId}/preferences`. The four
 /// per-channel toggles default to true so newly-created zones opt in to all alerts;
 /// free-tier downgrades are applied at dispatch time on the server.
 public struct ZoneNotificationPreferences: Equatable, Sendable {

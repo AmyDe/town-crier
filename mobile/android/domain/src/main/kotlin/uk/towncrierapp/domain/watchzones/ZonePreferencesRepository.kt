@@ -2,8 +2,7 @@ package uk.towncrierapp.domain.watchzones
 
 /**
  * Fetches and updates per-zone notification preferences. Maps to
- * `GET/PUT /v1/me/watch-zones/{zoneId}/preferences`. Port of iOS
- * `ZonePreferencesRepository`.
+ * `GET/PUT /v1/me/watch-zones/{zoneId}/preferences`.
  */
 public interface ZonePreferencesRepository {
     public suspend fun fetchPreferences(zoneId: WatchZoneId): ZoneNotificationPreferences

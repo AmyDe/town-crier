@@ -1,4 +1,4 @@
-/// Persists device-local (pre-signup) zones (GH#879 Phase 4): up to
+/// Persists device-local (pre-signup) zones: up to
 /// ``DeviceLocalZone/maxZoneCount`` areas, entirely on-device — no server
 /// zone, no alerts. A distinct value object/repository pair from
 /// `WatchZone`/`WatchZoneRepository`, which require a signed-in session to

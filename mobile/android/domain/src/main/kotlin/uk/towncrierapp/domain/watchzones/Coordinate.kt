@@ -10,8 +10,7 @@ import kotlin.math.sqrt
  * a programmer-error invariant here — coordinates only ever arrive already
  * validated, from a geocoding response or a server-decoded watch zone — so a
  * violation fails fast via [require] rather than a sealed outcome the caller
- * must handle (android-coding-standards skill, kotlin-idiom.md). Port of iOS
- * `Coordinate`.
+ * must handle.
  */
 public data class Coordinate(
     public val latitude: Double,

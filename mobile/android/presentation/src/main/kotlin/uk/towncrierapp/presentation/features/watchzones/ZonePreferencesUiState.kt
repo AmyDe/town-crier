@@ -7,8 +7,7 @@ import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 /**
  * `ZonePreferencesScreen` state: four per-channel toggles (push/email ×
  * new-application/decision), all defaulting to `true` so a not-yet-loaded
- * screen never flashes an "everything off" state. Port of iOS
- * `ZonePreferencesViewModel`'s published state.
+ * screen never flashes an "everything off" state.
  */
 public data class ZonePreferencesUiState(
     val zoneName: String,

@@ -9,8 +9,7 @@
 /// the anonymous by-slug point-read needs, which ``PlanningApplicationId``
 /// deliberately does not carry — adding an optional slug there would poison
 /// its `Equatable`/`Hashable` identity (same application, slug present vs
-/// absent, comparing unequal and breaking annotation diffing). See the
-/// GH#924 issue's Pre-Resolved Design Decisions.
+/// absent, comparing unequal and breaking annotation diffing).
 ///
 /// Carries the same derived helpers as ``MapCluster`` (``isSingleMember``,
 /// ``isStacked``, ``memberStatus``, stable ``id``) for identical rendering
@@ -90,12 +89,7 @@ public struct AnonymousClusterMember: Equatable, Hashable, Sendable {
   /// `ref` a stacked-cell or single-pin tap passes to
   /// `AnonymousApplicationDetailRepository.fetchApplication(bySlug:ref:)` —
   /// the by-slug endpoint resolves the authority from the slug itself, so
-  /// `ref` must be bare, with NO authority-id prefix (verified live against
-  /// dev: `by-slug/kingston/Kingston/26/01332/CPU` → 200,
-  /// `by-slug/kingston/314/Kingston/26/01332/CPU` → 404). Same contract the
-  /// authed by-slug call site uses — see
-  /// `APIPlanningApplicationRepository.fetchApplication(bySlug:ref:)`'s "ref
-  /// interpolates raw exactly like id.name" comment.
+  /// `ref` must be bare, with NO authority-id prefix.
   public let name: String
   /// The URL-safe authority slug for the by-slug point read. Empty when the
   /// server could not resolve one (should never happen in practice — the

@@ -1,7 +1,6 @@
 /// Encodes the watch zone limits for a subscription tier.
 ///
-/// Zone count limits delegate to ``EntitlementMap`` so there is a single source of truth
-/// that stays in sync with the API's `EntitlementMap.cs`.
+/// Zone count limits delegate to ``EntitlementMap``.
 public struct WatchZoneLimits: Equatable, Sendable {
   public let tier: SubscriptionTier
   public let maxZones: Int

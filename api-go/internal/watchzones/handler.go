@@ -184,7 +184,7 @@ type updateResult struct {
 }
 
 // list implements GET /v1/me/watch-zones, returning the user's zones as a
-// (possibly empty) array. Always a 200.
+// (possibly empty) array.
 func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 	userID := auth.Subject(r.Context())
 	zones, err := h.store.GetByUserID(r.Context(), userID)
@@ -305,8 +305,7 @@ func decodeBoundaryUpdate(raw json.RawMessage) (*Boundary, error) {
 		return nil, nil
 	}
 	if bytes.Equal(raw, []byte("null")) {
-		empty := Boundary{}
-		return &empty, nil
+		return &Boundary{}, nil
 	}
 	var g boundaryGeoJSON
 	if err := json.Unmarshal(raw, &g); err != nil {

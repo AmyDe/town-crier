@@ -57,18 +57,11 @@ export function WatchZoneEditPage({ repository, workTagCatalog, zone, tier = 'Fr
   function handleToggle(field: PreferenceField) {
     if (!preferences) return;
     updatePreferences({
-      newApplicationPush:
-        field === 'newApplicationPush'
-          ? !preferences.newApplicationPush
-          : preferences.newApplicationPush,
-      newApplicationEmail:
-        field === 'newApplicationEmail'
-          ? !preferences.newApplicationEmail
-          : preferences.newApplicationEmail,
-      decisionPush:
-        field === 'decisionPush' ? !preferences.decisionPush : preferences.decisionPush,
-      decisionEmail:
-        field === 'decisionEmail' ? !preferences.decisionEmail : preferences.decisionEmail,
+      newApplicationPush: preferences.newApplicationPush,
+      newApplicationEmail: preferences.newApplicationEmail,
+      decisionPush: preferences.decisionPush,
+      decisionEmail: preferences.decisionEmail,
+      [field]: !preferences[field],
     });
   }
 

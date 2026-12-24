@@ -1,6 +1,4 @@
 /// Maps subscription tiers to their granted entitlements and quota limits.
-///
-/// Must remain in sync with the API's `EntitlementMap.cs`.
 public enum EntitlementMap {
 
   // MARK: - Entitlement sets per tier

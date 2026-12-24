@@ -68,7 +68,7 @@ public fun WatchZonesRoute(
         onZonePreferencesSelected = onZonePreferencesSelected,
         onDeleteZone = viewModel::deleteZone,
         onAddZoneClick = { if (state.canAddZone) onAddZone() },
-        onViewPlansClick = { /* no-op until #783 ships the paywall */ },
+        onViewPlansClick = { /* no-op until the paywall ships */ },
         onSettingsClick = onSettingsClick,
         modifier = modifier,
     )
@@ -150,7 +150,7 @@ private fun WatchZoneListTopBar(
             if (showUpgradeBadge) {
                 // Not an IconButton: its fixed-size (40dp) content box clips a
                 // wider pill-shaped badge with a text label, squeezing
-                // "Upgrade" into a vertical wrap — verified live on-device.
+                // "Upgrade" into a vertical wrap.
                 // A clickable Box lets the badge size itself
                 // naturally while staying tappable.
                 Box(
