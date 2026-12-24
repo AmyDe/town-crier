@@ -19,15 +19,18 @@ internal class SessionHarness(
     val mapPreferences = FakeMapPreferencesStore()
     var otherErasures = 0
     val pendingLinks = PendingLinkHolder()
-    val controller =
-        SessionController(
-            authService,
-            pendingLinks,
-            AccountData(tierCache, onboarding, listPreferences, mapPreferences, erasureMarker) {
+    private val accountData =
+        AccountData(erasureMarker).apply {
+            register { tierCache.clear() }
+            register { onboarding.setOnboardingComplete(false) }
+            register { listPreferences.clearLastSelectedZoneId() }
+            register { mapPreferences.clearLastSelectedZoneId() }
+            register {
                 otherErasures++
                 otherErasureFailure?.let { throw it }
-            },
-        )
+            }
+        }
+    val controller = SessionController(authService, pendingLinks, accountData)
 
     val account: AccountScope
         get() = (controller.state.value as SessionState.SignedIn).account

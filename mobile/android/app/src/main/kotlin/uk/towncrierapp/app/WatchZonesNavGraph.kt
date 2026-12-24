@@ -1,4 +1,4 @@
-// Groups the watch-zone destinations.
+// The routes are named for their screens, not for the file.
 @file:Suppress("MatchingDeclarationName")
 
 package uk.towncrierapp.app
@@ -9,12 +9,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import uk.towncrierapp.domain.auth.DomainError
-import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
@@ -25,13 +25,20 @@ import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorRoute
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorViewModel
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneListViewModel
 import uk.towncrierapp.presentation.features.watchzones.WatchZonesRoute
-import uk.towncrierapp.presentation.session.AccountEntities
+
+@Serializable
+internal data object WatchZones
 
 /** The watch-zone editor destination. A null [zoneId] means "create". */
 @Serializable
 internal data class WatchZoneEditorDestination(
     val zoneId: String? = null,
 )
+
+internal fun NavGraphBuilder.watchZonesNavGraph(shell: Shell) {
+    composable<WatchZones> { WatchZonesTab(shell) }
+    composable<WatchZoneEditorDestination> { entry -> WatchZoneEditorContent(entry, shell) }
+}
 
 internal fun watchZoneEditorDestinationFor(zone: WatchZone) = WatchZoneEditorDestination(zoneId = zone.id.value)
 
@@ -40,71 +47,64 @@ internal suspend fun WatchZoneRepository.zone(id: WatchZoneId): WatchZone =
     zones().firstOrNull { it.id == id } ?: throw DomainError.Unexpected("Watch zone not found")
 
 @Composable
-internal fun WatchZonesTab(
-    appGraph: AppGraph,
-    tier: StateFlow<SubscriptionTier>,
-    navController: NavHostController,
-    onSettingsClick: () -> Unit,
-    entities: AccountEntities,
-) {
+private fun WatchZonesTab(shell: Shell) {
     val listViewModel: WatchZoneListViewModel =
         viewModel(
             factory =
                 viewModelFactory {
-                    initializer { WatchZoneListViewModel(appGraph.watchZoneRepository, tier) }
+                    initializer { WatchZoneListViewModel(shell.appGraph.watchZones.repository, shell.tier) }
                 },
         )
     OnScreenAppear(listViewModel::load)
     WatchZonesRoute(
         viewModel = listViewModel,
         onZoneSelected = { zone ->
-            entities.remember(zone)
-            navController.navigate(watchZoneEditorDestinationFor(zone))
+            shell.entities.remember(zone)
+            shell.navController.navigate(watchZoneEditorDestinationFor(zone))
         },
-        onAddZone = { navController.navigate(WatchZoneEditorDestination()) },
-        onSettingsClick = onSettingsClick,
+        onAddZone = { shell.navController.navigate(WatchZoneEditorDestination()) },
+        onSettingsClick = shell::openSettings,
     )
 }
 
-/** Create/edit a watch zone. Save-403 / dismiss-on-save routing is state the ViewModel exposes; see `WatchZoneEditorRoute`. */
+/** Save-403 and dismiss-on-save are state the ViewModel exposes; see `WatchZoneEditorRoute`. */
 @Composable
-internal fun WatchZoneEditorDestinationContent(
+private fun WatchZoneEditorContent(
     entry: NavBackStackEntry,
-    appGraph: AppGraph,
-    tier: StateFlow<SubscriptionTier>,
-    navController: NavHostController,
-    entities: AccountEntities,
+    shell: Shell,
 ) {
     val zoneId = entry.toRoute<WatchZoneEditorDestination>().zoneId?.let(::WatchZoneId)
     if (zoneId == null) {
-        WatchZoneEditor(appGraph, tier, navController, editingZone = null)
+        WatchZoneEditor(shell, editingZone = null)
     } else {
         val zoneViewModel =
             viewModel {
-                RouteEntityViewModel(entities.zone(zoneId)) { appGraph.watchZoneRepository.zone(zoneId) }
+                RouteEntityViewModel(shell.entities.zone(zoneId)) {
+                    shell.appGraph.watchZones.repository
+                        .zone(zoneId)
+                }
             }
-        RouteEntity(zoneViewModel, onBack = navController::popBackStack) { zone ->
-            WatchZoneEditor(appGraph, tier, navController, editingZone = zone)
+        RouteEntity(zoneViewModel, onBack = shell.navController::popBackStack) { zone ->
+            WatchZoneEditor(shell, editingZone = zone)
         }
     }
 }
 
 @Composable
 private fun WatchZoneEditor(
-    appGraph: AppGraph,
-    tier: StateFlow<SubscriptionTier>,
-    navController: NavHostController,
+    shell: Shell,
     editingZone: WatchZone?,
 ) {
+    val navController = shell.navController
     val editorViewModel: WatchZoneEditorViewModel =
         viewModel(
             factory =
                 viewModelFactory {
                     initializer {
                         WatchZoneEditorViewModel(
-                            appGraph.postcodeGeocoder,
-                            appGraph.watchZoneRepository,
-                            tier,
+                            shell.appGraph.watchZones.postcodeGeocoder,
+                            shell.appGraph.watchZones.repository,
+                            shell.tier,
                             editingZone,
                         )
                     }

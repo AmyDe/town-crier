@@ -1,0 +1,88 @@
+package uk.towncrierapp.app
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import uk.towncrierapp.presentation.auth.OnboardingPresentation
+import uk.towncrierapp.presentation.session.AccountEntities
+import uk.towncrierapp.presentation.session.AccountScope
+import uk.towncrierapp.presentation.session.AccountViewModel
+
+/** Everything belonging to one account: its ViewModels live in [account], then the onboarding gate and shell. */
+@Composable
+internal fun AccountContent(
+    appGraph: AppGraph,
+    account: AccountScope,
+    tabs: List<Tab>,
+) {
+    CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
+        val accountViewModel: AccountViewModel =
+            viewModel(
+                factory = viewModelFactory { initializer { AccountViewModel(appGraph.newAuthCoordinator()) } },
+            )
+        val coordinator = accountViewModel.coordinator
+        val onboardingPresentation by coordinator.onboardingPresentation.collectAsStateWithLifecycle()
+        val navController = rememberNavController()
+
+        when (onboardingPresentation) {
+            OnboardingPresentation.Undetermined -> {
+                LoadingScreen()
+            }
+
+            OnboardingPresentation.Required -> {
+                OnboardingGate(
+                    appGraph = appGraph,
+                    tier = coordinator.subscriptionTier,
+                    onOnboardingComplete = coordinator::onOnboardingCompleted,
+                )
+            }
+
+            OnboardingPresentation.NotRequired -> {
+                val entities: AccountEntities =
+                    viewModel(
+                        viewModelStoreOwner = account,
+                        factory = viewModelFactory { initializer { AccountEntities() } },
+                    )
+                AuthedShell(
+                    shell = Shell(appGraph, account, entities, coordinator.subscriptionTier, navController),
+                    tabs = tabs,
+                )
+            }
+        }
+    }
+}
+
+/** Bottom navigation around the NavHost. Each tab's own top app bar carries the settings action. */
+@Composable
+private fun AuthedShell(
+    shell: Shell,
+    tabs: List<Tab>,
+    modifier: Modifier = Modifier,
+) {
+    val backStackEntry by shell.navController.currentBackStackEntryAsState()
+
+    DeepLinkDispatcher(shell)
+
+    Scaffold(
+        modifier = modifier,
+        bottomBar = {
+            BottomBar(
+                tabs = tabs,
+                currentRoute = backStackEntry?.destination?.route,
+                navController = shell.navController,
+            )
+        },
+    ) { contentPadding ->
+        ShellNavHost(shell = shell, modifier = Modifier.padding(contentPadding))
+    }
+}

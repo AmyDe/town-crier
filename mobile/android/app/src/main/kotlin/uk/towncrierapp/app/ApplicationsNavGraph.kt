@@ -1,5 +1,4 @@
-// Groups every applications-browsing nav destination, so the file is not named
-// after any single declaration.
+// The routes are named for their screens, not for the file.
 @file:Suppress("MatchingDeclarationName")
 
 package uk.towncrierapp.app
@@ -9,7 +8,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 import uk.towncrierapp.domain.applications.PlanningApplication
@@ -22,15 +23,21 @@ import uk.towncrierapp.presentation.features.applicationdetail.ApplicationDetail
 import uk.towncrierapp.presentation.features.applicationdetail.ApplicationDetailViewModel
 import uk.towncrierapp.presentation.features.applicationlist.ApplicationListRoute
 import uk.towncrierapp.presentation.features.applicationlist.ApplicationListViewModel
-import uk.towncrierapp.presentation.features.saved.SavedListRoute
-import uk.towncrierapp.presentation.features.saved.SavedListViewModel
 import uk.towncrierapp.presentation.session.AccountEntities
+
+@Serializable
+internal data object Applications
 
 @Serializable
 internal data class ApplicationDetailDestination(
     val authority: String,
     val name: String,
 )
+
+internal fun NavGraphBuilder.applicationsNavGraph(shell: Shell) {
+    composable<Applications> { ApplicationsTab(shell) }
+    composable<ApplicationDetailDestination> { entry -> ApplicationDetail(entry, shell) }
+}
 
 internal fun NavHostController.openApplication(
     entities: AccountEntities,
@@ -41,22 +48,18 @@ internal fun NavHostController.openApplication(
 }
 
 @Composable
-internal fun ApplicationsTab(
-    appGraph: AppGraph,
-    navController: NavHostController,
-    onSettingsClick: () -> Unit,
-    entities: AccountEntities,
-) {
+private fun ApplicationsTab(shell: Shell) {
+    val graph = shell.appGraph
     val listViewModel: ApplicationListViewModel =
         viewModel(
             factory =
                 viewModelFactory {
                     initializer {
                         ApplicationListViewModel(
-                            appGraph.planningApplicationRepository,
-                            appGraph.watchZoneRepository,
-                            appGraph.notificationStateRepository,
-                            appGraph.applicationListPreferencesStore,
+                            graph.applications.repository,
+                            graph.watchZones.repository,
+                            graph.applications.notificationStateRepository,
+                            graph.applications.listPreferencesStore,
                         )
                     }
                 },
@@ -64,43 +67,26 @@ internal fun ApplicationsTab(
     OnScreenAppear(listViewModel::load)
     ApplicationListRoute(
         viewModel = listViewModel,
-        onApplicationSelected = { application -> navController.openApplication(entities, application) },
-        onAddZoneClick = { navController.navigate(WatchZoneEditorDestination()) },
-        onSettingsClick = onSettingsClick,
+        onApplicationSelected = { application ->
+            shell.navController.openApplication(shell.entities, application)
+        },
+        onAddZoneClick = { shell.navController.navigate(WatchZoneEditorDestination()) },
+        onSettingsClick = shell::openSettings,
     )
 }
 
 @Composable
-internal fun SavedTab(
-    appGraph: AppGraph,
-    navController: NavHostController,
-    onSettingsClick: () -> Unit,
-    entities: AccountEntities,
-) {
-    val savedViewModel: SavedListViewModel =
-        viewModel(
-            factory = viewModelFactory { initializer { SavedListViewModel(appGraph.savedApplicationRepository) } },
-        )
-    OnScreenAppear(savedViewModel::load)
-    SavedListRoute(
-        viewModel = savedViewModel,
-        onApplicationSelected = { application -> navController.openApplication(entities, application) },
-        onSettingsClick = onSettingsClick,
-    )
-}
-
-@Composable
-internal fun ApplicationDetailDestinationContent(
+private fun ApplicationDetail(
     entry: NavBackStackEntry,
-    appGraph: AppGraph,
-    navController: NavHostController,
-    entities: AccountEntities,
+    shell: Shell,
 ) {
+    val graph = shell.appGraph
+    val navController = shell.navController
     val route = entry.toRoute<ApplicationDetailDestination>()
     val applicationViewModel =
         viewModel {
-            RouteEntityViewModel(entities.application(PlanningApplicationId(route.authority, route.name))) {
-                appGraph.planningApplicationRepository.detail(route.authority, route.name)
+            RouteEntityViewModel(shell.entities.application(PlanningApplicationId(route.authority, route.name))) {
+                graph.applications.repository.detail(route.authority, route.name)
             }
         }
     RouteEntity(applicationViewModel, onBack = navController::popBackStack) { application ->
@@ -110,11 +96,11 @@ internal fun ApplicationDetailDestinationContent(
                     viewModelFactory {
                         initializer {
                             ApplicationDetailViewModel(
-                                appGraph.planningApplicationRepository,
-                                appGraph.savedApplicationRepository,
+                                graph.applications.repository,
+                                graph.saved.repository,
                                 application,
                                 onSaved = {
-                                    appGraph.reviewPromptTracker.recordSignal(ReviewSignal.SavedApplication)
+                                    graph.reviewPrompt.tracker.recordSignal(ReviewSignal.SavedApplication)
                                 },
                             )
                         }
