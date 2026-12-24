@@ -424,6 +424,26 @@ class ApplicationListViewModelFreshnessTest {
     }
 
     @Test
+    fun `a failed mark all read reports the error beside the rows`() {
+        applications.applicationsResult = page(row("1"))
+        val notifications = FakeNotificationStateRepository()
+        val sut =
+            ApplicationListViewModel(
+                applications,
+                zones,
+                notifications,
+                FakeApplicationListPreferencesStore(),
+            )
+        sut.load()
+        notifications.markAllReadFailWith = DomainError.NetworkUnavailable
+
+        sut.markAllRead()
+
+        assertEquals(ScreenPhase.Content, sut.uiState.value.phase)
+        assertEquals(DomainError.NetworkUnavailable, sut.uiState.value.error)
+    }
+
+    @Test
     fun `tapping a row already read sends nothing`() {
         val notifications = FakeNotificationStateRepository()
         val sut =

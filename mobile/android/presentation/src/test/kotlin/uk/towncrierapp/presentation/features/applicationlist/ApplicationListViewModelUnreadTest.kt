@@ -136,18 +136,21 @@ class ApplicationListViewModelUnreadTest {
     }
 
     @Test
-    fun `a failed mark all read is silent, keeps the count and still reads the zone again`() {
+    fun `a failed mark all read keeps the count and rows, reports the error and reads nothing again`() {
         globalUnread(3)
         rows(row("1", unread = true))
         sut.load()
         notifications.markAllReadFailWith = DomainError.NetworkUnavailable
         val reads = applications.applicationsCalls.size
+        val loaded = sut.uiState.value.applications
+        rows(row("1", unread = false))
 
         sut.markAllRead()
 
-        assertNull(sut.uiState.value.error)
-        assertTrue(sut.uiState.value.canMarkAllRead)
-        assertEquals(reads + 1, applications.applicationsCalls.size)
+        assertEquals(DomainError.NetworkUnavailable, sut.uiState.value.error)
+        assertEquals(3, sut.uiState.value.globalUnreadCount)
+        assertEquals(loaded, sut.uiState.value.applications)
+        assertEquals(reads, applications.applicationsCalls.size)
     }
 
     @Test

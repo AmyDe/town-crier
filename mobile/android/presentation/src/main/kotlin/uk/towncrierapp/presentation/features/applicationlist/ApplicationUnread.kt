@@ -11,8 +11,8 @@ import uk.towncrierapp.domain.applications.PlanningApplication
 import uk.towncrierapp.domain.auth.DomainError
 
 /**
- * Keeps the read state of the list in [state]. Every server call here is best-effort: a failure changes
- * nothing on screen, and a later load reads the truth again.
+ * Keeps the read state of the list in [state]. Reading the count and marking one row are best-effort: a
+ * failure changes nothing on screen. A failed mark all read is reported, because the user asked for it.
  */
 internal class ApplicationUnread(
     private val scope: CoroutineScope,
@@ -46,15 +46,18 @@ internal class ApplicationUnread(
         scope.launch { attempt { repository.markRead(listOf(application.id)) } }
     }
 
-    /** Calls [refetch] whether or not the server accepted. */
+    /** Calls [refetch] when the server accepts. A refusal is reported in the state, which a refetch would clear. */
     fun markAllRead(refetch: () -> Unit) {
         // A count read before the server marks everything would bring the old number back.
         countJob?.cancel()
         scope.launch {
-            attempt {
+            try {
                 repository.markAllRead()
-                state.update { it.copy(globalUnreadCount = 0) }
+            } catch (e: DomainError) {
+                state.update { it.copy(error = e) }
+                return@launch
             }
+            state.update { it.copy(globalUnreadCount = 0) }
             refetch()
         }
     }
