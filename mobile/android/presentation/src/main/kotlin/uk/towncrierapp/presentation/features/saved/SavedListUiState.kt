@@ -17,13 +17,18 @@ public data class SavedListUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val error: DomainError? = null,
+    val hasLoaded: Boolean = false,
 ) {
     public val phase: ScreenPhase get() =
         screenPhase(
             savedApplications.any { it.application != null },
-            isLoading,
+            isLoading && !hasLoaded,
             error,
         )
+
+    /** What to say when [displayed] is empty. */
+    public val emptyState: SavedListEmptyState
+        get() = if (filter == null) SavedListEmptyState.NothingSaved else SavedListEmptyState.NoMatches
 
     public val displayed: List<SavedApplication>
         get() =
@@ -31,4 +36,9 @@ public data class SavedListUiState(
                 .filter { it.application != null }
                 .filter { filter == null || it.application?.status == filter }
                 .sortedByDescending { it.savedAt }
+}
+
+public enum class SavedListEmptyState {
+    NothingSaved,
+    NoMatches,
 }

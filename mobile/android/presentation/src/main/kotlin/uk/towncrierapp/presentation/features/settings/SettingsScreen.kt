@@ -3,12 +3,10 @@ package uk.towncrierapp.presentation.features.settings
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -38,6 +36,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.Appearance
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import java.io.File
 
 /**
@@ -111,20 +110,19 @@ internal fun SettingsScreen(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back_content_description),
+                        )
                     }
                 },
             )
         },
     ) { contentPadding ->
-        Column(
-            modifier =
-                Modifier
-                    .padding(contentPadding)
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(TownCrierSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.lg),
+        FormColumn(
+            modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).fillMaxSize(),
+            contentPadding = PaddingValues(TownCrierSpacing.md),
+            spacing = TownCrierSpacing.lg,
         ) {
             AccountSection(email = state.email, authMethod = state.authMethod)
             AppearanceSection(selected = state.appearance, onSelected = onAppearanceSelected)

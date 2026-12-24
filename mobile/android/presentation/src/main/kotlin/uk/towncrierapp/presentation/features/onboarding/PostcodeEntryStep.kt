@@ -1,9 +1,6 @@
 package uk.towncrierapp.presentation.features.onboarding
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,6 +19,7 @@ import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.errors.errorMessageText
 
@@ -38,10 +36,7 @@ internal fun PostcodeEntryStep(
     onContinueClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(TownCrierSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md),
-    ) {
+    FormColumn(modifier = modifier) {
         Text(
             text = stringResource(R.string.onboarding_postcode_title),
             style = MaterialTheme.typography.headlineMedium,

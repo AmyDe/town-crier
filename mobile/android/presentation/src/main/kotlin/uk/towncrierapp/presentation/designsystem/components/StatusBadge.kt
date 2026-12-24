@@ -18,10 +18,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierRadius
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
@@ -37,9 +41,8 @@ private val STAMP_LETTER_SPACING = 0.12.em
  * design system.
  *
  * Callers pass [color] from `TownCrierTheme.colors.status*`. The icon is
- * always paired with a text [label] for colour-blind accessibility; its
- * content description is null because [label] already conveys the same
- * information.
+ * always paired with a text [label] for colour-blind accessibility. A screen
+ * reader hears [spokenLabel], by default "Status: " and the label.
  */
 @Composable
 public fun StatusBadge(
@@ -47,9 +50,11 @@ public fun StatusBadge(
     color: Color,
     modifier: Modifier = Modifier,
     icon: ImageVector = Icons.Filled.CheckCircle,
+    spokenLabel: String = stringResource(R.string.status_content_description, label),
 ) {
     Surface(
-        modifier = modifier,
+        // The stamp is uppercase to look at; it is read out in normal case.
+        modifier = modifier.clearAndSetSemantics { contentDescription = spokenLabel },
         shape = RoundedCornerShape(TownCrierRadius.sm),
         color = Color.Transparent,
         border = BorderStroke(STAMP_BORDER_THICKNESS, color),

@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.contentWidth
 
 /** Renders a single bundled legal document: title, formatted date, and section list. Port of iOS `LegalDocumentView`. */
 @Composable
@@ -60,7 +61,7 @@ internal fun LegalDocumentScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.legal_back_content_description),
+                            contentDescription = stringResource(R.string.back_content_description),
                         )
                     }
                 },
@@ -79,6 +80,7 @@ internal fun LegalDocumentScreen(
                     .padding(contentPadding)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    .contentWidth()
                     .padding(TownCrierSpacing.md),
             verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.lg),
         ) {

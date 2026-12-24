@@ -30,6 +30,7 @@ import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
+import uk.towncrierapp.presentation.designsystem.components.holdsFormScroll
 import uk.towncrierapp.presentation.features.map.toCoordinate
 import uk.towncrierapp.presentation.features.map.toLatLng
 
@@ -75,7 +76,7 @@ internal fun PolygonDrawingSection(
             onMapTap = { coordinate -> onShapeEvent(WatchZoneShapeEvent.VertexAdded(coordinate)) },
             onVertexMoved = { index, coordinate -> onShapeEvent(WatchZoneShapeEvent.VertexMoved(index, coordinate)) },
             onFirstVertexTap = { onShapeEvent(WatchZoneShapeEvent.PolygonClosed) },
-            modifier = Modifier.fillMaxWidth().height(DRAWING_MAP_HEIGHT),
+            modifier = Modifier.fillMaxWidth().height(DRAWING_MAP_HEIGHT).holdsFormScroll(),
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),

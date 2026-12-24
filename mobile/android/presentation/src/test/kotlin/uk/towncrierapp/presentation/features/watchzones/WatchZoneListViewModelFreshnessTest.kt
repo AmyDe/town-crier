@@ -94,4 +94,16 @@ class WatchZoneListViewModelFreshnessTest {
 
         assertEquals(listOf(office), applicationsScreen.uiState.value.zones)
     }
+
+    @Test
+    fun `reading an empty zone list again keeps the empty state on screen`() {
+        val zones = FakeWatchZoneRepository()
+        val sut = WatchZoneListViewModel(zones, MutableStateFlow(SubscriptionTier.FREE))
+        sut.load()
+        zones.beforeZones = { CompletableDeferred<Unit>().await() }
+
+        sut.load()
+
+        assertEquals(ScreenPhase.Empty, sut.uiState.value.phase)
+    }
 }

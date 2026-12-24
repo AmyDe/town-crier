@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -19,7 +21,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.watchzones.WatchZone
@@ -42,11 +44,13 @@ import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.EmptyState
 import uk.towncrierapp.presentation.designsystem.components.ErrorNotice
 import uk.towncrierapp.presentation.designsystem.components.ErrorState
+import uk.towncrierapp.presentation.designsystem.components.ListSkeleton
 import uk.towncrierapp.presentation.designsystem.components.Masthead
-import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.UpgradeBadge
+import uk.towncrierapp.presentation.designsystem.contentWidth
 import uk.towncrierapp.presentation.designsystem.noticeCard
 import uk.towncrierapp.presentation.features.ScreenPhase
 
@@ -97,16 +101,19 @@ internal fun WatchZoneListScreen(
             )
         },
     ) { contentPadding ->
-        Column(modifier = Modifier.padding(contentPadding).fillMaxSize()) {
-            Masthead(title = stringResource(R.string.watch_zones_title))
+        Box(
+            modifier = Modifier.padding(contentPadding).fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             WatchZoneListBody(
                 state = state,
+                header = { Masthead(title = stringResource(R.string.watch_zones_title)) },
                 onZoneSelected = onZoneSelected,
                 onDeleteZone = onDeleteZone,
                 onRetry = onRetry,
                 onAddZoneClick = onAddZoneClick,
                 onViewPlansClick = onViewPlansClick,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.contentWidth().fillMaxHeight(),
             )
         }
     }
@@ -115,6 +122,7 @@ internal fun WatchZoneListScreen(
 @Composable
 private fun WatchZoneListBody(
     state: WatchZoneListUiState,
+    header: @Composable () -> Unit,
     onZoneSelected: (WatchZone) -> Unit,
     onDeleteZone: (WatchZone) -> Unit,
     onRetry: () -> Unit,
@@ -122,44 +130,51 @@ private fun WatchZoneListBody(
     onViewPlansClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier) {
-        when (val phase = state.phase) {
-            ScreenPhase.Loading -> {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-            }
+    when (val phase = state.phase) {
+        ScreenPhase.Loading -> {
+            ListSkeleton(modifier = modifier, header = header)
+        }
 
-            is ScreenPhase.Failed -> {
-                ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxSize())
-            }
+        is ScreenPhase.Failed -> {
+            ErrorState(error = phase.error, onRetry = onRetry, modifier = modifier, header = header)
+        }
 
-            ScreenPhase.Empty -> {
-                EmptyState(onAddZoneClick = onAddZoneClick, modifier = Modifier.align(Alignment.Center))
-            }
+        ScreenPhase.Empty -> {
+            EmptyState(
+                icon = Icons.Filled.Place,
+                title = stringResource(R.string.watch_zones_empty_title),
+                message = stringResource(R.string.watch_zones_empty_message),
+                modifier = modifier,
+                header = header,
+                actionLabel = stringResource(R.string.watch_zones_empty_cta),
+                onAction = onAddZoneClick,
+            )
+        }
 
-            ScreenPhase.Content -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
-                    contentPadding = PaddingValues(vertical = TownCrierSpacing.sm),
-                ) {
-                    state.error?.let { error ->
-                        item { ErrorNotice(error = error, onRetry = onRetry) }
+        ScreenPhase.Content -> {
+            LazyColumn(
+                modifier = modifier,
+                verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
+                contentPadding = PaddingValues(bottom = TownCrierSpacing.sm),
+            ) {
+                item { header() }
+                state.error?.let { error ->
+                    item { ErrorNotice(error = error, onRetry = onRetry) }
+                }
+                items(state.zones, key = { it.id.value }) { zone ->
+                    SwipeToDeleteRow(
+                        onDelete = { onDeleteZone(zone) },
+                        modifier = Modifier.padding(horizontal = TownCrierSpacing.md),
+                    ) {
+                        WatchZoneRow(zone = zone, onClick = { onZoneSelected(zone) })
                     }
-                    items(state.zones, key = { it.id.value }) { zone ->
-                        SwipeToDeleteRow(
-                            onDelete = { onDeleteZone(zone) },
+                }
+                if (state.showsFreeTierUpsell) {
+                    item {
+                        WatchZoneInlineUpsellCard(
+                            onViewPlans = onViewPlansClick,
                             modifier = Modifier.padding(horizontal = TownCrierSpacing.md),
-                        ) {
-                            WatchZoneRow(zone = zone, onClick = { onZoneSelected(zone) })
-                        }
-                    }
-                    if (state.showsFreeTierUpsell) {
-                        item {
-                            WatchZoneInlineUpsellCard(
-                                onViewPlans = onViewPlansClick,
-                                modifier = Modifier.padding(horizontal = TownCrierSpacing.md),
-                            )
-                        }
+                        )
                     }
                 }
             }
@@ -175,19 +190,18 @@ private fun WatchZoneListTopBar(
     onSettingsClick: () -> Unit,
 ) {
     TopAppBar(
-        title = { Text(stringResource(R.string.watch_zones_title)) },
+        // The Masthead is the title.
+        title = {},
         actions = {
             if (showUpgradeBadge) {
-                // Not an IconButton: its fixed-size (40dp) content box clips a
-                // wider pill-shaped badge with a text label, squeezing
-                // "Upgrade" into a vertical wrap.
-                // A clickable Box lets the badge size itself
-                // naturally while staying tappable.
+                // Not an IconButton: its fixed 40dp content box wraps the badge label.
                 Box(
                     modifier =
                         Modifier
-                            .clickable(onClick = onAddZoneClick)
+                            .sizeIn(minWidth = TownCrierSpacing.xxl, minHeight = TownCrierSpacing.xxl)
+                            .clickable(role = Role.Button, onClick = onAddZoneClick)
                             .padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
+                    contentAlignment = Alignment.Center,
                 ) {
                     UpgradeBadge()
                 }
@@ -300,31 +314,5 @@ internal fun ZoneMapPlaceholder(modifier: Modifier = Modifier) {
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun EmptyState(
-    onAddZoneClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.padding(TownCrierSpacing.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md),
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Place,
-            contentDescription = null,
-            tint = TownCrierTheme.colors.textTertiary,
-            modifier = Modifier.size(48.dp),
-        )
-        Text(text = stringResource(R.string.watch_zones_empty_title), style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = stringResource(R.string.watch_zones_empty_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        PrimaryButton(text = stringResource(R.string.watch_zones_empty_cta), onClick = onAddZoneClick)
     }
 }

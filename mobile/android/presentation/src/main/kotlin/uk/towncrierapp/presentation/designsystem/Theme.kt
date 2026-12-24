@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.TextStyle
 
 /** Town Crier's appearance preference. */
@@ -36,15 +37,12 @@ public data class TownCrierColors(
     val textTertiary: Color,
 )
 
+private const val ERROR_CONTAINER_ALPHA = 0.12f
+
 private val LocalTownCrierColors = staticCompositionLocalOf { extendedColors(LightPalette) }
 
-/**
- * OLED is a dark sub-variant, not a fourth appearance in its own right: an
- * explicit [Appearance.OledDark] choice always resolves OLED, and a plain
- * [Appearance.Dark] resolves OLED only when the separate `oled` preference
- * (e.g. a "True Black" settings toggle) is set. Never true when not dark.
- */
-internal fun resolveIsDark(
+/** Whether the app draws itself dark: the in-app [appearance] wins over the system setting. */
+public fun resolveIsDark(
     appearance: Appearance,
     systemInDarkTheme: Boolean,
 ): Boolean =
@@ -54,6 +52,7 @@ internal fun resolveIsDark(
         Appearance.Dark, Appearance.OledDark -> true
     }
 
+// OLED is a variant of dark: chosen as an appearance, or added to plain Dark by the separate preference.
 internal fun resolveIsOled(
     appearance: Appearance,
     oled: Boolean?,
@@ -70,27 +69,74 @@ internal fun resolvePalette(
         LightPalette
     }
 
+// Every role is set, because a role left at its Material default renders purple or pink.
 internal fun colorScheme(
     palette: TcPalette,
     isDark: Boolean,
 ): ColorScheme {
+    val amberContainer = palette.amberMuted.compositeOver(palette.surface)
+    val errorContainer = palette.statusRejected.copy(alpha = ERROR_CONTAINER_ALPHA).compositeOver(palette.surface)
     val base = if (isDark) darkColorScheme() else lightColorScheme()
-    return base.copy(
-        primary = palette.amber,
-        onPrimary = palette.textOnAccent,
-        primaryContainer = palette.amberMuted,
-        onPrimaryContainer = palette.textPrimary,
-        background = palette.background,
-        onBackground = palette.textPrimary,
-        surface = palette.surface,
-        onSurface = palette.textPrimary,
-        surfaceContainerHigh = palette.surfaceElevated,
-        onSurfaceVariant = palette.textSecondary,
-        outline = palette.border,
-        outlineVariant = palette.border,
-        error = palette.statusRejected,
-        onError = palette.textOnAccent,
-        scrim = palette.overlay,
+    return base
+        .copy(
+            primary = palette.amber,
+            onPrimary = palette.textOnAccent,
+            primaryContainer = amberContainer,
+            onPrimaryContainer = palette.textPrimary,
+            inversePrimary = if (isDark) LightPalette.amberHover else DarkPalette.amber,
+            secondary = palette.amber,
+            onSecondary = palette.textOnAccent,
+            secondaryContainer = amberContainer,
+            onSecondaryContainer = palette.textPrimary,
+            tertiary = palette.amber,
+            onTertiary = palette.textOnAccent,
+            tertiaryContainer = amberContainer,
+            onTertiaryContainer = palette.textPrimary,
+            background = palette.background,
+            onBackground = palette.textPrimary,
+            surface = palette.surface,
+            onSurface = palette.textPrimary,
+            surfaceVariant = if (isDark) palette.surfaceElevated else palette.background,
+            onSurfaceVariant = palette.textSecondary,
+            surfaceTint = palette.surface,
+            inverseSurface = palette.textPrimary,
+            inverseOnSurface = palette.background,
+            error = palette.statusRejected,
+            onError = palette.textOnAccent,
+            errorContainer = errorContainer,
+            onErrorContainer = palette.textPrimary,
+            outline = palette.textSecondary,
+            outlineVariant = palette.border,
+            scrim = palette.overlay,
+            surfaceBright = if (isDark) palette.surfaceElevated else palette.surface,
+            surfaceDim = palette.background,
+            surfaceContainerLowest = if (isDark) palette.background else palette.surface,
+            surfaceContainerLow = palette.surfaceElevated,
+            surfaceContainer = palette.surface,
+            surfaceContainerHigh = palette.surfaceElevated,
+            surfaceContainerHighest = palette.surfaceElevated,
+        ).withFixedRoles()
+}
+
+// The "fixed" roles keep one value across light and dark.
+private fun ColorScheme.withFixedRoles(): ColorScheme {
+    val container = LightPalette.amberMuted.compositeOver(LightPalette.surface)
+    val dim = DarkPalette.amber
+    val onFixed = LightPalette.textPrimary
+    val onFixedVariant = DarkPalette.textOnAccent
+    return copy(
+        primaryFixed = container,
+        primaryFixedDim = dim,
+        onPrimaryFixed = onFixed,
+        onPrimaryFixedVariant = onFixedVariant,
+        secondaryFixed = container,
+        secondaryFixedDim = dim,
+        onSecondaryFixed = onFixed,
+        onSecondaryFixedVariant = onFixedVariant,
+        tertiaryFixed = container,
+        tertiaryFixedDim = dim,
+        onTertiaryFixed = onFixed,
+        onTertiaryFixedVariant = onFixedVariant,
     )
 }
 

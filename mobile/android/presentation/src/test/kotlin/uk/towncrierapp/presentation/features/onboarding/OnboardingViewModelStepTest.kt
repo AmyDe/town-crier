@@ -9,6 +9,8 @@ import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
 import uk.towncrierapp.domain.watchzones.aCoordinate
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Linear step order, with no back navigation from [OnboardingStep.Welcome].
@@ -30,6 +32,13 @@ class OnboardingViewModelStepTest {
         viewModel.advance()
 
         assertEquals(OnboardingStep.Postcode, viewModel.uiState.value.step)
+    }
+
+    @Test
+    fun `back is taken over only after the first step`() {
+        assertFalse(OnboardingUiState(step = OnboardingStep.Welcome).canGoBack)
+        assertTrue(OnboardingUiState(step = OnboardingStep.Postcode).canGoBack)
+        assertTrue(OnboardingUiState(step = OnboardingStep.NotificationPermission).canGoBack)
     }
 
     @Test

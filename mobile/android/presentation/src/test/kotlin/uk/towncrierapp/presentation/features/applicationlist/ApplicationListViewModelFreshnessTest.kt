@@ -458,4 +458,38 @@ class ApplicationListViewModelFreshnessTest {
 
         assertEquals(0, notifications.markReadCalls.size)
     }
+
+    @Test
+    fun `pull to refresh on an empty list keeps the empty state`() {
+        val sut = makeSut()
+        sut.load()
+        val gate = CompletableDeferred<Unit>()
+        applications.beforeApplications = { gate.await() }
+
+        sut.refresh()
+
+        assertEquals(ScreenPhase.Empty, sut.uiState.value.phase)
+        assertTrue(sut.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `a filter with no matches does not claim that the zone has nothing yet`() {
+        val sut = makeSut()
+        sut.load()
+        assertEquals(ApplicationListEmptyState.NoApplications, sut.uiState.value.emptyState)
+
+        sut.selectFilter(ApplicationFilter.Unread)
+
+        assertEquals(ApplicationListEmptyState.NoMatches, sut.uiState.value.emptyState)
+    }
+
+    @Test
+    fun `with no watch zone the empty list asks for one`() {
+        zones.stored.clear()
+        val sut = makeSut()
+
+        sut.load()
+
+        assertEquals(ApplicationListEmptyState.NoZones, sut.uiState.value.emptyState)
+    }
 }

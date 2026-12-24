@@ -6,7 +6,12 @@ public class FakeAppearanceStore(
 ) : AppearanceStore {
     public val writeCalls: MutableList<AppearancePreference> = mutableListOf()
 
-    override suspend fun read(): AppearancePreference? = stored
+    public var readFailsWith: Exception? = null
+
+    override suspend fun read(): AppearancePreference? {
+        readFailsWith?.let { throw it }
+        return stored
+    }
 
     override suspend fun write(preference: AppearancePreference) {
         stored = preference

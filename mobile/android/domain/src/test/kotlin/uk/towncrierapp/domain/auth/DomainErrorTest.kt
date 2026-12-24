@@ -12,7 +12,6 @@ class DomainErrorTest {
         assertTrue(DomainError.ServerError(500, null).isRetryable)
         assertTrue(DomainError.Unexpected("boom").isRetryable)
         assertTrue(DomainError.SessionExpired.isRetryable)
-        assertTrue(DomainError.GeocodingFailed("CB1 2AD").isRetryable)
         assertTrue(DomainError.PurchaseFailed.isRetryable)
         assertTrue(DomainError.RestoreFailed.isRetryable)
         assertTrue(DomainError.WebhookTestCooldown.isRetryable)
@@ -21,6 +20,7 @@ class DomainErrorTest {
     @Test
     fun `permanent or user-input failures are not retryable`() {
         assertFalse(DomainError.NotFound.isRetryable)
+        assertFalse(DomainError.GeocodingFailed("CB1 2AD").isRetryable)
         assertFalse(DomainError.InsufficientEntitlement("personal").isRetryable)
         assertFalse(DomainError.AuthenticationFailed("cancelled").isRetryable)
         assertFalse(DomainError.InvalidPostcode("NOTAPOSTCODE").isRetryable)

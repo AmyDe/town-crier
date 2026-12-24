@@ -22,7 +22,7 @@ class ThemeMappingTest {
             assertEquals(Color(0xFF24201A), scheme.onSurface) // tcTextPrimary
             assertEquals(Color(0xFFFFFDF6), scheme.surfaceContainerHigh) // tcSurfaceElevated
             assertEquals(Color(0xFF6D665C), scheme.onSurfaceVariant) // tcTextSecondary
-            assertEquals(Color(0xFFDAD2C2), scheme.outline) // tcBorder
+            assertEquals(Color(0xFF6D665C), scheme.outline) // tcTextSecondary: control boundaries
             assertEquals(Color(0xFFDAD2C2), scheme.outlineVariant) // tcBorder
             assertEquals(Color(0xFFC42B2B), scheme.error) // tcStatusRejected
             assertEquals(Color(0xFFFFFDF8), scheme.onError) // tcTextOnAccent
@@ -58,7 +58,7 @@ class ThemeMappingTest {
             assertEquals(Color(0xFFEFE9DC), scheme.onSurface) // tcTextPrimary
             assertEquals(Color(0xFF2B2822), scheme.surfaceContainerHigh) // tcSurfaceElevated
             assertEquals(Color(0xFFA69E8F), scheme.onSurfaceVariant) // tcTextSecondary
-            assertEquals(Color(0xFF3A352B), scheme.outline) // tcBorder
+            assertEquals(Color(0xFFA69E8F), scheme.outline) // tcTextSecondary: control boundaries
             assertEquals(Color(0xFF3A352B), scheme.outlineVariant) // tcBorder
             assertEquals(Color(0xFFFF453A), scheme.error) // tcStatusRejected
             assertEquals(Color(0xFF1C1917), scheme.onError) // tcTextOnAccent
@@ -93,7 +93,7 @@ class ThemeMappingTest {
             assertEquals(Color(0xFFEFE9DC), scheme.onSurface) // tcTextPrimary
             assertEquals(Color(0xFF151310), scheme.surfaceContainerHigh) // tcSurfaceElevated
             assertEquals(Color(0xFFA69E8F), scheme.onSurfaceVariant) // tcTextSecondary
-            assertEquals(Color(0xFF26221A), scheme.outline) // tcBorder
+            assertEquals(Color(0xFFA69E8F), scheme.outline) // tcTextSecondary: control boundaries
             assertEquals(Color(0xFF26221A), scheme.outlineVariant) // tcBorder
             assertEquals(Color(0xFFFF453A), scheme.error) // tcStatusRejected (same as dark)
             assertEquals(Color.Black.copy(alpha = 0.50f), scheme.scrim) // tcOverlay @50% (same as dark)

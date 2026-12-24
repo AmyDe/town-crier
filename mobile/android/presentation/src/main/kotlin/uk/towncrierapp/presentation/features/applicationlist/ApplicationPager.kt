@@ -28,6 +28,11 @@ internal class ApplicationPager(
         cancelNextPage()
     }
 
+    /** Ends the slow-load report of a first page that was cancelled and will not be fetched again. */
+    fun settle() {
+        if (!isFetching) slowLoad.abandon()
+    }
+
     fun cancelNextPage() {
         nextPageJob?.cancel()
         state.update { it.copy(isLoadingMore = false) }
@@ -48,7 +53,7 @@ internal class ApplicationPager(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    state.update { it.copy(isLoading = false, isRefreshing = false, error = e) }
+                    state.update { it.copy(isLoading = false, isRefreshing = false, hasLoaded = false, error = e) }
                 }
                 slowLoad.end(loadToken)
             }
@@ -90,7 +95,7 @@ internal class ApplicationPager(
         val keeps = keepsLaterPages && isSameHead
         if (!keeps) cancelNextPage()
         state.update {
-            val refreshed = it.copy(isLoading = false, isRefreshing = false)
+            val refreshed = it.copy(isLoading = false, isRefreshing = false, hasLoaded = true)
             if (keeps) {
                 refreshed.copy(applications = fresh + it.applications.drop(fresh.size))
             } else {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,11 +16,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 
 @Composable
@@ -39,16 +42,13 @@ internal fun LoginScreen(
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(PaddingValues(horizontal = TownCrierSpacing.lg, vertical = TownCrierSpacing.xxl)),
-            verticalArrangement = Arrangement.SpaceBetween,
+        FormColumn(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            contentPadding = PaddingValues(horizontal = TownCrierSpacing.lg, vertical = TownCrierSpacing.xxl),
             horizontalAlignment = Alignment.CenterHorizontally,
+            actions = { SignInSection(state = state, onSignInClick = onSignInClick) },
         ) {
             BrandingSection()
-            SignInSection(state = state, onSignInClick = onSignInClick)
         }
     }
 }
@@ -63,11 +63,13 @@ private fun BrandingSection(modifier: Modifier = Modifier) {
         Text(
             text = stringResource(R.string.login_branding_title),
             style = MaterialTheme.typography.headlineLarge,
+            textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
             text = stringResource(R.string.login_branding_subtitle),
             style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

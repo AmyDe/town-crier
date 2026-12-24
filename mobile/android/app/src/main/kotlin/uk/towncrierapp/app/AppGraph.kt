@@ -59,7 +59,7 @@ internal class AppGraph(
 
     val activityProvider: CurrentActivityProvider = platform.activityProvider
 
-    val storage: LocalStorage = platform.localStorage()
+    val storage: LocalStorage = platform.localStorage
 
     val authenticationService: AuthenticationService =
         Auth0AuthenticationService(

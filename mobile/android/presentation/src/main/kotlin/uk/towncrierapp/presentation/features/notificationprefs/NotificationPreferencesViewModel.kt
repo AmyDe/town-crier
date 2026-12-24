@@ -4,11 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.ServerProfile
@@ -16,17 +18,24 @@ import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.domain.profile.UserProfileRepository
 
 /**
- * Global notification preferences, read with `GET /v1/me`. A change is optimistic, PATCHes the whole set and rolls
- * back on failure; nothing can be changed until a load has succeeded.
+ * Global notification preferences, read with `GET /v1/me`. A change shows at once and PATCHes the whole set, one save
+ * at a time. If the latest save fails, the screen goes back to what the server last accepted. Nothing can be changed
+ * until a load has succeeded.
+ *
+ * A change is still sent after the screen is left, unless [isAccountActive] says that its account has gone: the request
+ * would otherwise act for whoever is signed in by then.
  */
 public class NotificationPreferencesViewModel(
     private val userProfileRepository: UserProfileRepository,
+    private val isAccountActive: () -> Boolean,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(NotificationPreferencesUiState())
     public val uiState: StateFlow<NotificationPreferencesUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
     private var saveJob: Job? = null
+    private var saveNumber = 0
+    private var accepted: UserPreferences? = null
 
     public fun load() {
         if (loadJob?.isActive == true) return
@@ -37,7 +46,7 @@ public class NotificationPreferencesViewModel(
                 saveJob?.join()
                 _uiState.value =
                     try {
-                        loaded(userProfileRepository.fetchProfile())
+                        loaded(userProfileRepository.fetchProfile()).also { accepted = it.preferences }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: DomainError) {
@@ -63,20 +72,42 @@ public class NotificationPreferencesViewModel(
     }
 
     private fun persist(transform: (UserPreferences) -> UserPreferences) {
-        val previous = _uiState.value.preferences ?: return
-        val next = transform(previous)
+        val next = transform(_uiState.value.preferences ?: return)
         _uiState.update { it.copy(preferences = next, saveError = null) }
+        val earlier = saveJob
+        val number = ++saveNumber
         saveJob =
             viewModelScope.launch {
-                try {
-                    val updated = userProfileRepository.updatePreferences(next)
-                    _uiState.update { it.copy(preferences = it.preferences?.let { updated.toPreferences() }) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: DomainError) {
-                    _uiState.update { it.copy(preferences = it.preferences?.let { previous }, saveError = e) }
+                // A change once made is sent, even if this ViewModel is cleared while it waits its turn.
+                withContext(NonCancellable) {
+                    earlier?.join()
+                    if (isAccountActive()) send(next, number)
                 }
             }
+    }
+
+    private suspend fun send(
+        next: UserPreferences,
+        number: Int,
+    ) {
+        try {
+            val updated = userProfileRepository.updatePreferences(next).toPreferences()
+            accepted = updated
+            if (number == saveNumber) show(updated)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: DomainError) {
+            // A later save sends everything again, so only the latest one's failure matters.
+            if (number == saveNumber) {
+                accepted?.let(::show)
+                _uiState.update { it.copy(saveError = e) }
+            }
+        }
+    }
+
+    // A reload in progress has cleared the preferences, and its read replaces them.
+    private fun show(preferences: UserPreferences) {
+        _uiState.update { it.copy(preferences = it.preferences?.let { preferences }) }
     }
 }
 

@@ -18,6 +18,7 @@ public data class WatchZoneListUiState(
     val canAddZone: Boolean = true,
     val showUpgradeBadge: Boolean = false,
     val showsFreeTierUpsell: Boolean = false,
+    val hasLoaded: Boolean = false,
 ) {
-    public val phase: ScreenPhase get() = screenPhase(zones.isNotEmpty(), isLoading, error)
+    public val phase: ScreenPhase get() = screenPhase(zones.isNotEmpty(), isLoading && !hasLoaded, error)
 }

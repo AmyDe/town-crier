@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
@@ -21,12 +19,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.CustomShapeUpsellGraphic
+import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.UnlockLargerZonesChip
@@ -56,9 +58,11 @@ internal fun RadiusPickerStep(
     onDrawCustomShapeClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(TownCrierSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md),
+    FormColumn(
+        modifier = modifier,
+        actions = {
+            PrimaryButton(text = stringResource(R.string.onboarding_radius_confirm_button), onClick = onConfirmClick)
+        },
     ) {
         Text(
             text = stringResource(R.string.onboarding_radius_title),
@@ -71,11 +75,18 @@ internal fun RadiusPickerStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(text = RadiusFormatter.format(state.radiusMetres.toDouble()), style = TownCrierTheme.bodyEmphasis)
+        val radiusLabel = stringResource(R.string.radius_content_description)
+        val spokenRadius = RadiusFormatter.spoken(state.radiusMetres.toDouble())
         Slider(
             value = state.radiusMetres,
             onValueChange = onRadiusChange,
             valueRange = state.minRadiusMetres..state.maxRadiusMetres,
             steps = radiusSliderSteps(state.minRadiusMetres, state.maxRadiusMetres),
+            modifier =
+                Modifier.semantics {
+                    contentDescription = radiusLabel
+                    stateDescription = spokenRadius
+                },
         )
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -101,8 +112,6 @@ internal fun RadiusPickerStep(
         if (state.showsLargeZoneWarning) {
             LargeZoneWarning()
         }
-        Spacer(modifier = Modifier.weight(1f))
-        PrimaryButton(text = stringResource(R.string.onboarding_radius_confirm_button), onClick = onConfirmClick)
     }
 }
 
@@ -142,8 +151,8 @@ private fun CustomShapeAvailableCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .clickable(onClick = onClick),
+                .heightIn(min = TownCrierSpacing.xxl)
+                .clickable(role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

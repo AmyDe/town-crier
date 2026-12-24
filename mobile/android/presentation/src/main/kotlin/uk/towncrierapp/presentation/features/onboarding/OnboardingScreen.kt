@@ -3,9 +3,11 @@ package uk.towncrierapp.presentation.features.onboarding
 import android.Manifest
 import android.content.res.Configuration
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,6 +60,8 @@ public fun OnboardingRoute(
             onUpgradeRequired()
         }
     }
+
+    BackHandler(enabled = state.canGoBack) { viewModel.back() }
 
     OnboardingScreen(
         state = state,
@@ -114,7 +118,7 @@ internal fun OnboardingScreen(
             }
         },
     ) { contentPadding ->
-        Column(modifier = Modifier.padding(contentPadding).fillMaxSize()) {
+        Column(modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).fillMaxSize()) {
             when (state.step) {
                 OnboardingStep.Welcome -> {
                     WelcomeStep(onGetStartedClick = onGetStartedClick, modifier = Modifier.weight(1f))
@@ -179,7 +183,7 @@ private fun OnboardingTopBar(
                 IconButton(onClick = onBackClick) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.onboarding_back_content_description),
+                        contentDescription = stringResource(R.string.back_content_description),
                     )
                 }
             },

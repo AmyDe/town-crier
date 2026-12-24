@@ -28,7 +28,11 @@ private fun NotificationPreferencesContent(shell: Shell) {
         viewModel(
             factory =
                 viewModelFactory {
-                    initializer { NotificationPreferencesViewModel(shell.appGraph.userProfileRepository) }
+                    initializer {
+                        NotificationPreferencesViewModel(shell.appGraph.userProfileRepository) {
+                            shell.appGraph.sessionController.currentSessionToken() === shell.account
+                        }
+                    }
                 },
         )
     OnScreenAppear(viewModel::load)

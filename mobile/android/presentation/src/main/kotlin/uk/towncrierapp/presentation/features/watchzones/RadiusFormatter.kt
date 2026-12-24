@@ -3,18 +3,8 @@ package uk.towncrierapp.presentation.features.watchzones
 import java.util.Locale
 
 /**
- * Formats a watch-zone radius (metres) for display. Byte-exact port of iOS
- * `RadiusFormatter`'s branching — metric only, no miles:
- *
- * - `< 1000 m` shows as whole metres ("500 m").
- * - `>= 1000 m` shows as kilometres: one decimal place when fractional
- *   ("1.5 km"), no decimal when whole ("2 km").
- *
- * [Locale.UK] is pinned explicitly (rather than the device default, as iOS's
- * un-parameterised `String(format:)` does) purely for deterministic JVM unit
- * tests — this is a UK-only, metric-only app, so the decimal-separator
- * difference a non-UK JVM default locale could otherwise introduce has no
- * user-visible effect.
+ * Formats a watch-zone radius in metric units: whole metres under 1 km, otherwise kilometres with one decimal place
+ * only when there is a fraction. [Locale.UK] is pinned so that the decimal separator never varies.
  */
 public object RadiusFormatter {
     public fun format(metres: Double): String {
@@ -27,5 +17,13 @@ public object RadiusFormatter {
             }
         }
         return "${metres.toInt()} m"
+    }
+
+    /** The same distance with the unit written out, for a screen reader. */
+    public fun spoken(metres: Double): String {
+        val shown = format(metres)
+        val number = shown.substringBefore(' ')
+        val unit = if (shown.endsWith("km")) "kilometre" else "metre"
+        return if (number == "1") "$number $unit" else "$number ${unit}s"
     }
 }

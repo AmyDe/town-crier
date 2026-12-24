@@ -23,7 +23,7 @@ internal fun noticeCardTopRuleColor(
 ): Color = if (isNew) amber else onSurface
 
 /**
- * The Public Notice card treatment: [surface] background, a 1dp `outline`
+ * The Public Notice card treatment: [surface] background, a 1dp `outlineVariant`
  * border, and a 2dp top rule (`onSurface` normally, `amber` when [isNew]),
  * clipped to [TownCrierShapes.medium].
  */
@@ -31,7 +31,7 @@ internal fun noticeCardTopRuleColor(
 public fun Modifier.noticeCard(isNew: Boolean = false): Modifier {
     val shape = TownCrierShapes.medium
     val backgroundColor = MaterialTheme.colorScheme.surface
-    val borderColor = MaterialTheme.colorScheme.outline
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
     val ruleColor =
         noticeCardTopRuleColor(
             isNew = isNew,

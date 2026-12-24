@@ -41,11 +41,13 @@ public class SavedListViewModel(
             viewModelScope.launch {
                 try {
                     val saved = repository.savedApplications()
-                    _uiState.update { it.copy(savedApplications = saved, isLoading = false, isRefreshing = false) }
+                    _uiState.update {
+                        it.copy(savedApplications = saved, isLoading = false, isRefreshing = false, hasLoaded = true)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, error = e) }
+                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, hasLoaded = false, error = e) }
                 }
             }
     }

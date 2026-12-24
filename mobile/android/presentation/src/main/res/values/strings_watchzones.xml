@@ -38,4 +38,8 @@
     <string name="watch_zone_editor_polygon_vertex_count">%1$d of %2$d points</string>
     <string name="watch_zone_editor_polygon_invalid_shape">This shape isn\'t valid — its edges cross. Adjust it and try again.</string>
     <string name="watch_zone_editor_custom_shape_upsell_body">Personal and Pro can draw a custom shape instead of a circle.</string>
+    <string name="watch_zone_editor_discard_title">Discard changes?</string>
+    <string name="watch_zone_editor_discard_message">Your changes to this zone won\'t be saved.</string>
+    <string name="watch_zone_editor_discard_button">Discard</string>
+    <string name="watch_zone_editor_keep_editing_button">Keep editing</string>
 </resources>

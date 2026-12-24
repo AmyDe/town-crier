@@ -27,4 +27,12 @@ class RadiusFormatterTest {
         assertEquals("1.5 km", RadiusFormatter.format(1_500.0))
         assertEquals("2.1 km", RadiusFormatter.format(2_100.0))
     }
+
+    @Test
+    fun `a screen reader hears the units in full`() {
+        assertEquals("500 metres", RadiusFormatter.spoken(500.0))
+        assertEquals("1 kilometre", RadiusFormatter.spoken(1_000.0))
+        assertEquals("2.5 kilometres", RadiusFormatter.spoken(2_500.0))
+        assertEquals("10 kilometres", RadiusFormatter.spoken(10_000.0))
+    }
 }

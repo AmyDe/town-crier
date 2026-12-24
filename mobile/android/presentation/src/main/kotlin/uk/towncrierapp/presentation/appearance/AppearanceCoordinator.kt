@@ -6,27 +6,32 @@ import kotlinx.coroutines.flow.asStateFlow
 import uk.towncrierapp.domain.settings.AppearancePreference
 import uk.towncrierapp.domain.settings.AppearanceStore
 import uk.towncrierapp.presentation.designsystem.Appearance
+import java.io.IOException
 
-/**
- * Owns the app-wide appearance preference (System/Light/Dark/OLED Dark,
- * epic #770): reads/writes it via the injected [AppearanceStore] and
- * exposes it as a [StateFlow] `MainActivity` feeds straight into
- * `TownCrierTheme`, so a [setAppearance] call restyles the whole app the
- * instant it's called — no separate "apply" step. Constructed once in
- * `AppGraph`, alongside `AuthCoordinator`.
- */
+/** Owns the app-wide appearance preference. A change shows at once through [appearance], then is stored. */
 public class AppearanceCoordinator(
     private val store: AppearanceStore,
 ) {
     private val _appearance = MutableStateFlow(Appearance.System)
     public val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
 
-    /** Resolves the persisted preference (falling back to [Appearance.System] when none is stored yet). */
+    private val _isLoaded = MutableStateFlow(false)
+
+    /** True once [load] has finished, whether or not the stored preference could be read. */
+    public val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
+
+    /** Reads the stored preference, falling back to [Appearance.System] when there is none or it cannot be read. */
+    @Suppress("SwallowedException") // An unreadable preference is the same as none.
     public suspend fun load() {
-        _appearance.value = store.read()?.toAppearance() ?: Appearance.System
+        try {
+            _appearance.value = store.read()?.toAppearance() ?: Appearance.System
+        } catch (e: IOException) {
+            _appearance.value = Appearance.System
+        } finally {
+            _isLoaded.value = true
+        }
     }
 
-    /** Updates the live [appearance] StateFlow immediately, then persists the mapped preference. */
     public suspend fun setAppearance(value: Appearance) {
         _appearance.value = value
         store.write(value.toPreference())

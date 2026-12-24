@@ -20,10 +20,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.launch
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.features.forceupdate.ForceUpdateScreen
 import uk.towncrierapp.presentation.features.forceupdate.ForceUpdateViewModel
@@ -40,15 +43,19 @@ import uk.towncrierapp.presentation.R as PresentationR
  */
 public class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val appGraph = (application as TownCrierApplication).appGraph
+        val appearanceCoordinator = appGraph.settings.appearanceCoordinator
+        // Held so that a chosen appearance never starts in the system's.
+        splashScreen.setKeepOnScreenCondition { !appearanceCoordinator.isLoaded.value }
+        lifecycleScope.launch { appearanceCoordinator.load() }
         appGraph.activityHosts.attach(this)
         openAppLink(appGraph, intent, isRecreation = savedInstanceState != null)
         setContent {
-            val appearance by appGraph.settings.appearanceCoordinator.appearance
-                .collectAsStateWithLifecycle()
-            LaunchedEffect(Unit) { appGraph.settings.appearanceCoordinator.load() }
+            val appearance by appearanceCoordinator.appearance.collectAsStateWithLifecycle()
+            SystemBars(this, appearance)
             TownCrierTheme(appearance = appearance) {
                 TownCrierApp(appGraph = appGraph)
             }

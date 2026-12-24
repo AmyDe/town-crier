@@ -33,6 +33,8 @@ public object TownCrierRadius {
 internal val TownCrierShapes =
     Shapes(
         extraSmall = RoundedCornerShape(TownCrierRadius.sm),
+        small = RoundedCornerShape(TownCrierRadius.sm),
         medium = RoundedCornerShape(TownCrierRadius.md),
         large = RoundedCornerShape(TownCrierRadius.lg),
+        extraLarge = RoundedCornerShape(TownCrierRadius.lg),
     )
