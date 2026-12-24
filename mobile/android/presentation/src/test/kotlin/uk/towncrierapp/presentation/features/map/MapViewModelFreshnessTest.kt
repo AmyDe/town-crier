@@ -58,15 +58,18 @@ class MapViewModelFreshnessTest {
     }
 
     @Test
-    fun `a failed reload keeps the map and its pins`() {
+    fun `a failed return to the tab with a zone on screen reports the error and keeps the zone and the pins`() {
         sut.load()
         zones.zonesFailWith = DomainError.NetworkUnavailable
 
         sut.load()
 
-        assertEquals(ScreenPhase.Content, sut.uiState.value.phase)
-        assertEquals(1, sut.uiState.value.clusters.size)
-        assertNull(sut.uiState.value.error)
+        val state = sut.uiState.value
+        assertEquals(DomainError.NetworkUnavailable, state.error)
+        assertEquals(ScreenPhase.Content, state.phase)
+        assertEquals(home, state.selectedZone)
+        assertEquals(1, state.clusters.size)
+        assertFalse(state.isLoading)
     }
 
     @Test
