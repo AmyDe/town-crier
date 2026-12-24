@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.settings
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,7 +83,6 @@ public fun SettingsRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(
     state: SettingsUiState,
@@ -100,6 +100,70 @@ internal fun SettingsScreen(
     onConfirmDeleteAccount: () -> Unit,
     onRateAppClick: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    SettingsScaffold(onBack = onBack, modifier = modifier) {
+        SettingsSection.entries.forEach { section ->
+            when (section) {
+                SettingsSection.ACCOUNT -> {
+                    AccountSection(email = state.email, name = state.name, authMethod = state.authMethod)
+                }
+
+                SettingsSection.APPEARANCE -> {
+                    AppearanceSection(selected = state.appearance, onSelected = onAppearanceSelected)
+                }
+
+                SettingsSection.NOTIFICATIONS -> {
+                    NotificationsSection(onPreferencesClick = onNotificationPreferencesClick)
+                }
+
+                SettingsSection.SUBSCRIPTION -> {
+                    SubscriptionSection(state)
+                }
+
+                SettingsSection.ATTRIBUTION -> {
+                    AttributionSection()
+                }
+
+                SettingsSection.LEGAL -> {
+                    LegalSection(
+                        onPrivacyPolicyClick = onPrivacyPolicyClick,
+                        onTermsOfServiceClick = onTermsOfServiceClick,
+                        isExporting = export.isExporting,
+                        onExportDataClick = onExportDataClick,
+                    )
+                }
+
+                SettingsSection.SIGN_OUT -> {
+                    SignOutSection(
+                        isDeletingAccount = state.isDeletingAccount,
+                        deletionError = state.deletionError,
+                        signOutFailed = state.signOutFailed,
+                        onSignOutClick = onSignOutClick,
+                        onDeleteAccountClick = onDeleteAccountClick,
+                        onRetryDeleteAccount = onConfirmDeleteAccount,
+                    )
+                }
+
+                SettingsSection.ABOUT -> {
+                    AboutSection(appVersion = state.appVersion, onRateAppClick = onRateAppClick)
+                }
+            }
+        }
+    }
+
+    export.error?.let { error -> ExportFailedDialog(error = error, onDismiss = onExportErrorDismiss) }
+
+    if (state.isShowingDeleteConfirmation) {
+        DeleteAccountConfirmationDialog(onConfirm = onConfirmDeleteAccount, onDismiss = onCancelDeleteAccount)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsScaffold(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
         modifier = modifier,
@@ -121,61 +185,8 @@ internal fun SettingsScreen(
             modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).fillMaxSize(),
             contentPadding = PaddingValues(TownCrierSpacing.md),
             spacing = TownCrierSpacing.lg,
-        ) {
-            SettingsSection.entries.forEach { section ->
-                when (section) {
-                    SettingsSection.ACCOUNT -> {
-                        AccountSection(email = state.email, name = state.name, authMethod = state.authMethod)
-                    }
-
-                    SettingsSection.APPEARANCE -> {
-                        AppearanceSection(selected = state.appearance, onSelected = onAppearanceSelected)
-                    }
-
-                    SettingsSection.NOTIFICATIONS -> {
-                        NotificationsSection(onPreferencesClick = onNotificationPreferencesClick)
-                    }
-
-                    SettingsSection.SUBSCRIPTION -> {
-                        SubscriptionSection(state)
-                    }
-
-                    SettingsSection.ATTRIBUTION -> {
-                        AttributionSection()
-                    }
-
-                    SettingsSection.LEGAL -> {
-                        LegalSection(
-                            onPrivacyPolicyClick = onPrivacyPolicyClick,
-                            onTermsOfServiceClick = onTermsOfServiceClick,
-                            isExporting = export.isExporting,
-                            onExportDataClick = onExportDataClick,
-                        )
-                    }
-
-                    SettingsSection.SIGN_OUT -> {
-                        SignOutSection(
-                            isDeletingAccount = state.isDeletingAccount,
-                            deletionError = state.deletionError,
-                            signOutFailed = state.signOutFailed,
-                            onSignOutClick = onSignOutClick,
-                            onDeleteAccountClick = onDeleteAccountClick,
-                            onRetryDeleteAccount = onConfirmDeleteAccount,
-                        )
-                    }
-
-                    SettingsSection.ABOUT -> {
-                        AboutSection(appVersion = state.appVersion, onRateAppClick = onRateAppClick)
-                    }
-                }
-            }
-        }
-    }
-
-    export.error?.let { error -> ExportFailedDialog(error = error, onDismiss = onExportErrorDismiss) }
-
-    if (state.isShowingDeleteConfirmation) {
-        DeleteAccountConfirmationDialog(onConfirm = onConfirmDeleteAccount, onDismiss = onCancelDeleteAccount)
+            content = content,
+        )
     }
 }
 

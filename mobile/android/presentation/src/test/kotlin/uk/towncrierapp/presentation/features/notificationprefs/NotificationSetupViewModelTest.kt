@@ -5,7 +5,6 @@ import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.notifications.FakeNotificationPermission
 import uk.towncrierapp.domain.notifications.NotificationPermissionStatus
-import uk.towncrierapp.domain.profile.FakeUserProfileRepository
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
 import uk.towncrierapp.domain.watchzones.aWatchZone
 import uk.towncrierapp.presentation.MainDispatcherExtension
@@ -14,12 +13,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 @ExtendWith(MainDispatcherExtension::class)
-class NotificationPreferencesPermissionTest {
-    private val profiles = FakeUserProfileRepository()
+class NotificationSetupViewModelTest {
     private val zones = FakeWatchZoneRepository()
     private val permission = FakeNotificationPermission(NotificationPermissionStatus.NOT_DETERMINED)
 
-    private fun makeSut() = NotificationPreferencesViewModel(profiles, zones, permission) { true }
+    private fun makeSut() = NotificationSetupViewModel(zones, permission)
 
     @Test
     fun `load shows the permission status and the number of watch zones`() {
@@ -42,16 +40,6 @@ class NotificationPreferencesPermissionTest {
 
         assertNull(sut.uiState.value.zoneCount)
         assertFalse(sut.uiState.value.isCountingZones)
-    }
-
-    @Test
-    fun `the permission status is shown even when the preferences cannot be read`() {
-        profiles.fetchProfileResult = Result.failure(DomainError.NetworkUnavailable)
-        val sut = makeSut()
-
-        sut.load()
-
-        assertEquals(NotificationPermissionStatus.NOT_DETERMINED, sut.uiState.value.permission)
     }
 
     @Test

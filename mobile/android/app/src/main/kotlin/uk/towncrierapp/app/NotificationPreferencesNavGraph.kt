@@ -13,6 +13,7 @@ import kotlinx.serialization.Serializable
 import uk.towncrierapp.presentation.features.OnScreenAppear
 import uk.towncrierapp.presentation.features.notificationprefs.NotificationPreferencesRoute
 import uk.towncrierapp.presentation.features.notificationprefs.NotificationPreferencesViewModel
+import uk.towncrierapp.presentation.features.notificationprefs.NotificationSetupViewModel
 
 /** The notification preferences, opened from a Settings row. */
 @Serializable
@@ -29,19 +30,31 @@ private fun NotificationPreferencesContent(shell: Shell) {
             factory =
                 viewModelFactory {
                     initializer {
-                        NotificationPreferencesViewModel(
-                            shell.appGraph.userProfileRepository,
-                            shell.appGraph.watchZones.repository,
-                            shell.appGraph.settings.notificationPermission,
-                        ) {
+                        NotificationPreferencesViewModel(shell.appGraph.userProfileRepository) {
                             shell.appGraph.sessionController.currentSessionToken() === shell.account
                         }
                     }
                 },
         )
-    OnScreenAppear(viewModel::load)
+    val setupViewModel: NotificationSetupViewModel =
+        viewModel(
+            factory =
+                viewModelFactory {
+                    initializer {
+                        NotificationSetupViewModel(
+                            shell.appGraph.watchZones.repository,
+                            shell.appGraph.settings.notificationPermission,
+                        )
+                    }
+                },
+        )
+    OnScreenAppear {
+        viewModel.load()
+        setupViewModel.load()
+    }
     NotificationPreferencesRoute(
         viewModel = viewModel,
+        setupViewModel = setupViewModel,
         onBack = shell.navController::popBackStack,
         onZonesClick = { shell.navController.navigateToTab(WatchZones) },
     )

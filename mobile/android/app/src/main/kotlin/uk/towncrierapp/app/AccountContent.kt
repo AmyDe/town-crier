@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -17,6 +18,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import uk.towncrierapp.presentation.auth.OnboardingPresentation
 import uk.towncrierapp.presentation.features.LeaveGuard
+import uk.towncrierapp.presentation.reviewprompt.recordUpgrade
 import uk.towncrierapp.presentation.session.AccountEntities
 import uk.towncrierapp.presentation.session.AccountScope
 import uk.towncrierapp.presentation.session.AccountViewModel
@@ -34,6 +36,7 @@ internal fun AccountContent(
                 factory = viewModelFactory { initializer { AccountViewModel(appGraph.newAuthCoordinator()) } },
             )
         val coordinator = accountViewModel.coordinator
+        LaunchedEffect(coordinator) { appGraph.reviewPrompt.tracker.recordUpgrade(coordinator.subscriptionTier) }
         val onboardingPresentation by coordinator.onboardingPresentation.collectAsStateWithLifecycle()
         val navController = rememberNavController()
         val leaveGuard = remember { LeaveGuard() }

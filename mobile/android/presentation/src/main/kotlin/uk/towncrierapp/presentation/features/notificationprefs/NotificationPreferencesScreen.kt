@@ -65,23 +65,26 @@ private const val DISABLED_ALPHA = 0.4f
 @Composable
 public fun NotificationPreferencesRoute(
     viewModel: NotificationPreferencesViewModel,
+    setupViewModel: NotificationSetupViewModel,
     onBack: () -> Unit,
     onZonesClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val setup by setupViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            viewModel.onPermissionRequested()
+            setupViewModel.onPermissionRequested()
         }
-    LifecycleResumeEffect(viewModel) {
-        viewModel.refreshPermission()
+    LifecycleResumeEffect(setupViewModel) {
+        setupViewModel.refreshPermission()
         onPauseOrDispose {}
     }
 
     NotificationPreferencesScreen(
         state = state,
+        setup = setup,
         onBack = onBack,
         onTurnOnClick = {
             // The status is only undetermined where this permission exists.
@@ -110,6 +113,7 @@ private fun openNotificationSettings(context: Context) {
 @Composable
 internal fun NotificationPreferencesScreen(
     state: NotificationPreferencesUiState,
+    setup: NotificationSetupUiState,
     onBack: () -> Unit,
     onTurnOnClick: () -> Unit,
     onSystemSettingsClick: () -> Unit,
@@ -142,7 +146,7 @@ internal fun NotificationPreferencesScreen(
             contentPadding = PaddingValues(TownCrierSpacing.md),
             spacing = TownCrierSpacing.lg,
         ) {
-            PermissionSection(permission = state.permission, onTurnOnClick = onTurnOnClick)
+            PermissionSection(permission = setup.permission, onTurnOnClick = onTurnOnClick)
             PreferencesBody(
                 state = state,
                 onSavedDecisionPushChange = onSavedDecisionPushChange,
@@ -152,12 +156,12 @@ internal fun NotificationPreferencesScreen(
                 onRetry = onRetry,
             )
             WatchZonesSection(
-                zoneCount = state.zoneCount,
-                isCounting = state.isCountingZones,
+                zoneCount = setup.zoneCount,
+                isCounting = setup.isCountingZones,
                 onClick = onZonesClick,
             )
             // Android has no per-app notification page worth opening before the user has been asked.
-            if (state.permission != NotificationPermissionStatus.NOT_DETERMINED) {
+            if (setup.permission != NotificationPermissionStatus.NOT_DETERMINED) {
                 SystemSettingsSection(onClick = onSystemSettingsClick)
             }
             state.saveError?.let { error ->
@@ -334,10 +338,8 @@ private fun NotificationPreferencesPreview(permission: NotificationPermissionSta
                 NotificationPreferencesUiState(
                     preferences = aPreviewPreferences,
                     isLoading = false,
-                    permission = permission,
-                    zoneCount = 2,
-                    isCountingZones = false,
                 ),
+            setup = NotificationSetupUiState(permission = permission, zoneCount = 2, isCountingZones = false),
             onBack = {},
             onTurnOnClick = {},
             onSystemSettingsClick = {},

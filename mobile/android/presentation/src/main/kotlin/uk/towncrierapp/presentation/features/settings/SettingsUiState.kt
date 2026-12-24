@@ -30,8 +30,10 @@ public data class SettingsUiState(
         get() =
             when (paidSource) {
                 SubscriptionSource.STRIPE, SubscriptionSource.STRIPE_LIFETIME -> PaymentNotice.WEBSITE
+
                 // A one-off Apple purchase has nothing to change or cancel.
                 SubscriptionSource.APPLE -> PaymentNotice.APP_STORE
+
                 SubscriptionSource.APPLE_LIFETIME,
                 SubscriptionSource.OFFER_CODE,
                 SubscriptionSource.ADMIN,

@@ -28,7 +28,10 @@ public class ApplicationDetailViewModel(
 
     private var refreshJob: Job? = null
 
-    public fun portalOpened() {}
+    /** Call when the user follows the link to the council's portal. */
+    public fun portalOpened() {
+        viewModelScope.launch { onPortalOpened() }
+    }
 
     /** Refreshes by id in the background. A second call while one is already in flight is ignored, not queued or restarted. */
     public fun refresh() {

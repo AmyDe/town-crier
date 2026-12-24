@@ -12,12 +12,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.towncrierapp.domain.auth.DomainError
-import uk.towncrierapp.domain.notifications.NotificationPermission
 import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.ServerProfile
 import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.domain.profile.UserProfileRepository
-import uk.towncrierapp.domain.watchzones.WatchZoneRepository
 
 /**
  * Global notification preferences, read with `GET /v1/me`. A change shows at once and PATCHes the whole set, one save
@@ -29,8 +27,6 @@ import uk.towncrierapp.domain.watchzones.WatchZoneRepository
  */
 public class NotificationPreferencesViewModel(
     private val userProfileRepository: UserProfileRepository,
-    private val watchZoneRepository: WatchZoneRepository,
-    private val notificationPermission: NotificationPermission,
     private val isAccountActive: () -> Boolean,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(NotificationPreferencesUiState())
@@ -42,62 +38,21 @@ public class NotificationPreferencesViewModel(
     private var accepted: UserPreferences? = null
 
     public fun load() {
-        refreshPermission()
-        countZones()
         if (loadJob?.isActive == true) return
-        _uiState.update { it.copy(preferences = null, isLoading = true, loadError = null, saveError = null) }
+        _uiState.value = NotificationPreferencesUiState()
         loadJob =
             viewModelScope.launch {
                 // A read that overtook a write would show the value from before it.
                 saveJob?.join()
-                try {
-                    val profile = userProfileRepository.fetchProfile()
-                    accepted = profile?.toPreferences()
-                    _uiState.update {
-                        it.copy(
-                            preferences = accepted,
-                            isLoading = false,
-                            loadError = if (profile == null) DomainError.Unexpected("No profile") else null,
-                        )
+                _uiState.value =
+                    try {
+                        loaded(userProfileRepository.fetchProfile()).also { accepted = it.preferences }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: DomainError) {
+                        NotificationPreferencesUiState(isLoading = false, loadError = e)
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: DomainError) {
-                    _uiState.update { it.copy(isLoading = false, loadError = e) }
-                }
             }
-    }
-
-    @Suppress("SwallowedException")
-    // The row then shows no number.
-    private fun countZones() {
-        viewModelScope.launch {
-            val count =
-                try {
-                    watchZoneRepository.zones().size
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: DomainError) {
-                    null
-                }
-            _uiState.update { it.copy(zoneCount = count, isCountingZones = false) }
-        }
-    }
-
-    /** For a return from system settings, where the permission may have changed. */
-    public fun refreshPermission() {
-        viewModelScope.launch {
-            val status = notificationPermission.status()
-            _uiState.update { it.copy(permission = status) }
-        }
-    }
-
-    /** Call when the system permission dialog has closed, whatever the answer. */
-    public fun onPermissionRequested() {
-        viewModelScope.launch {
-            notificationPermission.recordRequest()
-            refreshPermission()
-        }
     }
 
     public fun setSavedDecisionPush(value: Boolean) {
@@ -155,6 +110,13 @@ public class NotificationPreferencesViewModel(
         _uiState.update { it.copy(preferences = it.preferences?.let { preferences }) }
     }
 }
+
+private fun loaded(profile: ServerProfile?): NotificationPreferencesUiState =
+    NotificationPreferencesUiState(
+        preferences = profile?.toPreferences(),
+        isLoading = false,
+        loadError = if (profile == null) DomainError.Unexpected("No profile") else null,
+    )
 
 private fun ServerProfile.toPreferences(): UserPreferences =
     UserPreferences(
