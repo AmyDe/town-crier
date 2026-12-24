@@ -40,15 +40,12 @@ struct AppCoordinatorNotificationPreferencesTests {
     #expect(sut.isNotificationPreferencesPresented)
   }
 
-  @Test func makeNotificationPreferencesViewModel_returnsViewModelWithDefaults() {
+  @Test func makeNotificationPreferencesViewModel_returnsUnloadedViewModel() {
     let sut = makeSUT()
 
     let vm = sut.makeNotificationPreferencesViewModel()
 
-    #expect(vm.savedDecisionPush == true)
-    #expect(vm.savedDecisionEmail == true)
-    #expect(vm.emailDigestEnabled == true)
-    #expect(vm.digestDay == .monday)
+    #expect(vm.profileState == .loading)
     #expect(vm.watchZoneCount == nil)
     #expect(vm.authorizationStatus == nil)
   }

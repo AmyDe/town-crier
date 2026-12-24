@@ -5,8 +5,8 @@ import TownCrierDomain
 @testable import TownCrierPresentation
 
 /// Construction + callback-wiring tests for `NotificationPreferencesView`.
-/// Mirrors `SettingsViewTests` — exercises the test-only seams that invoke
-/// the view's callbacks as if the user had tapped the corresponding row.
+/// Exercises the test-only seams that invoke the view's callbacks as if the user
+/// had tapped the corresponding row.
 @Suite("NotificationPreferencesView")
 @MainActor
 struct NotificationPreferencesViewTests {
@@ -75,7 +75,7 @@ struct NotificationPreferencesViewTests {
   @Test("hidesSystemSettingsLink computes from VM authorization status")
   func hidesSystemSettingsLink_whenNotDetermined() async {
     let profileSpy = SpyUserProfileRepository()
-    profileSpy.createResult = .success(.freeUser)
+    profileSpy.fetchResult = .success(.freeUser)
     let zoneSpy = SpyWatchZoneRepository()
     zoneSpy.loadAllResult = .success([])
     let notificationSpy = SpyNotificationService()
@@ -94,7 +94,7 @@ struct NotificationPreferencesViewTests {
   @Test("system settings link visible when denied")
   func systemSettingsLink_visibleWhenDenied() async {
     let profileSpy = SpyUserProfileRepository()
-    profileSpy.createResult = .success(.freeUser)
+    profileSpy.fetchResult = .success(.freeUser)
     let zoneSpy = SpyWatchZoneRepository()
     zoneSpy.loadAllResult = .success([])
     let notificationSpy = SpyNotificationService()
@@ -113,7 +113,7 @@ struct NotificationPreferencesViewTests {
   @Test("system settings link visible when authorized")
   func systemSettingsLink_visibleWhenAuthorized() async {
     let profileSpy = SpyUserProfileRepository()
-    profileSpy.createResult = .success(.freeUser)
+    profileSpy.fetchResult = .success(.freeUser)
     let zoneSpy = SpyWatchZoneRepository()
     zoneSpy.loadAllResult = .success([])
     let notificationSpy = SpyNotificationService()
@@ -140,7 +140,7 @@ struct NotificationPreferencesViewTests {
   @Test("requestPermissionButtonTap invokes VM requestPermission")
   func requestPermissionButtonTap_invokesViewModel() async {
     let profileSpy = SpyUserProfileRepository()
-    profileSpy.createResult = .success(.freeUser)
+    profileSpy.fetchResult = .success(.freeUser)
     let zoneSpy = SpyWatchZoneRepository()
     zoneSpy.loadAllResult = .success([])
     let notificationSpy = SpyNotificationService()
@@ -161,7 +161,7 @@ struct NotificationPreferencesViewTests {
   @Test("scenePhase becoming active refreshes authorization status")
   func scenePhaseActive_refreshesAuthorizationStatus() async {
     let profileSpy = SpyUserProfileRepository()
-    profileSpy.createResult = .success(.freeUser)
+    profileSpy.fetchResult = .success(.freeUser)
     let zoneSpy = SpyWatchZoneRepository()
     zoneSpy.loadAllResult = .success([])
     let notificationSpy = SpyNotificationService()
