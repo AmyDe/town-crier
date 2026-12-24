@@ -6,6 +6,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -15,6 +16,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import uk.towncrierapp.presentation.auth.OnboardingPresentation
+import uk.towncrierapp.presentation.features.LeaveGuard
 import uk.towncrierapp.presentation.session.AccountEntities
 import uk.towncrierapp.presentation.session.AccountScope
 import uk.towncrierapp.presentation.session.AccountViewModel
@@ -34,6 +36,7 @@ internal fun AccountContent(
         val coordinator = accountViewModel.coordinator
         val onboardingPresentation by coordinator.onboardingPresentation.collectAsStateWithLifecycle()
         val navController = rememberNavController()
+        val leaveGuard = remember { LeaveGuard() }
 
         when (onboardingPresentation) {
             OnboardingPresentation.Undetermined -> {
@@ -55,7 +58,8 @@ internal fun AccountContent(
                         factory = viewModelFactory { initializer { AccountEntities() } },
                     )
                 AuthedShell(
-                    shell = Shell(appGraph, account, entities, coordinator.subscriptionTier, navController),
+                    shell =
+                        Shell(appGraph, account, entities, coordinator.subscriptionTier, navController, leaveGuard),
                     tabs = tabs,
                 )
             }
@@ -81,6 +85,7 @@ private fun AuthedShell(
                 tabs = tabs,
                 currentRoute = backStackEntry?.destination?.route,
                 navController = shell.navController,
+                leaveGuard = shell.leaveGuard,
             )
         },
     ) { contentPadding ->

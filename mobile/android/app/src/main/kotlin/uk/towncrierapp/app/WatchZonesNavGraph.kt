@@ -112,6 +112,7 @@ private fun WatchZoneEditor(
         )
     WatchZoneEditorRoute(
         viewModel = editorViewModel,
+        leaveGuard = shell.leaveGuard,
         onSaveSuccess = { navController.popBackStack() },
         onDismiss = navController::popBackStack,
         // No paywall destination yet: dismiss the editor.

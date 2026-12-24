@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 import uk.towncrierapp.presentation.errors.errorMessageText
+import uk.towncrierapp.presentation.features.LeaveGuard
 
 /**
  * Create or edit a watch zone: name → postcode lookup (create only) → radius
@@ -48,6 +50,7 @@ import uk.towncrierapp.presentation.errors.errorMessageText
 @Composable
 public fun WatchZoneEditorRoute(
     viewModel: WatchZoneEditorViewModel,
+    leaveGuard: LeaveGuard,
     onSaveSuccess: () -> Unit,
     onDismiss: () -> Unit,
     onUpgradeRequired: () -> Unit,
@@ -70,6 +73,10 @@ public fun WatchZoneEditorRoute(
 
     var isAskingToDiscard by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = state.hasUnsavedChanges) { isAskingToDiscard = true }
+    DisposableEffect(leaveGuard, state.hasUnsavedChanges) {
+        val release = if (state.hasUnsavedChanges) leaveGuard.hold { isAskingToDiscard = true } else null
+        onDispose { release?.invoke() }
+    }
     if (isAskingToDiscard) {
         DiscardChangesDialog(
             onDiscard = {
