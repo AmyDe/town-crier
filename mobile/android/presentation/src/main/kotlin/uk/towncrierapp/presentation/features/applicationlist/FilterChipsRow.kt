@@ -2,6 +2,7 @@ package uk.towncrierapp.presentation.features.applicationlist
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -30,9 +31,11 @@ internal fun FilterChipsRow(
     filter: ApplicationFilter,
     unreadCount: Int,
     onFilterSelected: (ApplicationFilter) -> Unit,
+    listState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
+        state = listState,
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
         contentPadding = PaddingValues(horizontal = TownCrierSpacing.md),

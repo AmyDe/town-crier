@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.FilterList
@@ -114,6 +116,9 @@ internal fun ApplicationListScreen(
             )
         },
     ) { contentPadding ->
+        // Above the phase switch, so that a chip row keeps its place while the list reloads.
+        val zoneChips = rememberLazyListState()
+        val filterChips = rememberLazyListState()
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = onRefresh,
@@ -122,7 +127,9 @@ internal fun ApplicationListScreen(
         ) {
             ApplicationListBody(
                 state = state,
-                header = { ApplicationListHeader(state, onZoneSelected, onFilterSelected) },
+                header = {
+                    ApplicationListHeader(state, zoneChips, filterChips, onZoneSelected, onFilterSelected)
+                },
                 onItemVisible = onItemVisible,
                 onApplicationClick = onApplicationClick,
                 onRetry = onRetry,
@@ -137,6 +144,8 @@ internal fun ApplicationListScreen(
 @Composable
 private fun ApplicationListHeader(
     state: ApplicationListUiState,
+    zoneChips: LazyListState,
+    filterChips: LazyListState,
     onZoneSelected: (WatchZoneId) -> Unit,
     onFilterSelected: (ApplicationFilter) -> Unit,
 ) {
@@ -148,6 +157,7 @@ private fun ApplicationListHeader(
                     zones = state.zones,
                     selectedZoneId = state.selectedZoneId,
                     onZoneSelected = onZoneSelected,
+                    listState = zoneChips,
                     modifier = Modifier.padding(top = TownCrierSpacing.sm),
                 )
             }
@@ -155,6 +165,7 @@ private fun ApplicationListHeader(
                 filter = state.filter,
                 unreadCount = state.unreadCount,
                 onFilterSelected = onFilterSelected,
+                listState = filterChips,
                 modifier = Modifier.padding(vertical = TownCrierSpacing.sm),
             )
         }
@@ -326,9 +337,11 @@ private fun ZoneChipsRow(
     zones: List<WatchZone>,
     selectedZoneId: WatchZoneId?,
     onZoneSelected: (WatchZoneId) -> Unit,
+    listState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
+        state = listState,
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
         contentPadding = PaddingValues(horizontal = TownCrierSpacing.md),

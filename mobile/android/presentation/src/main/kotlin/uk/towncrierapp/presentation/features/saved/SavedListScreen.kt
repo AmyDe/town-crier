@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.FilterList
@@ -112,6 +114,8 @@ private fun SavedListContent(
     onApplicationClick: (PlanningApplication) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Above the phase switch, so that the chip row keeps its place while the list reloads.
+    val filterChips = rememberLazyListState()
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
         onRefresh = onRefresh,
@@ -126,6 +130,7 @@ private fun SavedListContent(
                     SavedFilterChipsRow(
                         filter = state.filter,
                         onFilterSelected = onFilterSelected,
+                        listState = filterChips,
                         modifier = Modifier.padding(vertical = TownCrierSpacing.sm),
                     )
                 }
@@ -230,9 +235,11 @@ private val SAVED_FILTERABLE_STATUSES =
 private fun SavedFilterChipsRow(
     filter: ApplicationStatus?,
     onFilterSelected: (ApplicationStatus?) -> Unit,
+    listState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
+        state = listState,
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
         contentPadding = PaddingValues(horizontal = TownCrierSpacing.md),
