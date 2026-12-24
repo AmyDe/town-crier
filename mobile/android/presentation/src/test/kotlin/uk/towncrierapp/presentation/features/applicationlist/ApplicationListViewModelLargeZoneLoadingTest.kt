@@ -128,4 +128,26 @@ class ApplicationListViewModelLargeZoneLoadingTest {
             advancePast(1_000)
             assertTrue(sut.uiState.value.showsLargeZoneLoadingMessage)
         }
+
+    @Test
+    fun `a refresh that cancels a slow fetch and then fails leaves no loading message`() =
+        runTest {
+            holdFetches()
+            val zones = FakeWatchZoneRepository(mutableListOf(largeZone))
+            val sut =
+                ApplicationListViewModel(
+                    repository,
+                    zones,
+                    FakeNotificationStateRepository(),
+                    FakeApplicationListPreferencesStore(),
+                )
+            sut.load()
+            advancePast(3_000)
+            zones.zonesFailWith = DomainError.NetworkUnavailable
+
+            sut.refresh()
+            advancePast(10_000)
+
+            assertFalse(sut.uiState.value.showsLargeZoneLoadingMessage)
+        }
 }

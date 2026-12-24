@@ -16,8 +16,9 @@ import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.domain.profile.UserProfileRepository
 
 /**
- * Global notification preferences, read with `GET /v1/me`. A change is optimistic, PATCHes the whole set and rolls
- * back on failure; nothing can be changed until a load has succeeded.
+ * Global notification preferences, read with `GET /v1/me`. A change shows at once and PATCHes the whole set, one save
+ * at a time. If the latest save fails, the screen goes back to what the server last accepted. Nothing can be changed
+ * until a load has succeeded.
  */
 public class NotificationPreferencesViewModel(
     private val userProfileRepository: UserProfileRepository,
@@ -27,6 +28,8 @@ public class NotificationPreferencesViewModel(
 
     private var loadJob: Job? = null
     private var saveJob: Job? = null
+    private var saveNumber = 0
+    private var accepted: UserPreferences? = null
 
     public fun load() {
         if (loadJob?.isActive == true) return
@@ -37,7 +40,7 @@ public class NotificationPreferencesViewModel(
                 saveJob?.join()
                 _uiState.value =
                     try {
-                        loaded(userProfileRepository.fetchProfile())
+                        loaded(userProfileRepository.fetchProfile()).also { accepted = it.preferences }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: DomainError) {
@@ -63,20 +66,32 @@ public class NotificationPreferencesViewModel(
     }
 
     private fun persist(transform: (UserPreferences) -> UserPreferences) {
-        val previous = _uiState.value.preferences ?: return
-        val next = transform(previous)
+        val next = transform(_uiState.value.preferences ?: return)
         _uiState.update { it.copy(preferences = next, saveError = null) }
+        val earlier = saveJob
+        val number = ++saveNumber
         saveJob =
             viewModelScope.launch {
+                earlier?.join()
                 try {
-                    val updated = userProfileRepository.updatePreferences(next)
-                    _uiState.update { it.copy(preferences = it.preferences?.let { updated.toPreferences() }) }
+                    val updated = userProfileRepository.updatePreferences(next).toPreferences()
+                    accepted = updated
+                    if (number == saveNumber) show(updated)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    _uiState.update { it.copy(preferences = it.preferences?.let { previous }, saveError = e) }
+                    // A later save sends everything again, so only the latest one's failure matters.
+                    if (number == saveNumber) {
+                        accepted?.let(::show)
+                        _uiState.update { it.copy(saveError = e) }
+                    }
                 }
             }
+    }
+
+    // A reload in progress has cleared the preferences, and its read replaces them.
+    private fun show(preferences: UserPreferences) {
+        _uiState.update { it.copy(preferences = it.preferences?.let { preferences }) }
     }
 }
 

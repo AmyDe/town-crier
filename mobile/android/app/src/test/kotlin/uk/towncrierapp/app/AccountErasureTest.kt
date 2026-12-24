@@ -69,6 +69,17 @@ class AccountErasureTest {
     }
 
     @Test
+    fun `sign-out lifts the review prompt suppression of the account that left`() =
+        runTest {
+            graph.sessionController.signedIn(anAuthSession())
+            graph.reviewPrompt.tracker.suppressThisSession()
+
+            endSession()
+
+            assertFalse(graph.reviewPrompt.tracker.isSessionSuppressed)
+        }
+
+    @Test
     fun `the appearance setting survives sign-out`() =
         runTest {
             graph.sessionController.signedIn(anAuthSession())

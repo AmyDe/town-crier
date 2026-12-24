@@ -119,10 +119,11 @@ public val DomainError.isRetryable: Boolean
             is DomainError.ServerError,
             is DomainError.Unexpected,
             is DomainError.LogoutFailed,
-            is DomainError.GeocodingFailed,
             -> true
 
             DomainError.NotFound,
+            // The postcode itself is unknown.
+            is DomainError.GeocodingFailed,
             DomainError.BoundaryVertexCount,
             DomainError.BoundaryDuplicatePoint,
             DomainError.BoundarySelfIntersecting,

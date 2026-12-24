@@ -28,6 +28,11 @@ internal class ApplicationPager(
         cancelNextPage()
     }
 
+    /** Ends the slow-load report of a first page that was cancelled and will not be fetched again. */
+    fun settle() {
+        if (!isFetching) slowLoad.abandon()
+    }
+
     fun cancelNextPage() {
         nextPageJob?.cancel()
         state.update { it.copy(isLoadingMore = false) }

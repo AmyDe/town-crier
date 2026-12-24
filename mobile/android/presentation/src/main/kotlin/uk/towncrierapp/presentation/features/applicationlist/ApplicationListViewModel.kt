@@ -152,6 +152,7 @@ public class ApplicationListViewModel(
                     }
                     _uiState.update { it.copy(zones = zones, selectedZoneId = selected) }
                     if (selected == null) {
+                        pager.settle()
                         _uiState.update { it.copy(isLoading = false, isRefreshing = false, hasLoaded = true) }
                     } else {
                         pager.fetchFirstPage(keepsLaterPages)
@@ -159,6 +160,7 @@ public class ApplicationListViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
+                    pager.settle()
                     _uiState.update { it.copy(isLoading = false, isRefreshing = false, error = e) }
                 }
             }

@@ -9,12 +9,8 @@ import uk.towncrierapp.domain.reviewprompt.ReviewSignal
 import java.time.Clock
 
 /**
- * The service the app talks to for the store review prompt (GH #628). Owns
- * the only mutable session flag ([suppressThisSession]), reads and writes
- * the persisted state via the injected [ReviewPromptStore], runs the pure
- * [ReviewPromptPolicy] on each signal, and — on a FIRE decision — asks the
- * injected [ReviewRequester] to present the dialog. Port of iOS
- * `ReviewPromptTracker`.
+ * The store review prompt. Persists what [ReviewPromptPolicy] decides on each signal and, when it says so, asks
+ * [ReviewRequester] to show the dialog.
  */
 public class ReviewPromptTracker(
     private val store: ReviewPromptStore,
@@ -22,7 +18,9 @@ public class ReviewPromptTracker(
     private val clock: Clock = Clock.systemUTC(),
     private val policy: ReviewPromptPolicy = ReviewPromptPolicy(clock),
 ) {
-    private var isSessionSuppressed = false
+    /** True while no prompt may be shown for the rest of this session. */
+    public var isSessionSuppressed: Boolean = false
+        private set
 
     /**
      * Suppresses any review prompt for the rest of this session. Call during

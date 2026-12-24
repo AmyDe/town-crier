@@ -326,4 +326,82 @@ class NotificationPreferencesViewModelTest {
         assertEquals(false, state.preferences?.emailDigestEnabled)
         assertEquals(false, state.preferences?.savedDecisionEmail)
     }
+
+    @Test
+    fun `a second change is not sent until the first save has answered`() {
+        val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(saved))
+        val viewModel = NotificationPreferencesViewModel(repository)
+        viewModel.load()
+        val first = CompletableDeferred<Unit>()
+        repository.beforeUpdatePreferences = { first.await() }
+
+        viewModel.setSavedDecisionPush(true)
+        viewModel.setSavedDecisionEmail(true)
+        assertEquals(1, repository.updatePreferencesCalls.size)
+        repository.beforeUpdatePreferences = {}
+        first.complete(Unit)
+
+        val sent = repository.updatePreferencesCalls.map { it.savedDecisionPush to it.savedDecisionEmail }
+        assertEquals(listOf(true to false, true to true), sent)
+    }
+
+    @Test
+    fun `a late failure of an earlier save does not undo a later change`() {
+        val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(saved))
+        val viewModel = NotificationPreferencesViewModel(repository)
+        viewModel.load()
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        repository.beforeUpdatePreferences = {
+            first.await()
+            throw DomainError.NetworkUnavailable
+        }
+        viewModel.setSavedDecisionPush(true)
+        viewModel.setSavedDecisionEmail(true)
+        repository.beforeUpdatePreferences = { second.await() }
+
+        first.complete(Unit)
+
+        assertEquals(
+            true,
+            viewModel.uiState.value.preferences
+                ?.savedDecisionPush,
+        )
+        assertEquals(
+            true,
+            viewModel.uiState.value.preferences
+                ?.savedDecisionEmail,
+        )
+        assertNull(viewModel.uiState.value.saveError)
+    }
+
+    @Test
+    fun `a failed last save goes back to what the server last accepted`() {
+        val repository =
+            FakeUserProfileRepository(
+                fetchProfileResult = Result.success(saved),
+                updatePreferencesResult =
+                    Result.success(
+                        aProfile(savedDecisionPush = true, savedDecisionEmail = false),
+                    ),
+            )
+        val viewModel = NotificationPreferencesViewModel(repository)
+        viewModel.load()
+        viewModel.setSavedDecisionPush(true)
+        repository.updatePreferencesResult = Result.failure(DomainError.NetworkUnavailable)
+
+        viewModel.setSavedDecisionEmail(true)
+
+        assertEquals(
+            true,
+            viewModel.uiState.value.preferences
+                ?.savedDecisionPush,
+        )
+        assertEquals(
+            false,
+            viewModel.uiState.value.preferences
+                ?.savedDecisionEmail,
+        )
+        assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.saveError)
+    }
 }
