@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -15,6 +16,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
+	"github.com/AmyDe/town-crier/api-go/internal/platform/googleauth"
 )
 
 // tracerName labels the "FCM delivery" wrapper span, distinct from the
@@ -50,7 +52,7 @@ type fcmErrorResponse struct {
 // as permanently invalid (see isDeadToken) so the caller can prune them.
 type Client struct {
 	http      *http.Client
-	tokens    *tokenProvider
+	tokens    *googleauth.Provider
 	projectID string
 	baseURL   string
 	logger    *slog.Logger
@@ -90,9 +92,13 @@ func NewClient(opts Options, logger *slog.Logger, now func() time.Time) (*Client
 // takes an explicit FCM base URL and HTTP client; the token endpoint URL comes
 // from the service-account JSON, so a test can point both at httptest servers.
 func newClientWithBaseURL(opts Options, baseURL string, httpClient *http.Client, logger *slog.Logger, now func() time.Time) (*Client, error) {
-	tokens, err := newTokenProvider([]byte(opts.ServiceAccountJSON), httpClient, now)
+	tokens, err := googleauth.NewProvider([]byte(opts.ServiceAccountJSON), firebaseMessagingScope, httpClient, now)
 	if err != nil {
-		return nil, err
+		var saErr *googleauth.ServiceAccountError
+		if errors.As(err, &saErr) {
+			return nil, fmt.Errorf("fcm: %w: %w", ErrInvalidServiceAccount, saErr.Err)
+		}
+		return nil, fmt.Errorf("fcm: %w", err)
 	}
 	return &Client{
 		http:      httpClient,
@@ -147,9 +153,10 @@ func (c *Client) sendOneTraced(ctx context.Context, token string, payload json.R
 // FCM reports the token is permanently invalid, and an error for every other
 // failure. There is no retry loop: the token is left for the next cycle.
 func (c *Client) sendOne(ctx context.Context, token string, payload json.RawMessage) (rejected bool, err error) {
-	bearer, err := c.tokens.current(ctx)
+	bearer, err := c.tokens.Token(ctx)
 	if err != nil {
-		return false, fmt.Errorf("fcm: obtain access token: %w", err)
+		// googleauth leaves token errors unprefixed for the caller to name.
+		return false, fmt.Errorf("fcm: obtain access token: fcm: %w", err)
 	}
 
 	body, err := withToken(payload, token)
