@@ -9,6 +9,7 @@ import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import kotlin.test.assertEquals
 
 private const val ME_PATH = "/v1/me"
+private const val USER_ID = "auth0|contract-user"
 
 private val unreadProfileKeys =
     setOf("subscriptionSource", "subscriptionAutoRenew", "subscriptionPeriodEnd", "appAccountToken")
@@ -33,28 +34,12 @@ private fun updateCase(
     assertEquals(expected, ApiUserProfileRepository(client).updatePreferences(preferences))
 }
 
-private fun aContractProfile(
-    pushEnabled: Boolean,
-    tier: SubscriptionTier,
-    digestDay: DigestDay,
-    emailDigestEnabled: Boolean,
-    savedDecisionPush: Boolean,
-    savedDecisionEmail: Boolean,
-) = ServerProfile(
-    userId = "auth0|contract-user",
-    pushEnabled = pushEnabled,
-    tier = tier,
-    digestDay = digestDay,
-    emailDigestEnabled = emailDigestEnabled,
-    savedDecisionPush = savedDecisionPush,
-    savedDecisionEmail = savedDecisionEmail,
-)
-
 internal val profileContractCases: Map<String, ContractCase> =
     mapOf(
         "me-get" to
             getCase(
-                aContractProfile(
+                ServerProfile(
+                    userId = USER_ID,
                     pushEnabled = true,
                     tier = SubscriptionTier.PRO,
                     digestDay = DigestDay.WEDNESDAY,
@@ -65,7 +50,8 @@ internal val profileContractCases: Map<String, ContractCase> =
             ),
         "me-get-free" to
             getCase(
-                aContractProfile(
+                ServerProfile(
+                    userId = USER_ID,
                     pushEnabled = false,
                     tier = SubscriptionTier.FREE,
                     digestDay = DigestDay.FRIDAY,
@@ -83,7 +69,8 @@ internal val profileContractCases: Map<String, ContractCase> =
                     savedDecisionPush = true,
                     savedDecisionEmail = true,
                 ),
-                aContractProfile(
+                ServerProfile(
+                    userId = USER_ID,
                     pushEnabled = true,
                     tier = SubscriptionTier.PRO,
                     digestDay = DigestDay.WEDNESDAY,
@@ -101,7 +88,8 @@ internal val profileContractCases: Map<String, ContractCase> =
                     savedDecisionPush = false,
                     savedDecisionEmail = false,
                 ),
-                aContractProfile(
+                ServerProfile(
+                    userId = USER_ID,
                     pushEnabled = false,
                     tier = SubscriptionTier.PRO,
                     digestDay = DigestDay.FRIDAY,

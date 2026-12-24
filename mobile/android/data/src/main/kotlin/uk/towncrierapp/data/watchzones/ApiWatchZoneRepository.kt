@@ -112,24 +112,15 @@ internal data class CreateWatchZoneRequestDto(
     val latitude: Double,
     val longitude: Double,
     val radiusMetres: Double,
-    val authorityId: Int? = null,
     val pushEnabled: Boolean,
     val emailInstantEnabled: Boolean,
-    // Omitted from the payload when null — create has no prior value to
-    // distinguish "leave alone" from, so omission and null are equivalent
-    // (same convention as authorityId above).
     val boundary: GeoJsonPolygonDto? = null,
 )
 
 /**
- * No default value on [boundary]: this repository's `update()` always sends
- * every field (no partial-update support), and kotlinx.serialization omits a
- * property from the encoded JSON only when it's absent AND equal to its
- * declared default — so a defaulted `= null` here would silently vanish for
- * a circle zone instead of encoding an explicit JSON `null`. The server's
- * PATCH handler treats an absent `boundary` key as "leave untouched" and an
- * explicit `null` as "revert to circle" — this DTO must always be able to
- * say the latter. Do NOT add a default value to this field.
+ * Do not give [boundary] a default: the server's PATCH treats an absent key as
+ * "leave untouched" and an explicit `null` as "revert to circle", and
+ * kotlinx.serialization omits a property that equals its default.
  */
 @Serializable
 internal data class UpdateWatchZoneRequestDto(
@@ -137,7 +128,6 @@ internal data class UpdateWatchZoneRequestDto(
     val latitude: Double,
     val longitude: Double,
     val radiusMetres: Double,
-    val authorityId: Int,
     val pushEnabled: Boolean,
     val emailInstantEnabled: Boolean,
     val boundary: GeoJsonPolygonDto?,
@@ -179,8 +169,6 @@ internal fun WatchZone.toCreateRequestDto(): CreateWatchZoneRequestDto =
         latitude = centre.latitude,
         longitude = centre.longitude,
         radiusMetres = radiusMetres,
-        // 0 means "not yet resolved" — omit so the server reverse-geocodes it.
-        authorityId = authorityId.takeIf { it > 0 },
         pushEnabled = pushEnabled,
         emailInstantEnabled = emailInstantEnabled,
         boundary = boundary?.toGeoJsonDto(),
@@ -192,7 +180,6 @@ internal fun WatchZone.toUpdateRequestDto(): UpdateWatchZoneRequestDto =
         latitude = centre.latitude,
         longitude = centre.longitude,
         radiusMetres = radiusMetres,
-        authorityId = authorityId,
         pushEnabled = pushEnabled,
         emailInstantEnabled = emailInstantEnabled,
         boundary = boundary?.toGeoJsonDto(),
