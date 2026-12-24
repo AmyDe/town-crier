@@ -50,4 +50,15 @@ public class DataStoreApplicationListPreferencesStore(
             // Swallowed: best-effort write.
         }
     }
+
+    @Suppress("SwallowedException")
+    override suspend fun clearLastSelectedZoneId() {
+        try {
+            dataStore.edit { preferences -> preferences.remove(LAST_SELECTED_ZONE_KEY) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            // Swallowed: best-effort write.
+        }
+    }
 }

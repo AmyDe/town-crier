@@ -137,4 +137,27 @@ class SessionCacheTest {
 
             assertNull(cache.current(clockAt(expiresAt.minusSeconds(120))))
         }
+
+    @Test
+    fun `a load that overlaps clear is not cached, and its caller still gets the result`() =
+        runTest {
+            val cache = SessionCache(scope = this)
+            val gate = CompletableDeferred<Unit>()
+            val clock = clockAt(expiresAt.minusSeconds(120))
+            val loaded = anAuthSession(expiresAt = expiresAt)
+            val load =
+                async {
+                    cache.currentOrLoad(clock) {
+                        gate.await()
+                        loaded
+                    }
+                }
+            advanceUntilIdle()
+
+            cache.clear()
+            gate.complete(Unit)
+
+            assertEquals(loaded, load.await())
+            assertNull(cache.current(clock))
+        }
 }

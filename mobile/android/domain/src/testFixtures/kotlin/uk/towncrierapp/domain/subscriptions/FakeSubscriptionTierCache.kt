@@ -11,4 +11,8 @@ public class FakeSubscriptionTierCache(
         writeCalls += tier
         stored = tier
     }
+
+    override suspend fun clear() {
+        stored = null
+    }
 }

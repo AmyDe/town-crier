@@ -17,4 +17,6 @@ public interface ApplicationListPreferencesStore {
     public suspend fun readLastSelectedZoneId(): WatchZoneId?
 
     public suspend fun writeLastSelectedZoneId(zoneId: WatchZoneId)
+
+    public suspend fun clearLastSelectedZoneId()
 }

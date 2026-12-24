@@ -30,6 +30,8 @@ class AppGraphSmokeTest {
 
         override suspend fun credentials(): Credentials = error("not used in the composition-root smoke test")
 
+        override fun storedSubject(): String? = null
+
         override fun saveCredentials(credentials: Credentials) = Unit
 
         override fun clearCredentials() = Unit

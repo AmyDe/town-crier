@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
+import uk.towncrierapp.domain.auth.SessionExpiryReporter
 import uk.towncrierapp.domain.auth.anAuthSession
 import java.io.IOException
 import kotlin.test.assertEquals
@@ -57,7 +58,7 @@ class ApiClientTokenRefreshTest {
         }
 
     @Test
-    fun `on 401, when refresh fails for any other reason, throws SessionExpired`() =
+    fun `on 401, when the refresh token is unusable, throws SessionExpired`() =
         runTest {
             val transport = FakeHttpTransport()
             transport.enqueueResponse(401)
@@ -132,4 +133,90 @@ class ApiClientTokenRefreshTest {
             }
             assertEquals(1, authService.refreshSessionCalls.size)
         }
+
+    @Test
+    fun `a refresh that reports no network is not treated as an expired session`() =
+        runTest {
+            val transport = FakeHttpTransport()
+            transport.enqueueResponse(401)
+            val authService =
+                FakeAuthenticationService().apply {
+                    refreshSessionResult = Result.failure(DomainError.NetworkUnavailable)
+                }
+            val expiry = FakeSessionExpiryReporter()
+            val sut = ApiClient(baseUrl, transport, authService, sessionExpiry = expiry)
+
+            assertFailsWith<DomainError.NetworkUnavailable> { sut.get() }
+
+            assertEquals(emptyList(), expiry.expired)
+        }
+
+    @Test
+    fun `an unexplained refresh failure does not expire the session`() =
+        runTest {
+            val transport = FakeHttpTransport()
+            transport.enqueueResponse(401)
+            val authService =
+                FakeAuthenticationService().apply {
+                    refreshSessionResult = Result.failure(IllegalStateException("boom"))
+                }
+            val expiry = FakeSessionExpiryReporter()
+            val sut = ApiClient(baseUrl, transport, authService, sessionExpiry = expiry)
+
+            assertFailsWith<DomainError.Unexpected> { sut.get() }
+
+            assertEquals(emptyList(), expiry.expired)
+        }
+
+    @Test
+    fun `a second 401 reports the session the request started in as expired`() =
+        runTest {
+            val transport = FakeHttpTransport()
+            transport.enqueueResponse(401)
+            transport.enqueueResponse(401)
+            val expiry = FakeSessionExpiryReporter(token = "account-a")
+            val sut = ApiClient(baseUrl, transport, FakeAuthenticationService(), sessionExpiry = expiry)
+
+            assertFailsWith<DomainError.SessionExpired> { sut.get() }
+
+            assertEquals(listOf<Any?>("account-a"), expiry.expired)
+        }
+
+    @Test
+    fun `a request with no stored credentials reports the session expired`() =
+        runTest {
+            val expiry = FakeSessionExpiryReporter(token = "account-a")
+            val authService = FakeAuthenticationService(currentSessionResult = null)
+            val sut = ApiClient(baseUrl, FakeHttpTransport(), authService, sessionExpiry = expiry)
+
+            assertFailsWith<DomainError.SessionExpired> { sut.get() }
+
+            assertEquals(listOf<Any?>("account-a"), expiry.expired)
+        }
+
+    @Test
+    fun `a byte request reports an expired session too`() =
+        runTest {
+            val expiry = FakeSessionExpiryReporter(token = "account-a")
+            val authService = FakeAuthenticationService(currentSessionResult = null)
+            val sut = ApiClient(baseUrl, FakeHttpTransport(), authService, sessionExpiry = expiry)
+
+            assertFailsWith<DomainError.SessionExpired> { sut.requestBytes(ApiEndpoint.get("/me/data")) }
+
+            assertEquals(listOf<Any?>("account-a"), expiry.expired)
+        }
+
+    private suspend fun ApiClient.get() = request(ApiEndpoint.get("/applications"), TestResponse.serializer())
+}
+
+private class FakeSessionExpiryReporter(
+    private val token: Any? = "session",
+) : SessionExpiryReporter {
+    val expired = mutableListOf<Any?>()
+
+    override fun currentSessionToken(): Any? = token
+
+    override suspend fun sessionExpired(sessionToken: Any?) {
+        expired += sessionToken
+    }
 }

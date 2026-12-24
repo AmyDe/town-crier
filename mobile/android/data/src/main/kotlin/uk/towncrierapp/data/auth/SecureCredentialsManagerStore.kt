@@ -34,6 +34,8 @@ public class SecureCredentialsManagerStore(
             }
         }
 
+    override fun storedSubject(): String? = manager.userProfile?.getId()
+
     override fun saveCredentials(credentials: Credentials): Unit = manager.saveCredentials(credentials)
 
     override fun clearCredentials(): Unit = manager.clearCredentials()
@@ -44,7 +46,8 @@ public class SecureCredentialsManagerStore(
                 true
             }
 
-            error == CredentialsManagerException.NO_CREDENTIALS -> {
+            error == CredentialsManagerException.NO_CREDENTIALS ||
+                error == CredentialsManagerException.SESSION_EXPIRED -> {
                 true
             }
 

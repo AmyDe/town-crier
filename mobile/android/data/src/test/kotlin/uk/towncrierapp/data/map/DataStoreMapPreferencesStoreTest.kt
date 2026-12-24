@@ -22,6 +22,18 @@ class DataStoreMapPreferencesStoreTest {
         PreferenceDataStoreFactory.create { File(directory, "test.preferences_pb") }
 
     @Test
+    fun `clearing forgets the selected zone`(
+        @TempDir directory: File,
+    ) = runTest {
+        val sut = DataStoreMapPreferencesStore(aDataStore(directory))
+        sut.writeLastSelectedZoneId(WatchZoneId("wz-1"))
+
+        sut.clearLastSelectedZoneId()
+
+        assertNull(sut.readLastSelectedZoneId())
+    }
+
+    @Test
     fun `readLastSelectedZoneId returns null when nothing has been written yet`(
         @TempDir directory: File,
     ) = runTest {

@@ -1,7 +1,9 @@
 package uk.towncrierapp.data.auth
 
 import com.auth0.android.result.Credentials
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -12,6 +14,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -45,6 +48,8 @@ class Auth0AuthenticationServiceTest {
     private fun makeSut(
         credentialsStore: FakeCredentialsStore = FakeCredentialsStore(),
         audience: String = DEV_AUDIENCE,
+        browserSignOut: BrowserSignOut = BrowserSignOut { },
+        sessionCache: SessionCache = SessionCache(scope = CoroutineScope(UnconfinedTestDispatcher())),
     ) = Auth0AuthenticationService(
         config = Auth0Config(clientId = "client-id", domain = "towncrierapp.uk.auth0.com", audience = audience),
         credentialsStore = credentialsStore,
@@ -52,7 +57,8 @@ class Auth0AuthenticationServiceTest {
         // currentSession()/refreshSession() never touch auth0 — only login()/logout() do
         // (verified on-device, see class doc), so a real Auth0 instance is never needed here.
         auth0 = lazy { error("not used by currentSession()/refreshSession()") },
-        sessionCache = SessionCache(scope = CoroutineScope(UnconfinedTestDispatcher())),
+        sessionCache = sessionCache,
+        browserSignOut = browserSignOut,
         clock = Clock.fixed(Instant.parse("2026-07-20T10:00:00Z"), ZoneOffset.UTC),
     )
 
@@ -138,19 +144,105 @@ class Auth0AuthenticationServiceTest {
         }
 
     @Test
-    fun `a credentials-store failure while loading is treated as signed-out, not a crash`() =
+    fun `an expired token that cannot be renewed offline reports no network and keeps the credentials`() =
         runTest {
             val store =
                 FakeCredentialsStore(
                     hasValidCredentialsResult = true,
-                    credentialsResult =
-                        Result.failure(
-                            CredentialsStoreException.Transient(IOException("keystore hiccup")),
-                        ),
+                    credentialsResult = Result.failure(CredentialsStoreException.Transient(IOException("offline"))),
                 )
             val sut = makeSut(store)
 
-            assertNull(sut.currentSession())
+            assertFailsWith<DomainError.NetworkUnavailable> { sut.currentSession() }
+
+            assertTrue(store.clearCredentialsCalls.isEmpty())
+        }
+
+    @Test
+    fun `an unusable refresh token found while loading wipes credentials and reports the session expired`() =
+        runTest {
+            val store =
+                FakeCredentialsStore(
+                    hasValidCredentialsResult = true,
+                    credentialsResult = Result.failure(CredentialsStoreException.Unrecoverable),
+                )
+            val sut = makeSut(store)
+
+            assertFailsWith<DomainError.SessionExpired> { sut.currentSession() }
+
+            assertEquals(1, store.clearCredentialsCalls.size)
+        }
+
+    @Test
+    fun `the stored account id is readable without renewing the token`() =
+        runTest {
+            val store = FakeCredentialsStore(hasValidCredentialsResult = true)
+            store.storedSubjectResult = "auth0|1"
+
+            assertEquals("auth0|1", makeSut(store).storedAccountId())
+        }
+
+    @Test
+    fun `there is no stored account id without usable credentials`() =
+        runTest {
+            val store = FakeCredentialsStore(hasValidCredentialsResult = false)
+            store.storedSubjectResult = "auth0|1"
+
+            assertNull(makeSut(store).storedAccountId())
+        }
+
+    @Test
+    fun `deleteAccount clears credentials before the browser sign-out, so its failure leaves the user signed out`() =
+        runTest {
+            val store = FakeCredentialsStore(credentialsResult = Result.success(aCredentials()))
+            val cache = SessionCache(scope = CoroutineScope(UnconfinedTestDispatcher()))
+            var clearedBeforeBrowser = false
+            val sut =
+                makeSut(
+                    store,
+                    sessionCache = cache,
+                    browserSignOut = {
+                        clearedBeforeBrowser = !store.holdsCredentials
+                        throw DomainError.LogoutFailed("closed")
+                    },
+                )
+            sut.refreshSession()
+
+            assertFailsWith<DomainError.LogoutFailed> { sut.deleteAccount() }
+
+            assertTrue(clearedBeforeBrowser)
+            assertFalse(store.holdsCredentials)
+            assertNull(cache.current(Clock.fixed(Instant.parse("2026-07-20T10:00:00Z"), ZoneOffset.UTC)))
+        }
+
+    @Test
+    fun `logout keeps the credentials when the browser sign-out fails`() =
+        runTest {
+            val store = FakeCredentialsStore()
+            val sut = makeSut(store, browserSignOut = { throw DomainError.LogoutFailed("closed") })
+
+            assertFailsWith<DomainError.LogoutFailed> { sut.logout() }
+
+            assertTrue(store.holdsCredentials)
+        }
+
+    @Test
+    fun `a refresh that overlaps a local sign-out stores nothing afterwards`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val store = FakeCredentialsStore(credentialsResult = Result.success(aCredentials()))
+            val gate = CompletableDeferred<Unit>()
+            store.credentialsGate = gate
+            val cache = SessionCache(scope = backgroundScope)
+            val sut = makeSut(store, sessionCache = cache)
+
+            val refresh = launch { sut.refreshSession() }
+            val clear = launch { sut.clearLocalSession() }
+            gate.complete(Unit)
+            refresh.join()
+            clear.join()
+
+            assertFalse(store.holdsCredentials)
+            assertNull(cache.current(Clock.fixed(Instant.parse("2026-07-20T10:00:00Z"), ZoneOffset.UTC)))
         }
 
     @Test
@@ -176,7 +268,7 @@ class Auth0AuthenticationServiceTest {
         }
 
     @Test
-    fun `refreshSession surfaces a transient IOException without wiping credentials`() =
+    fun `refreshSession reports a transient failure as no network, without wiping credentials`() =
         runTest {
             val networkFailure = IOException("no connection")
             val store =
@@ -185,9 +277,8 @@ class Auth0AuthenticationServiceTest {
                 )
             val sut = makeSut(store)
 
-            val thrown = assertFailsWith<IOException> { sut.refreshSession() }
+            assertFailsWith<DomainError.NetworkUnavailable> { sut.refreshSession() }
 
-            assertEquals(networkFailure, thrown)
             assertTrue(store.clearCredentialsCalls.isEmpty())
         }
 

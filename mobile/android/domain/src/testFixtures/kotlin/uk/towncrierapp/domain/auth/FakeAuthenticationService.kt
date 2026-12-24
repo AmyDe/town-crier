@@ -11,6 +11,13 @@ public class FakeAuthenticationService(
     public var loginResult: Result<AuthSession> = Result.success(anAuthSession())
     public var refreshSessionResult: Result<AuthSession> = Result.success(anAuthSession())
 
+    public var currentSessionFailure: Throwable? = null
+    public var logoutResult: Result<Unit> = Result.success(Unit)
+    public var deleteAccountResult: Result<Unit> = Result.success(Unit)
+    public var storedAccountIdResult: String? = null
+
+    public val deleteAccountCalls: MutableList<Unit> = mutableListOf()
+    public val clearLocalSessionCalls: MutableList<Unit> = mutableListOf()
     public val loginCalls: MutableList<Unit> = mutableListOf()
     public val logoutCalls: MutableList<Unit> = mutableListOf()
     public val refreshSessionCalls: MutableList<Unit> = mutableListOf()
@@ -22,12 +29,27 @@ public class FakeAuthenticationService(
 
     override suspend fun logout() {
         logoutCalls += Unit
+        logoutResult.getOrThrow()
     }
+
+    override suspend fun deleteAccount() {
+        deleteAccountCalls += Unit
+        deleteAccountResult.getOrThrow()
+    }
+
+    override suspend fun clearLocalSession() {
+        clearLocalSessionCalls += Unit
+    }
+
+    override suspend fun storedAccountId(): String? = storedAccountIdResult
 
     override suspend fun refreshSession(): AuthSession {
         refreshSessionCalls += Unit
         return refreshSessionResult.getOrThrow()
     }
 
-    override suspend fun currentSession(): AuthSession? = currentSessionResult
+    override suspend fun currentSession(): AuthSession? {
+        currentSessionFailure?.let { throw it }
+        return currentSessionResult
+    }
 }

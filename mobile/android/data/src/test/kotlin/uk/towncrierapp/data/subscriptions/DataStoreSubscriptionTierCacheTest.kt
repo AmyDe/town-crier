@@ -53,6 +53,18 @@ class DataStoreSubscriptionTierCacheTest {
     }
 
     @Test
+    fun `clear forgets the cached tier`(
+        @TempDir directory: File,
+    ) = runTest {
+        val sut = DataStoreSubscriptionTierCache(aDataStore(directory))
+        sut.write(SubscriptionTier.PRO)
+
+        sut.clear()
+
+        assertNull(sut.read())
+    }
+
+    @Test
     fun `write swallows an IOException from the underlying DataStore`() =
         runTest {
             val sut = DataStoreSubscriptionTierCache(ThrowingDataStore(IOException("disk full")))

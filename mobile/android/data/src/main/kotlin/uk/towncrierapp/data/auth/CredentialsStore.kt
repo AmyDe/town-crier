@@ -16,6 +16,9 @@ public interface CredentialsStore {
     /** Returns the current credentials, renewing via the refresh token if the access token has expired. Throws [CredentialsStoreException]. */
     public suspend fun credentials(): Credentials
 
+    /** The subject of the stored id token, read without renewing anything, or `null` if unreadable. */
+    public fun storedSubject(): String?
+
     public fun saveCredentials(credentials: Credentials)
 
     public fun clearCredentials()

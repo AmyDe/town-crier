@@ -11,4 +11,6 @@ public interface SubscriptionTierCache {
     public suspend fun read(): SubscriptionTier?
 
     public suspend fun write(tier: SubscriptionTier)
+
+    public suspend fun clear()
 }
