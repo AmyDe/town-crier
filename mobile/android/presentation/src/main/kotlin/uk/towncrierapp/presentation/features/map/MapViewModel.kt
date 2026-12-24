@@ -61,7 +61,11 @@ public class MapViewModel(
         loadJob =
             viewModelScope.launch {
                 try {
-                    showZones(watchZoneRepository.zones(), loadToken)
+                    val zones = watchZoneRepository.zones()
+                    val previousId = _uiState.value.selectedZone?.id
+                    val selected =
+                        zones.firstOrNull { it.id == previousId } ?: resolveInitialZone(mapPreferencesStore, zones)
+                    clusters.showZones(zones, selected, loadToken)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
@@ -195,65 +199,10 @@ public class MapViewModel(
         }
     }
 
-    private suspend fun showZones(
-        zones: List<WatchZone>,
-        loadToken: Int,
-    ) {
-        val previous = _uiState.value.selectedZone
-        val selected =
-            zones.firstOrNull { it.id == previous?.id } ?: resolveInitialZone(mapPreferencesStore, zones)
-        if (selected == null) {
-            clusters.forget()
-            slowLoad.end(loadToken)
-            _uiState.update { it.withoutZone(zones) }
-            return
-        }
-        val isSameArea = previous?.hasSameAreaAs(selected) == true
-        val lastViewport = clusters.viewport.takeIf { isSameArea }
-        val lastZoom = clusters.zoom.takeIf { isSameArea }
-        val (viewport, zoom) =
-            if (lastViewport != null && lastZoom != null) {
-                lastViewport to lastZoom
-            } else {
-                MapViewport.initial(selected.centre, selected.radiusMetres)
-            }
-        _uiState.update {
-            val refreshed = it.copy(zones = zones, selectedZone = selected)
-            when {
-                previous == null || isSameArea -> {
-                    refreshed
-                }
-
-                else -> {
-                    refreshed.copy(
-                        selectedStatusFilter = it.selectedStatusFilter.takeIf { _ -> previous.id == selected.id },
-                        clusters = emptyList(),
-                        isLoading = true,
-                        pendingCameraTarget = viewport,
-                    )
-                }
-            }
-        }
-        clusters.fetch(viewport, zoom)
-    }
-
     private companion object {
         const val DEBOUNCE_MILLIS = 250L
     }
 }
-
-private fun WatchZone.hasSameAreaAs(other: WatchZone): Boolean =
-    id == other.id && centre == other.centre && radiusMetres == other.radiusMetres && boundary == other.boundary
-
-private fun MapUiState.withoutZone(zones: List<WatchZone>): MapUiState =
-    copy(
-        zones = zones,
-        selectedZone = null,
-        selectedStatusFilter = null,
-        clusters = emptyList(),
-        isLoading = false,
-        hasLoaded = true,
-    )
 
 private suspend fun resolveInitialZone(
     mapPreferencesStore: MapPreferencesStore,

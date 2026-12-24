@@ -10,7 +10,7 @@ import uk.towncrierapp.presentation.R
 internal data class ErrorCopy(
     @StringRes val titleRes: Int,
     @StringRes val messageRes: Int,
-    val messageArgs: List<String> = emptyList(),
+    val messageArg: String? = null,
 )
 
 @Suppress("CyclomaticComplexMethod", "LongMethod") // one branch per error, so the compiler checks none is missed
@@ -65,7 +65,7 @@ internal fun DomainError.userCopy(): ErrorCopy =
         }
 
         is DomainError.InvalidPostcode -> {
-            ErrorCopy(R.string.error_title_invalid_postcode, R.string.error_message_invalid_postcode, listOf(postcode))
+            ErrorCopy(R.string.error_title_invalid_postcode, R.string.error_message_invalid_postcode, postcode)
         }
 
         is DomainError.GeocodingFailed -> {
@@ -132,5 +132,6 @@ internal fun DomainError.userCopy(): ErrorCopy =
 @Composable
 internal fun errorMessageText(error: DomainError): String {
     val copy = error.userCopy()
-    return stringResource(copy.messageRes, *copy.messageArgs.toTypedArray())
+    val arg = copy.messageArg
+    return if (arg == null) stringResource(copy.messageRes) else stringResource(copy.messageRes, arg)
 }

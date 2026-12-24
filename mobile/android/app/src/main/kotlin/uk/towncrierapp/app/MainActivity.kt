@@ -33,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -306,39 +307,7 @@ private fun AuthedNavHost(
 ) {
     val onSettingsClick: () -> Unit = { navController.navigate(SettingsDestination) }
     NavHost(navController = navController, startDestination = Applications, modifier = modifier) {
-        composable<Applications> {
-            ApplicationsTab(
-                appGraph = appGraph,
-                navController = navController,
-                onSettingsClick = onSettingsClick,
-                entities = entities,
-            )
-        }
-        composable<WatchZones> {
-            WatchZonesTab(
-                appGraph = appGraph,
-                tier = tier,
-                navController = navController,
-                onSettingsClick = onSettingsClick,
-                entities = entities,
-            )
-        }
-        composable<Saved> {
-            SavedTab(
-                appGraph = appGraph,
-                navController = navController,
-                onSettingsClick = onSettingsClick,
-                entities = entities,
-            )
-        }
-        composable<Map> {
-            MapTab(
-                appGraph = appGraph,
-                navController = navController,
-                onSettingsClick = onSettingsClick,
-                entities = entities,
-            )
-        }
+        tabDestinations(appGraph, entities, tier, navController, onSettingsClick)
         composable<WatchZoneEditorDestination> { entry ->
             WatchZoneEditorDestinationContent(
                 entry = entry,
@@ -378,6 +347,48 @@ private fun AuthedNavHost(
         composable<LegalDocumentDestination> { entry ->
             LegalDocumentDestinationContent(entry = entry, appGraph = appGraph, navController = navController)
         }
+    }
+}
+
+private fun NavGraphBuilder.tabDestinations(
+    appGraph: AppGraph,
+    entities: AccountEntities,
+    tier: StateFlow<SubscriptionTier>,
+    navController: NavHostController,
+    onSettingsClick: () -> Unit,
+) {
+    composable<Applications> {
+        ApplicationsTab(
+            appGraph = appGraph,
+            navController = navController,
+            onSettingsClick = onSettingsClick,
+            entities = entities,
+        )
+    }
+    composable<WatchZones> {
+        WatchZonesTab(
+            appGraph = appGraph,
+            tier = tier,
+            navController = navController,
+            onSettingsClick = onSettingsClick,
+            entities = entities,
+        )
+    }
+    composable<Saved> {
+        SavedTab(
+            appGraph = appGraph,
+            navController = navController,
+            onSettingsClick = onSettingsClick,
+            entities = entities,
+        )
+    }
+    composable<Map> {
+        MapTab(
+            appGraph = appGraph,
+            navController = navController,
+            onSettingsClick = onSettingsClick,
+            entities = entities,
+        )
     }
 }
 

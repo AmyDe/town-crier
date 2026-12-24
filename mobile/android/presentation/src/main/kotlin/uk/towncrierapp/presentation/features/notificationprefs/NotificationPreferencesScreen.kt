@@ -110,42 +110,61 @@ internal fun NotificationPreferencesScreen(
             if (!isPushPermissionGranted) {
                 PermissionBanner()
             }
-            when (val phase = state.phase) {
-                is ScreenPhase.Failed -> {
-                    ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxSize())
-                }
+            PreferencesBody(
+                state = state,
+                onSavedDecisionPushChange = onSavedDecisionPushChange,
+                onSavedDecisionEmailChange = onSavedDecisionEmailChange,
+                onEmailDigestEnabledChange = onEmailDigestEnabledChange,
+                onDigestDayChange = onDigestDayChange,
+                onRetry = onRetry,
+            )
+        }
+    }
+}
 
-                else -> {
-                    val preferences = state.preferences
-                    if (preferences == null) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.lg),
-                        ) {
-                            SavedApplicationsSection(
-                                savedDecisionPush = preferences.savedDecisionPush,
-                                savedDecisionEmail = preferences.savedDecisionEmail,
-                                onPushChange = onSavedDecisionPushChange,
-                                onEmailChange = onSavedDecisionEmailChange,
-                            )
-                            DigestSection(
-                                emailDigestEnabled = preferences.emailDigestEnabled,
-                                digestDay = preferences.digestDay,
-                                onEmailDigestEnabledChange = onEmailDigestEnabledChange,
-                                onDigestDayChange = onDigestDayChange,
-                            )
-                            state.saveError?.let { error ->
-                                Text(
-                                    text = errorMessageText(error),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
+@Composable
+private fun PreferencesBody(
+    state: NotificationPreferencesUiState,
+    onSavedDecisionPushChange: (Boolean) -> Unit,
+    onSavedDecisionEmailChange: (Boolean) -> Unit,
+    onEmailDigestEnabledChange: (Boolean) -> Unit,
+    onDigestDayChange: (DigestDay) -> Unit,
+    onRetry: () -> Unit,
+) {
+    val preferences = state.preferences
+    when (val phase = state.phase) {
+        is ScreenPhase.Failed -> {
+            ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxSize())
+        }
+
+        else -> {
+            if (preferences == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.lg),
+                ) {
+                    SavedApplicationsSection(
+                        savedDecisionPush = preferences.savedDecisionPush,
+                        savedDecisionEmail = preferences.savedDecisionEmail,
+                        onPushChange = onSavedDecisionPushChange,
+                        onEmailChange = onSavedDecisionEmailChange,
+                    )
+                    DigestSection(
+                        emailDigestEnabled = preferences.emailDigestEnabled,
+                        digestDay = preferences.digestDay,
+                        onEmailDigestEnabledChange = onEmailDigestEnabledChange,
+                        onDigestDayChange = onDigestDayChange,
+                    )
+                    state.saveError?.let { error ->
+                        Text(
+                            text = errorMessageText(error),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }

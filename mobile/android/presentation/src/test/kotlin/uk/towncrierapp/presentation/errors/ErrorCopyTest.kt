@@ -9,7 +9,7 @@ class ErrorCopyTest {
 
     private fun copyFor(error: DomainError): Pair<String, String> {
         val copy = error.userCopy()
-        return strings.text(copy.titleRes) to strings.text(copy.messageRes).format(*copy.messageArgs.toTypedArray())
+        return strings.text(copy.titleRes) to strings.text(copy.messageRes).format(copy.messageArg)
     }
 
     private val expected: List<Pair<DomainError, Pair<String, String>>> =

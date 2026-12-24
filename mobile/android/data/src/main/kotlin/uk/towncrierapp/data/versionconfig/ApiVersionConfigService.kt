@@ -60,7 +60,10 @@ public class ApiVersionConfigService(
         if (response.code !in 200..299) {
             throw DomainError.ServerError(response.code, bodyText.ifBlank { null })
         }
+        return parsed(bodyText)
+    }
 
+    private fun parsed(bodyText: String): AppVersion {
         val dto =
             try {
                 json.decodeFromString(VersionConfigDto.serializer(), bodyText)

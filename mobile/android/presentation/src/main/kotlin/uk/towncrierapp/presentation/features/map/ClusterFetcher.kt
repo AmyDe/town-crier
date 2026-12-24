@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.map.MapViewport
+import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.presentation.features.SlowLoadTracker
 
 /**
@@ -53,6 +54,47 @@ internal class ClusterFetcher(
         zoom = null
     }
 
+    /**
+     * Shows a fresh read of the zones: the area being looked at is fetched again where [selected] still covers the
+     * same ground, and reframed where it does not.
+     */
+    fun showZones(
+        zones: List<WatchZone>,
+        selected: WatchZone?,
+        loadToken: Int,
+    ) {
+        val previous = state.value.selectedZone
+        if (selected == null) {
+            forget()
+            slowLoad.end(loadToken)
+            state.update { it.withoutZone(zones) }
+            return
+        }
+        val isSameArea = previous?.hasSameAreaAs(selected) == true
+        val lastViewport = viewport.takeIf { isSameArea }
+        val lastZoom = zoom.takeIf { isSameArea }
+        val frame =
+            if (lastViewport != null && lastZoom != null) {
+                lastViewport to lastZoom
+            } else {
+                MapViewport.initial(selected.centre, selected.radiusMetres)
+            }
+        state.update {
+            val refreshed = it.copy(zones = zones, selectedZone = selected)
+            if (previous == null || isSameArea) {
+                refreshed
+            } else {
+                refreshed.copy(
+                    selectedStatusFilter = it.selectedStatusFilter.takeIf { _ -> previous.id == selected.id },
+                    clusters = emptyList(),
+                    isLoading = true,
+                    pendingCameraTarget = frame.first,
+                )
+            }
+        }
+        fetch(frame.first, frame.second)
+    }
+
     // A failed refetch keeps the last good pins; an error is shown only when there is nothing else to show.
     private suspend fun show(
         viewport: MapViewport,
@@ -71,3 +113,16 @@ internal class ClusterFetcher(
         }
     }
 }
+
+private fun WatchZone.hasSameAreaAs(other: WatchZone): Boolean =
+    id == other.id && centre == other.centre && radiusMetres == other.radiusMetres && boundary == other.boundary
+
+private fun MapUiState.withoutZone(zones: List<WatchZone>): MapUiState =
+    copy(
+        zones = zones,
+        selectedZone = null,
+        selectedStatusFilter = null,
+        clusters = emptyList(),
+        isLoading = false,
+        hasLoaded = true,
+    )

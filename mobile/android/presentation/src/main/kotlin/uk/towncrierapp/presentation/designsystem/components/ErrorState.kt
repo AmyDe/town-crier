@@ -45,7 +45,7 @@ internal fun ErrorState(
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            text = stringResource(copy.messageRes, *copy.messageArgs.toTypedArray()),
+            text = errorMessageText(error),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
