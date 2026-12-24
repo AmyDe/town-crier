@@ -4,11 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.ServerProfile
@@ -19,9 +21,13 @@ import uk.towncrierapp.domain.profile.UserProfileRepository
  * Global notification preferences, read with `GET /v1/me`. A change shows at once and PATCHes the whole set, one save
  * at a time. If the latest save fails, the screen goes back to what the server last accepted. Nothing can be changed
  * until a load has succeeded.
+ *
+ * A change is still sent after the screen is left, unless [isAccountActive] says that its account has gone: the request
+ * would otherwise act for whoever is signed in by then.
  */
 public class NotificationPreferencesViewModel(
     private val userProfileRepository: UserProfileRepository,
+    private val isAccountActive: () -> Boolean,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(NotificationPreferencesUiState())
     public val uiState: StateFlow<NotificationPreferencesUiState> = _uiState.asStateFlow()
@@ -72,21 +78,31 @@ public class NotificationPreferencesViewModel(
         val number = ++saveNumber
         saveJob =
             viewModelScope.launch {
-                earlier?.join()
-                try {
-                    val updated = userProfileRepository.updatePreferences(next).toPreferences()
-                    accepted = updated
-                    if (number == saveNumber) show(updated)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: DomainError) {
-                    // A later save sends everything again, so only the latest one's failure matters.
-                    if (number == saveNumber) {
-                        accepted?.let(::show)
-                        _uiState.update { it.copy(saveError = e) }
-                    }
+                // A change once made is sent, even if this ViewModel is cleared while it waits its turn.
+                withContext(NonCancellable) {
+                    earlier?.join()
+                    if (isAccountActive()) send(next, number)
                 }
             }
+    }
+
+    private suspend fun send(
+        next: UserPreferences,
+        number: Int,
+    ) {
+        try {
+            val updated = userProfileRepository.updatePreferences(next).toPreferences()
+            accepted = updated
+            if (number == saveNumber) show(updated)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: DomainError) {
+            // A later save sends everything again, so only the latest one's failure matters.
+            if (number == saveNumber) {
+                accepted?.let(::show)
+                _uiState.update { it.copy(saveError = e) }
+            }
+        }
     }
 
     // A reload in progress has cleared the preferences, and its read replaces them.
