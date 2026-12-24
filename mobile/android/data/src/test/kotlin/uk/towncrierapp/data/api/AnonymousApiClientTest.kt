@@ -40,7 +40,7 @@ class AnonymousApiClientTest {
 
             val error = assertFailsWith<DomainError.ServerError> { get() }
 
-            assertEquals(401, error.statusCode)
+            assertEquals(401, error.status)
             assertEquals(1, transport.requests.size)
         }
 

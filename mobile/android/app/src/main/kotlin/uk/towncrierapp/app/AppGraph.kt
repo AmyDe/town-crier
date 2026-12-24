@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.Call
+import uk.towncrierapp.data.api.AnonymousApiClient
 import uk.towncrierapp.data.api.ApiClient
 import uk.towncrierapp.data.api.OkHttpTransport
 import uk.towncrierapp.data.api.townCrierCallFactory
@@ -164,9 +165,9 @@ public class AppGraph(
 
     public val userProfileRepository: UserProfileRepository = ApiUserProfileRepository(apiClient)
 
-    // Anonymous, pre-login — shares the same raw transport but never goes
-    // through ApiClient (which always requires a session first).
-    public val versionConfigService: VersionConfigService = ApiVersionConfigService(baseUrl, transport)
+    private val anonymousApiClient = AnonymousApiClient(baseUrl, transport, options.enableDebugLogging)
+
+    public val versionConfigService: VersionConfigService = ApiVersionConfigService(anonymousApiClient)
 
     public val watchZoneRepository: WatchZoneRepository = ApiWatchZoneRepository(apiClient)
 
