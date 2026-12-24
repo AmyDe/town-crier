@@ -167,10 +167,8 @@ internal fun PlanningApplicationRowDto.toDomain(): PlanningApplication {
         description = description,
         address = address,
         location = resolveLocation(latitude, longitude),
-        // "link" (the external council-portal URL) takes priority over "url"
-        // (PlanIt's own page) — the "View on Council Portal" action wants the
-        // former.
-        portalUrl = link ?: url,
+        // "url" is the council's own page; "link" is PlanIt's page about it.
+        portalUrl = url,
         statusHistory = synthesizeStatusHistory(status, startDate, decidedDate),
         latestUnreadEvent = latestUnreadEvent?.toDomain(),
     )
@@ -193,7 +191,7 @@ internal fun ApplicationDetailDto.toDomain(): PlanningApplication {
         description = description,
         address = address,
         location = resolveLocation(latitude, longitude),
-        portalUrl = link ?: url,
+        portalUrl = url,
         statusHistory = synthesizeStatusHistory(status, startDate, decidedDate),
         latestUnreadEvent = latestUnreadEvent?.toDomain(),
     )

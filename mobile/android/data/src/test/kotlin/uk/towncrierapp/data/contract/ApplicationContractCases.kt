@@ -35,7 +35,7 @@ private val permittedApplication =
         description = "Loft conversion with rear dormer and solar panels",
         address = "1 Example Street, Exampleton",
         location = Coordinate(52.206, 0.122),
-        portalUrl = "https://planit.example.org/planapplic/24-00123-FUL",
+        portalUrl = "https://planning.example.org/24-00123-FUL",
         statusHistory =
             listOf(
                 StatusEvent(ApplicationStatus.Undecided, LocalDate.parse("2026-01-15")),

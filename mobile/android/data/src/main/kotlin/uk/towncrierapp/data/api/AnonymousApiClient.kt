@@ -17,16 +17,19 @@ public class AnonymousApiClient(
     private val enableDebugLogging: Boolean = false,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    @Suppress("SwallowedException")
     internal suspend fun <T> request(
         endpoint: ApiEndpoint,
         serializer: KSerializer<T>,
-    ): T =
+    ): T = decode(send(endpoint), serializer)
+
+    /** Returns the body of a successful response, which may be empty. */
+    @Suppress("SwallowedException")
+    internal suspend fun send(endpoint: ApiEndpoint): String =
         try {
             transport.exchange(requestBuilder(baseUrl, endpoint).build(), io, enableDebugLogging) { response ->
                 val bodyText = response.bodyText()
                 if (response.code >= 400) throw apiError(response.code, bodyText)
-                decode(bodyText, serializer)
+                bodyText
             }
         } catch (e: IOException) {
             throw DomainError.NetworkUnavailable
