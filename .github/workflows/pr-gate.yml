@@ -301,10 +301,8 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
-          # Matches mobile/android/README.md's local toolchain-setup packages
-          # (minus the emulator/system-image, which CI never needs — no
-          # instrumented tests run here, JVM unit tests only).
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          # AGP 8.13 defaults to build-tools 35.0.0 even with compileSdk 36.
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       - run: ./gradlew ktlintCheck detekt
         working-directory: mobile/android
@@ -325,10 +323,39 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       - run: ./gradlew test :app:assembleDevDebug
         working-directory: mobile/android
+
+  android-release:
+    name: "Android: Release bundle & lint"
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - run: ./gradlew :app:bundleProdRelease :app:lintProdRelease --continue
+        working-directory: mobile/android
+      # The log names only the first few lint errors.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: android-lint-report
+          path: mobile/android/app/build/reports/lint-results-*
+          if-no-files-found: ignore
+          retention-days: 7
 
   android-release-note-guard:
     name: "Android: Release-note guard"
@@ -593,15 +620,9 @@ jobs:
 
   gate:
     name: PR Gate
-    # `changes` must be listed here even though nothing below reads its
-    # outputs directly: if the coverage-assertion step inside detect-changes
-    # fails, the `changes` job's result becomes `failure`, and every
-    # downstream job below (each `needs: changes`) gets SKIPPED rather than
-    # failed. A skipped result doesn't trip the failure/cancelled check below,
-    # so without `changes` in this needs array a failing coverage assertion
-    # would be silently swallowed and `gate` would report success (issue
-    # #835 slice 2 — found during implementation, not in the original scope).
-    needs: [changes, go-lint, go-test, go-integration, cli-lint, cli-build-test, ios-lint, ios-build-test, ios-release-note-guard, android-lint, android-build-test, android-release-note-guard, web-lint, web-build-test, infra-preview, worker-test, github-actions-lint, govulncheck]
+    # `changes` must stay listed: if it fails, every job that needs it is skipped
+    # rather than failed, and the gate would pass.
+    needs: [changes, go-lint, go-test, go-integration, cli-lint, cli-build-test, ios-lint, ios-build-test, ios-release-note-guard, android-lint, android-build-test, android-release, android-release-note-guard, web-lint, web-build-test, infra-preview, worker-test, github-actions-lint, govulncheck]
     if: always() && (github.event_name != 'pull_request' || github.event.action != 'closed')
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -620,6 +641,7 @@ jobs:
             "${{ needs.ios-release-note-guard.result }}"
             "${{ needs.android-lint.result }}"
             "${{ needs.android-build-test.result }}"
+            "${{ needs.android-release.result }}"
             "${{ needs.android-release-note-guard.result }}"
             "${{ needs.web-lint.result }}"
             "${{ needs.web-build-test.result }}"

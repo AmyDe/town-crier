@@ -1,58 +1,36 @@
 [versions]
-# Toolchain
 agp = "8.13.2"
 kotlin = "2.4.0"
 javaToolchain = "21"
 
-# AndroidX / Compose
-# core-ktx/activity/lifecycle/navigation are pinned below their newest stable
-# releases: those now declare a minCompileSdk (36/37) and AGP-9.1+ AAR-metadata
-# floor that's incompatible with this project's pinned compileSdk 35 / AGP
-# 8.13.2 (see build.gradle.kts comment on the AGP/Gradle pin). These are the
-# latest stable versions that still target compileSdk 35 cleanly.
+# Ceiling: newer releases need compileSdk 37 and AGP 9.1+. That includes Compose BOM
+# 2026.08.00+, lifecycle 2.11+, navigation 2.10+ and core-ktx 1.19+.
 composeBom = "2026.06.01"
-navigationCompose = "2.8.9"
-lifecycle = "2.8.7"
-activityCompose = "1.9.3"
-coreKtx = "1.15.0"
-# Chrome Custom Tabs for the application-detail "View on Council Portal"
-# button (epic #770 pre-resolved decision, GH#775) — not managed by the
-# Compose BOM, so pinned explicitly like every other dependency here.
-browser = "1.8.0"
+navigationCompose = "2.9.8"
+lifecycle = "2.10.0"
+activityCompose = "1.13.1"
+coreKtx = "1.18.0"
+browser = "1.10.0"
 
-# kotlinx
 coroutines = "1.11.0"
 serialization = "1.11.0"
 
-# Networking / auth / persistence (tc-f2il, epic #770 "API contract essentials")
-# okhttp pinned to the 4.x line deliberately: 5.x's "okhttp-android" variant
-# artifact declares a compileSdk-36 AAR-metadata floor (see the compileSdk-35
-# comment above) — 4.12.0 is also what the Auth0 SDK itself depends on
-# (its own POM), so there is no version conflict either way.
+# okhttp stays on 4.x because the Auth0 SDK and its logging-interceptor are built against 4.12.0.
 okhttp = "4.12.0"
 auth0 = "3.20.0"
 datastorePreferences = "1.2.1"
+startup = "1.2.0"
 
-# Play In-App Review ("Rate the App" — best-effort, falls back to the store
-# listing on failure; tc-4jjw / #778).
 playReview = "2.0.2"
 
-# Google Maps SDK + maps-compose (GH#776, epic #770 pre-resolved decision).
-# Pinned below the newest release for the same compileSdk-35 reason as the
-# AndroidX block above: maps-compose 6.6.0+ transitively requests
-# androidx.core:core-ktx 1.16.0/1.17.0, which (like the AndroidX libs above)
-# declares a minCompileSdk 36 AAR-metadata floor. 6.5.0 is the newest release
-# whose own transitive core-ktx (1.15.0) matches this project's own pin and
-# targets compileSdk 35 cleanly.
-mapsCompose = "6.5.0"
-playServicesMaps = "19.2.0"
+# Ceiling: maps-compose 8.3.1+ needs compileSdk 37.
+mapsCompose = "8.3.0"
+playServicesMaps = "20.1.0"
 
-# Lint (pinned like SwiftLint's curl-pinned-binary precedent — reproducibility over convenience)
 ktlintGradle = "14.2.0"
 ktlintCli = "1.8.0"
 detekt = "1.23.8"
 
-# Test
 junitBom = "6.1.1"
 turbine = "1.2.1"
 
@@ -71,9 +49,6 @@ compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-material-icons-core = { module = "androidx.compose.material:material-icons-core" }
-# The status-glyph set GH#775 needs (Schedule, Cancel, Undo, HelpOutline, ...)
-# isn't in material-icons-core's small default subset — extended is the
-# official androidx.compose.material superset, BOM-managed like core.
 compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 
@@ -85,6 +60,7 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 auth0 = { module = "com.auth0.android:auth0", version.ref = "auth0" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastorePreferences" }
+androidx-startup-runtime = { module = "androidx.startup:startup-runtime", version.ref = "startup" }
 play-review-ktx = { module = "com.google.android.play:review-ktx", version.ref = "playReview" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
 play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "playServicesMaps" }

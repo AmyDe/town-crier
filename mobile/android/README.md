@@ -17,9 +17,9 @@ and style rules.
 ```bash
 brew install --cask temurin@21 android-commandlinetools
 yes | sdkmanager --licenses
-sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
-  "emulator" "system-images;android-35;google_apis;arm64-v8a"
-avdmanager create avd -n towncrier -k "system-images;android-35;google_apis;arm64-v8a" -d pixel_7
+sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;35.0.0" \
+  "emulator" "system-images;android-36;google_apis;arm64-v8a"
+avdmanager create avd -n towncrier -k "system-images;android-36;google_apis;arm64-v8a" -d pixel_7
 ```
 
 Environment (add to `~/.zshrc` or equivalent):
@@ -81,27 +81,20 @@ export LANG=C.utf8        # Linux containers
 
 ### Toolchain pins (read before bumping any version)
 
-`gradle/libs.versions.toml` pins Gradle **9.5.1** and AGP **8.13.2** together
-deliberately — not the newest available versions of either:
+`gradle/libs.versions.toml` pins Gradle **9.5.1** and AGP **8.13.2** together:
 
-- **AGP 9.x removed the separate Kotlin Android plugin** in favour of AGP's own
-  "built-in Kotlin" support, with a materially different DSL for Compose/Kotlin
-  options. AGP 8.13.2 is the newest release still on the classic
-  `org.jetbrains.kotlin.android` plugin model this project (and the
-  android-coding-standards skill) documents.
-- **AGP 8.x cannot run on Gradle 9.6+**: `com.android.internal.library` depends on a
-  Gradle-internal API (`InternalProblems`) that Gradle removed in 9.6.0. Gradle 9.5.1
-  is the newest release that still works with AGP 8.x.
-- **`compileSdk`/`targetSdk` are pinned to 35**, matching the SDK platforms actually
-  installed by the setup commands above. Several AndroidX libraries (`core-ktx`,
-  `activity-compose`, `lifecycle-*-compose`, `navigation-compose`) have started
-  shipping AAR metadata that demands `compileSdk` 36/37 and AGP 9.1+ in their newest
-  releases — `libs.versions.toml` pins those specific artifacts to the latest stable
-  version that still targets `compileSdk` 35 cleanly (see the comment there).
+- **AGP 9.x removes the separate `org.jetbrains.kotlin.android` plugin** in favour of
+  built-in Kotlin, with a different DSL. AGP 8.13.x stays on the classic plugin model
+  and supports `compileSdk` 36.
+- **AGP 8.x cannot run on Gradle 9.6+**, which removed an internal API
+  (`InternalProblems`) that AGP 8 uses.
+- **`compileSdk`/`targetSdk` are 36.** Several libraries now require `compileSdk` 37
+  and AGP 9.1+ in their newest releases, so `libs.versions.toml` holds them at the
+  newest release that accepts 36.
+- **Build tools stay at 35.0.0**, AGP 8.13.2's default, although `compileSdk` is 36.
 
-Bumping `compileSdk` past 35 means installing the matching SDK platform locally
-first (`sdkmanager --install "platforms;android-36" ...`) — do that deliberately,
-not as a side effect of an unrelated dependency bump.
+Bumping `compileSdk` means installing the matching SDK platform first
+(`sdkmanager --install "platforms;android-<n>"`).
 
 ## Emulator verification loop (agent-driven, no human in the loop)
 
