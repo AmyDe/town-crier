@@ -53,7 +53,7 @@ internal class ApplicationPager(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    state.update { it.copy(isLoading = false, isRefreshing = false, error = e) }
+                    state.update { it.copy(isLoading = false, isRefreshing = false, hasLoaded = false, error = e) }
                 }
                 slowLoad.end(loadToken)
             }

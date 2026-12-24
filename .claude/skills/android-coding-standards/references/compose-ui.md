@@ -63,9 +63,16 @@ One immutable `UiState` type per screen, exposed as a single `StateFlow`:
 
 ## Loading, errors, empty
 
-- **Reload on every appearance** (`LaunchedEffect` in the destination) with an in-flight guard in the ViewModel. Keep current content on screen while reloading. Do not add a load-once flag such as `hasLoadedSuccessfully`.
+- **Reload on every appearance** (`LaunchedEffect` in the destination) with an in-flight guard in the ViewModel. Keep current content on screen while reloading. Do not add a load-once flag that skips the reload. `hasLoaded` in the list UiStates only keeps an empty result on screen while it is read again.
 - **Render every error, with retry.** A Screen that receives `state.error` must show it. Check it before the empty state, so a failed load never reads as "nothing here". `DomainError.isRetryable` says whether to offer retry.
 - A switch of zone or filter sets the loading state, so no false empty state flashes.
+- **Use the shared states** in `designsystem/components`: `EmptyState`, `ErrorState`, `ListSkeleton`, `CardSkeleton`, `MapSkeleton`. A masthead or filter row goes in their `header` slot, so that it scrolls with them.
+
+## Forms, controls and accessibility
+
+- A form or wizard step is a `FormColumn` (scrolls, clears the keyboard, 600dp wide at most). A map inside one takes `Modifier.holdsFormScroll()`. Other screens cap their width with `Modifier.contentWidth()`.
+- Use `ToggleRow` or `GatedToggle` for a switch, `SectionHeader` for a group title and `CapsuleChip` for a choice. They carry the role and the spoken label.
+- Touch targets are at least 48dp (`TownCrierSpacing.xxl`).
 - **Account change:** ViewModels, coordinators and the back stack must not carry one account's state into the next.
 
 ## Composable API rules (the ones that get violated)
@@ -80,7 +87,7 @@ One immutable `UiState` type per screen, exposed as a single `StateFlow`:
 ## Theming
 
 - Everything renders inside `TownCrierTheme(appearance = ...)`, which maps the Town Crier tokens onto a Material 3 `ColorScheme` and exposes extended tokens (status colours, `amberMuted`, `overlay`, `textTertiary`) via `TownCrierTheme.colors`. Spacing and radius come from `TownCrierSpacing` and `TownCrierRadius`. **Never a raw hex, never a hardcoded dp for a token that exists.** Token values are in the `design-language` skill.
-- `colorScheme()` in `Theme.kt` maps only some Material 3 roles. An unmapped role renders in Material's default purple, so map any role you newly rely on.
+- `colorScheme()` in `Theme.kt` sets every Material 3 colour role, and `ColorRoleTest` fails if a library upgrade adds one that is not set.
 - Dynamic color is off by design; don't wire `dynamicColorScheme`.
 
 ## Previews

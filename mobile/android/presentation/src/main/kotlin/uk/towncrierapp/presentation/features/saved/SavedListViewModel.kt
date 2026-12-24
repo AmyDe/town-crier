@@ -47,7 +47,7 @@ public class SavedListViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, error = e) }
+                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, hasLoaded = false, error = e) }
                 }
             }
     }

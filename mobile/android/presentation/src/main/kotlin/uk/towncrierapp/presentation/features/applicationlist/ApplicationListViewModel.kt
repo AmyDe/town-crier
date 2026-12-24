@@ -161,7 +161,7 @@ public class ApplicationListViewModel(
                     throw e
                 } catch (e: DomainError) {
                     pager.settle()
-                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, error = e) }
+                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, hasLoaded = false, error = e) }
                 }
             }
     }

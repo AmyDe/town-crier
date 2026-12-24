@@ -113,4 +113,18 @@ class SavedListViewModelFreshnessTest {
         assertEquals(emptyList(), sut.uiState.value.displayed)
         assertEquals(SavedListEmptyState.NoMatches, sut.uiState.value.emptyState)
     }
+
+    @Test
+    fun `a retry after a failed read of an empty list is loading, not empty again`() {
+        repository.stored.clear()
+        sut.load()
+        repository.savedApplicationsFailWith = DomainError.NetworkUnavailable
+        sut.load()
+        repository.savedApplicationsFailWith = null
+        repository.beforeSavedApplications = { CompletableDeferred<Unit>().await() }
+
+        sut.load()
+
+        assertEquals(ScreenPhase.Loading, sut.uiState.value.phase)
+    }
 }

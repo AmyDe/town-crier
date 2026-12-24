@@ -47,7 +47,7 @@ public class WatchZoneListViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    _uiState.update { it.copy(isLoading = false, error = e) }
+                    _uiState.update { it.copy(isLoading = false, hasLoaded = false, error = e) }
                 }
             }
     }

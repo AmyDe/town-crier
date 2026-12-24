@@ -26,7 +26,7 @@ public data class ApplicationListUiState(
     val loadHasBeenSlow: Boolean = false,
     val error: DomainError? = null,
     val nextPageError: DomainError? = null,
-    // True once the current selection has been read, so that reading it again keeps what is on screen.
+    // True while what is on screen is a successful read, which reading again must not replace with a skeleton.
     val hasLoaded: Boolean = false,
 ) {
     public val phase: ScreenPhase get() = screenPhase(applications.isNotEmpty(), isLoading && !hasLoaded, error)
