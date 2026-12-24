@@ -3,6 +3,8 @@ package uk.towncrierapp.presentation.features.saved
 import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.SavedApplication
 import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.presentation.features.ScreenPhase
+import uk.towncrierapp.presentation.features.screenPhase
 
 /**
  * `SavedListScreen` state. [displayed] drops legacy rows with a `null`
@@ -12,9 +14,17 @@ import uk.towncrierapp.domain.auth.DomainError
 public data class SavedListUiState(
     val savedApplications: List<SavedApplication> = emptyList(),
     val filter: ApplicationStatus? = null,
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val error: DomainError? = null,
 ) {
+    public val phase: ScreenPhase get() =
+        screenPhase(
+            savedApplications.any { it.application != null },
+            isLoading,
+            error,
+        )
+
     public val displayed: List<SavedApplication>
         get() =
             savedApplications

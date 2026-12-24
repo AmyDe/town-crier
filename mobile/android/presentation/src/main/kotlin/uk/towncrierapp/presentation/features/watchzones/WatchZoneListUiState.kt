@@ -2,6 +2,8 @@ package uk.towncrierapp.presentation.features.watchzones
 
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.watchzones.WatchZone
+import uk.towncrierapp.presentation.features.ScreenPhase
+import uk.towncrierapp.presentation.features.screenPhase
 
 /**
  * `WatchZoneListScreen` state. [canAddZone]/[showUpgradeBadge]/
@@ -11,9 +13,11 @@ import uk.towncrierapp.domain.watchzones.WatchZone
  */
 public data class WatchZoneListUiState(
     val zones: List<WatchZone> = emptyList(),
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val error: DomainError? = null,
     val canAddZone: Boolean = true,
     val showUpgradeBadge: Boolean = false,
     val showsFreeTierUpsell: Boolean = false,
-)
+) {
+    public val phase: ScreenPhase get() = screenPhase(zones.isNotEmpty(), isLoading, error)
+}

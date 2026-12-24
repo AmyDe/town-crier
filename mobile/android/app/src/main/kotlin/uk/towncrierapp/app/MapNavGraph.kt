@@ -1,11 +1,11 @@
 package uk.towncrierapp.app
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavHostController
+import uk.towncrierapp.presentation.features.OnScreenAppear
 import uk.towncrierapp.presentation.features.map.MapRoute
 import uk.towncrierapp.presentation.features.map.MapViewModel
 
@@ -30,7 +30,7 @@ internal fun MapTab(
                     }
                 },
         )
-    LaunchedEffect(mapViewModel) { mapViewModel.load() }
+    OnScreenAppear(mapViewModel::load)
     MapRoute(
         viewModel = mapViewModel,
         onSettingsClick = onSettingsClick,

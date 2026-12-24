@@ -6,6 +6,8 @@ import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.map.MapCluster
 import uk.towncrierapp.domain.map.MapViewport
 import uk.towncrierapp.domain.watchzones.WatchZone
+import uk.towncrierapp.presentation.features.ScreenPhase
+import uk.towncrierapp.presentation.features.screenPhase
 
 /**
  * `MapScreen` state.
@@ -24,7 +26,7 @@ public data class MapUiState(
     val selectedZone: WatchZone? = null,
     val selectedStatusFilter: ApplicationStatus? = null,
     val clusters: List<MapCluster> = emptyList(),
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val loadHasBeenSlow: Boolean = false,
     val hasLoaded: Boolean = false,
     val error: DomainError? = null,
@@ -33,6 +35,9 @@ public data class MapUiState(
     val stackedApplications: List<PlanningApplication>? = null,
     val pendingCameraTarget: MapViewport? = null,
 ) {
+    /** The map itself is the content: it stays up once there is a zone to show, whatever a later fetch does. */
+    public val phase: ScreenPhase get() = screenPhase(hasLoaded && selectedZone != null, isLoading, error)
+
     /** Only once a zone has loaded, so a filter that returns zero clusters doesn't make the chips vanish. */
     public val showStatusFilters: Boolean get() = hasLoaded && error == null && selectedZone != null
 

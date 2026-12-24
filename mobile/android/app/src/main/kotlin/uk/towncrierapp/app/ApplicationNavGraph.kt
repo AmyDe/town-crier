@@ -5,7 +5,6 @@
 package uk.towncrierapp.app
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -22,6 +21,7 @@ import uk.towncrierapp.domain.applications.isDecided
 import uk.towncrierapp.domain.applications.wireValue
 import uk.towncrierapp.domain.reviewprompt.ReviewSignal
 import uk.towncrierapp.domain.watchzones.Coordinate
+import uk.towncrierapp.presentation.features.OnScreenAppear
 import uk.towncrierapp.presentation.features.applicationdetail.ApplicationDetailRoute
 import uk.towncrierapp.presentation.features.applicationdetail.ApplicationDetailViewModel
 import uk.towncrierapp.presentation.features.applicationlist.ApplicationListRoute
@@ -121,7 +121,7 @@ internal fun ApplicationsTab(
                     }
                 },
         )
-    LaunchedEffect(listViewModel) { listViewModel.load() }
+    OnScreenAppear(listViewModel::load)
     ApplicationListRoute(
         viewModel = listViewModel,
         onApplicationSelected = { application -> navController.navigate(applicationDetailDestinationFor(application)) },
@@ -140,7 +140,7 @@ internal fun SavedTab(
         viewModel(
             factory = viewModelFactory { initializer { SavedListViewModel(appGraph.savedApplicationRepository) } },
         )
-    LaunchedEffect(savedViewModel) { savedViewModel.load() }
+    OnScreenAppear(savedViewModel::load)
     SavedListRoute(
         viewModel = savedViewModel,
         onApplicationSelected = { application -> navController.navigate(applicationDetailDestinationFor(application)) },

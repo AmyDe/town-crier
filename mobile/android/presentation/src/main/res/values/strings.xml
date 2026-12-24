@@ -286,4 +286,5 @@
     <string name="error_message_webhook_not_found">That webhook no longer exists.</string>
     <string name="error_message_work_tags_out_of_date">Those trade filters are out of date. Open Trade filters and pick again.</string>
     <string name="error_message_unexpected">An unexpected error occurred. Please try again.</string>
+    <string name="error_try_again">Try Again</string>
 </resources>

@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.saved
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,24 +19,35 @@ public class SavedListViewModel(
     private val _uiState = MutableStateFlow(SavedListUiState())
     public val uiState: StateFlow<SavedListUiState> = _uiState.asStateFlow()
 
-    // The tab's LaunchedEffect re-runs load() on every revisit. A prior success
-    // makes further calls a no-op; a failure does not, so revisiting retries.
-    private var hasLoadedSuccessfully = false
+    private var loadJob: Job? = null
 
+    /** Re-reads the list, keeping what is on screen until it arrives. */
     public fun load() {
-        if (hasLoadedSuccessfully) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            try {
-                val saved = repository.savedApplications()
-                _uiState.update { it.copy(savedApplications = saved, isLoading = false) }
-                hasLoadedSuccessfully = true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: DomainError) {
-                _uiState.update { it.copy(isLoading = false, error = e) }
+        if (loadJob?.isActive == true) return
+        fetch()
+    }
+
+    /** The reader's own request for fresh data: supersedes any load in flight. */
+    public fun refresh() {
+        if (_uiState.value.isRefreshing) return
+        loadJob?.cancel()
+        _uiState.update { it.copy(isRefreshing = true) }
+        fetch()
+    }
+
+    private fun fetch() {
+        _uiState.update { it.copy(isLoading = true, error = null) }
+        loadJob =
+            viewModelScope.launch {
+                try {
+                    val saved = repository.savedApplications()
+                    _uiState.update { it.copy(savedApplications = saved, isLoading = false, isRefreshing = false) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DomainError) {
+                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, error = e) }
+                }
             }
-        }
     }
 
     /** `null` shows every (non-legacy) saved application. */

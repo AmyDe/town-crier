@@ -14,6 +14,7 @@ import uk.towncrierapp.domain.applications.FakeNotificationStateRepository
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
 import uk.towncrierapp.domain.applications.aLatestUnreadEvent
 import uk.towncrierapp.domain.applications.aPlanningApplication
+import uk.towncrierapp.domain.applications.aPlanningApplicationId
 import uk.towncrierapp.domain.applications.anApplicationPage
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
@@ -146,7 +147,7 @@ class ApplicationListViewModelTest {
 
     @Test
     fun `onItemVisible prefetches the next page once within 10 rows of the end`() {
-        val applications = List(20) { aPlanningApplication() }
+        val applications = List(20) { aPlanningApplication(id = aPlanningApplicationId(name = "$it")) }
         val applicationRepository =
             FakePlanningApplicationRepository().apply {
                 applicationsResult = anApplicationPage(applications = applications, nextCursor = "cursor-2")

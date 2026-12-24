@@ -2,8 +2,6 @@ package uk.towncrierapp.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -16,6 +14,7 @@ import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneId
+import uk.towncrierapp.presentation.features.OnScreenAppear
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorRoute
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorUiState
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorViewModel
@@ -50,16 +49,6 @@ internal data class ZonePreferencesDestination(
     val zoneName: String,
 )
 
-/**
- * Nav-result key: [WatchZoneEditorDestinationContent] sets this on
- * `previousBackStackEntry`'s `SavedStateHandle` on a successful save so
- * [WatchZonesTab] — which never observes the editor's own state directly,
- * ViewModels/Routes don't navigate — knows to call
- * [WatchZoneListViewModel.reload] instead of relying on the load-once
- * guard's default no-op.
- */
-private const val ZONE_SAVED_RESULT_KEY = "zone_saved"
-
 internal fun watchZoneEditorDestinationFor(zone: WatchZone) =
     WatchZoneEditorDestination(
         zoneId = zone.id.value,
@@ -85,17 +74,12 @@ private fun WatchZoneEditorDestination.toEditingZone(): WatchZone? {
     )
 }
 
-/**
- * The watch-zones tab. A successful save in the editor leaves [ZONE_SAVED_RESULT_KEY] on [backStackEntry],
- * which reloads the list past its load-once guard.
- */
 @Composable
 internal fun WatchZonesTab(
     appGraph: AppGraph,
     tier: StateFlow<SubscriptionTier>,
     navController: NavHostController,
     onSettingsClick: () -> Unit,
-    backStackEntry: NavBackStackEntry,
 ) {
     val listViewModel: WatchZoneListViewModel =
         viewModel(
@@ -104,16 +88,7 @@ internal fun WatchZonesTab(
                     initializer { WatchZoneListViewModel(appGraph.watchZoneRepository, tier) }
                 },
         )
-    LaunchedEffect(listViewModel) { listViewModel.load() }
-    val zoneSaved by backStackEntry.savedStateHandle
-        .getStateFlow(ZONE_SAVED_RESULT_KEY, false)
-        .collectAsStateWithLifecycle()
-    LaunchedEffect(zoneSaved) {
-        if (zoneSaved) {
-            backStackEntry.savedStateHandle[ZONE_SAVED_RESULT_KEY] = false
-            listViewModel.reload()
-        }
-    }
+    OnScreenAppear(listViewModel::load)
     WatchZonesRoute(
         viewModel = listViewModel,
         onZoneSelected = { zone -> navController.navigate(watchZoneEditorDestinationFor(zone)) },
@@ -152,12 +127,7 @@ internal fun WatchZoneEditorDestinationContent(
         )
     WatchZoneEditorRoute(
         viewModel = editorViewModel,
-        onSaveSuccess = {
-            navController.previousBackStackEntry
-                ?.savedStateHandle
-                ?.set(ZONE_SAVED_RESULT_KEY, true)
-            navController.popBackStack()
-        },
+        onSaveSuccess = { navController.popBackStack() },
         onDismiss = navController::popBackStack,
         // No paywall destination yet: dismiss the editor.
         onUpgradeRequired = { navController.popBackStack() },

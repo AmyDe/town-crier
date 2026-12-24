@@ -302,13 +302,12 @@ private fun AuthedNavHost(
         composable<Applications> {
             ApplicationsTab(appGraph = appGraph, navController = navController, onSettingsClick = onSettingsClick)
         }
-        composable<WatchZones> { backStackEntry ->
+        composable<WatchZones> {
             WatchZonesTab(
                 appGraph = appGraph,
                 tier = tier,
                 navController = navController,
                 onSettingsClick = onSettingsClick,
-                backStackEntry = backStackEntry,
             )
         }
         composable<Saved> {

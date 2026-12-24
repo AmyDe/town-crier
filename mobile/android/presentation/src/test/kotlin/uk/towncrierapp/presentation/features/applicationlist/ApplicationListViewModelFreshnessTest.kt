@@ -216,7 +216,12 @@ class ApplicationListViewModelFreshnessTest {
         sut.load()
 
         assertEquals(listOf("42/1", "42/2", "42/3"), sut.names)
-        assertEquals("Changed", sut.uiState.value.applications.first().description)
+        assertEquals(
+            "Changed",
+            sut.uiState.value.applications
+                .first()
+                .description,
+        )
         assertEquals("c3", sut.uiState.value.nextCursor)
     }
 

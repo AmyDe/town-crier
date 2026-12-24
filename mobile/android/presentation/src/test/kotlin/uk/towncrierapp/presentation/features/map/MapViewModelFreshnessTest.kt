@@ -29,7 +29,14 @@ class MapViewModelFreshnessTest {
     private val zones = FakeWatchZoneRepository(mutableListOf(home, office))
     private val planning =
         FakePlanningApplicationRepository().apply { fetchClustersResult = listOf(aSingleMemberMapCluster()) }
-    private val sut = MapViewModel(planning, zones, FakeSavedApplicationRepository(), FakeMapPreferencesStore())
+    private val sut by lazy {
+        MapViewModel(
+            planning,
+            zones,
+            FakeSavedApplicationRepository(),
+            FakeMapPreferencesStore(),
+        )
+    }
 
     private fun hold() {
         planning.beforeFetchClusters = { CompletableDeferred<Unit>().await() }
@@ -85,16 +92,24 @@ class MapViewModelFreshnessTest {
 
     @Test
     fun `a reload shows no spinner over the map and keeps the area the user panned to`() {
+        val sut =
+            MapViewModel(
+                planning,
+                zones,
+                FakeSavedApplicationRepository(),
+                FakeMapPreferencesStore(),
+                debounceMillis = 0,
+            )
         sut.load()
         val panned = aMapViewport(west = 1.0, south = 51.0, east = 1.1, north = 51.1)
-        planning.beforeFetchClusters = {}
         sut.onCameraIdle(panned, rawZoom = 12.0)
-        Thread.sleep(0)
         hold()
 
         sut.load()
 
         assertFalse(sut.uiState.value.isLoading)
+        assertEquals(panned, planning.fetchClustersCalls.last().viewport)
+        assertNull(sut.uiState.value.pendingCameraTarget)
     }
 
     @Test

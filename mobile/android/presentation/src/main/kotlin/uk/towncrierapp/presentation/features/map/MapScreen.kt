@@ -51,8 +51,10 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierRadius
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
+import uk.towncrierapp.presentation.designsystem.components.ErrorNotice
+import uk.towncrierapp.presentation.designsystem.components.ErrorState
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneAwareSpinner
-import uk.towncrierapp.presentation.errors.errorMessageText
+import uk.towncrierapp.presentation.features.ScreenPhase
 
 /**
  * The Map tab: server-side cluster rendering via `GoogleMap`/maps-compose
@@ -82,6 +84,7 @@ public fun MapRoute(
         onStackedRowSelected = viewModel::selectFromStack,
         onStackedDismiss = viewModel::clearStack,
         onSettingsClick = onSettingsClick,
+        onRetry = viewModel::load,
         modifier = modifier,
     )
 }
@@ -101,6 +104,7 @@ internal fun MapScreen(
     onStackedRowSelected: (PlanningApplication) -> Unit,
     onStackedDismiss: () -> Unit,
     onSettingsClick: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -132,6 +136,7 @@ internal fun MapScreen(
                     onClusterTapped = onClusterTapped,
                     onCameraIdle = onCameraIdle,
                     onCameraTargetConsumed = onCameraTargetConsumed,
+                    onRetry = onRetry,
                 )
             }
         }
@@ -223,13 +228,18 @@ private fun BoxScope.MapBody(
     onClusterTapped: (MapCluster) -> Unit,
     onCameraIdle: (MapViewport, Double) -> Unit,
     onCameraTargetConsumed: () -> Unit,
+    onRetry: () -> Unit,
 ) {
-    when {
-        state.isLoading && !state.hasLoaded -> {
+    when (val phase = state.phase) {
+        ScreenPhase.Loading -> {
             LargeZoneAwareSpinner(
                 showsLargeZoneMessage = state.showsLargeZoneLoadingMessage,
                 modifier = Modifier.align(Alignment.Center).padding(TownCrierSpacing.xl),
             )
+        }
+
+        is ScreenPhase.Failed -> {
+            ErrorState(error = phase.error, onRetry = onRetry, modifier = Modifier.fillMaxSize())
         }
 
         // The map itself always renders once something has loaded — an error or an
@@ -246,10 +256,7 @@ private fun BoxScope.MapBody(
             when {
                 state.error != null -> {
                     MapOverlayCard(modifier = Modifier.align(Alignment.Center).padding(TownCrierSpacing.md)) {
-                        Text(
-                            text = errorMessageText(state.error),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        ErrorNotice(error = state.error, onRetry = onRetry)
                     }
                 }
 

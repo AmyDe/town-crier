@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.watchzones
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,56 +29,51 @@ public class WatchZoneListViewModel(
     private val _uiState = MutableStateFlow(WatchZoneListUiState().deriveFromGate())
     public val uiState: StateFlow<WatchZoneListUiState> = _uiState.asStateFlow()
 
-    // Guards against a spurious refetch on every tab revisit.
-    private var hasLoadedSuccessfully = false
+    private var loadJob: Job? = null
 
     init {
         tier.onEach { _uiState.update { it.deriveFromGate() } }.launchIn(viewModelScope)
     }
 
+    /** Re-reads the zones, keeping what is on screen until they arrive. */
     public fun load() {
-        if (hasLoadedSuccessfully) return
-        fetchZones()
-    }
-
-    /**
-     * Forces a refetch regardless of [hasLoadedSuccessfully] — for an
-     * explicit "something changed" signal rather than a plain tab revisit.
-     */
-    public fun reload() {
-        fetchZones()
-    }
-
-    private fun fetchZones() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            try {
-                val zones = repository.zones()
-                _uiState.update { it.copy(zones = zones, isLoading = false, error = null).deriveFromGate() }
-                hasLoadedSuccessfully = true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: DomainError) {
-                _uiState.update { it.copy(isLoading = false, error = e) }
+        if (loadJob?.isActive == true) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
+        loadJob =
+            viewModelScope.launch {
+                try {
+                    val zones = repository.zones()
+                    _uiState.update { it.copy(zones = zones, isLoading = false).deriveFromGate() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DomainError) {
+                    _uiState.update { it.copy(isLoading = false, error = e) }
+                }
             }
-        }
     }
 
+    /** Removes the zone at once, putting it back where it was if the server refuses. */
     public fun deleteZone(zone: WatchZone) {
+        val index = _uiState.value.zones.indexOfFirst { it.id == zone.id }
+        if (index < 0) return
+        _uiState.update { it.copy(zones = it.zones.without(zone), error = null).deriveFromGate() }
         viewModelScope.launch {
-            _uiState.update { it.copy(error = null) }
             try {
                 repository.delete(zone.id)
-                _uiState.update { state ->
-                    state.copy(zones = state.zones.filterNot { it.id == zone.id }).deriveFromGate()
-                }
+                _uiState.update { it.copy(zones = it.zones.without(zone)).deriveFromGate() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
-                _uiState.update { it.copy(error = e) }
+                _uiState.update {
+                    val restored = it.zones.without(zone).toMutableList()
+                    restored.add(index.coerceAtMost(restored.size), zone)
+                    it.copy(zones = restored, error = e).deriveFromGate()
+                }
             }
         }
     }
+
+    private fun List<WatchZone>.without(zone: WatchZone) = filterNot { it.id == zone.id }
 
     private fun WatchZoneListUiState.deriveFromGate(): WatchZoneListUiState =
         copy(

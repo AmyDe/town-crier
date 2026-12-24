@@ -6,6 +6,8 @@ import uk.towncrierapp.domain.applications.PlanningApplication
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneId
+import uk.towncrierapp.presentation.features.ScreenPhase
+import uk.towncrierapp.presentation.features.screenPhase
 
 /**
  * [unreadCount] is derived from the loaded [applications], never the server `totalUnreadCount` (which drives
@@ -18,11 +20,15 @@ public data class ApplicationListUiState(
     val filter: ApplicationFilter = ApplicationFilter.All,
     val sort: ApplicationSortOrder = ApplicationSortOrder.DEFAULT,
     val nextCursor: String? = null,
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
     val loadHasBeenSlow: Boolean = false,
     val error: DomainError? = null,
+    val nextPageError: DomainError? = null,
 ) {
+    public val phase: ScreenPhase get() = screenPhase(applications.isNotEmpty(), isLoading, error)
+
     public val hasMore: Boolean get() = nextCursor != null
 
     public val showsLargeZoneLoadingMessage: Boolean
