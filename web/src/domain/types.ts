@@ -111,6 +111,8 @@ export interface UserProfile {
 export type SubscriptionSource =
   | "apple"
   | "apple_lifetime"
+  | "google"
+  | "google_lifetime"
   | "stripe"
   | "stripe_lifetime"
   | "offer_code"

@@ -2,11 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiRequestError } from '../../api/client';
 import type { BillingRepository } from '../../domain/ports/billing-repository';
 import type { BillingPlan, SubscriptionTier, UserProfile } from '../../domain/types';
+import { sourceTraits, type Seller } from './sourceTraits';
 
 const POLL_INTERVAL_MS = 2000;
 const POLL_LIMIT_MS = 30000;
 
-export type BillingActionError = { kind: 'app_store' } | { kind: 'website' } | { kind: 'retry' };
+export type BillingActionError =
+  | { kind: 'app_store' }
+  | { kind: 'google_play' }
+  | { kind: 'website' }
+  | { kind: 'elsewhere' }
+  | { kind: 'retry' };
 
 export type CheckoutResult =
   | { kind: 'checking' }
@@ -23,11 +29,25 @@ interface Options {
   redirect: (url: string) => void;
 }
 
+function refusedBy(seller: Seller): BillingActionError {
+  switch (seller) {
+    case 'apple':
+      return { kind: 'app_store' };
+    case 'google':
+      return { kind: 'google_play' };
+    case 'stripe':
+      return { kind: 'website' };
+    case 'elsewhere':
+      return { kind: 'elsewhere' };
+    case 'town_crier':
+      return { kind: 'retry' };
+  }
+}
+
 function toActionError(err: unknown): BillingActionError {
   if (err instanceof ApiRequestError && err.status === 409) {
     const source = (err.body as { source?: unknown } | undefined)?.source;
-    if (typeof source === 'string' && source.startsWith('apple')) return { kind: 'app_store' };
-    if (typeof source === 'string' && source.startsWith('stripe')) return { kind: 'website' };
+    if (typeof source === 'string') return refusedBy(sourceTraits(source).seller);
   }
   return { kind: 'retry' };
 }

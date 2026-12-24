@@ -1,11 +1,40 @@
 import { useEffect, useRef } from 'react';
 import type { UserProfile } from '../../domain/types';
 import { PlanPicker } from './PlanPicker';
+import { sourceTraits, type Seller } from './sourceTraits';
 import type { BillingActionError, CheckoutResult, useBilling } from './useBilling';
 import styles from './BillingSection.module.css';
 
 const APP_STORE_MESSAGE =
   "You pay through the App Store. To change plan, open Town Crier on your iPhone. To cancel, use your iPhone's subscription settings.";
+const GOOGLE_PLAY_MESSAGE =
+  'You pay through Google Play. To change plan, open Town Crier on your Android phone. To cancel, use your subscriptions in Google Play.';
+const ELSEWHERE_MESSAGE =
+  'You pay for this plan somewhere else. To change or cancel it, use the place where you subscribed.';
+
+interface SellerCopy {
+  /** Present only for a seller that takes recurring payments, so its plans renew and can fail to. */
+  readonly failedPaymentFix?: string;
+  /** Present when the plan can only be managed away from this website. */
+  readonly notice?: string;
+  readonly link?: { readonly href: string; readonly text: string };
+}
+
+const SELLERS: Record<Seller, SellerCopy> = {
+  apple: {
+    failedPaymentFix: "Update your payment method in your iPhone's subscription settings.",
+    notice: APP_STORE_MESSAGE,
+    link: { href: 'https://apps.apple.com/account/subscriptions', text: 'Manage your App Store subscriptions' },
+  },
+  google: {
+    failedPaymentFix: 'Update your payment method in Google Play.',
+    notice: GOOGLE_PLAY_MESSAGE,
+    link: { href: 'https://play.google.com/store/account/subscriptions', text: 'Manage your Google Play subscriptions' },
+  },
+  stripe: { failedPaymentFix: 'Update your card in Manage billing.' },
+  town_crier: {},
+  elsewhere: { notice: ELSEWHERE_MESSAGE },
+};
 
 // Admin and offer-code grants without a real end date are stored as far in the future as 2099.
 const OPEN_ENDED_YEAR = 2099;
@@ -17,25 +46,20 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London',
 });
 
-function planSummary(profile: UserProfile): string {
-  const source = profile.subscriptionSource;
-  if (source === 'apple_lifetime' || source === 'stripe_lifetime') {
-    return 'You have Pro for life.';
-  }
+function planSummary(profile: UserProfile, source: string): string {
+  const { seller, lifetime } = sourceTraits(source);
+  if (lifetime) return 'You have Pro for life.';
 
   const summary = `You're on ${profile.tier}.`;
   const end = profile.subscriptionPeriodEnd ? new Date(profile.subscriptionPeriodEnd) : null;
-  if (!end || end.getUTCFullYear() >= OPEN_ENDED_YEAR) return summary;
+  if (seller === 'elsewhere' || !end || end.getUTCFullYear() >= OPEN_ENDED_YEAR) return summary;
 
-  if (end.getTime() < Date.now() && (source === 'apple' || source === 'stripe')) {
-    const fix =
-      source === 'stripe'
-        ? 'Update your card in Manage billing.'
-        : "Update your payment method in your iPhone's subscription settings.";
-    return `${summary} Your last payment didn't go through. ${fix}`;
+  const { failedPaymentFix } = SELLERS[seller];
+  if (end.getTime() < Date.now() && failedPaymentFix) {
+    return `${summary} Your last payment didn't go through. ${failedPaymentFix}`;
   }
 
-  const renews = (source === 'apple' || source === 'stripe') && profile.subscriptionAutoRenew;
+  const renews = failedPaymentFix !== undefined && profile.subscriptionAutoRenew;
   return `${summary} It ${renews ? 'renews' : 'ends'} on ${DATE_FORMAT.format(end)}.`;
 }
 
@@ -56,6 +80,10 @@ function errorMessage(error: BillingActionError): string {
   switch (error.kind) {
     case 'app_store':
       return APP_STORE_MESSAGE;
+    case 'google_play':
+      return GOOGLE_PLAY_MESSAGE;
+    case 'elsewhere':
+      return ELSEWHERE_MESSAGE;
     case 'website':
       return 'You already have a subscription through this website.';
     case 'retry':
@@ -79,13 +107,16 @@ export function BillingSection({ profile, billing }: Props) {
   const source = profile.tier === 'Free' ? null : profile.subscriptionSource;
   if (source === undefined) return null;
 
-  const hasPortal = source === 'stripe' || source === 'stripe_lifetime';
-  const renewsWithApple = source === 'apple' && profile.subscriptionAutoRenew === true;
+  const traits = source === null ? null : sourceTraits(source);
+  const hasPortal = traits?.seller === 'stripe';
+  const lifetime = traits?.lifetime === true;
+  const inStore = traits?.seller === 'apple' || traits?.seller === 'google';
+  const renewsInStore = inStore && !lifetime && profile.subscriptionAutoRenew === true;
+  const managedAway =
+    traits && (renewsInStore || traits.seller === 'elsewhere') ? SELLERS[traits.seller] : null;
   const awaitingPlan = checkout !== null && checkout.kind !== 'rejected';
-  const canBuy =
-    !awaitingPlan && !hasPortal && !renewsWithApple && source !== 'apple_lifetime';
+  const canBuy = !awaitingPlan && !hasPortal && !lifetime && !managedAway;
   const showSummary = source !== null && checkout?.kind !== 'success';
-  const stateSaysIt = actionError?.kind === 'app_store' && renewsWithApple;
 
   const manageButton = (
     <button type="button" className={styles.secondaryButton} disabled={isBusy} onClick={() => void manage()}>
@@ -100,14 +131,12 @@ export function BillingSection({ profile, billing }: Props) {
         <div ref={statusRef} tabIndex={-1} aria-live="polite" className={styles.status}>
           {checkout && <p className={styles.text}>{checkoutMessage(checkout)}</p>}
         </div>
-        {showSummary && <p className={styles.text}>{planSummary(profile)}</p>}
-        {renewsWithApple && (
-          <>
-            <p className={styles.text}>{APP_STORE_MESSAGE}</p>
-            <a className={styles.link} href="https://apps.apple.com/account/subscriptions">
-              Manage your App Store subscriptions
-            </a>
-          </>
+        {showSummary && <p className={styles.text}>{planSummary(profile, source)}</p>}
+        {managedAway && <p className={styles.text}>{managedAway.notice}</p>}
+        {managedAway?.link && (
+          <a className={styles.link} href={managedAway.link.href}>
+            {managedAway.link.text}
+          </a>
         )}
         {hasPortal && manageButton}
         {canBuy && (
@@ -117,7 +146,7 @@ export function BillingSection({ profile, billing }: Props) {
             onSubscribe={(plan) => void subscribe(plan)}
           />
         )}
-        {actionError && !stateSaysIt && (
+        {actionError && errorMessage(actionError) !== managedAway?.notice && (
           <>
             <p role="alert" className={styles.error}>{errorMessage(actionError)}</p>
             {actionError.kind === 'website' && !hasPortal && manageButton}
