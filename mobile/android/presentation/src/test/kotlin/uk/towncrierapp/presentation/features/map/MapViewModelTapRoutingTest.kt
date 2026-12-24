@@ -50,7 +50,7 @@ class MapViewModelTapRoutingTest {
         }
 
     @Test
-    fun `a single-member point-read failure leaves the map untouched`() =
+    fun `a single-member point-read failure opens no summary`() =
         runTest {
             val planningRepository =
                 FakePlanningApplicationRepository().apply { detailFailWith = DomainError.NetworkUnavailable }

@@ -145,7 +145,7 @@ class MapViewModelTest {
         }
 
     @Test
-    fun `a refetch failure keeps the last good clusters and does not surface an error`() =
+    fun `a refetch failure keeps the last good clusters and reports the error`() =
         runTest {
             val zone = aWatchZone()
             val watchZoneRepository = FakeWatchZoneRepository(mutableListOf(zone))
@@ -161,7 +161,7 @@ class MapViewModelTest {
             sut.applyStatusFilter(ApplicationStatus.Permitted)
 
             assertEquals(1, sut.uiState.value.clusters.size)
-            assertNull(sut.uiState.value.error)
+            assertEquals(DomainError.NetworkUnavailable, sut.uiState.value.error)
         }
 
     @Test

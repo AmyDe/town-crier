@@ -105,7 +105,7 @@ class MapViewModelCameraTest {
         var wasLoading = false
         planning.beforeFetchClusters = { wasLoading = sut.uiState.value.isLoading }
 
-        sut.load()
+        sut.applyStatusFilter(null)
 
         assertTrue(wasLoading)
         assertNull(sut.uiState.value.error)
