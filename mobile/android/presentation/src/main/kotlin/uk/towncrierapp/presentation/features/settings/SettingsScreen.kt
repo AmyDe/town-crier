@@ -135,7 +135,11 @@ internal fun SettingsScreen(
             )
             AttributionSection()
             LegalSection(onPrivacyPolicyClick = onPrivacyPolicyClick, onTermsOfServiceClick = onTermsOfServiceClick)
-            ExportDataRow(isExporting = state.isExporting, onClick = onExportDataClick)
+            ExportDataRow(
+                isExporting = state.isExporting,
+                error = state.exportError,
+                onClick = onExportDataClick,
+            )
             DangerZoneSection(
                 isDeletingAccount = state.isDeletingAccount,
                 deletionError = state.deletionError,

@@ -200,7 +200,6 @@
     <string name="settings_legal_privacy_row">Privacy Policy</string>
     <string name="settings_legal_terms_row">Terms of Service</string>
     <string name="settings_export_row">Export your data</string>
-    <string name="settings_export_error_generic">We couldn\'t export your data. Please try again.</string>
 
     <string name="settings_danger_header">Danger Zone</string>
     <string name="settings_sign_out_row">Sign Out</string>
