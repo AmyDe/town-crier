@@ -67,13 +67,13 @@ One immutable `UiState` type per screen, exposed as a single `StateFlow`:
 - **Render every error, with retry.** A Screen that receives `state.error` must show it. Check it before the empty state, so a failed load never reads as "nothing here". `DomainError.isRetryable` says whether to offer retry.
 - A switch of zone or filter sets the loading state, so no false empty state flashes.
 - **Use the shared states** in `designsystem/components`: `EmptyState`, `ErrorState`, `ListSkeleton`, `CardSkeleton`, `MapSkeleton`. A masthead or filter row goes in their `header` slot, so that it scrolls with them.
+- **Account change:** ViewModels, coordinators and the back stack must not carry one account's state into the next.
 
 ## Forms, controls and accessibility
 
 - A form or wizard step is a `FormColumn` (scrolls, clears the keyboard, 600dp wide at most). A map inside one takes `Modifier.holdsFormScroll()`. Other screens cap their width with `Modifier.contentWidth()`.
 - Use `ToggleRow` or `GatedToggle` for a switch, `SectionHeader` for a group title and `CapsuleChip` for a choice. They carry the role and the spoken label.
 - Touch targets are at least 48dp (`TownCrierSpacing.xxl`).
-- **Account change:** ViewModels, coordinators and the back stack must not carry one account's state into the next.
 
 ## Composable API rules (the ones that get violated)
 
