@@ -27,7 +27,7 @@ playReview = "2.0.2"
 mapsCompose = "8.3.0"
 playServicesMaps = "20.1.0"
 
-ktlintGradle = "14.2.0"
+ktlintGradle = "15.0.1"
 ktlintCli = "1.8.0"
 detekt = "1.23.8"
 
