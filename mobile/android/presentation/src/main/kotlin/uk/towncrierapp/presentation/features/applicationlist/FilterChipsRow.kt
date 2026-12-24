@@ -30,6 +30,7 @@ private val FILTERABLE_STATUSES =
 internal fun FilterChipsRow(
     filter: ApplicationFilter,
     unreadCount: Int,
+    showsUnreadChip: Boolean,
     onFilterSelected: (ApplicationFilter) -> Unit,
     listState: LazyListState,
     modifier: Modifier = Modifier,
@@ -40,6 +41,21 @@ internal fun FilterChipsRow(
         horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
         contentPadding = PaddingValues(horizontal = TownCrierSpacing.md),
     ) {
+        if (showsUnreadChip) {
+            item {
+                CapsuleChip(
+                    label = "${stringResource(R.string.applications_filter_unread)} ($unreadCount)",
+                    selected = filter == ApplicationFilter.Unread,
+                    spokenLabel =
+                        pluralStringResource(
+                            R.plurals.applications_filter_unread_content_description,
+                            unreadCount,
+                            unreadCount,
+                        ),
+                    onClick = { onFilterSelected(ApplicationFilter.Unread) },
+                )
+            }
+        }
         item {
             CapsuleChip(
                 label = stringResource(R.string.applications_filter_all),
@@ -52,19 +68,6 @@ internal fun FilterChipsRow(
                 label = statusFilterLabel(status),
                 selected = filter == ApplicationFilter.Status(status),
                 onClick = { onFilterSelected(ApplicationFilter.Status(status)) },
-            )
-        }
-        item {
-            CapsuleChip(
-                label = "${stringResource(R.string.applications_filter_unread)} ($unreadCount)",
-                selected = filter == ApplicationFilter.Unread,
-                spokenLabel =
-                    pluralStringResource(
-                        R.plurals.applications_filter_unread_content_description,
-                        unreadCount,
-                        unreadCount,
-                    ),
-                onClick = { onFilterSelected(ApplicationFilter.Unread) },
             )
         }
     }

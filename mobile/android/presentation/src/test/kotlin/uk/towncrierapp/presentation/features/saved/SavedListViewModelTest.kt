@@ -11,6 +11,7 @@ import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -128,5 +129,38 @@ class SavedListViewModelTest {
                         .savedAt,
                 ),
         )
+    }
+
+    @Test
+    fun `status chips are hidden while nothing is saved`() {
+        val viewModel = SavedListViewModel(FakeSavedApplicationRepository())
+
+        viewModel.load()
+
+        assertFalse(viewModel.uiState.value.showsFilterChips)
+    }
+
+    @Test
+    fun `status chips stay while a filter matches nothing, so it can be cleared`() {
+        val viewModel = SavedListViewModel(FakeSavedApplicationRepository(mutableListOf(aSavedApplication())))
+        viewModel.load()
+
+        viewModel.selectFilter(ApplicationStatus.Appealed)
+
+        assertTrue(viewModel.uiState.value.showsFilterChips)
+        assertEquals(SavedListEmptyState.NoMatches, viewModel.uiState.value.emptyState)
+    }
+
+    @Test
+    fun `removing the last save under a filter says nothing is saved`() {
+        val repository = FakeSavedApplicationRepository(mutableListOf(aSavedApplication()))
+        val viewModel = SavedListViewModel(repository)
+        viewModel.load()
+        viewModel.selectFilter(ApplicationStatus.Appealed)
+
+        repository.stored.clear()
+        viewModel.load()
+
+        assertEquals(SavedListEmptyState.NothingSaved, viewModel.uiState.value.emptyState)
     }
 }

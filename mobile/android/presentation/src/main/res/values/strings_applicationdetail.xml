@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="application_detail_title">Application</string>
+    <string name="application_detail_timeline_heading">Status Timeline</string>
     <string name="application_detail_address_label">Address</string>
     <string name="application_detail_reference_label">Reference</string>
     <string name="application_detail_authority_label">Authority</string>
     <string name="application_detail_received_label">Received</string>
     <string name="application_detail_portal_button">View on Council Portal</string>
-    <string name="application_detail_share_content_description">Share application</string>
+    <string name="application_detail_share_content_description">Share</string>
 </resources>

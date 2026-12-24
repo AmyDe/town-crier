@@ -107,7 +107,7 @@ internal fun ApplicationListScreen(
         modifier = modifier,
         topBar = {
             ApplicationListTopBar(
-                unreadCount = state.unreadCount,
+                canMarkAllRead = state.canMarkAllRead,
                 sort = state.sort,
                 availableSorts = state.availableSorts,
                 onMarkAllReadClick = onMarkAllReadClick,
@@ -164,6 +164,7 @@ private fun ApplicationListHeader(
             FilterChipsRow(
                 filter = state.filter,
                 unreadCount = state.unreadCount,
+                showsUnreadChip = state.showsUnreadChip,
                 onFilterSelected = onFilterSelected,
                 listState = filterChips,
                 modifier = Modifier.padding(vertical = TownCrierSpacing.sm),
@@ -258,7 +259,7 @@ private fun ApplicationListEmpty(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ApplicationListTopBar(
-    unreadCount: Int,
+    canMarkAllRead: Boolean,
     sort: ApplicationSortOrder,
     availableSorts: List<ApplicationSortOrder>,
     onMarkAllReadClick: () -> Unit,
@@ -269,7 +270,7 @@ private fun ApplicationListTopBar(
         // The Masthead is the title.
         title = {},
         actions = {
-            if (unreadCount > 0) {
+            if (canMarkAllRead) {
                 IconButton(onClick = onMarkAllReadClick) {
                     Icon(
                         imageVector = Icons.Filled.DoneAll,

@@ -13,6 +13,8 @@ import uk.towncrierapp.domain.applications.PlanningApplication
 import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.applications.SavedApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.presentation.sharing.ShareLinkCode
+import uk.towncrierapp.presentation.sharing.ShareUrl
 
 /** Drives the application detail screen: [initial] renders instantly, [refresh] replaces it, plus save/unsave. */
 public class ApplicationDetailViewModel(
@@ -20,6 +22,7 @@ public class ApplicationDetailViewModel(
     private val savedApplicationRepository: SavedApplicationRepository,
     initial: PlanningApplication,
     private val onSaved: suspend () -> Unit = {},
+    private val newLinkCode: () -> String = ShareLinkCode::generate,
 ) : ViewModel() {
     private val _uiState =
         MutableStateFlow(ApplicationDetailUiState(application = initial, authoritySlug = initial.authority.slug))
@@ -27,7 +30,15 @@ public class ApplicationDetailViewModel(
 
     private var refreshJob: Job? = null
 
-    /** Refreshes by id in the background. A second call while one is already in flight is ignored, not queued or restarted. */
+    /** The link for one share, carrying a new code each time; `null` until the authority slug is known. */
+    public fun makeShareLink(): String? {
+        val state = _uiState.value
+        val slug = state.authoritySlug ?: return null
+        return ShareUrl.build(slug, state.application.id.name, newLinkCode())
+    }
+
+    /** Refreshes by id in the background, keeping what is shown if that fails. A second call while one is already in flight is ignored, not queued or restarted. */
+    @Suppress("SwallowedException") // The cached application stays on screen.
     public fun refresh() {
         if (refreshJob?.isActive == true) return
         refreshJob =
@@ -46,7 +57,7 @@ public class ApplicationDetailViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    _uiState.update { it.copy(isRefreshing = false, error = e) }
+                    _uiState.update { it.copy(isRefreshing = false) }
                 }
             }
     }
