@@ -1,6 +1,6 @@
 # Design Token Reference
 
-Complete token definitions for all three theme modes (light, dark, OLED dark). Colour values are chosen to meet WCAG AA contrast in each mode.
+Complete token definitions for all three theme modes (light, dark, OLED dark). For contrast shortfalls see `SKILL.md`, "Accessibility Requirements".
 
 **Colours are generated.** The value tables below (between the `tokens:generated` markers) are emitted from the single source of truth, `design/tokens.json`, by `scripts/design-tokens/generate.mjs` (ADR 0040). Do not hand-edit them — edit `tokens.json` and regenerate. A CI drift gate (`scripts/check-design-token-drift.sh`) fails any PR that changes the tokens without regenerating. The same source drives the web sheet, the iOS `Color+TownCrier.swift`, and the Android `Color.kt`, which is why the three platforms can no longer drift apart.
 
@@ -8,7 +8,7 @@ Complete token definitions for all three theme modes (light, dark, OLED dark). C
 
 ## Colours
 
-Status colours follow the PlanIt vocabulary (Permitted / Conditions / Rejected). Each status colour is used both as a foreground (text/icon) and, at 15% opacity on `surface`, as a badge fill. The dark/OLED values are brighter variants so they stay legible on dark backgrounds.
+Status colours follow the PlanIt vocabulary (Permitted / Conditions / Rejected). Status colours are used as foreground (text, icon, stamp border); status badges have no fill. For `amber-muted` and `overlay`, iOS uses the light value in every mode, whatever the dark and OLED columns show. The dark/OLED values are brighter variants so they stay legible on dark backgrounds.
 
 <!-- tokens:generated:begin -->
 ### Brand
@@ -99,7 +99,7 @@ Web only.
 
 All four surfaces use one sans-serif family for every role, including headings. A Fraunces display-serif treatment shipped briefly with the Public Notice rebrand (GH#857) and was removed everywhere on 2026-07-10 after TestFlight tester feedback favoured the consistency of a single typeface over the serif's character (GH#912).
 
-Typography is hand-maintained per platform — it is **not** generated from `tokens.json` (the scales are stable single files; only the colour matrix drifts in practice, ADR 0040). Web uses the `--tc-text-*` / `--tc-weight-*` / `--tc-leading-*` custom properties; the two mobile platforms map named roles onto the system type stack so text respects the user's Dynamic Type / font-size setting.
+Typography is hand-maintained per platform — it is **not** generated from `tokens.json` (the scales are stable single files; only the colour matrix drifts in practice, ADR 0040). Web uses the `--tc-text-*` / `--tc-weight-*` / `--tc-leading-*` custom properties; the two mobile platforms map named roles onto their own type systems (iOS the system font, Android Inter) so text respects the user's Dynamic Type / font-size setting.
 
 ### iOS (`TCTypography`)
 

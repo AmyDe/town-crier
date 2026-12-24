@@ -1,13 +1,16 @@
 # Town Crier — Android
 
-Native Android client (Kotlin + Jetpack Compose), part of the Android parity epic
-([#770](https://github.com/AmyDe/town-crier/issues/770)). This module mirrors the
-iOS package split — `:domain` / `:data` / `:presentation` / `:app` — with the same
-dependency rule: `:domain` has zero Android dependencies, `:data` and `:presentation`
-both depend on `:domain` only (`:presentation` may **never** depend on `:data`), and
-`:app` is the sole composition root that sees everything. See the
-`android-coding-standards` Claude skill (`.claude/skills/android-coding-standards/`)
-for the full architecture, testing, and style rules this module follows.
+Native Android client (Kotlin + Jetpack Compose). The plan for parity with iOS and the
+Play launch is [GH#1584](https://github.com/AmyDe/town-crier/issues/1584). iOS at HEAD
+is the source of truth for behaviour; the Go API code and the iOS repositories are the
+wire contract.
+
+The module split mirrors the iOS packages (`:domain` / `:data` / `:presentation` /
+`:app`): `:domain` has zero Android dependencies, `:data` and `:presentation` both
+depend on `:domain` only (`:presentation` may **never** depend on `:data`), and `:app`
+is the sole composition root that sees everything. See the `android-coding-standards`
+Claude skill (`.claude/skills/android-coding-standards/`) for the architecture, testing
+and style rules.
 
 ## Toolchain setup (one-time, per Mac)
 
@@ -50,11 +53,13 @@ Run from `mobile/android/`:
 ./gradlew ktlintFormat                # Auto-format (run before committing)
 ./gradlew ktlintCheck detekt          # Lint + static analysis — CI-blocking
 ./gradlew :app:assembleDevDebug       # Debug build, dev flavor (emulator work)
-./gradlew :app:assembleProdRelease    # Release build, prod flavor
+./gradlew :app:assembleProdRelease    # Release build, prod flavor (not built by CI)
 ```
 
 The pre-flight gate for any change here: `ktlintFormat`, then
-`test ktlintCheck detekt :app:assembleDevDebug :app:assembleProdRelease` all green.
+`test ktlintCheck detekt :app:assembleDevDebug` all green, with `JAVA_HOME` set to
+Temurin 21 and a UTF-8 `LANG`. PR Gate runs the same Gradle tasks apart from
+`ktlintFormat`.
 
 ### Non-interactive/CI-like sessions: set LANG before invoking Gradle
 
@@ -66,11 +71,12 @@ lists `C`/`C.utf8`/`POSIX`) makes the JVM's `sun.jnu.encoding` fall back to ASCI
 even when `file.encoding` is UTF-8, and Kotlin's incremental-compilation
 output-path writer chokes on the non-ASCII class-file name derived from any test
 name containing unicode characters (e.g. an em-dash). A normal interactive Mac
-shell already has a UTF-8 locale and won't hit this — but before running Gradle in
-a non-interactive/CI-like session, set:
+shell already has a UTF-8 locale and won't hit this. Before running Gradle in a
+non-interactive or CI-like session, set a UTF-8 locale that exists on the machine:
 
 ```bash
-export LANG=C.utf8 LC_ALL=C.utf8
+export LANG=en_GB.UTF-8   # macOS
+export LANG=C.utf8        # Linux containers
 ```
 
 ### Toolchain pins (read before bumping any version)
@@ -127,18 +133,17 @@ Android emulator in the dev environment), the equivalent loop is: list devices �
 launch `uk.towncrierapp.mobile.dev` → screenshot. mobile-mcp screenshot paths must
 be absolute, same as the raw `adb exec-out` form above.
 
-What a passing screenshot looks like for this scaffold: the app name ("Town Crier")
-centered on the themed background — `tcBackground`/`tcSurface` per the active system
-appearance (light/dark), Inter typography, no crash, no blank white screen.
+A passing launch shows the sign-in screen (or the Applications tab if a session is
+stored), themed for the current appearance, with no crash and no blank screen.
 
 ## Module map
 
 | Module | Kind | Depends on | Contains |
 |---|---|---|---|
-| `:domain` | `kotlin("jvm")` | stdlib, `kotlinx-coroutines-core`, `java.time` only | Entities, value classes, repository ports (later phases) |
-| `:data` | android-library | `:domain` | `ApiClient`, DTOs, DataStore repositories (later phases) |
-| `:presentation` | android-library, Compose | `:domain` only — never `:data` | Design system (`designsystem/`), ViewModels, screens |
-| `:app` | android-application, Compose | everything | `MainActivity`, `AppGraph` composition root, manifest, flavors |
+| `:domain` | `kotlin("jvm")` | stdlib, `kotlinx-coroutines-core`, `java.time` only | Entities, value classes, repository ports, `DomainError`; shared fakes and fixtures in `testFixtures` |
+| `:data` | android-library | `:domain` | `ApiClient`, DTOs, `Api*` repositories, DataStore stores, Auth0 sign-in, bundled legal documents |
+| `:presentation` | android-library, Compose | `:domain` only, never `:data` | Design system (`designsystem/`), ViewModels, screens (`features/`), `AuthCoordinator`, link handling (`sharing/`) |
+| `:app` | android-application, Compose | everything | `MainActivity`, `AppGraph` composition root, `*NavGraph.kt` navigation, manifest, flavors |
 
 `:presentation` → `:data` is blocked both structurally (the dependency is simply
 never declared) and by a Gradle-level guard: `./gradlew verifyModuleGraph` (wired
@@ -148,48 +153,42 @@ reachable, directly or transitively.
 
 ### Flavors
 
-`:app` has two product flavors on the `environment` dimension, the *only*
+`:app` has three product flavors on the `environment` dimension, the *only*
 environment mechanism (no `.env` files, no per-flavor secrets):
 
 | Flavor | applicationId | `API_BASE_URL` |
 |---|---|---|
 | `dev` | `uk.towncrierapp.mobile.dev` | `https://api-dev.towncrierapp.uk` |
 | `prod` | `uk.towncrierapp.mobile` | `https://api.towncrierapp.uk` |
+| `local` | `uk.towncrierapp.mobile.dev` | `http://10.0.2.2:8080` (a Go API on the host machine) |
 
-## Google Maps API key (GH#776) — still-needed manual step
+`local` requests a dev-audience token and shares `dev`'s applicationId, so installing
+one replaces the other. It is the only flavor allowed cleartext HTTP
+(`app/src/local/res/xml/network_security_config.xml`).
 
-The Map tab (`:presentation`'s `features/map/`) uses `com.google.maps.android:maps-compose`.
-The key itself is injected the same way as `auth0Domain`/`auth0Scheme` —
-`manifestPlaceholders["mapsApiKey"]` in `app/build.gradle.kts`, sourced from a
-`MAPS_API_KEY` Gradle property (never hardcoded) — so the build always succeeds with
-an empty placeholder (the map just won't render tiles) until a human does the
-one-time GCP setup below. This is an **operational step this repo's agents must not
-perform** (GCP project/billing/console access):
+## Google Maps API key
 
-1. **Create the key** in the same GCP project as FCM (#780). Maps SDK for
-   Android map loads are billable Maps Platform events — set a Cloud Billing
-   budget and alert on the project so unexpected usage surfaces before it
-   becomes a bill, and lean on the daily quota cap below as the hard backstop.
-2. **Application restriction** → "Android apps" → one `(package_name, SHA-1
-   certificate fingerprint)` entry per flavor that renders a map, all on the
-   *same* key (GCP accepts an array, unlike Auth0's single `mobile.android`
-   field — dev/local/prod can coexist with no cutover step):
-   - `uk.towncrierapp.mobile.dev` + the debug keystore SHA-1:
+The Map tab uses `maps-compose`. The key is injected as
+`manifestPlaceholders["mapsApiKey"]` in `app/build.gradle.kts` from the `MAPS_API_KEY`
+Gradle property. Without it the build succeeds and the map shows no tiles.
+
+Maps SDK for Android map loads are
+[free and unlimited](https://developers.google.com/maps/billing-and-pricing/pricing),
+but the Google Cloud project needs
+[billing enabled](https://developers.google.com/maps/documentation/android-sdk/usage-and-billing).
+Style the map with bundled JSON. Do not use a cloud Map ID.
+
+Creating the key is an owner step (GH#1584, O3); agents must not do it. Create it at
+<https://console.cloud.google.com/google/maps-apis/credentials?project=town-crier-e4359>:
+
+1. **API restriction:** Maps SDK for Android only.
+2. **Application restriction:** Android apps, one `(package name, SHA-1)` entry each for:
+   - `uk.towncrierapp.mobile.dev` with the debug keystore SHA-1:
      `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`
-   - `uk.towncrierapp.mobile` (prod) + the **Play App Signing** cert's SHA-1 —
-     pull this from Play Console's App Integrity page once #779 exists, **not**
-     the local release/upload keystore (Play re-signs the APK).
-   - `local` flavor's package (reuses `.dev`, see the flavor comment in
-     `app/build.gradle.kts`) + the debug SHA-1 too, if it renders a map.
-   - It's the 20-byte **SHA-1**, not SHA-256.
-3. **API restriction** → limit the key to "Maps SDK for Android" only, so a
-   scraped key can't be pointed at billed Maps Platform APIs (Places/Geocoding/
-   Directions/Static Maps) under this project.
-4. **Daily quota cap** on the key in the console, as a spend backstop.
-5. Set the key locally via `-PMAPS_API_KEY=...` or in `~/.gradle/gradle.properties`
-   (never committed) — the key is not secret in the APK once restricted (Google's
-   own guidance: the restrictions are the security boundary, not concealment), but
-   keep it out of git history anyway.
+   - `uk.towncrierapp.mobile` with the **Play App Signing** SHA-1 from Play Console,
+     once the first bundle is uploaded (R3). Not the upload key's.
+3. Pass it with `-PMAPS_API_KEY=...` or set it in `~/.gradle/gradle.properties`. Never
+   commit it.
 
 ## Design system
 
@@ -208,8 +207,10 @@ perform** (GCP project/billing/console access):
   type scale.
 - `Spacing.kt` — the 4dp-base spacing scale, corner radius scale, and the M3
   `Shapes` override.
-- `components/` — `PrimaryButton`, `StatusBadge`, `CapsuleChip`.
+- `components/` — shared composables such as `PrimaryButton`, `StatusBadge`,
+  `CapsuleChip`, `ApplicationRow` and `Masthead`.
 
 Dynamic color is off by design — brand colors are pinned tokens, never derived from
-device wallpaper. `ThemeMappingTest` asserts the exact light/dark/OLED hex values
-from the epic's token table against the resolved `ColorScheme`/`TownCrierColors`.
+device wallpaper. `Color.kt` is generated from `design/tokens.json`; do not edit it by
+hand. `ThemeMappingTest` asserts the light/dark/OLED hex values against the resolved
+`ColorScheme` and `TownCrierColors`.

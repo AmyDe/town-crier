@@ -24,7 +24,7 @@ If you are about to call `Read`, `Write`, or `Edit` on a `.kt`, `.kts`, or `libs
 3. `/beads:update <bead-id> --status=in_progress`
 4. Invoke `/escalation-protocol` — learn when and how to escalate decisions
 5. Invoke `/design-language` — load cross-platform design system (colors, typography, spacing, theming) for any bead that touches UI
-6. If the bead references a GitHub issue (`GH: <url>` or `#<number>`), run `gh issue view <number>` for full context — never look for spec files in the repo. Android beads usually descend from epic #770; its child issues carry the contract details.
+6. If the bead references a GitHub issue (`GH: <url>` or `#<number>`), run `gh issue view <number>` for full context — never look for spec files in the repo. Android beads usually descend from GH#1584: the body is the plan, the appendices are its comments, and the body wins. iOS at HEAD (`mobile/ios`) is the source of truth for behaviour; the Go API code and the iOS repositories are the wire contract.
 
 ## Scope
 
@@ -48,11 +48,15 @@ A "green build, zero tests run" is a known AGP failure mode — confirm the Red 
 
 ## Pre-flight
 
+Set these before any Gradle command, in the TDD loop too. Gradle needs Temurin 21 and a UTF-8 locale:
+
 ```bash
+export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
+export LANG=en_GB.UTF-8
 cd mobile/android && ./gradlew ktlintFormat && ./gradlew test ktlintCheck detekt :app:assembleDevDebug
 ```
 
-Commit any fixes: `"chore: pre-flight fixes (<bead-id>)"`. User-visible changes get a `Release-Note:` git trailer on the final commit (Play "what's new" is generated from trailers).
+Commit any fixes: `"chore: pre-flight fixes (<bead-id>)"`. Do not add a `Release-Note:` trailer: `scripts/ios-release-notes.sh` reads trailers from every commit, so an Android note would reach iOS testers.
 
 ## Completion
 
@@ -78,4 +82,4 @@ Commit any fixes: `"chore: pre-flight fixes (<bead-id>)"`. User-visible changes 
 - Never skip Red — every production code is driven by a failing test
 - Stay in `mobile/android/` — escalate if bead requires out-of-scope changes
 - Escalate ambiguity via `/escalation-protocol` — don't guess
-- The stack decisions in the skill's Forbidden list are pre-resolved (epic #770) — never "upgrade" to Hilt/Retrofit/Room/MockK because a tutorial pattern seems easier
+- The stack decisions in the skill's Forbidden list are already decided — never "upgrade" to Hilt/Retrofit/Room/MockK because a tutorial pattern seems easier

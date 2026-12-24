@@ -1,6 +1,6 @@
 # Testing (reference)
 
-Read when writing any test, fake, or fixture. TDD Red-Green-Refactor: the test exists before the implementation, fails for the right reason, then passes. ViewModels, use cases, and domain rules are the primary units; everything they need is reachable through constructor-injected interfaces, which is why no mocking library is needed — or allowed.
+Read when writing any test, fake, or fixture. TDD Red-Green-Refactor: the test exists before the implementation, fails for the right reason, then passes. ViewModels and domain rules are the primary units; everything they need is reachable through constructor-injected interfaces, which is why no mocking library is needed — or allowed.
 
 ## The stack
 
@@ -16,62 +16,75 @@ Test names are backtick sentences describing behaviour, from the caller's point 
 
 ```kotlin
 @Test
-fun `redeeming a lapsed grant reactivates the tier`() = runTest { … }
+fun `deleting a zone removes it from the list`() = runTest { … }
 ```
 
-Keep suites small and cut by behavioural concern — either one file per concern (`WatchZonesViewModelRefreshTest`) or one file per subject with JUnit 5 `@Nested inner class Refresh { … }` groupings; both are acceptable, an 800-line flat test class is not.
+Keep suites small and cut by behavioural concern — either one file per concern (`MapViewModelDebounceTest`) or one file per subject with JUnit 5 `@Nested inner class Load { … }` groupings; both are acceptable, an 800-line flat test class is not.
 
 ## Fakes: hand-written, state-based first
 
 A fake implements the domain port with a real (in-memory) behaviour, so most assertions read from **state**, not interactions:
 
 ```kotlin
-class FakeWatchZoneRepository : WatchZoneRepository {
-    val stored = mutableListOf<WatchZone>()
-    var failWith: ApiException? = null
-
-    val deleteCalls = mutableListOf<WatchZoneId>()
+public class FakeWatchZoneRepository(
+    public var stored: MutableList<WatchZone> = mutableListOf(),
+) : WatchZoneRepository {
+    public var zonesFailWith: DomainError? = null
+    public var deleteFailWith: DomainError? = null
+    public val deleteCalls: MutableList<WatchZoneId> = mutableListOf()
 
     override suspend fun zones(): List<WatchZone> {
-        failWith?.let { throw it }
+        zonesFailWith?.let { throw it }
         return stored.toList()
     }
 
     override suspend fun delete(id: WatchZoneId) {
-        failWith?.let { throw it }
         deleteCalls += id
+        deleteFailWith?.let { throw it }
         stored.removeAll { it.id == id }
     }
+    // create and update follow the same shape
 }
 ```
 
 - Assert on outcomes (`assertEquals(emptyList(), fake.stored)`) wherever possible; keep `<method>Calls` recording lists only for interactions that *are* the behaviour under test (e.g. "does not call delete when confirmation is dismissed").
-- `failWith` (or per-method variants) makes failure paths one line to arrange. Throwing the real sealed `ApiException` types keeps error-path tests honest.
-- Fakes live in the test source set beside their tests. When a second module needs the same fake (presentation tests faking a domain port), promote it to `:domain`'s `testFixtures` source set via the `java-test-fixtures` plugin — the Gradle-native way to share test code without a "testutils" module. (That plugin is JVM-only; if an *Android* module ever needs to export fixtures, that's AGP's `android.testFixtures.enable` — rare here, since shared ports live in `:domain`.)
+- A per-method `...FailWith` makes failure paths one line to arrange. Throwing real `DomainError` values keeps error-path tests honest.
+- Fakes for domain ports live in `domain/src/testFixtures/` (the `java-test-fixtures` plugin), and `:data`, `:presentation` and `:app` tests depend on `testFixtures(project(":domain"))`. A fake used by one module only, such as `FakeHttpTransport` or `FakeCredentialsStore`, lives in that module's test source set.
 
 ## Fixtures: factory functions with default arguments
 
 ```kotlin
-fun aWatchZone(
+public fun aWatchZone(
     id: WatchZoneId = WatchZoneId("wz-1"),
     name: String = "Home",
-    centre: Coordinate = Coordinate(51.5074, -0.1278),
-    radius: Radius = Radius(500),
-) = WatchZone(id, name, centre, radius)
+    centre: Coordinate = aCoordinate(),
+    radiusMetres: Double = 500.0,
+    // ...
+    boundary: WatchZoneBoundary? = null,
+): WatchZone
 ```
 
-Each test names only what it cares about: `aWatchZone(radius = Radius(5_000))`. This is the Kotlin-native replacement for builder classes and static fixture catalogues — do not write a `WatchZoneBuilder`. Fixtures follow the same placement rule as fakes (beside tests; `testFixtures` when shared), and previews reuse them.
+Each test names only what it cares about: `aWatchZone(radiusMetres = 5_000.0)`. No builder classes, no static fixture catalogues. Fixtures sit beside the fakes. Previews cannot see them.
+
+## Testing repositories
+
+Build a real `ApiClient` over `FakeHttpTransport` and assert on the recorded request: method, path, query and **body**. A test that checks only the URL passes while the body is wrong. Assert every field that the server would clear if it went missing, including flags that are `true` and a custom-shape `boundary`.
 
 ## Testing ViewModels
 
-ViewModels use `viewModelScope`, which targets `Dispatchers.Main` — swapped in tests by the shared JUnit 5 extension:
+ViewModels use `viewModelScope`, which targets `Dispatchers.Main` — swapped in tests by `MainDispatcherExtension` (in the `:presentation` test source set):
 
 ```kotlin
-class MainDispatcherExtension : BeforeEachCallback, AfterEachCallback {
-    override fun beforeEach(context: ExtensionContext) =
+internal class MainDispatcherExtension :
+    BeforeEachCallback,
+    AfterEachCallback {
+    override fun beforeEach(context: ExtensionContext) {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
 
-    override fun afterEach(context: ExtensionContext) = Dispatchers.resetMain()
+    override fun afterEach(context: ExtensionContext) {
+        Dispatchers.resetMain()
+    }
 }
 ```
 
@@ -79,25 +92,29 @@ class MainDispatcherExtension : BeforeEachCallback, AfterEachCallback {
 
 ```kotlin
 @ExtendWith(MainDispatcherExtension::class)
-class WatchZonesViewModelRefreshTest {
+internal class WatchZoneListViewModelLoadTest {
+    @Test
+    fun `load shows the user's zones`() =
+        runTest {
+            val repository = FakeWatchZoneRepository(mutableListOf(aWatchZone()))
+            val viewModel = WatchZoneListViewModel(repository, FeatureGate(SubscriptionTier.FREE))
+
+            viewModel.load()
+
+            assertEquals(listOf(aWatchZone()), viewModel.uiState.value.zones)
+            assertNull(viewModel.uiState.value.error)
+        }
 
     @Test
-    fun `refresh replaces zones and clears a previous error`() = runTest {
-        val repository = FakeWatchZoneRepository().apply { zones += aWatchZone() }
-        val viewModel = WatchZonesViewModel(repository)
+    fun `an offline load surfaces the error`() =
+        runTest {
+            val repository = FakeWatchZoneRepository().apply { zonesFailWith = DomainError.NetworkUnavailable }
+            val viewModel = WatchZoneListViewModel(repository, FeatureGate(SubscriptionTier.FREE))
 
-        viewModel.refresh()
+            viewModel.load()
 
-        val state = viewModel.uiState.value
-        assertEquals(listOf(aWatchZone()), state.zones)
-        assertNull(state.error)
-    }
-
-    @Test
-    fun `refresh failure surfaces a retryable error and keeps stale zones`() = runTest {
-        val repository = FakeWatchZoneRepository().apply { failWith = ApiException.Network(IOException()) }
-        …
-    }
+            assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.error)
+        }
 }
 ```
 
@@ -105,6 +122,6 @@ Use Turbine when the *sequence* of emissions is the contract (loading → loaded
 
 ## What not to test
 
-- Compose layout/rendering — previews + emulator verification carry that; there is no unit-level substitute worth its maintenance cost day-1.
-- The Android SDK, OkHttp, or kotlinx.serialization themselves — test *your* mappers, parsers, and policies (`DotNetTimeParser` round-trips, error-envelope normalisation, TTL expiry with a fixed `Clock`).
+- Compose layout and rendering: previews and emulator verification carry that.
+- The Android SDK, OkHttp, or kotlinx.serialization themselves — test *your* mappers, parsers, and policies (`DotNetTimeParser` parsing, status-to-`DomainError` mapping, expiry with a fixed `Clock`).
 - Trivial data classes and delegation-only code. A test that cannot fail for a real reason is noise.
