@@ -1,0 +1,12 @@
+{
+  "url": "https://hooks.example.org/town-crier-2",
+  "format": "discord",
+  "status": "active",
+  "disabledReason": null,
+  "paused": false,
+  "createdAt": "2026-05-01T09:00:00Z",
+  "lastSuccessAt": "2026-05-02T10:15:30Z",
+  "lastFailureAt": "2026-05-03T10:15:30Z",
+  "lastFailureReason": "http_status",
+  "lastFailureStatus": 502
+}

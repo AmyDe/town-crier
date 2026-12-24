@@ -115,6 +115,7 @@ type contractWorld struct {
 	zones    *contractZoneStore
 	saved    *contractSavedStore
 	apps     contractAppStore
+	hooks    webhookDeps
 }
 
 func (w *contractWorld) router() http.Handler {
@@ -122,7 +123,7 @@ func (w *contractWorld) router() http.Handler {
 	return newRouter(validator, nil, w.profiles, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{},
 		nil, nil, contractUnread{}, w.zones, w.apps, w.saved,
 		nil, nil, nil, nil, "", "", nil, nil, "", nil, metrics.New(noop.NewMeterProvider().Meter("contract")), nil, 60, 60,
-		pollingAdminDeps{}, nil, nil, nil, nil, webhookDeps{}, nil, slog.New(slog.DiscardHandler))
+		pollingAdminDeps{}, nil, nil, nil, nil, w.hooks, nil, slog.New(slog.DiscardHandler))
 }
 
 func (w *contractWorld) profile() *profiles.UserProfile { return w.profiles.byID[contractUser] }
@@ -217,6 +218,8 @@ type contractCase struct {
 	stored            func(*contractWorld) map[string]any
 	// expect adjusts the golden into the values the store must hold.
 	expect func(t *testing.T, golden map[string]any)
+	// redact fixes the response values that differ on every run.
+	redact func([]byte) []byte
 }
 
 func storedZone(z watchzones.WatchZone) map[string]any {
@@ -423,7 +426,7 @@ func contractCases() []contractCase {
 	allOff := profiles.NotificationPreferences{DigestDay: time.Monday}
 	allOn := profiles.NotificationPreferences{PushEnabled: true, DigestDay: time.Monday, EmailDigestEnabled: true, SavedDecisionPush: true, SavedDecisionEmail: true}
 
-	return []contractCase{
+	return append(webhookContractCases(), []contractCase{
 		saveCase("saved-application-save"),
 		saveCase("saved-application-save-legacy"),
 		getCase("saved-application-list", "GET /v1/me/saved-applications", "/v1/me/saved-applications", func() *contractWorld {
@@ -464,7 +467,7 @@ func contractCases() []contractCase {
 		}),
 		meCase("me-update", allOff),
 		meCase("me-update-off", allOn),
-	}
+	}...)
 }
 
 func readGolden(t *testing.T, file string) []byte {
@@ -551,9 +554,13 @@ func TestContract_Goldens(t *testing.T) {
 				return
 			}
 			file := tc.name + ".response.json"
+			got := rec.Body.Bytes()
+			if tc.redact != nil {
+				got = tc.redact(got)
+			}
 			if *update {
 				var indented bytes.Buffer
-				if err := json.Indent(&indented, rec.Body.Bytes(), "", "  "); err != nil {
+				if err := json.Indent(&indented, got, "", "  "); err != nil {
 					t.Fatal(err)
 				}
 				indented.WriteByte('\n')
@@ -561,8 +568,8 @@ func TestContract_Goldens(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if !sameJSON(decodeJSON(t, rec.Body.Bytes()), decodeJSON(t, readGolden(t, file))) {
-				t.Errorf("response differs from %s; rerun with -update and review the diff\ngot: %s", file, rec.Body)
+			if !sameJSON(decodeJSON(t, got), decodeJSON(t, readGolden(t, file))) {
+				t.Errorf("response differs from %s; rerun with -update and review the diff\ngot: %s", file, got)
 			}
 		})
 	}
