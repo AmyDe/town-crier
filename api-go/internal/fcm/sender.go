@@ -14,8 +14,9 @@ import (
 // request per device.
 type PushSender interface {
 	// Send delivers payload to each token, returning the tokens FCM reported as
-	// permanently invalid (UNREGISTERED / INVALID_ARGUMENT). It never returns an
-	// error for a per-device failure — those are logged and skipped; an error is
-	// reserved for a caller-level fault (e.g. a cancelled context).
+	// permanently invalid (UNREGISTERED, or INVALID_ARGUMENT naming the token).
+	// It never returns an error for a per-device failure — those are logged and
+	// skipped; an error is reserved for a caller-level fault (e.g. a cancelled
+	// context).
 	Send(ctx context.Context, tokens []string, payload json.RawMessage) ([]string, error)
 }
