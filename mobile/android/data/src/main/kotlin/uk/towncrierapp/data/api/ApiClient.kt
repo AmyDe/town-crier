@@ -37,8 +37,10 @@ public class ApiClient(
     private val enableDebugLogging: Boolean = false,
     private val sessionExpiry: SessionExpiryReporter = SessionExpiryReporter.None,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val logLine: (String) -> Unit = ::logToLogcat,
 ) {
+    // Replaceable so that a JVM test, which has no android.util.Log, can read the debug log.
+    internal var logLine: (String) -> Unit = ::logToLogcat
+
     internal suspend fun <T> request(
         endpoint: ApiEndpoint,
         serializer: KSerializer<T>,

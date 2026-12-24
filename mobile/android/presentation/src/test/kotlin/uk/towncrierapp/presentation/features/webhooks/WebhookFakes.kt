@@ -6,8 +6,6 @@ import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.webhooks.SigningSecret
 import uk.towncrierapp.domain.webhooks.Webhook
-import uk.towncrierapp.domain.webhooks.WebhookDisabledReason
-import uk.towncrierapp.domain.webhooks.WebhookFailureReason
 import uk.towncrierapp.domain.webhooks.WebhookFormat
 import uk.towncrierapp.domain.webhooks.WebhookRepository
 import uk.towncrierapp.domain.webhooks.WebhookSaveResult
@@ -21,20 +19,18 @@ internal fun aWebhook(
     url: String = "https://example.org/hook",
     format: WebhookFormat? = WebhookFormat.JSON,
     status: WebhookStatus = WebhookStatus.ACTIVE,
-    disabledReason: WebhookDisabledReason? = null,
     isPaused: Boolean = false,
-    lastFailureReason: WebhookFailureReason? = null,
 ): Webhook =
     Webhook(
         url = url,
         format = format,
         status = status,
-        disabledReason = disabledReason,
+        disabledReason = null,
         isPaused = isPaused,
         createdAt = Instant.parse("2026-12-01T09:00:00Z"),
         lastSuccessAt = null,
         lastFailureAt = null,
-        lastFailureReason = lastFailureReason,
+        lastFailureReason = null,
         lastFailureStatus = null,
     )
 

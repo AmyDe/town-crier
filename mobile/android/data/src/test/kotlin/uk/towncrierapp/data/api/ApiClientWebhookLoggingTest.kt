@@ -26,8 +26,7 @@ class ApiClientWebhookLoggingTest {
                     transport = transport,
                     authService = FakeAuthenticationService(),
                     enableDebugLogging = true,
-                    logLine = { lines += it },
-                )
+                ).apply { logLine = { lines += it } }
             val repository = ApiWebhookRepository(client)
             val saved =
                 """{"url":"$HOOK","format":"json","status":"active","paused":false,""" +

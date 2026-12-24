@@ -1,3 +1,6 @@
+// Named for the screen's words, not for the one class among them.
+@file:Suppress("MatchingDeclarationName")
+
 package uk.towncrierapp.presentation.features.webhooks
 
 import androidx.annotation.StringRes

@@ -66,17 +66,17 @@ public fun WebhookRoute(
                 onUrlChange = viewModel::setUrl,
                 onFormatChange = viewModel::setFormat,
                 onSave = act(viewModel::save),
-                onRevealSecret = viewModel::revealSecret,
-                onCopySecret = viewModel::copySecret,
+                onRevealSecret = viewModel.secretControls::reveal,
+                onCopySecret = viewModel.secretControls::copy,
             ),
         onSendTest = act(viewModel::sendTest),
         onRotateSecret = act(viewModel::rotateSecret),
-        onRemove = act(viewModel::requestRemove),
+        onRemove = act { viewModel.askToRemove(true) },
         modifier = modifier,
     )
 
     if (state.isConfirmingRemove) {
-        RemoveWebhookDialog(onConfirm = viewModel::confirmRemove, onDismiss = viewModel::cancelRemove)
+        RemoveWebhookDialog(onConfirm = viewModel::confirmRemove, onDismiss = { viewModel.askToRemove(false) })
     }
 }
 

@@ -158,9 +158,9 @@ class WebhookViewModelTest {
     fun `asking to remove removes nothing until confirmed`() {
         val harness = WebhookHarness(stored = aWebhook()).loaded()
 
-        harness.viewModel.requestRemove()
+        harness.viewModel.askToRemove(true)
         assertTrue(harness.state.isConfirmingRemove)
-        harness.viewModel.cancelRemove()
+        harness.viewModel.askToRemove(false)
 
         assertFalse(harness.state.isConfirmingRemove)
         assertEquals(0, harness.repository.removeCalls)
@@ -173,7 +173,7 @@ class WebhookViewModelTest {
             SubscriptionTier.FREE to WebhookContent.Upsell,
         ).forEach { (tier, expected) ->
             val harness = WebhookHarness(tier, stored = aWebhook(format = null)).loaded()
-            harness.viewModel.requestRemove()
+            harness.viewModel.askToRemove(true)
 
             harness.viewModel.confirmRemove()
 
@@ -197,7 +197,7 @@ class WebhookViewModelTest {
     fun `copying puts the secret on the sensitive clipboard`() {
         val harness = WebhookHarness().created()
 
-        harness.viewModel.copySecret()
+        harness.viewModel.secretControls.copy()
 
         assertEquals(listOf(aSecret), harness.clipboard.copied)
     }
@@ -206,7 +206,7 @@ class WebhookViewModelTest {
     fun `copying without a secret does nothing`() {
         val harness = WebhookHarness().loaded()
 
-        harness.viewModel.copySecret()
+        harness.viewModel.secretControls.copy()
 
         assertEquals(emptyList(), harness.clipboard.copied)
     }

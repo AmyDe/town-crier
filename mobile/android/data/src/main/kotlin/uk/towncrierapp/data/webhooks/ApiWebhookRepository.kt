@@ -85,9 +85,8 @@ internal class SaveWebhookDto(
     val format: String,
 )
 
-// These are not data classes, so that no printed form of one holds the secret.
 @Serializable
-internal class WebhookDto(
+internal data class WebhookDto(
     val url: String,
     val format: String,
     val status: String,
@@ -99,7 +98,10 @@ internal class WebhookDto(
     val lastFailureReason: String? = null,
     val lastFailureStatus: Int? = null,
     val secret: String? = null,
-)
+) {
+    // The generated form would print the signing secret.
+    override fun toString(): String = "WebhookDto(redacted)"
+}
 
 @Serializable
 internal class WebhookSecretDto(

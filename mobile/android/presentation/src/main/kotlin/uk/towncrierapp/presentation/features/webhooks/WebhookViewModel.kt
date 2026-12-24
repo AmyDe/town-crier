@@ -22,11 +22,17 @@ import uk.towncrierapp.domain.webhooks.WebhookRepository
  */
 public class WebhookViewModel(
     private val repository: WebhookRepository,
-    private val clipboard: SensitiveClipboard,
+    clipboard: SensitiveClipboard,
     private val tier: StateFlow<SubscriptionTier>,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(WebhookUiState())
     public val uiState: StateFlow<WebhookUiState> = _uiState.asStateFlow()
+
+    /** What can be done with a secret that is on screen. */
+    public val secretControls: SecretControls = SecretControls(_uiState, clipboard)
+
+    private val operations =
+        OneAtATime(_uiState, viewModelScope, onGone = { _uiState.showNoWebhook(tier.value) })
 
     private var loadJob: Job? = null
 
@@ -57,52 +63,40 @@ public class WebhookViewModel(
         val state = _uiState.value
         val format = state.format
         if (!state.canSave || format == null) return
-        perform(WebhookOperation.SAVE) {
+        operations.run(WebhookOperation.SAVE) {
             val result = repository.save(state.url.trim(), format)
-            show(result.webhook)
-            storeSecret(result.secret)
+            _uiState.show(result.webhook)
+            _uiState.storeSecret(result.secret)
         }
     }
 
     public fun sendTest() {
-        perform(WebhookOperation.TEST) {
+        operations.run(WebhookOperation.TEST) {
             val result = repository.sendTest()
             _uiState.update { it.copy(testResult = result) }
         }
     }
 
     public fun rotateSecret() {
-        perform(WebhookOperation.ROTATE) { storeSecret(repository.rotateSecret()) }
+        operations.run(WebhookOperation.ROTATE) { _uiState.storeSecret(repository.rotateSecret()) }
     }
 
-    public fun requestRemove() {
-        _uiState.update { it.copy(isConfirmingRemove = true) }
-    }
-
-    public fun cancelRemove() {
-        _uiState.update { it.copy(isConfirmingRemove = false) }
+    /** Shows or dismisses the question that [confirmRemove] answers. */
+    public fun askToRemove(isAsking: Boolean) {
+        _uiState.update { it.copy(isConfirmingRemove = isAsking) }
     }
 
     public fun confirmRemove() {
-        cancelRemove()
-        perform(WebhookOperation.REMOVE) {
+        askToRemove(false)
+        operations.run(WebhookOperation.REMOVE) {
             repository.remove()
-            showNoWebhook()
+            _uiState.showNoWebhook(tier.value)
         }
-    }
-
-    public fun revealSecret() {
-        _uiState.update { it.copy(isSecretExpanded = it.secret != null) }
-    }
-
-    public fun copySecret() {
-        _uiState.value.secret?.let(clipboard::copy)
     }
 
     /** Forgets everything that must not outlive the screen. */
     public fun reset() {
-        storeSecret(null)
-        _uiState.update { it.copy(testResult = null, isConfirmingRemove = false) }
+        _uiState.forgetSecretAndResult()
     }
 
     private fun startLoad() {
@@ -111,7 +105,7 @@ public class WebhookViewModel(
             viewModelScope.launch {
                 try {
                     val webhook = repository.fetch()
-                    if (webhook == null) showNoWebhook() else show(webhook)
+                    if (webhook == null) _uiState.showNoWebhook(tier.value) else _uiState.show(webhook)
                 } catch (e: DomainError) {
                     val problem =
                         WebhookProblem(e, WebhookOperation.LOAD).takeIf {
@@ -121,38 +115,23 @@ public class WebhookViewModel(
                 }
             }
     }
+}
 
-    private fun perform(
-        operation: WebhookOperation,
-        block: suspend () -> Unit,
-    ) {
-        if (_uiState.value.isBusy) return
-        _uiState.update { it.copy(isBusy = true, problem = null, testResult = null) }
-        viewModelScope.launch {
-            try {
-                block()
-            } catch (e: DomainError) {
-                if (e == DomainError.WebhookNotFound) showNoWebhook()
-                _uiState.update { it.copy(problem = WebhookProblem(e, operation)) }
-            } finally {
-                _uiState.update { it.copy(isBusy = false) }
-            }
-        }
-    }
+private fun MutableStateFlow<WebhookUiState>.showNoWebhook(tier: SubscriptionTier) {
+    val content = if (tier == SubscriptionTier.PRO) WebhookContent.Empty else WebhookContent.Upsell
+    update { it.copy(content = content, url = "", format = WebhookFormat.JSON) }
+    forgetSecretAndResult()
+}
 
-    private fun show(webhook: Webhook) {
-        _uiState.update {
-            it.copy(content = WebhookContent.Configured(webhook), url = webhook.url, format = webhook.format)
-        }
-    }
+private fun MutableStateFlow<WebhookUiState>.show(webhook: Webhook) {
+    update { it.copy(content = WebhookContent.Configured(webhook), url = webhook.url, format = webhook.format) }
+}
 
-    private fun showNoWebhook() {
-        val content = if (tier.value == SubscriptionTier.PRO) WebhookContent.Empty else WebhookContent.Upsell
-        _uiState.update { it.copy(content = content, url = "", format = WebhookFormat.JSON) }
-        reset()
-    }
+private fun MutableStateFlow<WebhookUiState>.storeSecret(secret: SigningSecret?) {
+    update { it.copy(secret = secret, isSecretExpanded = false) }
+}
 
-    private fun storeSecret(secret: SigningSecret?) {
-        _uiState.update { it.copy(secret = secret, isSecretExpanded = false) }
-    }
+private fun MutableStateFlow<WebhookUiState>.forgetSecretAndResult() {
+    storeSecret(null)
+    update { it.copy(testResult = null, isConfirmingRemove = false) }
 }

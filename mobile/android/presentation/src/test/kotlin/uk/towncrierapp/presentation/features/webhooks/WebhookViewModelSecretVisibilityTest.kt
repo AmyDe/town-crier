@@ -30,7 +30,7 @@ class WebhookViewModelSecretVisibilityTest {
     fun `revealing expands a collapsed secret`() {
         val harness = WebhookHarness().created(WebhookFormat.SLACK)
 
-        harness.viewModel.revealSecret()
+        harness.viewModel.secretControls.reveal()
 
         assertTrue(harness.state.showsSecret)
     }
@@ -49,7 +49,7 @@ class WebhookViewModelSecretVisibilityTest {
     @Test
     fun `an expanded secret stays expanded when the format changes`() {
         val harness = WebhookHarness().created(WebhookFormat.SLACK)
-        harness.viewModel.revealSecret()
+        harness.viewModel.secretControls.reveal()
 
         harness.viewModel.setFormat(WebhookFormat.DISCORD)
 
@@ -59,7 +59,7 @@ class WebhookViewModelSecretVisibilityTest {
     @Test
     fun `each new secret starts collapsed again`() {
         val harness = WebhookHarness().created(WebhookFormat.SLACK)
-        harness.viewModel.revealSecret()
+        harness.viewModel.secretControls.reveal()
 
         harness.viewModel.rotateSecret()
 
@@ -70,7 +70,7 @@ class WebhookViewModelSecretVisibilityTest {
     fun `revealing without a secret does nothing`() {
         val harness = WebhookHarness().loaded()
 
-        harness.viewModel.revealSecret()
+        harness.viewModel.secretControls.reveal()
 
         assertFalse(harness.state.isSecretExpanded)
     }

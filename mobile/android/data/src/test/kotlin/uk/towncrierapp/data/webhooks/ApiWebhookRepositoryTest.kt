@@ -24,20 +24,16 @@ import kotlin.test.assertNull
 
 private const val SECRET = "tcwh_0123456789012345678901234567890123456789012"
 
-private fun webhookJson(
-    format: String = "json",
-    status: String = "active",
-    disabledReason: String = "null",
-    createdAt: String = "2026-12-01T09:00:00Z",
-    lastSuccessAt: String = "null",
-    lastFailureReason: String = "null",
-    secret: String? = null,
-): String {
-    val secretField = secret?.let { ""","secret":"$it"""" }.orEmpty()
-    return """{"url":"https://example.org/hook","format":"$format","status":"$status",""" +
-        """"disabledReason":$disabledReason,"paused":false,"createdAt":"$createdAt",""" +
-        """"lastSuccessAt":$lastSuccessAt,"lastFailureAt":null,"lastFailureReason":$lastFailureReason,""" +
-        """"lastFailureStatus":null$secretField}"""
+private fun webhookJson(vararg overrides: Pair<String, String>): String {
+    val fields =
+        mapOf(
+            "url" to "\"https://example.org/hook\"",
+            "format" to "\"json\"",
+            "status" to "\"active\"",
+            "paused" to "false",
+            "createdAt" to "\"2026-12-01T09:00:00Z\"",
+        ) + overrides
+    return fields.entries.joinToString(prefix = "{", postfix = "}") { (key, value) -> "\"$key\":$value" }
 }
 
 class ApiWebhookRepositoryTest {
@@ -82,10 +78,10 @@ class ApiWebhookRepositoryTest {
             transport.enqueueResponse(
                 200,
                 webhookJson(
-                    format = "teams",
-                    disabledReason = "\"new\"",
-                    lastSuccessAt = "\"yesterday\"",
-                    lastFailureReason = "\"new\"",
+                    "format" to "\"teams\"",
+                    "disabledReason" to "\"new\"",
+                    "lastSuccessAt" to "\"yesterday\"",
+                    "lastFailureReason" to "\"new\"",
                 ),
             )
 
@@ -100,8 +96,8 @@ class ApiWebhookRepositoryTest {
     @Test
     fun `an unknown status or an unreadable creation date fails the load`() =
         runTest {
-            transport.enqueueResponse(200, webhookJson(status = "sleeping"))
-            transport.enqueueResponse(200, webhookJson(createdAt = "never"))
+            transport.enqueueResponse(200, webhookJson("status" to "\"sleeping\""))
+            transport.enqueueResponse(200, webhookJson("createdAt" to "\"never\""))
 
             assertFailsWith<DomainError.Unexpected> { repository.fetch() }
             assertFailsWith<DomainError.Unexpected> { repository.fetch() }
@@ -118,7 +114,7 @@ class ApiWebhookRepositoryTest {
     @Test
     fun `save sends url and format and returns the secret of a create`() =
         runTest {
-            transport.enqueueResponse(201, webhookJson(format = "discord", secret = SECRET))
+            transport.enqueueResponse(201, webhookJson("format" to "\"discord\"", "secret" to "\"$SECRET\""))
 
             val result = repository.save("https://example.org/hook", WebhookFormat.DISCORD)
 
@@ -158,7 +154,7 @@ class ApiWebhookRepositoryTest {
     @Test
     fun `no printed form of a save result holds the secret`() =
         runTest {
-            transport.enqueueResponse(201, webhookJson(secret = SECRET))
+            transport.enqueueResponse(201, webhookJson("secret" to "\"$SECRET\""))
 
             val result = repository.save("https://example.org/hook", WebhookFormat.JSON)
 
