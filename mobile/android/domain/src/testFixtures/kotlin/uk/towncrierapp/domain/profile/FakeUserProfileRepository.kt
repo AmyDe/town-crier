@@ -62,8 +62,12 @@ public class FakeUserProfileRepository(
         return fetchProfileResult.getOrThrow()
     }
 
+    /** Runs after an update is recorded and before it answers, so a test can hold it in flight. */
+    public var beforeUpdatePreferences: suspend () -> Unit = {}
+
     override suspend fun updatePreferences(preferences: UserPreferences): ServerProfile {
         updatePreferencesCalls += preferences
+        beforeUpdatePreferences()
         return updatePreferencesResult.getOrThrow()
     }
 
