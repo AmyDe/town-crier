@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.features.settings
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -282,6 +283,34 @@ class SettingsViewModelTest {
 
         assertFalse(viewModel.uiState.value.signOutFailed)
         assertEquals("signedOut", events.last())
+    }
+
+    @Test
+    fun `an untyped sign-out failure still allows another attempt and restores expiry reports`() {
+        val authService =
+            FakeAuthenticationService().apply { logoutResult = Result.failure(IllegalStateException("sdk")) }
+        val events = mutableListOf<String>()
+        val viewModel = makeSut(authService = authService, sessionEvents = events)
+
+        viewModel.signOut()
+        authService.logoutResult = Result.success(Unit)
+        viewModel.signOut()
+
+        assertEquals(listOf("signingOut", "signOutFailed", "signingOut", "signedOut"), events)
+    }
+
+    @Test
+    fun `a cancelled sign-out still allows another attempt and restores expiry reports`() {
+        val authService =
+            FakeAuthenticationService().apply { logoutResult = Result.failure(CancellationException("cancelled")) }
+        val events = mutableListOf<String>()
+        val viewModel = makeSut(authService = authService, sessionEvents = events)
+
+        viewModel.signOut()
+        authService.logoutResult = Result.success(Unit)
+        viewModel.signOut()
+
+        assertEquals(listOf("signingOut", "signOutFailed", "signingOut", "signedOut"), events)
     }
 
     @Test

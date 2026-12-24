@@ -137,24 +137,28 @@ public class SettingsViewModel(
     }
 
     /** Signs out, keeping the session and setting [SettingsUiState.signOutFailed] if the browser sign-out fails. */
-    @Suppress("SwallowedException")
+    @Suppress("SwallowedException", "TooGenericExceptionCaught")
+    // Any failure is shown the same way; none may crash the app.
     public fun signOut() {
         if (isSigningOut) return
         isSigningOut = true
         _uiState.update { it.copy(signOutFailed = false) }
         viewModelScope.launch {
-            signOutSupport.onSigningOut()
-            removeDeviceTokenBestEffort()
+            var signedOut = false
             try {
+                signOutSupport.onSigningOut()
+                removeDeviceTokenBestEffort()
                 authenticationService.logout()
                 signOutSupport.onSignedOut()
+                signedOut = true
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: DomainError) {
-                signOutSupport.onSignOutFailed()
+            } catch (e: Exception) {
                 _uiState.update { it.copy(signOutFailed = true) }
+            } finally {
+                if (!signedOut) signOutSupport.onSignOutFailed()
+                isSigningOut = false
             }
-            isSigningOut = false
         }
     }
 
