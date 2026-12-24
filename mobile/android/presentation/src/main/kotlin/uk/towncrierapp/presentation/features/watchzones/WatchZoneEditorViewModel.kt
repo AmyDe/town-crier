@@ -220,16 +220,9 @@ public class WatchZoneEditorViewModel(
                     pushEnabled = state.pushEnabled,
                     emailInstantEnabled = state.emailInstantEnabled,
                     boundary = boundary,
-                    workTags = (workFilter as? WorkFilterUpdate.Set)?.tags ?: editingZone?.workTags.orEmpty(),
-                    workTagGroups =
-                        (workFilter as? WorkFilterUpdate.Set)?.groups ?: editingZone?.workTagGroups.orEmpty(),
-                )
+                ).withWorkFilter(workFilter, stored = editingZone)
             try {
-                if (editingZone != null) {
-                    repository.update(zone, workFilter)
-                } else {
-                    repository.create(zone)
-                }
+                persist(zone, workFilter)
                 _uiState.update { it.copy(saveCompleted = true) }
             } catch (e: CancellationException) {
                 throw e
@@ -242,6 +235,13 @@ public class WatchZoneEditorViewModel(
                 _uiState.update { it.copy(error = e) }
             }
         }
+    }
+
+    private suspend fun persist(
+        zone: WatchZone,
+        workFilter: WorkFilterUpdate,
+    ) {
+        if (editingZone != null) repository.update(zone, workFilter) else repository.create(zone)
     }
 
     /** Resets the one-shot dismiss-editor signal once the Route has acted on it. */
@@ -266,6 +266,20 @@ private fun WatchZoneEditorUiState.workFilterUpdate(): WorkFilterUpdate {
         WorkFilterUpdate.Unchanged
     }
 }
+
+private fun WatchZone.withWorkFilter(
+    update: WorkFilterUpdate,
+    stored: WatchZone?,
+): WatchZone =
+    when (update) {
+        is WorkFilterUpdate.Set -> {
+            copy(workTags = update.tags, workTagGroups = update.groups)
+        }
+
+        WorkFilterUpdate.Unchanged -> {
+            copy(workTags = stored?.workTags.orEmpty(), workTagGroups = stored?.workTagGroups.orEmpty())
+        }
+    }
 
 // Leaves everything the user has entered alone; save() clamps the radius to the tier in force then.
 private fun WatchZoneEditorUiState.withTier(tier: SubscriptionTier): WatchZoneEditorUiState {

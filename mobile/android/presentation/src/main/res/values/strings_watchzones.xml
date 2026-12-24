@@ -42,4 +42,26 @@
     <string name="watch_zone_editor_discard_message">Your changes to this zone won\'t be saved.</string>
     <string name="watch_zone_editor_discard_button">Discard</string>
     <string name="watch_zone_editor_keep_editing_button">Keep editing</string>
+    <string name="trade_filters_title">Trade filters</string>
+    <string name="trade_filters_all">All applications</string>
+    <string name="trade_filters_picked">%1$d picked</string>
+    <string name="trade_filters_more">%1$s +%2$d</string>
+    <string name="trade_filters_row_pro">Pro</string>
+    <string name="trade_filters_row_loading">Loading</string>
+    <string name="trade_filters_row_unavailable">Unavailable</string>
+    <string name="trade_filters_open_action">Open the trade filters picker</string>
+    <string name="trade_filters_plans_action">Open subscription plans</string>
+    <string name="trade_filters_footer_locked">Find leads without the flood. Pick your trade, such as extensions or solar panels, and only get alerts for applications that could be a lead. Pick nothing and you get everything. Part of Pro.</string>
+    <string name="trade_filters_footer_locked_stored">Your trade filters are saved but switched off. Upgrade to Pro to use them again.</string>
+    <string name="trade_filters_list_line">Trade filters: %1$s</string>
+    <string name="trade_filters_list_line_off">Trade filters: %1$s (off)</string>
+    <string name="trade_filters_intro">Pick your trade and you\'ll only get alerts for applications that could be a lead. Tick as many as you like, in Simple and Advanced. Pick nothing and you get every application in this zone.</string>
+    <string name="trade_filters_mode_simple">Simple</string>
+    <string name="trade_filters_mode_advanced">Advanced</string>
+    <string name="trade_filters_mode_caption">Simple picks whole trades. Advanced picks single types. You can mix both.</string>
+    <string name="trade_filters_extra_picks">Plus %1$d more picked in Advanced.</string>
+    <string name="trade_filters_from_groups">From %1$s</string>
+    <string name="trade_filters_other_detail">Anything that does not fit our other types.</string>
+    <string name="trade_filters_clear_all">Clear all</string>
+    <string name="trade_filters_picker_footer">This applies to push alerts, emails and webhooks. We sort applications automatically, so the odd one gets missed or lands in the wrong group.</string>
 </resources>

@@ -30,7 +30,12 @@ class ApiWorkTagCatalogRepositoryTest {
 
             assertEquals(aWorkTagCatalog(), sut.catalog())
             assertEquals("GET", transport.requests.single().method)
-            assertEquals("/v1/work-tags", transport.requests.single().url.encodedPath)
+            assertEquals(
+                "/v1/work-tags",
+                transport.requests
+                    .single()
+                    .url.encodedPath,
+            )
         }
 
     @Test

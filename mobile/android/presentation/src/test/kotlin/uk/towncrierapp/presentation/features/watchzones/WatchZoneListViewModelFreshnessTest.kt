@@ -4,13 +4,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import uk.towncrierapp.domain.watchzones.FakeWorkTagCatalogRepository
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
 import uk.towncrierapp.domain.applications.FakeNotificationStateRepository
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
+import uk.towncrierapp.domain.watchzones.FakeWorkTagCatalogRepository
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.domain.watchzones.aWatchZone
 import uk.towncrierapp.presentation.MainDispatcherExtension
@@ -24,7 +24,8 @@ class WatchZoneListViewModelFreshnessTest {
     private val office = aWatchZone(id = WatchZoneId("wz-office"), name = "Office")
     private val repository = FakeWatchZoneRepository(mutableListOf(home, office))
 
-    private fun makeSut() = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO), FakeWorkTagCatalogRepository())
+    private fun makeSut() =
+        WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO), FakeWorkTagCatalogRepository())
 
     @Test
     fun `a screen that has not loaded yet is loading, not empty`() {

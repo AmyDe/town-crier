@@ -21,7 +21,10 @@ class WorkTagCatalogTest {
 
     @Test
     fun `a summary names selected groups then the tags they do not cover`() {
-        assertEquals(listOf("Group One", "Delta works"), catalog.summaryLabels(listOf("tag_d", "tag_a"), listOf("group_one")))
+        assertEquals(
+            listOf("Group One", "Delta works"),
+            catalog.summaryLabels(listOf("tag_d", "tag_a"), listOf("group_one")),
+        )
     }
 
     @Test

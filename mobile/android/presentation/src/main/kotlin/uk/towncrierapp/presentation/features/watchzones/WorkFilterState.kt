@@ -91,8 +91,7 @@ public data class WorkFilterState(
             }
 
     // Without a catalog the keys go as they are, and the server rejects a stale one.
-    internal fun tagsToSend(): List<String> =
-        selection.tags.sorted().let { keys -> catalog?.knownTags(keys) ?: keys }
+    internal fun tagsToSend(): List<String> = selection.tags.sorted().let { keys -> catalog?.knownTags(keys) ?: keys }
 
     internal fun groupsToSend(): List<String> =
         selection.groups.sorted().let { keys -> catalog?.knownGroups(keys) ?: keys }

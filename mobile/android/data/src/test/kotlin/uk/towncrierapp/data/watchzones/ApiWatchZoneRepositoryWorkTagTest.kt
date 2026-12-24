@@ -23,7 +23,16 @@ class ApiWatchZoneRepositoryWorkTagTest {
         ApiWatchZoneRepository(ApiClient("https://api-dev.towncrierapp.uk", transport, FakeAuthenticationService()))
 
     private fun sentBody() =
-        Json.parseToJsonElement(Buffer().also { transport.requests.single().body?.writeTo(it) }.readUtf8()).jsonObject
+        Json
+            .parseToJsonElement(
+                Buffer()
+                    .also {
+                        transport.requests
+                            .single()
+                            .body
+                            ?.writeTo(it)
+                    }.readUtf8(),
+            ).jsonObject
 
     private fun keys(name: String) = sentBody().getValue(name).jsonArray.map { it.jsonPrimitive.content }
 
