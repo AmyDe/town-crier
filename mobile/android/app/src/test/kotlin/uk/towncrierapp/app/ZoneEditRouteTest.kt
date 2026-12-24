@@ -22,6 +22,7 @@ import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
+import uk.towncrierapp.domain.watchzones.FakeWorkTagCatalogRepository
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorViewModel
 import uk.towncrierapp.presentation.session.AccountEntities
@@ -35,7 +36,8 @@ class ZoneEditRouteTest {
 
     private val listBody =
         """{"zones":[{"id":"wz-1","name":"Field","latitude":52.2041,"longitude":0.1212,"radiusMetres":900.5,""" +
-            """"authorityId":27,"pushEnabled":false,"emailInstantEnabled":false,"boundary":$boundary}]}"""
+            """"authorityId":27,"pushEnabled":false,"emailInstantEnabled":false,"boundary":$boundary,""" +
+            """"workTags":["from_the_future"],"workTagGroups":["builders"]}]}"""
 
     private val patches = mutableListOf<String>()
 
@@ -76,6 +78,7 @@ class ZoneEditRouteTest {
                 repository,
                 MutableStateFlow(SubscriptionTier.PRO),
                 editing,
+                catalogRepository = FakeWorkTagCatalogRepository(),
             )
         editor.save()
         editor.uiState.first { it.saveCompleted }
@@ -96,6 +99,7 @@ class ZoneEditRouteTest {
             assertEquals(true, sent.contains(""""boundary":$boundary"""), sent)
             assertEquals(true, sent.contains(""""name":"Field""""), sent)
             assertEquals(true, sent.contains(""""pushEnabled":false,"emailInstantEnabled":false"""), sent)
+            assertEquals(false, sent.contains("workTag"), "the server keeps a filter it is not sent: $sent")
         }
 
     @Test

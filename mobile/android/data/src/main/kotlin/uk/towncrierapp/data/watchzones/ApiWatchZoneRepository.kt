@@ -12,6 +12,7 @@ import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundaryResult
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
+import uk.towncrierapp.domain.watchzones.WorkFilterUpdate
 
 /**
  * `WatchZoneRepository` over the Town Crier API. `create`/`update`/`delete`
@@ -41,8 +42,11 @@ public class ApiWatchZoneRepository(
         }
     }
 
-    override suspend fun update(zone: WatchZone) {
-        val body = json.encodeToString(UpdateWatchZoneRequestDto.serializer(), zone.toUpdateRequestDto())
+    override suspend fun update(
+        zone: WatchZone,
+        workFilter: WorkFilterUpdate,
+    ) {
+        val body = json.encodeToString(UpdateWatchZoneRequestDto.serializer(), zone.toUpdateRequestDto(workFilter))
         try {
             apiClient.requestBytes(ApiEndpoint.patch("/v1/me/watch-zones/${zone.id.value}", body = body))
         } catch (e: DomainError.NotFound) {
@@ -100,6 +104,8 @@ internal data class WatchZoneDto(
     // null for a circle zone, and absent on responses predating this field
     // (older API, or a legacy circle-only zone) — both hydrate to null.
     val boundary: GeoJsonPolygonDto? = null,
+    val workTags: List<String>? = null,
+    val workTagGroups: List<String>? = null,
 )
 
 @Serializable
@@ -111,12 +117,15 @@ internal data class CreateWatchZoneRequestDto(
     val pushEnabled: Boolean,
     val emailInstantEnabled: Boolean,
     val boundary: GeoJsonPolygonDto? = null,
+    val workTags: List<String>? = null,
+    val workTagGroups: List<String>? = null,
 )
 
 /**
  * Do not give [boundary] a default: the server's PATCH treats an absent key as
  * "leave untouched" and an explicit `null` as "revert to circle", and
- * kotlinx.serialization omits a property that equals its default.
+ * kotlinx.serialization omits a property that equals its default. [workTags] and
+ * [workTagGroups] rely on that: `null` omits the key, which keeps the stored filter, and `[]` clears it.
  */
 @Serializable
 internal data class UpdateWatchZoneRequestDto(
@@ -127,6 +136,8 @@ internal data class UpdateWatchZoneRequestDto(
     val pushEnabled: Boolean,
     val emailInstantEnabled: Boolean,
     val boundary: GeoJsonPolygonDto?,
+    val workTags: List<String>? = null,
+    val workTagGroups: List<String>? = null,
 )
 
 /**
@@ -157,10 +168,14 @@ internal fun WatchZoneDto.toDomain(): WatchZone =
         pushEnabled = pushEnabled,
         emailInstantEnabled = emailInstantEnabled,
         boundary = boundary?.toDomain(),
+        workTags = workTags.orEmpty(),
+        workTagGroups = workTagGroups.orEmpty(),
     )
 
-internal fun WatchZone.toCreateRequestDto(): CreateWatchZoneRequestDto =
-    CreateWatchZoneRequestDto(
+internal fun WatchZone.toCreateRequestDto(): CreateWatchZoneRequestDto {
+    // The server takes the two lists as one filter: both keys or neither.
+    val hasFilter = workTags.isNotEmpty() || workTagGroups.isNotEmpty()
+    return CreateWatchZoneRequestDto(
         name = name,
         latitude = centre.latitude,
         longitude = centre.longitude,
@@ -168,10 +183,14 @@ internal fun WatchZone.toCreateRequestDto(): CreateWatchZoneRequestDto =
         pushEnabled = pushEnabled,
         emailInstantEnabled = emailInstantEnabled,
         boundary = boundary?.toGeoJsonDto(),
+        workTags = workTags.takeIf { hasFilter },
+        workTagGroups = workTagGroups.takeIf { hasFilter },
     )
+}
 
-internal fun WatchZone.toUpdateRequestDto(): UpdateWatchZoneRequestDto =
-    UpdateWatchZoneRequestDto(
+internal fun WatchZone.toUpdateRequestDto(workFilter: WorkFilterUpdate): UpdateWatchZoneRequestDto {
+    val filter = workFilter as? WorkFilterUpdate.Set
+    return UpdateWatchZoneRequestDto(
         name = name,
         latitude = centre.latitude,
         longitude = centre.longitude,
@@ -179,7 +198,10 @@ internal fun WatchZone.toUpdateRequestDto(): UpdateWatchZoneRequestDto =
         pushEnabled = pushEnabled,
         emailInstantEnabled = emailInstantEnabled,
         boundary = boundary?.toGeoJsonDto(),
+        workTags = filter?.tags,
+        workTagGroups = filter?.groups,
     )
+}
 
 /**
  * Decodes the wire GeoJSON polygon into a validated domain

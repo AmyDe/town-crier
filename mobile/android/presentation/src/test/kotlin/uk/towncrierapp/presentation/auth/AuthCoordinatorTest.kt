@@ -285,7 +285,10 @@ class AuthCoordinatorTest {
 
                     override suspend fun create(zone: WatchZone): Unit = error("not used by this test")
 
-                    override suspend fun update(zone: WatchZone): Unit = error("not used by this test")
+                    override suspend fun update(
+                        zone: WatchZone,
+                        workFilter: uk.towncrierapp.domain.watchzones.WorkFilterUpdate,
+                    ): Unit = error("not used by this test")
 
                     override suspend fun delete(id: WatchZoneId): Unit = error("not used by this test")
                 }

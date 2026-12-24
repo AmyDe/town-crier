@@ -39,6 +39,7 @@ public data class WatchZoneEditorUiState(
     val isPolygonClosed: Boolean = false,
     val canClosePolygon: Boolean = false,
     val boundaryError: Boolean = false,
+    val workFilter: WorkFilterState = WorkFilterState(),
     // What the editor opened with.
     val savedDraft: EditorDraft = EditorDraft(),
 ) {
@@ -65,6 +66,7 @@ public data class EditorDraft(
     val emailInstantEnabled: Boolean = true,
     val shapeMode: WatchZoneShapeMode = WatchZoneShapeMode.CIRCLE,
     val polygonVertices: List<Coordinate> = emptyList(),
+    val workSelection: WorkTagSelection = WorkTagSelection(),
 )
 
 internal fun WatchZoneEditorUiState.draft(): EditorDraft =
@@ -77,4 +79,5 @@ internal fun WatchZoneEditorUiState.draft(): EditorDraft =
         emailInstantEnabled = emailInstantEnabled,
         shapeMode = shapeMode,
         polygonVertices = polygonVertices,
+        workSelection = workFilter.selection,
     )

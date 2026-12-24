@@ -12,8 +12,14 @@ public interface WatchZoneRepository {
      */
     public suspend fun create(zone: WatchZone)
 
-    /** Updates [zone] in place — implementations send the full field set even though the server accepts a partial one. */
-    public suspend fun update(zone: WatchZone)
+    /**
+     * Updates [zone] in place. Every field is sent except the trade filter, which [workFilter] alone decides;
+     * [WatchZone.workTags] and [WatchZone.workTagGroups] on [zone] are not sent.
+     */
+    public suspend fun update(
+        zone: WatchZone,
+        workFilter: WorkFilterUpdate = WorkFilterUpdate.Unchanged,
+    )
 
     /** Deletes the zone identified by [id]. Idempotent: deleting an already-absent zone succeeds silently. */
     public suspend fun delete(id: WatchZoneId)
