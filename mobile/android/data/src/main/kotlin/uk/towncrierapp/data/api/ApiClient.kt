@@ -37,6 +37,7 @@ public class ApiClient(
     private val enableDebugLogging: Boolean = false,
     private val sessionExpiry: SessionExpiryReporter = SessionExpiryReporter.None,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val logLine: (String) -> Unit = ::logToLogcat,
 ) {
     internal suspend fun <T> request(
         endpoint: ApiEndpoint,
@@ -89,9 +90,9 @@ public class ApiClient(
         }
 
     private suspend fun requireSession(): AuthSession {
-        log(enableDebugLogging) { "▶ requesting session" }
+        log(enableDebugLogging, logLine) { "▶ requesting session" }
         return authService.currentSession() ?: run {
-            log(enableDebugLogging) { "✗ no active session" }
+            log(enableDebugLogging, logLine) { "✗ no active session" }
             throw DomainError.SessionExpired
         }
     }
@@ -138,7 +139,7 @@ public class ApiClient(
         read: (Response) -> T,
     ): T {
         val request = requestBuilder(baseUrl, endpoint).header("Authorization", "Bearer $accessToken").build()
-        return transport.exchange(request, io, enableDebugLogging, read)
+        return transport.exchange(request, io, enableDebugLogging, logLine, read)
     }
 }
 

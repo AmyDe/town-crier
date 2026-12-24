@@ -23,7 +23,12 @@ public class AnonymousApiClient(
         serializer: KSerializer<T>,
     ): T =
         try {
-            transport.exchange(requestBuilder(baseUrl, endpoint).build(), io, enableDebugLogging) { response ->
+            transport.exchange(
+                requestBuilder(baseUrl, endpoint).build(),
+                io,
+                enableDebugLogging,
+                ::logToLogcat,
+            ) { response ->
                 val bodyText = response.bodyText()
                 if (response.code >= 400) throw apiError(response.code, bodyText)
                 decode(bodyText, serializer)

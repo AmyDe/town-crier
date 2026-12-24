@@ -67,13 +67,14 @@ internal suspend fun <T> HttpTransport.exchange(
     request: Request,
     io: CoroutineDispatcher,
     enableDebugLogging: Boolean,
+    logLine: (String) -> Unit,
     read: (Response) -> T,
 ): T =
     withContext(io) {
         val line = "${request.method} ${request.url.encodedPath}"
-        log(enableDebugLogging) { "→ $line" }
+        log(enableDebugLogging, logLine) { "→ $line" }
         execute(request).use { response ->
-            log(enableDebugLogging) { "← $line ${response.code}" }
+            log(enableDebugLogging, logLine) { "← $line ${response.code}" }
             read(response)
         }
     }
@@ -92,9 +93,13 @@ internal fun <T> decode(
 
 internal inline fun log(
     enableDebugLogging: Boolean,
+    logLine: (String) -> Unit,
     message: () -> String,
 ) {
-    // Guarded so plain JVM unit tests (enableDebugLogging = false by default)
-    // never touch android.util.Log.
-    if (enableDebugLogging) Log.d("ApiClient", message())
+    if (enableDebugLogging) logLine(message())
+}
+
+// Never called by plain JVM unit tests, which have no android.util.Log.
+internal fun logToLogcat(line: String) {
+    Log.d("ApiClient", line)
 }
