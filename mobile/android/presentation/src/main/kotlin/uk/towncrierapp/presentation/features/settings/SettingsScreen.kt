@@ -50,6 +50,7 @@ public fun SettingsRoute(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onNotificationPreferencesClick: () -> Unit,
+    onWebhooksClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
     onRateAppClick: () -> Unit,
@@ -72,6 +73,7 @@ public fun SettingsRoute(
         onBack = onBack,
         onAppearanceSelected = viewModel::setAppearance,
         onNotificationPreferencesClick = onNotificationPreferencesClick,
+        onWebhooksClick = onWebhooksClick,
         onPrivacyPolicyClick = onPrivacyPolicyClick,
         onTermsOfServiceClick = onTermsOfServiceClick,
         onExportDataClick = viewModel::exportData,
@@ -91,6 +93,7 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     onAppearanceSelected: (Appearance) -> Unit,
     onNotificationPreferencesClick: () -> Unit,
+    onWebhooksClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
     onExportDataClick: () -> Unit,
@@ -127,6 +130,7 @@ internal fun SettingsScreen(
             AccountSection(email = state.email, authMethod = state.authMethod)
             AppearanceSection(selected = state.appearance, onSelected = onAppearanceSelected)
             NotificationPreferencesRow(onClick = onNotificationPreferencesClick)
+            WebhooksSection(onClick = onWebhooksClick)
             SubscriptionSection(
                 tier = state.subscriptionTier,
                 onManageSubscriptionClick = { isShowingManageSubscriptionInfo = true },
@@ -229,6 +233,7 @@ private fun SettingsScreenPreview() {
             onBack = {},
             onAppearanceSelected = {},
             onNotificationPreferencesClick = {},
+            onWebhooksClick = {},
             onPrivacyPolicyClick = {},
             onTermsOfServiceClick = {},
             onExportDataClick = {},
@@ -256,6 +261,7 @@ private fun SettingsScreenSiwaPreview() {
             onBack = {},
             onAppearanceSelected = {},
             onNotificationPreferencesClick = {},
+            onWebhooksClick = {},
             onPrivacyPolicyClick = {},
             onTermsOfServiceClick = {},
             onExportDataClick = {},

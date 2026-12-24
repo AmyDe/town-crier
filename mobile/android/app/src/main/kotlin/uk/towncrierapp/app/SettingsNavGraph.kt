@@ -58,6 +58,7 @@ private fun SettingsContent(shell: Shell) {
         viewModel = settingsViewModel,
         onBack = navController::popBackStack,
         onNotificationPreferencesClick = { navController.navigate(NotificationPreferencesDestination) },
+        onWebhooksClick = { navController.navigate(WebhooksDestination) },
         onPrivacyPolicyClick = { navController.openLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
         onTermsOfServiceClick = { navController.openLegalDocument(LegalDocumentType.TERMS_OF_SERVICE) },
         onRateAppClick = {

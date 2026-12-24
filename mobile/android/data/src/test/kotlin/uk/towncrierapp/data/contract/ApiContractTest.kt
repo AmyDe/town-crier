@@ -18,7 +18,8 @@ import kotlin.test.assertTrue
 
 /** Holds Android to the API contract goldens shared with the Go and iOS tests. */
 class ApiContractTest {
-    private val cases = profileContractCases + watchZoneContractCases + applicationContractCases
+    private val cases =
+        profileContractCases + watchZoneContractCases + applicationContractCases + webhookContractCases
 
     @Test
     fun `every android contract in routes json has a case and no case is stale`() {

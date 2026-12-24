@@ -4,13 +4,15 @@ import uk.towncrierapp.presentation.R
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** The module's real `strings.xml`, looked up by resource id. */
-internal class StringResources {
+/** One of the module's real string files, looked up by resource id. */
+internal class StringResources(
+    fileName: String = "strings.xml",
+) {
     private val byName: Map<String, String> =
         DocumentBuilderFactory
             .newInstance()
             .newDocumentBuilder()
-            .parse(File("src/main/res/values/strings.xml"))
+            .parse(File("src/main/res/values/$fileName"))
             .getElementsByTagName("string")
             .let { nodes ->
                 (0 until nodes.length).associate { index ->

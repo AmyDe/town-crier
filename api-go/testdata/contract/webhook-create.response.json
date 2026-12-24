@@ -1,0 +1,13 @@
+{
+  "url": "https://hooks.example.org/town-crier",
+  "format": "json",
+  "status": "active",
+  "disabledReason": null,
+  "paused": false,
+  "createdAt": "2026-05-01T09:00:00Z",
+  "lastSuccessAt": null,
+  "lastFailureAt": null,
+  "lastFailureReason": null,
+  "lastFailureStatus": null,
+  "secret": "tcwh_contract-fake-secret-not-a-real-value00"
+}

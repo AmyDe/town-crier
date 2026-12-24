@@ -55,6 +55,14 @@ struct ContractHarness {
     #expect(request.url?.query == nil, sourceLocation: sourceLocation)
   }
 
+  /// Also holds the request golden, when there is one, to `null`.
+  func expectNoBody(sourceLocation: SourceLocation = #_sourceLocation) throws {
+    #expect(transport.requests.first?.httpBody == nil, sourceLocation: sourceLocation)
+    if ContractGoldens.exists("\(name).request.json") {
+      #expect(try requestGolden() == .null, sourceLocation: sourceLocation)
+    }
+  }
+
   func expectBodyMatchesGolden(sourceLocation: SourceLocation = #_sourceLocation) throws {
     let sent = try sentBody()
     let golden = try requestGolden()
