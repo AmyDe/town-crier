@@ -18,7 +18,9 @@ private const val FULL_CIRCLE_DEGREES = 360.0
 public data class MapSize(
     public val widthDp: Double,
     public val heightDp: Double,
-)
+) {
+    internal val hasArea: Boolean get() = widthDp > 0 && heightDp > 0
+}
 
 /** Where a north-up, untilted camera looks: its [centre] and Web Mercator [zoom]. */
 public data class CameraView(
@@ -40,8 +42,7 @@ public data class CameraView(
     }
 
     /** One level closer on [target], which halves the visible span. */
-    public fun zoomedInto(target: Coordinate): CameraView =
-        CameraView(target, (zoom + 1).coerceAtMost(MAX_CAMERA_ZOOM))
+    public fun zoomedInto(target: Coordinate): CameraView = CameraView(target, (zoom + 1).coerceAtMost(MAX_CAMERA_ZOOM))
 }
 
 /** The closest camera that shows the whole viewport on a map of [size]. */
@@ -72,7 +73,7 @@ public fun framingFor(
     framedKey: String?,
     size: MapSize?,
 ): Framing? {
-    if (key == framedKey || size == null || size.widthDp <= 0 || size.heightDp <= 0) return null
+    if (key == framedKey || size?.hasArea != true) return null
     return Framing(key, area.framing.cameraFor(size))
 }
 

@@ -71,16 +71,12 @@ internal class SummaryController(
             }
     }
 
-    fun clearSelection() {
-        state.update { it.copy(selectedApplication = null) }
+    fun dismiss() {
+        state.update { it.copy(selectedApplication = null, stackedApplications = null) }
     }
 
-    fun clearStack() {
-        state.update { it.copy(stackedApplications = null) }
-    }
-
-    @Suppress("SwallowedException")
     // Reverting the bookmark is the response to the failure.
+    @Suppress("SwallowedException")
     fun toggleSaved() {
         val id = state.value.selectedApplication?.id ?: return
         val wasSaved = state.value.isSelectedApplicationSaved

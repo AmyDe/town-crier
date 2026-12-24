@@ -31,7 +31,7 @@ internal fun AreaMap(
     cameraPositionState: CameraPositionState,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
-    content: @Composable @GoogleMapComposable () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     val style = mapStyleFor(MaterialTheme.colorScheme.background)
     val context = LocalContext.current

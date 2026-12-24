@@ -126,19 +126,14 @@ public class MapViewModel(
         summary.select(application)
     }
 
-    /** Dismisses the disambiguation list without selecting a row. */
-    public fun clearStack() {
-        summary.clearStack()
-    }
-
-    /** Dismisses the summary sheet. */
-    public fun clearSelection() {
-        summary.clearSelection()
+    /** Closes whichever sheet is open: the summary or the list of stacked applications. */
+    public fun dismissSheet() {
+        summary.dismiss()
     }
 
     /** Closes the summary and returns its application, for the detail screen to open. */
     public fun takeSelectionForDetail(): PlanningApplication? =
-        _uiState.value.selectedApplication.also { summary.clearSelection() }
+        _uiState.value.selectedApplication.also { summary.dismiss() }
 
     /** Flips the open application's bookmark at once, and flips it back if the server refuses. */
     public fun toggleSaveSelectedApplication() {

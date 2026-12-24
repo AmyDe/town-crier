@@ -1,10 +1,10 @@
 package uk.towncrierapp.presentation.features.map
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,7 +47,6 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.PlanningApplication
-import uk.towncrierapp.domain.applications.wireValue
 import uk.towncrierapp.domain.map.MapCluster
 import uk.towncrierapp.domain.map.MapSize
 import uk.towncrierapp.domain.map.MapViewport
@@ -57,7 +54,6 @@ import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierRadius
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
-import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
 import uk.towncrierapp.presentation.designsystem.components.ErrorNotice
 import uk.towncrierapp.presentation.designsystem.components.ErrorState
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneAwareSpinner
@@ -86,11 +82,10 @@ public fun MapRoute(
         onClusterTapped = viewModel::onClusterTapped,
         onCameraIdle = viewModel::onCameraIdle,
         onZoomed = viewModel::consumeZoomTarget,
-        onSummaryDismiss = viewModel::clearSelection,
+        onSheetDismiss = viewModel::dismissSheet,
         onSaveToggleClick = viewModel::toggleSaveSelectedApplication,
         onViewFullDetailsClick = { viewModel.takeSelectionForDetail()?.let(onViewFullDetails) },
         onStackedRowSelected = viewModel::selectFromStack,
-        onStackedDismiss = viewModel::clearStack,
         onSettingsClick = onSettingsClick,
         onRetry = viewModel::load,
         modifier = modifier,
@@ -106,14 +101,63 @@ internal fun MapScreen(
     onClusterTapped: (MapCluster) -> Unit,
     onCameraIdle: (MapViewport) -> Unit,
     onZoomed: () -> Unit,
-    onSummaryDismiss: () -> Unit,
+    onSheetDismiss: () -> Unit,
     onSaveToggleClick: () -> Unit,
     onViewFullDetailsClick: () -> Unit,
     onStackedRowSelected: (PlanningApplication) -> Unit,
-    onStackedDismiss: () -> Unit,
     onSettingsClick: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        ZoneMap(
+            state = state,
+            onClusterTapped = onClusterTapped,
+            onCameraIdle = onCameraIdle,
+            onZoomed = onZoomed,
+            onRetry = onRetry,
+            header = {
+                if (state.showZonePicker) {
+                    ZonePickerRow(state.zones, state.selectedZone, onZoneSelected)
+                }
+                if (state.showStatusFilters) {
+                    StatusFilterRow(state.selectedStatusFilter, onStatusFilterSelected)
+                }
+            },
+            onSettingsClick = onSettingsClick,
+        )
+    }
+
+    val selectedApplication = state.selectedApplication
+    if (selectedApplication != null) {
+        ModalBottomSheet(onDismissRequest = onSheetDismiss) {
+            ApplicationSummarySheetContent(
+                application = selectedApplication,
+                isSaved = state.isSelectedApplicationSaved,
+                onSaveToggleClick = onSaveToggleClick,
+                onViewFullDetailsClick = onViewFullDetailsClick,
+            )
+        }
+    }
+
+    val stackedApplications = state.stackedApplications
+    if (stackedApplications != null) {
+        ModalBottomSheet(onDismissRequest = onSheetDismiss) {
+            StackedApplicationsSheetContent(applications = stackedApplications, onSelect = onStackedRowSelected)
+        }
+    }
+}
+
+/** The map and what floats over it: the [header] chips, the settings button and the load state. */
+@Composable
+private fun BoxScope.ZoneMap(
+    state: MapUiState,
+    onClusterTapped: (MapCluster) -> Unit,
+    onCameraIdle: (MapViewport) -> Unit,
+    onZoomed: () -> Unit,
+    onRetry: () -> Unit,
+    header: @Composable ColumnScope.() -> Unit,
+    onSettingsClick: () -> Unit,
 ) {
     val density = LocalDensity.current
     val cameraPositionState = rememberCameraPositionState()
@@ -129,64 +173,37 @@ internal fun MapScreen(
     FramedCameraEffect(cameraPositionState, state.area, state.framingKey, size, onCameraIdle)
     ZoomTargetEffect(cameraPositionState, state.zoomTarget, onZoomed)
 
-    Box(modifier = modifier.fillMaxSize()) {
-        if (showsMap) {
-            AreaMap(
-                cameraPositionState = cameraPositionState,
-                modifier = Modifier.fillMaxSize().onSizeChanged { mapPixels = it },
-                contentPadding = PaddingValues(top = with(density) { coveredPixels.toDp() }),
-            ) {
-                ZoneOverlay(state.area.outline)
-                ClusterMarkers(state.clusters, onClusterTapped)
-            }
+    if (showsMap) {
+        AreaMap(
+            cameraPositionState = cameraPositionState,
+            modifier = Modifier.fillMaxSize().onSizeChanged { mapPixels = it },
+            contentPadding = PaddingValues(top = with(density) { coveredPixels.toDp() }),
+        ) {
+            ZoneOverlay(state.area.outline)
+            ClusterMarkers(state.clusters, onClusterTapped)
         }
-        MapStatus(state = state, onRetry = onRetry)
-        Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-            if (hasHeader) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.background)
-                            .onSizeChanged { headerPixels = it.height }
-                            .statusBarsPadding(),
-                ) {
-                    if (state.showZonePicker) {
-                        ZonePickerRow(state.zones, state.selectedZone, onZoneSelected)
-                    }
-                    if (state.showStatusFilters) {
-                        StatusFilterRow(state.selectedStatusFilter, onStatusFilterSelected)
-                    }
-                }
-            }
-            SettingsButton(
-                onClick = onSettingsClick,
+    }
+    MapStatus(state = state, onRetry = onRetry)
+    Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+        if (hasHeader) {
+            Column(
                 modifier =
                     Modifier
-                        .align(Alignment.End)
-                        .then(if (hasHeader) Modifier else Modifier.statusBarsPadding())
-                        .padding(top = TownCrierSpacing.sm, end = TownCrierSpacing.md),
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .onSizeChanged { headerPixels = it.height }
+                        .statusBarsPadding(),
+                content = header,
             )
         }
-    }
-
-    val selectedApplication = state.selectedApplication
-    if (selectedApplication != null) {
-        ModalBottomSheet(onDismissRequest = onSummaryDismiss) {
-            ApplicationSummarySheetContent(
-                application = selectedApplication,
-                isSaved = state.isSelectedApplicationSaved,
-                onSaveToggleClick = onSaveToggleClick,
-                onViewFullDetailsClick = onViewFullDetailsClick,
-            )
-        }
-    }
-
-    val stackedApplications = state.stackedApplications
-    if (stackedApplications != null) {
-        ModalBottomSheet(onDismissRequest = onStackedDismiss) {
-            StackedApplicationsSheetContent(applications = stackedApplications, onSelect = onStackedRowSelected)
-        }
+        SettingsButton(
+            onClick = onSettingsClick,
+            modifier =
+                Modifier
+                    .align(Alignment.End)
+                    .then(if (hasHeader) Modifier else Modifier.statusBarsPadding())
+                    .padding(top = TownCrierSpacing.sm, end = TownCrierSpacing.md),
+        )
     }
 }
 
@@ -197,7 +214,11 @@ private fun visibleMapSize(
 ): MapSize =
     with(density) {
         MapSize(
-            widthDp = mapPixels.width.toDp().value.toDouble(),
+            widthDp =
+                mapPixels.width
+                    .toDp()
+                    .value
+                    .toDouble(),
             heightDp = (mapPixels.height - coveredPixels).toDp().value.toDouble(),
         )
     }
@@ -299,63 +320,3 @@ private fun ClusterMarkers(
         }
     }
 }
-
-@Composable
-private fun ZonePickerRow(
-    zones: List<WatchZone>,
-    selectedZone: WatchZone?,
-    onZoneSelected: (WatchZone) -> Unit,
-) {
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
-        contentPadding = PaddingValues(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
-    ) {
-        items(zones, key = { it.id.value }) { zone ->
-            CapsuleChip(label = zone.name, selected = zone.id == selectedZone?.id, onClick = { onZoneSelected(zone) })
-        }
-    }
-}
-
-/** `null` represents "All" — the map has no unread filter, only All|Status. */
-private val STATUS_FILTER_OPTIONS: List<ApplicationStatus?> =
-    listOf(
-        null,
-        ApplicationStatus.Undecided,
-        ApplicationStatus.Permitted,
-        ApplicationStatus.Conditions,
-        ApplicationStatus.Rejected,
-        ApplicationStatus.Withdrawn,
-        ApplicationStatus.Appealed,
-    )
-
-@Composable
-private fun StatusFilterRow(
-    selected: ApplicationStatus?,
-    onSelected: (ApplicationStatus?) -> Unit,
-) {
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
-        contentPadding = PaddingValues(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
-    ) {
-        items(STATUS_FILTER_OPTIONS, key = { it?.wireValue ?: "All" }) { status ->
-            CapsuleChip(
-                label = statusFilterLabel(status),
-                selected = status == selected,
-                onClick = { onSelected(status) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun statusFilterLabel(status: ApplicationStatus?): String =
-    when (status) {
-        null -> stringResource(R.string.map_status_filter_all)
-        ApplicationStatus.Undecided -> stringResource(R.string.application_status_pending)
-        ApplicationStatus.Permitted -> stringResource(R.string.application_status_permitted)
-        ApplicationStatus.Conditions -> stringResource(R.string.application_status_conditions)
-        ApplicationStatus.Rejected -> stringResource(R.string.application_status_rejected)
-        ApplicationStatus.Withdrawn -> stringResource(R.string.application_status_withdrawn)
-        ApplicationStatus.Appealed -> stringResource(R.string.application_status_appealed)
-        else -> status.wireValue
-    }

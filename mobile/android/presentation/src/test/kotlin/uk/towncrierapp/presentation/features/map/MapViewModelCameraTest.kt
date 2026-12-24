@@ -28,7 +28,7 @@ class MapViewModelCameraTest {
     private val zone = aWatchZone()
     private val zones = FakeWatchZoneRepository(mutableListOf(zone))
     private val planning = FakePlanningApplicationRepository()
-    private val sut =
+    private val sut by lazy {
         MapViewModel(
             planning,
             zones,
@@ -36,6 +36,7 @@ class MapViewModelCameraTest {
             FakeMapPreferencesStore(),
             debounceMillis = 0,
         )
+    }
 
     @Test
     fun `the zoom sent with a camera move comes from the visible span`() {

@@ -25,8 +25,9 @@ class MapViewModelSummaryTest {
     private val savedRepository =
         FakeSavedApplicationRepository(stored = mutableListOf(aSavedApplication(applicationUid = saved.id)))
     private val planning = FakePlanningApplicationRepository()
-    private val sut =
+    private val sut by lazy {
         MapViewModel(planning, FakeWatchZoneRepository(), savedRepository, FakeMapPreferencesStore())
+    }
 
     @Test
     fun `asking for full details hands over the application and closes the summary`() {
@@ -41,7 +42,7 @@ class MapViewModelSummaryTest {
     @Test
     fun `a new selection never shows the previous application's bookmark`() {
         sut.selectFromStack(saved)
-        sut.clearSelection()
+        sut.dismissSheet()
         savedRepository.beforeSavedApplications = { CompletableDeferred<Unit>().await() }
 
         sut.selectFromStack(unsaved)

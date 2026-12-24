@@ -199,7 +199,7 @@ class MapViewModelTest {
             val sut = makeSut()
             sut.selectFromStack(application)
 
-            sut.clearSelection()
+            sut.dismissSheet()
 
             assertNull(sut.uiState.value.selectedApplication)
         }
