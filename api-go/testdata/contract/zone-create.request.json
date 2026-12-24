@@ -1,0 +1,8 @@
+{
+  "name": "Example Square",
+  "latitude": 52.2053,
+  "longitude": 0.1218,
+  "radiusMetres": 1500.0,
+  "pushEnabled": true,
+  "emailInstantEnabled": true
+}

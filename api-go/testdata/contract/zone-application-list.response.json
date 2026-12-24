@@ -1,0 +1,48 @@
+[
+  {
+    "name": "24/00123/FUL",
+    "uid": "PlanIt-0001",
+    "areaName": "Exampleton",
+    "areaId": 9001,
+    "address": "1 Example Street, Exampleton",
+    "postcode": "ZZ1 1ZZ",
+    "description": "Loft conversion with rear dormer and solar panels",
+    "appType": "Full",
+    "appState": "Permitted",
+    "appSize": "Small",
+    "startDate": "2026-01-15",
+    "decidedDate": "2026-03-12",
+    "consultedDate": "2026-02-05",
+    "longitude": 0.122,
+    "latitude": 52.206,
+    "url": "https://planning.example.org/24-00123-FUL",
+    "link": "https://planit.example.org/planapplic/24-00123-FUL",
+    "lastDifferent": "2026-03-13T09:30:00+00:00",
+    "latestUnreadEvent": {
+      "type": "DecisionUpdate",
+      "decision": "Permitted",
+      "createdAt": "2026-03-13T09:30:00+00:00"
+    }
+  },
+  {
+    "name": "24/00456/LBC",
+    "uid": "PlanIt-0002",
+    "areaName": "Exampleton",
+    "areaId": 9001,
+    "address": "2 Example Street, Exampleton",
+    "postcode": null,
+    "description": "Replacement windows",
+    "appType": null,
+    "appState": null,
+    "appSize": null,
+    "startDate": null,
+    "decidedDate": null,
+    "consultedDate": null,
+    "longitude": null,
+    "latitude": null,
+    "url": null,
+    "link": null,
+    "lastDifferent": "2026-02-01T08:00:00+00:00",
+    "latestUnreadEvent": null
+  }
+]

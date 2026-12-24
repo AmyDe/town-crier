@@ -1,0 +1,64 @@
+{
+  "zones": [
+    {
+      "id": "00000000-0000-4000-8000-0000000000a1",
+      "name": "Example Square",
+      "latitude": 52.2053,
+      "longitude": 0.1218,
+      "radiusMetres": 1500,
+      "pushEnabled": true,
+      "emailInstantEnabled": false,
+      "paused": false,
+      "workTags": [
+        "loft_dormer"
+      ],
+      "workTagGroups": [
+        "renewables"
+      ],
+      "boundary": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000000a2",
+      "name": "Example Field",
+      "latitude": 52.206499999926585,
+      "longitude": 0.12199999999985288,
+      "radiusMetres": 389.3261433173386,
+      "pushEnabled": false,
+      "emailInstantEnabled": true,
+      "paused": true,
+      "workTags": [
+        "solar_pv"
+      ],
+      "workTagGroups": [
+        "builders"
+      ],
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              0.118,
+              52.204
+            ],
+            [
+              0.126,
+              52.204
+            ],
+            [
+              0.126,
+              52.209
+            ],
+            [
+              0.118,
+              52.209
+            ],
+            [
+              0.118,
+              52.204
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

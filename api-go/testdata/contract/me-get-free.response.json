@@ -1,0 +1,13 @@
+{
+  "userId": "auth0|contract-user",
+  "pushEnabled": false,
+  "digestDay": "Friday",
+  "emailDigestEnabled": true,
+  "savedDecisionPush": true,
+  "savedDecisionEmail": false,
+  "tier": "Free",
+  "subscriptionSource": null,
+  "subscriptionAutoRenew": false,
+  "subscriptionPeriodEnd": null,
+  "appAccountToken": null
+}

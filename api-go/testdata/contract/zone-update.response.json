@@ -1,0 +1,15 @@
+{
+  "zone": {
+    "id": "00000000-0000-4000-8000-0000000000a1",
+    "name": "Example Square",
+    "latitude": 52.2053,
+    "longitude": 0.1218,
+    "radiusMetres": 1500,
+    "pushEnabled": true,
+    "emailInstantEnabled": true,
+    "paused": false,
+    "workTags": [],
+    "workTagGroups": [],
+    "boundary": null
+  }
+}
