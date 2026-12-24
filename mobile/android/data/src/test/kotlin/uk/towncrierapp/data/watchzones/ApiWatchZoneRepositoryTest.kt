@@ -130,10 +130,8 @@ class ApiWatchZoneRepositoryTest {
         }
 
     @Test
-    fun `create with an entitlement-shaped 403 still maps to InsufficientEntitlement personal`() =
+    fun `create keeps the tier an entitlement-shaped 403 asks for`() =
         runTest {
-            // Create-403 always normalises to "personal" regardless of body shape:
-            // the create endpoint's only 403 is quota-exceeded in practice.
             val transport = FakeHttpTransport()
             transport.enqueueResponse(403, """{"error":"insufficient_entitlement","required":"pro"}""")
             val sut = makeSut(transport)
@@ -142,7 +140,7 @@ class ApiWatchZoneRepositoryTest {
                 assertIs<DomainError.InsufficientEntitlement>(
                     assertFailsWith<DomainError> { sut.create(aWatchZone()) },
                 )
-            assertEquals("personal", error.required)
+            assertEquals("pro", error.required)
         }
 
     @Test
@@ -334,5 +332,15 @@ class ApiWatchZoneRepositoryTest {
             val body = Json.parseToJsonElement(request.bodyAsString()).jsonObject
             assertTrue("boundary" in body)
             assertEquals(JsonNull, body.getValue("boundary"))
+        }
+
+    @Test
+    fun `update of a zone that no longer exists is not reported as a missing planning application`() =
+        runTest {
+            val transport = FakeHttpTransport()
+            transport.enqueueResponse(404, "")
+            val sut = makeSut(transport)
+
+            assertFailsWith<DomainError.Unexpected> { sut.update(aWatchZone()) }
         }
 }
