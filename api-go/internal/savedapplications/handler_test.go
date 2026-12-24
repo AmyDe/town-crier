@@ -309,3 +309,113 @@ func TestSave_RejectsForgedApplication(t *testing.T) {
 		t.Errorf("must not write bookmark for forged application: %+v", store.saved)
 	}
 }
+
+func TestHandler_Save_IdentityFromPath(t *testing.T) {
+	t.Parallel()
+	const prefix = "/v1/me/saved-applications/"
+	tests := map[string]struct {
+		path, body, key, name string
+	}{
+		"encoded slashes":       {path: "471%2F24%2F0123%2FFUL", key: "471/24/0123/FUL", name: "24/0123/FUL"},
+		"raw slashes":           {path: "471/24/0123/FUL", key: "471/24/0123/FUL", name: "24/0123/FUL"},
+		"name with many parts":  {path: "471%2FBromley%2F23%2F00178%2FCON6%2FA", key: "471/Bromley/23/00178/CON6/A", name: "Bromley/23/00178/CON6/A"},
+		"empty object body":     {path: "471%2F24%2F0123%2FFUL", body: `{}`, key: "471/24/0123/FUL", name: "24/0123/FUL"},
+		"blank uid and name":    {path: "471%2F24%2F0123%2FFUL", body: `{"uid":" ","name":""}`, key: "471/24/0123/FUL", name: "24/0123/FUL"},
+		"body wins over path":   {path: "9%2Fother", body: validSaveBody, key: "471/24/0123/FUL", name: "24/0123/FUL"},
+		"unused field is bogus": {path: "x", body: `{"uid":"u","name":"24/0123/FUL","areaId":471,"startDate":"nope","lastDifferent":7}`, key: "471/24/0123/FUL", name: "24/0123/FUL"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			app := testApp(t)
+			app.Name = tc.name
+			store := &fakeSavedStore{}
+			apps := &fakeApps{byAuthorityAndName: map[string]applications.PlanningApplication{tc.key: app}}
+
+			rec := doReq(t, testMux(t, store, apps), http.MethodPut, prefix+tc.path, tc.body)
+
+			if rec.Code != http.StatusNoContent {
+				t.Fatalf("status: got %d, want 204 (body %s)", rec.Code, rec.Body)
+			}
+			if len(store.saved) != 1 || store.saved[0].ApplicationUID != tc.key || store.saved[0].UserID != user {
+				t.Errorf("saved: got %+v, want one row for %q", store.saved, tc.key)
+			}
+		})
+	}
+}
+
+func TestHandler_Save_BodylessAlreadySaved(t *testing.T) {
+	t.Parallel()
+	store := &fakeSavedStore{exists: true}
+	apps := &fakeApps{byAuthorityAndName: map[string]applications.PlanningApplication{"471/24/0123/FUL": testApp(t)}}
+
+	rec := doReq(t, testMux(t, store, apps), http.MethodPut, "/v1/me/saved-applications/471%2F24%2F0123%2FFUL", "")
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status: got %d, want 204", rec.Code)
+	}
+	if len(store.saved) != 0 {
+		t.Errorf("must not re-save: %+v", store.saved)
+	}
+}
+
+func TestHandler_Save_BodylessRejections(t *testing.T) {
+	t.Parallel()
+	tests := map[string]struct {
+		path    string
+		status  int
+		message string
+	}{
+		"unknown application": {"471%2Fnope", http.StatusNotFound, applicationNotFoundMessage},
+		"no slash":            {"471", http.StatusBadRequest, invalidUIDMessage},
+		"non-integer area":    {"abc%2F24", http.StatusBadRequest, invalidUIDMessage},
+		"empty area":          {"%2F24", http.StatusBadRequest, invalidUIDMessage},
+		"zero area":           {"0%2F24", http.StatusBadRequest, invalidUIDMessage},
+		"negative area":       {"-1%2F24", http.StatusBadRequest, invalidUIDMessage},
+		"empty name":          {"471%2F", http.StatusBadRequest, invalidUIDMessage},
+		"blank name":          {"471%2F%20%20", http.StatusBadRequest, invalidUIDMessage},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := &fakeSavedStore{}
+
+			rec := doReq(t, testMux(t, store, &fakeApps{}), http.MethodPut, "/v1/me/saved-applications/"+tc.path, "")
+
+			if rec.Code != tc.status {
+				t.Fatalf("status: got %d, want %d", rec.Code, tc.status)
+			}
+			want := `{"error":"` + tc.message + `","message":null}`
+			if got := strings.TrimSpace(rec.Body.String()); got != want {
+				t.Errorf("body: got %s, want %s", got, want)
+			}
+			if len(store.saved) != 0 {
+				t.Errorf("must not persist: %+v", store.saved)
+			}
+		})
+	}
+}
+
+func TestHandler_Save_MalformedOrOversizedBody(t *testing.T) {
+	t.Parallel()
+	tests := map[string]string{
+		"malformed json": `{"uid":`,
+		"oversized":      strings.Repeat(" ", maxBodyBytes+1),
+	}
+	for name, body := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := &fakeSavedStore{}
+			apps := &fakeApps{byAuthorityAndName: map[string]applications.PlanningApplication{"471/24/0123/FUL": testApp(t)}}
+
+			rec := doReq(t, testMux(t, store, apps), http.MethodPut, "/v1/me/saved-applications/471%2F24%2F0123%2FFUL", body)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status: got %d, want 400", rec.Code)
+			}
+			if len(store.saved) != 0 {
+				t.Errorf("must not persist: %+v", store.saved)
+			}
+		})
+	}
+}
