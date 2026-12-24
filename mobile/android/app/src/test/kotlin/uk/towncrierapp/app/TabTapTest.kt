@@ -12,13 +12,23 @@ class TabTapTest {
     private fun tap(
         tapped: String,
         backStack: List<String>,
-    ) = tabTap(tapped, currentTab(tabs) { it in backStack }, backStack.last(), guard)
+    ) = tabTap(tapped, currentTabOf(backStack), backStack.last(), guard)
+
+    private fun currentTabOf(backStack: List<String>) = currentTab(tabs, backStack.last()) { it in backStack }
 
     @Test
     fun `the current tab is the one whose root is under the screen on show`() {
-        assertEquals("applications", currentTab(tabs) { it in listOf("applications") })
-        assertEquals("applications", currentTab(tabs) { it in listOf("applications", "settings") })
-        assertEquals("map", currentTab(tabs) { it in listOf("applications", "map", "detail") })
+        assertEquals("applications", currentTabOf(listOf("applications")))
+        assertEquals("applications", currentTabOf(listOf("applications", "settings")))
+        assertEquals("map", currentTabOf(listOf("applications", "map", "detail")))
+    }
+
+    @Test
+    fun `with no destination yet the first tab is current and the back stack is not asked`() {
+        val selected =
+            currentTab(tabs, currentRoute = null) { error("You must call setGraph() before calling getGraph()") }
+
+        assertEquals("applications", selected)
     }
 
     @Test

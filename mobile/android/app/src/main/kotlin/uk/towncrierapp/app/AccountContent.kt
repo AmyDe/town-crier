@@ -76,14 +76,12 @@ private fun AuthedShell(
 ) {
     val backStackEntry by shell.navController.currentBackStackEntryAsState()
 
-    DeepLinkDispatcher(shell)
-
     Scaffold(
         modifier = modifier,
         bottomBar = {
             BottomBar(
                 tabs = tabs,
-                currentRoute = backStackEntry?.destination?.route,
+                currentEntry = backStackEntry,
                 navController = shell.navController,
                 leaveGuard = shell.leaveGuard,
             )
@@ -91,5 +89,7 @@ private fun AuthedShell(
     ) { contentPadding ->
         // Consumed so that the screens' own app bars and scaffolds do not add the insets again.
         ShellNavHost(shell = shell, modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding))
+        // After the NavHost, which sets the graph that navigating needs. Scaffold composes this later than its caller.
+        DeepLinkDispatcher(shell)
     }
 }

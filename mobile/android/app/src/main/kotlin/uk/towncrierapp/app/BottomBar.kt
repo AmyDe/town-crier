@@ -5,20 +5,29 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import uk.towncrierapp.presentation.features.LeaveGuard
 
 @Composable
 internal fun BottomBar(
     tabs: List<Tab>,
-    currentRoute: String?,
+    currentEntry: NavBackStackEntry?,
     navController: NavHostController,
     leaveGuard: LeaveGuard,
 ) {
     // A `data object` route's destination is named by its qualified class name.
     val tabRoutes = tabs.map { it.route::class.qualifiedName.orEmpty() }
-    val selected = currentTab(tabRoutes) { route -> navController.isOnBackStack(tabs[tabRoutes.indexOf(route)].route) }
+    val currentRoute = currentEntry?.destination?.route
+    // Keyed on the entry: two tabs can show the same route pattern over different back stacks.
+    val selected =
+        remember(currentEntry) {
+            currentTab(tabRoutes, currentRoute) { route ->
+                navController.isOnBackStack(tabs[tabRoutes.indexOf(route)].route)
+            }
+        }
 
     NavigationBar {
         tabs.forEachIndexed { index, tab ->
@@ -39,12 +48,16 @@ internal fun BottomBar(
 
 /**
  * The tab that the screen on show belongs to. Switching tabs keeps at most one tab root above the first tab, which is
- * the start destination and so is always underneath.
+ * the start destination and so is always underneath. With no [currentRoute] there is no graph to ask yet.
  */
 internal fun currentTab(
     tabs: List<String>,
+    currentRoute: String?,
     isOnBackStack: (String) -> Boolean,
-): String = tabs.drop(1).lastOrNull(isOnBackStack) ?: tabs.first()
+): String {
+    if (currentRoute == null) return tabs.first()
+    return tabs.drop(1).lastOrNull(isOnBackStack) ?: tabs.first()
+}
 
 internal enum class TabTap {
     /** A screen holds the leave guard and is now asking, so nothing moves. */
