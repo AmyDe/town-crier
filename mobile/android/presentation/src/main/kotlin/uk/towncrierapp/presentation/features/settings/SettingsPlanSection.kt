@@ -2,7 +2,8 @@ package uk.towncrierapp.presentation.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 
 // The View Plans and Manage Subscription rows arrive with Play Billing; until then there is nothing for them to do.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SubscriptionSection(
     state: SettingsUiState,
@@ -23,7 +25,7 @@ internal fun SubscriptionSection(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
         SectionHeader(stringResource(R.string.settings_subscription_header))
         ValueRow(label = stringResource(R.string.settings_current_plan_label)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
                 Text(
                     text = stringResource(tierLabelRes(state.subscriptionTier)),
                     style = MaterialTheme.typography.bodyLarge,
