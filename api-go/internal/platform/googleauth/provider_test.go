@@ -367,9 +367,9 @@ func TestNewProvider_RejectsBadServiceAccount(t *testing.T) {
 			if !errors.Is(err, ErrInvalidServiceAccount) {
 				t.Fatalf("err = %v, want ErrInvalidServiceAccount", err)
 			}
-			var keyErr *KeyError
-			if !errors.As(err, &keyErr) {
-				t.Fatalf("err = %v, want a *KeyError", err)
+			var saErr *ServiceAccountError
+			if !errors.As(err, &saErr) {
+				t.Fatalf("err = %v, want a *ServiceAccountError", err)
 			}
 			assertNoSecrets(t, err.Error(), pemBytes)
 		})
