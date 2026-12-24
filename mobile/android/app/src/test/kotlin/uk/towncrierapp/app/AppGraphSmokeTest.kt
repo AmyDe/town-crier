@@ -3,6 +3,9 @@ package uk.towncrierapp.app
 import com.auth0.android.result.Credentials
 import kotlinx.coroutines.test.runTest
 import okhttp3.Call
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Test
 import uk.towncrierapp.data.auth.CredentialsStore
 import uk.towncrierapp.data.auth.CurrentActivityProvider
@@ -76,7 +79,7 @@ class AppGraphSmokeTest {
                 baseUrl = "https://api-dev.towncrierapp.uk",
                 auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
                 androidLeaves = fakeAndroidLeaves(),
-                currentVersion = "0.1.0",
+                build = AppBuild("0.1.0", 7),
                 options = AppGraphOptions(callFactory = noOpCallFactory),
             )
 
@@ -110,7 +113,7 @@ class AppGraphSmokeTest {
                 baseUrl = "https://api-dev.towncrierapp.uk",
                 auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
                 androidLeaves = fakeAndroidLeaves(),
-                currentVersion = "0.1.0",
+                build = AppBuild("0.1.0", 7),
                 options = AppGraphOptions(callFactory = noOpCallFactory),
             )
 
@@ -124,7 +127,7 @@ class AppGraphSmokeTest {
                 baseUrl = "https://api-dev.towncrierapp.uk",
                 auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
                 androidLeaves = fakeAndroidLeaves(),
-                currentVersion = "0.1.0",
+                build = AppBuild("0.1.0", 7),
                 options = AppGraphOptions(callFactory = noOpCallFactory),
             )
 
@@ -139,7 +142,7 @@ class AppGraphSmokeTest {
                 authAudience = "https://api-dev.towncrierapp.uk",
                 auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
                 androidLeaves = fakeAndroidLeaves(),
-                currentVersion = "0.1.0",
+                build = AppBuild("0.1.0", 7),
                 options = AppGraphOptions(callFactory = noOpCallFactory),
             )
 
@@ -155,7 +158,7 @@ class AppGraphSmokeTest {
                     baseUrl = "https://api-dev.towncrierapp.uk",
                     auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
                     androidLeaves = fakeAndroidLeaves(),
-                    currentVersion = "0.1.0",
+                    build = AppBuild("0.1.0", 7),
                     options = AppGraphOptions(callFactory = noOpCallFactory),
                 )
             graph.sessionController.signedIn(anAuthSession())
@@ -165,5 +168,37 @@ class AppGraphSmokeTest {
 
             assertEquals(SessionState.Expired, graph.sessionController.state.value)
             assertEquals(deletionsAtSignIn + 1, exportDeletions)
+        }
+
+    @Test
+    fun `requests carry the app's version name and code and nothing else in the User-Agent`() =
+        runTest {
+            val userAgents = mutableListOf<String?>()
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        userAgents += chain.request().header("User-Agent")
+                        okhttp3.Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body("""{"minimumVersion":"0.1.0"}""".toResponseBody())
+                            .build()
+                    }.build()
+            val graph =
+                AppGraph(
+                    baseUrl = "https://api-dev.towncrierapp.uk",
+                    auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
+                    androidLeaves = fakeAndroidLeaves(),
+                    build = AppBuild("0.1.0", 7),
+                    options = AppGraphOptions(callFactory = client),
+                )
+
+            graph.versionConfigService.fetchMinimumVersion()
+
+            assertEquals(listOf<String?>("TownCrierAndroid/0.1.0 (7)"), userAgents)
         }
 }

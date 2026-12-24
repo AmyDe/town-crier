@@ -94,7 +94,7 @@ public class TownCrierApplication : Application() {
                                 },
                             ),
                     ),
-                currentVersion = BuildConfig.VERSION_NAME,
+                build = AppBuild(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                 options = AppGraphOptions(enableDebugLogging = BuildConfig.DEBUG),
             )
     }

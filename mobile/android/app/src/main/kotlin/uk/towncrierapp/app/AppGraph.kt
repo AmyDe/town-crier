@@ -5,9 +5,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.Call
-import okhttp3.OkHttpClient
 import uk.towncrierapp.data.api.ApiClient
 import uk.towncrierapp.data.api.OkHttpTransport
+import uk.towncrierapp.data.api.townCrierCallFactory
 import uk.towncrierapp.data.applications.ApiNotificationStateRepository
 import uk.towncrierapp.data.applications.ApiPlanningApplicationRepository
 import uk.towncrierapp.data.applications.ApiSavedApplicationRepository
@@ -84,9 +84,14 @@ public class AndroidLeaves(
 
 public class AppGraphOptions(
     public val enableDebugLogging: Boolean = false,
-    public val callFactory: Call.Factory = OkHttpClient.Builder().build(),
+    public val callFactory: Call.Factory = townCrierCallFactory(),
     public val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     public val clock: Clock = Clock.systemUTC(),
+)
+
+public data class AppBuild(
+    val versionName: String,
+    val versionCode: Int,
 )
 
 /** The composition root: the one place the dependency graph is wired. */
@@ -94,12 +99,15 @@ public class AppGraph(
     public val baseUrl: String,
     auth0Tenant: Auth0Tenant,
     androidLeaves: AndroidLeaves,
-    public val currentVersion: String,
+    build: AppBuild,
     options: AppGraphOptions = AppGraphOptions(),
     // Separate from baseUrl because the local flavor calls a local API that validates the dev audience.
     public val authAudience: String = baseUrl,
 ) {
-    private val transport = OkHttpTransport(options.callFactory)
+    public val currentVersion: String = build.versionName
+
+    private val transport =
+        OkHttpTransport(options.callFactory, "TownCrierAndroid/${build.versionName} (${build.versionCode})")
 
     public val activityProvider: CurrentActivityProvider = androidLeaves.activityProvider
 

@@ -3,29 +3,40 @@ package uk.towncrierapp.data.api
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/**
- * Production [HttpTransport]: bridges OkHttp's [Call.Factory] to a suspend
- * call. A hand-rolled `okhttp-coroutines` (5.x-only; OkHttp is pinned to 4.x
- * because 5.x needs compileSdk 36): it closes the response if the coroutine
- * is cancelled mid-flight, and needs no dispatcher hop because enqueue is
- * non-blocking.
- */
+/** An OkHttp client with the API's timeouts. */
+public fun townCrierCallFactory(): OkHttpClient =
+    OkHttpClient
+        .Builder()
+        .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
+
+/** Sends each request through [callFactory] with [userAgent] as its `User-Agent`. */
 public class OkHttpTransport(
     private val callFactory: Call.Factory,
+    private val userAgent: String,
 ) : HttpTransport {
-    override suspend fun execute(request: Request): Response = callFactory.newCall(request).await()
+    override suspend fun execute(request: Request): Response =
+        callFactory
+            .newCall(
+                request
+                    .newBuilder()
+                    .header("User-Agent", userAgent)
+                    .build(),
+            ).await()
 }
 
+private const val READ_TIMEOUT_SECONDS = 30L
+
 @Suppress("RedundantSuspendModifier")
-// False positive: this is the textbook suspendCancellableCoroutine bridge —
-// detekt 1.23.8's type-resolution against Kotlin 2.4.0 doesn't recognise it
-// as a suspending call.
+// detekt does not recognise suspendCancellableCoroutine as a suspending call.
 private suspend fun Call.await(): Response =
     suspendCancellableCoroutine { continuation ->
         enqueue(
