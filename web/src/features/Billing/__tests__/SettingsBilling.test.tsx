@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -420,10 +420,10 @@ describe('Return from checkout', () => {
     renderPage({ url: '/settings?checkout=success' });
 
     const message = await screen.findByText("You're on Pro.");
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^$/));
 
     expect(message.closest('[aria-live="polite"]')).not.toBeNull();
     expect(message.closest('[aria-live="polite"]')).toHaveFocus();
-    expect(screen.getByTestId('search')).toHaveTextContent(/^$/);
     expect(planChanges).toBe(1);
   });
 
