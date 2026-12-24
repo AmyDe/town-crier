@@ -56,7 +56,9 @@ struct ContractHarness {
   }
 
   func expectBodyMatchesGolden(sourceLocation: SourceLocation = #_sourceLocation) throws {
-    #expect(try sentBody() == requestGolden(), sourceLocation: sourceLocation)
+    let sent = try sentBody()
+    let golden = try requestGolden()
+    #expect(sent == golden, "sent \(sent), golden \(golden)", sourceLocation: sourceLocation)
   }
 }
 
