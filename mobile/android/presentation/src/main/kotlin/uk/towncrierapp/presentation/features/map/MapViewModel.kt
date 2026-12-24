@@ -85,7 +85,7 @@ public class MapViewModel(
         clusters.fetch(viewport, MapViewport.clampZoom(rawZoom), debounceMillis)
     }
 
-    /** Switches the active zone: persists the choice, clears the status filter (server/iOS parity), and refetches immediately — never debounced. */
+    /** Switches the active zone: persists the choice, clears the status filter, and refetches immediately — never debounced. */
     public fun selectZone(zone: WatchZone) {
         val (viewport, zoom) = MapViewport.initial(zone.centre, zone.radiusMetres)
         _uiState.update {
