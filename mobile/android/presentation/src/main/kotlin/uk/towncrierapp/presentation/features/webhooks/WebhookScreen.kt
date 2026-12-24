@@ -27,7 +27,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.webhooks.SigningSecret
 import uk.towncrierapp.domain.webhooks.Webhook
-import uk.towncrierapp.domain.webhooks.WebhookDelivery
 import uk.towncrierapp.domain.webhooks.WebhookFormat
 import uk.towncrierapp.domain.webhooks.WebhookStatus
 import uk.towncrierapp.presentation.R
@@ -136,21 +135,15 @@ internal fun WebhookScreen(
                 }
 
                 WebhookContent.Empty -> {
-                    FormSection(state, formActions)
-                    SecretSection(state, formActions)
+                    EditableSections(state, formActions)
                 }
 
                 is WebhookContent.Configured -> {
                     val webhook = content.webhook
-                    if (webhook.delivery == WebhookDelivery.PAUSED) {
-                        PausedSection(webhook)
-                    } else {
-                        FormSection(state, formActions)
-                        SecretSection(state, formActions)
-                    }
+                    if (state.showsEditableForm) EditableSections(state, formActions) else PausedSection(webhook)
                     StatusSection(webhook)
                     ActionsSection(
-                        isPaused = webhook.delivery == WebhookDelivery.PAUSED,
+                        actions = state.actions,
                         isBusy = state.isBusy,
                         testResult = state.testResult,
                         onSendTest = onSendTest,
@@ -162,6 +155,15 @@ internal fun WebhookScreen(
             FeedbackSection(isBusy = state.isBusy, problem = state.problem)
         }
     }
+}
+
+@Composable
+private fun EditableSections(
+    state: WebhookUiState,
+    actions: WebhookFormActions,
+) {
+    FormSection(state, actions)
+    SecretSection(state, actions)
 }
 
 @Composable

@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.webhooks
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.webhooks.SigningSecret
 import uk.towncrierapp.domain.webhooks.Webhook
+import uk.towncrierapp.domain.webhooks.WebhookDelivery
 import uk.towncrierapp.domain.webhooks.WebhookFormat
 import uk.towncrierapp.domain.webhooks.WebhookTestResult
 
@@ -21,6 +22,9 @@ public sealed interface WebhookContent {
         public val webhook: Webhook,
     ) : WebhookContent
 }
+
+/** What can be done with a configured webhook, in the order shown. */
+public enum class WebhookAction { SEND_TEST, ROTATE_SECRET, REMOVE }
 
 public enum class WebhookOperation { LOAD, SAVE, TEST, ROTATE, REMOVE }
 
@@ -42,6 +46,20 @@ public data class WebhookUiState(
     val isBusy: Boolean = false,
     val isConfirmingRemove: Boolean = false,
 ) {
+    public val showsEditableForm: Boolean
+        get() =
+            content == WebhookContent.Empty ||
+                (content is WebhookContent.Configured && content.webhook.delivery != WebhookDelivery.PAUSED)
+
+    // The server rejects a test or a rotation of a paused webhook.
+    public val actions: List<WebhookAction>
+        get() =
+            when {
+                content !is WebhookContent.Configured -> emptyList()
+                content.webhook.delivery == WebhookDelivery.PAUSED -> listOf(WebhookAction.REMOVE)
+                else -> WebhookAction.entries
+            }
+
     public val canSave: Boolean get() = !isBusy && url.isNotBlank() && format != null
 
     /** Slack and Discord never read the signing header, so their secret waits behind a button. */

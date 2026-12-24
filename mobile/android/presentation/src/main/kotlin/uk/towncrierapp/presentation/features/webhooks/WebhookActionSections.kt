@@ -32,7 +32,7 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 
 @Composable
 internal fun ActionsSection(
-    isPaused: Boolean,
+    actions: List<WebhookAction>,
     isBusy: Boolean,
     testResult: WebhookTestResult?,
     onSendTest: () -> Unit,
@@ -41,18 +41,27 @@ internal fun ActionsSection(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        // The server rejects a test or a rotation of a paused webhook.
-        if (!isPaused) {
-            ActionButton(R.string.webhooks_send_test, enabled = !isBusy, onClick = onSendTest)
-            testResult?.let { TestResultRow(it) }
-            ActionButton(R.string.webhooks_rotate_secret, enabled = !isBusy, onClick = onRotateSecret)
+        actions.forEach { action ->
+            when (action) {
+                WebhookAction.SEND_TEST -> {
+                    ActionButton(R.string.webhooks_send_test, enabled = !isBusy, onClick = onSendTest)
+                    testResult?.let { TestResultRow(it) }
+                }
+
+                WebhookAction.ROTATE_SECRET -> {
+                    ActionButton(R.string.webhooks_rotate_secret, enabled = !isBusy, onClick = onRotateSecret)
+                }
+
+                WebhookAction.REMOVE -> {
+                    ActionButton(
+                        R.string.webhooks_remove,
+                        enabled = !isBusy,
+                        onClick = onRemove,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
         }
-        ActionButton(
-            R.string.webhooks_remove,
-            enabled = !isBusy,
-            onClick = onRemove,
-            color = MaterialTheme.colorScheme.error,
-        )
     }
 }
 
