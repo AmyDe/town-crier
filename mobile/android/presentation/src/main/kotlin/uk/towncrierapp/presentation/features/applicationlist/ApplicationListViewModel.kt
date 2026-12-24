@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import uk.towncrierapp.domain.applications.ApplicationCacheStore
 import uk.towncrierapp.domain.applications.ApplicationFilter
 import uk.towncrierapp.domain.applications.ApplicationListPreferencesStore
 import uk.towncrierapp.domain.applications.ApplicationSortOrder
@@ -26,7 +25,6 @@ public class ApplicationListViewModel(
     private val applicationRepository: PlanningApplicationRepository,
     private val watchZoneRepository: WatchZoneRepository,
     private val notificationStateRepository: NotificationStateRepository,
-    private val applicationCacheStore: ApplicationCacheStore,
     private val preferencesStore: ApplicationListPreferencesStore,
     slowLoadDelayMillis: Long = SLOW_LOAD_DELAY_MILLIS,
 ) : ViewModel() {
@@ -117,12 +115,11 @@ public class ApplicationListViewModel(
         }
     }
 
-    /** Marks every application read server-side, invalidates every zone's offline cache, then refetches the active zone. */
+    /** Marks every application read server-side, then refetches the active zone. */
     public fun markAllRead() {
         viewModelScope.launch {
             try {
                 notificationStateRepository.markAllRead()
-                applicationCacheStore.invalidateAll()
                 pager.fetchFirstPage()
             } catch (e: CancellationException) {
                 throw e

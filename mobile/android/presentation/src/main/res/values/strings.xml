@@ -1,94 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Login (epic #770 "API contract essentials") -->
-    <string name="login_branding_title">Town Crier</string>
-    <string name="login_branding_subtitle">Planning applications near you</string>
-    <string name="login_sign_in_button">Sign in</string>
-
-    <!-- Force update (epic #770 "API contract essentials") -->
-    <string name="force_update_title">Update Required</string>
-    <string name="force_update_message">A newer version of Town Crier is available. Please update to continue using the app.</string>
-    <string name="force_update_button">Update Now</string>
-
-    <!-- Bottom navigation (tc-z95t / GH#775: Applications replaces the Home placeholder as the first destination) -->
-    <string name="bottom_nav_applications">Applications</string>
-    <string name="bottom_nav_zones">Zones</string>
-    <string name="bottom_nav_saved">Saved</string>
-
-    <!-- Shared gating copy (tc-z95t) -->
     <string name="upgrade_badge_label">Upgrade</string>
-
-    <!-- Watch zone errors (tc-z95t) -->
-
-    <!-- Watch zone list (tc-z95t) -->
-    <string name="watch_zones_title">Watch Zones</string>
-    <string name="watch_zones_add_content_description">Add watch zone</string>
-    <string name="watch_zones_delete_content_description">Delete watch zone</string>
-    <string name="watch_zones_preferences_content_description">Notification preferences</string>
-    <string name="watch_zones_empty_title">No Watch Zones</string>
-    <string name="watch_zones_empty_message">Add a watch zone to start monitoring planning applications in your area.</string>
-    <string name="watch_zones_empty_cta">Add Watch Zone</string>
-
-    <!-- Watch zone free-tier inline upsell card (tc-t8hc / tc-z95t, copy verbatim from iOS) -->
-    <string name="watch_zone_upsell_eyebrow">Upgrade</string>
-    <string name="watch_zone_upsell_title">Do more with a plan</string>
-    <string name="watch_zone_upsell_bigger_zones">Bigger watch zones, up to 10 km</string>
-    <string name="watch_zone_upsell_more_than_one_zone">More than one watch zone</string>
-    <string name="watch_zone_upsell_instant_alerts">Instant alerts by push and email</string>
-    <string name="watch_zone_upsell_free_clarifier">Free gives you a weekly digest.</string>
     <string name="watch_zone_upsell_view_plans">View Plans</string>
-
-    <!-- Custom-shape upsell graphic (tc-v6fo0.4, GH#1072 Phase 4, copy verbatim from iOS accessibility label) -->
     <string name="custom_shape_upsell_graphic_content_description">Illustration: a plain circle watch zone next to a custom, hand-drawn shape watch zone</string>
-
-    <!-- Watch zone editor (tc-z95t) -->
-    <string name="watch_zone_editor_title_new">New Watch Zone</string>
-    <string name="watch_zone_editor_title_edit">Edit Watch Zone</string>
-    <string name="watch_zone_editor_name_label">Zone Name</string>
-    <string name="watch_zone_editor_name_placeholder">e.g. My Home, Office</string>
-    <string name="watch_zone_editor_postcode_label">Postcode</string>
-    <string name="watch_zone_editor_postcode_placeholder">Postcode</string>
-    <string name="watch_zone_editor_postcode_footer">Enter a UK postcode to centre your watch zone.</string>
-    <string name="watch_zone_editor_lookup_button">Look up</string>
-    <string name="watch_zone_editor_radius_label">Radius</string>
-    <string name="watch_zone_editor_preview_label">Preview</string>
-    <string name="watch_zone_editor_push_label">Send push notifications</string>
-    <string name="watch_zone_editor_email_label">Send instant emails</string>
-    <string name="watch_zone_editor_notifications_footer_unlocked">Choose how this zone alerts you when new applications match.</string>
-    <string name="watch_zone_editor_notifications_footer_locked">Instant push and email alerts are available on Personal and Pro. Free accounts receive a weekly email digest.</string>
-    <string name="watch_zone_editor_save_button">Save</string>
-    <string name="watch_zone_editor_cancel_button">Cancel</string>
-
-    <!-- Watch zone editor: shape toggle + polygon drawing (tc-v6fo0.3, GH#1072 Phase 3) -->
-    <string name="watch_zone_editor_shape_label">Shape</string>
-    <string name="watch_zone_shape_mode_circle">Circle</string>
-    <string name="watch_zone_shape_mode_custom">Custom shape</string>
-    <string name="watch_zone_editor_polygon_instructions">Tap the map to add points. Tap the first point again to close the shape.</string>
-    <string name="watch_zone_editor_polygon_closed_hint">Drag a point to adjust it, or undo to keep editing.</string>
-    <string name="watch_zone_editor_polygon_undo_button">Undo</string>
-    <string name="watch_zone_editor_polygon_vertex_count">%1$d of %2$d points</string>
-    <string name="watch_zone_editor_polygon_invalid_shape">This shape isn\'t valid — its edges cross. Adjust it and try again.</string>
-    <string name="watch_zone_editor_custom_shape_upsell_body">Personal and Pro can draw a custom shape instead of a circle.</string>
-
-    <!-- Large-zone warning + unlock-larger-zones chip -->
     <string name="large_zone_warning_title">Large zones can be slower to browse</string>
     <string name="large_zone_warning_speed">Your notifications work as normal, but the map and list can take a few seconds to load, especially in cities.</string>
     <string name="large_zone_warning_advice">Just want to keep an eye on your street? Stick to 100-500 m in built-up areas, and under 2 km everywhere else.</string>
     <string name="large_zone_loading_message">Loading a large zone. This can take a few seconds.</string>
     <string name="unlock_larger_zones_title">Do more with a plan</string>
     <string name="unlock_larger_zones_body">Bigger watch zones up to 10 km, more than one zone, and instant alerts by push and email. Free gives you a weekly digest.</string>
-
-    <!-- Per-zone notification preferences (tc-z95t) -->
-    <string name="zone_preferences_new_applications_header">New applications</string>
-    <string name="zone_preferences_new_applications_footer">Get notified when a new planning application is submitted in this zone.</string>
-    <string name="zone_preferences_decision_updates_header">Decision updates</string>
-    <string name="zone_preferences_decision_updates_footer">Get notified when a decision is made on an application in this zone.</string>
-    <string name="zone_preferences_push_label">Push</string>
-    <string name="zone_preferences_email_label">Email</string>
-    <string name="zone_preferences_save_button">Save</string>
-    <string name="zone_preferences_cancel_button">Cancel</string>
-
-    <!-- Application status display mapping (GH#775, ported byte-exact from the spec table) -->
     <string name="application_status_pending">Pending</string>
     <string name="application_status_permitted">Granted</string>
     <string name="application_status_conditions">Granted with conditions</string>
@@ -96,151 +16,10 @@
     <string name="application_status_withdrawn">Withdrawn</string>
     <string name="application_status_appealed">Appealed</string>
     <string name="application_status_unknown">Unknown</string>
-
-    <!-- Application list (GH#775) -->
-    <string name="applications_title">Applications</string>
     <string name="applications_filter_all">All</string>
-    <string name="applications_filter_unread">Unread</string>
-    <string name="applications_sort_content_description">Sort</string>
-    <string name="applications_sort_distance">Distance</string>
-    <string name="applications_sort_newest">Newest</string>
-    <string name="applications_sort_oldest">Oldest</string>
-    <string name="applications_sort_status">Status</string>
-    <string name="applications_sort_recent_activity">Recent activity</string>
-    <string name="applications_mark_all_read">Mark all read</string>
-    <string name="applications_empty_title">No applications yet</string>
-    <string name="applications_empty_message">We haven\'t seen any planning applications in this watch zone yet. Check back soon.</string>
-    <string name="applications_no_zones_title">No watch zones yet</string>
-    <string name="applications_no_zones_message">Add a watch zone to start browsing planning applications near you.</string>
-    <string name="applications_no_zones_cta">Add Watch Zone</string>
-
-    <!-- Saved applications (GH#775) -->
-    <string name="saved_title">Saved</string>
-    <string name="saved_empty_title">No saved applications</string>
-    <string name="saved_empty_message">Applications you save will show up here.</string>
-
-    <!-- Application detail (GH#775) -->
-    <string name="application_detail_address_label">Address</string>
-    <string name="application_detail_reference_label">Reference</string>
-    <string name="application_detail_authority_label">Authority</string>
-    <string name="application_detail_received_label">Received</string>
-    <string name="application_detail_portal_button">View on Council Portal</string>
     <string name="application_detail_save_content_description">Save application</string>
     <string name="application_detail_unsave_content_description">Remove from saved</string>
-    <string name="application_detail_share_content_description">Share application</string>
-
-    <!-- Onboarding wizard (tc-7ttz) -->
-    <string name="onboarding_back_content_description">Back</string>
-    <string name="onboarding_welcome_title">Town Crier</string>
-    <string name="onboarding_welcome_subtitle">Know about planning applications near you, the day they\'re published.</string>
-    <string name="onboarding_welcome_get_started">Get started</string>
-
-    <string name="onboarding_postcode_title">Where should we watch?</string>
-    <string name="onboarding_postcode_subtitle">Enter a postcode. It doesn\'t have to be home, anywhere you care about works.</string>
-    <string name="onboarding_postcode_placeholder">Postcode</string>
-    <string name="onboarding_postcode_lookup_button">Look up</string>
-    <string name="onboarding_postcode_continue_button">Continue</string>
-
-    <string name="onboarding_radius_title">Set your watch zone size</string>
-    <string name="onboarding_radius_subtitle">Drag to choose how far out to watch. You can change this any time.</string>
-    <string name="onboarding_radius_confirm_button">Confirm</string>
-
-    <!-- Onboarding: custom-shape upsell + drawing step (tc-v6fo0.5, GH#1072 Phase 5) -->
-    <string name="onboarding_custom_shape_upsell_body">Personal and Pro can draw a custom shape instead of a circle.</string>
-    <string name="onboarding_custom_shape_available_title">Draw a custom shape</string>
-    <string name="onboarding_custom_shape_available_body">Trace the exact area you want to watch instead of a circle.</string>
-    <string name="onboarding_boundary_drawing_title">Draw your watch zone</string>
-    <string name="onboarding_boundary_drawing_subtitle">Trace the area on the map — you can always switch back to a circle.</string>
-    <string name="onboarding_boundary_drawing_confirm_button">Confirm</string>
-
-    <string name="onboarding_notifications_title">Stay in the loop</string>
-    <string name="onboarding_notifications_paid_body">Turn on notifications and we\'ll tell you the moment something changes nearby.</string>
-    <string name="onboarding_notifications_free_body">Free gives you a weekly email digest. Upgrade any time for instant alerts by push and email.</string>
-    <string name="onboarding_notifications_enable_button">Enable notifications</string>
-    <string name="onboarding_notifications_skip_button">Skip for now</string>
-    <string name="onboarding_notifications_finish_button">Finish</string>
-
-    <!-- Settings (tc-4jjw / #778) -->
-    <string name="settings_title">Settings</string>
     <string name="settings_content_description">Settings</string>
-    <string name="settings_account_header">Account</string>
-    <string name="settings_signin_method_email_password">Signed in with email</string>
-    <string name="settings_signin_method_google">Signed in with Google</string>
-    <string name="settings_signin_method_apple">Signed in with Apple</string>
-    <string name="settings_signin_method_unknown">Signed in</string>
-
-    <string name="settings_appearance_header">Appearance</string>
-    <string name="settings_appearance_system">System</string>
-    <string name="settings_appearance_light">Light</string>
-    <string name="settings_appearance_dark">Dark</string>
-    <string name="settings_appearance_oled_dark">OLED Dark</string>
-
-    <string name="settings_notification_preferences_row">Notification Preferences</string>
-
-    <string name="settings_subscription_header">Subscription</string>
-    <string name="settings_subscription_tier_free">Free</string>
-    <string name="settings_subscription_tier_personal">Personal</string>
-    <string name="settings_subscription_tier_pro">Pro</string>
-    <string name="settings_subscription_manage_row">Manage Subscription</string>
-    <string name="settings_subscription_manage_coming_soon_title">Coming soon</string>
-    <string name="settings_subscription_manage_coming_soon_message">Managing your subscription from within the app is coming soon. For now, manage it from the Play Store.</string>
-    <string name="settings_subscription_manage_coming_soon_dismiss">OK</string>
-
-    <string name="settings_attribution_header">Data Attribution</string>
-    <string name="settings_attribution_planit_name">PlanIt</string>
-    <string name="settings_attribution_planit_detail">Planning application data</string>
-    <string name="settings_attribution_crown_copyright_name">Crown Copyright</string>
-    <string name="settings_attribution_crown_copyright_detail">Contains public sector information</string>
-    <string name="settings_attribution_ordnance_survey_name">Ordnance Survey</string>
-    <string name="settings_attribution_ordnance_survey_detail">Mapping data</string>
-    <string name="settings_attribution_google_maps_name">Google Maps</string>
-    <string name="settings_attribution_google_maps_detail">Map rendering and geocoding</string>
-
-    <string name="settings_legal_header">Legal</string>
-    <string name="settings_legal_privacy_row">Privacy Policy</string>
-    <string name="settings_legal_terms_row">Terms of Service</string>
-    <string name="settings_export_row">Export your data</string>
-
-    <string name="settings_danger_header">Danger Zone</string>
-    <string name="settings_sign_out_row">Sign Out</string>
-    <string name="settings_sign_out_error">Unable to sign out. Please try again.</string>
-    <string name="settings_delete_account_row">Delete Account</string>
-    <string name="settings_delete_confirm_title">Delete account?</string>
-    <string name="settings_delete_confirm_message">This will permanently delete your account and all associated data. This action cannot be undone.</string>
-    <string name="settings_delete_confirm_button">Delete</string>
-    <string name="settings_delete_cancel_button">Cancel</string>
-    <string name="settings_delete_error_generic">We couldn\'t delete your account. Please try again.</string>
-    <string name="settings_delete_retry_button">Retry</string>
-
-    <string name="settings_about_header">About</string>
-    <string name="settings_rate_app_row">Rate the App</string>
-    <string name="settings_version_row">Version %1$s</string>
-
-    <!-- Notification preferences (tc-4jjw / #778) -->
-    <string name="notification_prefs_title">Notification Preferences</string>
-    <string name="notification_prefs_permission_banner_title">Notifications are off</string>
-    <string name="notification_prefs_permission_banner_body">Turn on notifications in system settings to receive push alerts.</string>
-    <string name="notification_prefs_permission_banner_button">Open Settings</string>
-    <string name="notification_prefs_saved_applications_header">Saved Applications</string>
-    <string name="notification_prefs_saved_decision_push_label">Push when a decision is made</string>
-    <string name="notification_prefs_saved_decision_email_label">Email when a decision is made</string>
-    <string name="notification_prefs_digest_header">Weekly Digest</string>
-    <string name="notification_prefs_email_digest_label">Email digest</string>
-    <string name="notification_prefs_digest_day_label">Digest day</string>
-
-    <!-- Legal documents (tc-4jjw / #778) -->
-    <string name="legal_back_content_description">Back</string>
-
-    <!-- Map tab (GH#776) -->
-    <string name="bottom_nav_map">Map</string>
-    <string name="map_status_filter_all">All</string>
-    <string name="map_empty_title">No Applications</string>
-    <string name="map_empty_description">No planning applications found in your watch zone yet. Check back soon.</string>
-    <string name="map_summary_received_date">Received %1$s</string>
-    <string name="map_summary_view_full_details">View full details</string>
-    <string name="map_stacked_title">Applications at this location</string>
-    <string name="map_stacked_subtitle">%1$d applications share this address</string>
-
     <string name="error_title_no_connection">No Connection</string>
     <string name="error_title_server">Server Error</string>
     <string name="error_title_session_expired">Session Expired</string>

@@ -4,7 +4,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import uk.towncrierapp.domain.applications.FakeApplicationCacheStore
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
 import uk.towncrierapp.domain.applications.FakeNotificationStateRepository
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
@@ -85,7 +84,6 @@ class WatchZoneListViewModelFreshnessTest {
                 FakePlanningApplicationRepository(),
                 repository,
                 FakeNotificationStateRepository(),
-                FakeApplicationCacheStore(),
                 FakeApplicationListPreferencesStore(),
             )
         applicationsScreen.load()

@@ -1,17 +1,10 @@
 package uk.towncrierapp.data.api
 
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.json.Json
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.Request
-import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import uk.towncrierapp.domain.auth.AuthSession
 import uk.towncrierapp.domain.auth.AuthenticationService
@@ -28,7 +21,7 @@ internal data class PagedResult<T>(
 private class UnauthorizedException : Exception()
 
 /**
- * Hand-rolled API client (no Retrofit). Every request:
+ * The client for endpoints that act for the signed-in user. Every request:
  * requires a session first (else [DomainError.SessionExpired], no network
  * call); attaches `Authorization: Bearer`, `Accept: application/json`
  * always, `Content-Type: application/json` only with a body; on 401,
@@ -124,7 +117,7 @@ public class ApiClient(
         serializer: KSerializer<T>,
     ): PagedResult<T> =
         exchange(endpoint, accessToken) { response ->
-            val bodyText = response.body?.string().orEmpty()
+            val bodyText = response.bodyText()
             throwIfFailed(response.code, bodyText)
             PagedResult(decode(bodyText, serializer), response.header("X-Next-Cursor"))
         }
@@ -139,21 +132,14 @@ public class ApiClient(
             bytes
         }
 
-    // The response never leaves [io]: closing one with an unread body does network I/O, which Android
-    // forbids on the main thread, and a cancellation would otherwise skip straight to that close.
     private suspend fun <T> exchange(
         endpoint: ApiEndpoint,
         accessToken: String,
         read: (Response) -> T,
-    ): T =
-        withContext(io) {
-            val request = buildRequest(baseUrl, endpoint, accessToken)
-            log(enableDebugLogging) { "→ ${endpoint.method} ${endpoint.path}" }
-            transport.execute(request).use { response ->
-                log(enableDebugLogging) { "← ${endpoint.method} ${endpoint.path} ${response.code}" }
-                read(response)
-            }
-        }
+    ): T {
+        val request = requestBuilder(baseUrl, endpoint).header("Authorization", "Bearer $accessToken").build()
+        return transport.exchange(request, io, enableDebugLogging, read)
+    }
 }
 
 private suspend fun <T> SessionExpiryReporter.reporting(block: suspend () -> T): T {
@@ -176,68 +162,3 @@ private fun throwIfFailed(
         status >= 400 -> throw apiError(status, body)
     }
 }
-
-private val json = Json { ignoreUnknownKeys = true }
-
-private inline fun log(
-    enableDebugLogging: Boolean,
-    message: () -> String,
-) {
-    // Guarded so plain JVM unit tests (enableDebugLogging = false by default)
-    // never touch android.util.Log.
-    if (enableDebugLogging) Log.d("ApiClient", message())
-}
-
-// No charset parameter: BridgeInterceptor rewrites the Content-Type header
-// from this RequestBody's media type, so this value, not the explicit
-// header() call below, is what reaches the wire.
-private val jsonMediaType = "application/json".toMediaType()
-private val emptyBody: RequestBody = ByteArray(0).toRequestBody(null)
-
-private fun buildRequest(
-    baseUrl: String,
-    endpoint: ApiEndpoint,
-    accessToken: String,
-): Request {
-    val urlBuilder = baseUrl.toHttpUrl().newBuilder()
-    endpoint.path
-        .trim('/')
-        .split("/")
-        .filter { it.isNotEmpty() }
-        // addEncodedPathSegment, not addPathSegment, so a pre-encoded "%2F"
-        // within one segment (e.g. ApiSavedApplicationRepository's id) is not
-        // double-encoded to "%252F"; other unsafe characters are still encoded.
-        .forEach { urlBuilder.addEncodedPathSegment(it) }
-    endpoint.query.forEach { (name, value) -> urlBuilder.addQueryParameter(name, value) }
-
-    val builder =
-        Request
-            .Builder()
-            .url(urlBuilder.build())
-            .header("Authorization", "Bearer $accessToken")
-            .header("Accept", "application/json")
-
-    val requestBody = endpoint.body?.toRequestBody(jsonMediaType)
-    if (requestBody != null) {
-        builder.header("Content-Type", "application/json")
-    }
-    when (endpoint.method) {
-        "GET" -> builder.get()
-        "DELETE" -> if (requestBody != null) builder.delete(requestBody) else builder.delete()
-        "POST" -> builder.post(requestBody ?: emptyBody)
-        "PUT" -> builder.put(requestBody ?: emptyBody)
-        "PATCH" -> builder.patch(requestBody ?: emptyBody)
-        else -> error("Unsupported HTTP method: ${endpoint.method}")
-    }
-    return builder.build()
-}
-
-private fun <T> decode(
-    body: String,
-    serializer: KSerializer<T>,
-): T =
-    try {
-        json.decodeFromString(serializer, body)
-    } catch (e: IllegalArgumentException) {
-        throw DomainError.Unexpected("Failed to decode response: ${e.message}", cause = e)
-    }

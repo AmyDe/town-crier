@@ -1,33 +1,39 @@
+// The route is named for its screen, not for the file.
+@file:Suppress("MatchingDeclarationName")
+
 package uk.towncrierapp.app
 
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.NavHostController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import kotlinx.serialization.Serializable
 import uk.towncrierapp.presentation.features.OnScreenAppear
 import uk.towncrierapp.presentation.features.map.MapRoute
 import uk.towncrierapp.presentation.features.map.MapViewModel
-import uk.towncrierapp.presentation.session.AccountEntities
 
-/** The Map tab — 4th bottom-nav destination. Full application detail is an existing destination, so a "View full details" tap navigates straight there. */
+@Serializable
+internal data object MapDestination
+
+internal fun NavGraphBuilder.mapNavGraph(shell: Shell) {
+    composable<MapDestination> { MapTab(shell) }
+}
+
 @Composable
-internal fun MapTab(
-    appGraph: AppGraph,
-    navController: NavHostController,
-    onSettingsClick: () -> Unit,
-    entities: AccountEntities,
-) {
+private fun MapTab(shell: Shell) {
+    val graph = shell.appGraph
     val mapViewModel: MapViewModel =
         viewModel(
             factory =
                 viewModelFactory {
                     initializer {
                         MapViewModel(
-                            appGraph.planningApplicationRepository,
-                            appGraph.watchZoneRepository,
-                            appGraph.savedApplicationRepository,
-                            appGraph.mapPreferencesStore,
+                            graph.applications.repository,
+                            graph.watchZones.repository,
+                            graph.saved.repository,
+                            graph.map.preferencesStore,
                         )
                     }
                 },
@@ -35,7 +41,7 @@ internal fun MapTab(
     OnScreenAppear(mapViewModel::load)
     MapRoute(
         viewModel = mapViewModel,
-        onSettingsClick = onSettingsClick,
-        onViewFullDetails = { application -> navController.openApplication(entities, application) },
+        onSettingsClick = shell::openSettings,
+        onViewFullDetails = { application -> shell.navController.openApplication(shell.entities, application) },
     )
 }

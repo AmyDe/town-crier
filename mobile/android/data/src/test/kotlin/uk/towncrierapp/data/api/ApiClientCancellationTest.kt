@@ -59,7 +59,7 @@ class ApiClientCancellationTest {
     @Test
     fun `a cancelled version check is rethrown`() =
         runTest {
-            val sut = ApiVersionConfigService("https://api-dev.towncrierapp.uk", cancelled)
+            val sut = ApiVersionConfigService(AnonymousApiClient("https://api-dev.towncrierapp.uk", cancelled))
 
             assertFailsWith<CancellationException> { sut.fetchMinimumVersion() }
         }

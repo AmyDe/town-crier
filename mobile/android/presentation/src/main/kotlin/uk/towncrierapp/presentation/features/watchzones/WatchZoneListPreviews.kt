@@ -39,7 +39,6 @@ private fun WatchZoneListScreenPreview() {
         WatchZoneListScreen(
             state = WatchZoneListUiState(isLoading = false, zones = listOf(previewHomeZone, previewOfficeZone)),
             onZoneSelected = {},
-            onZonePreferencesSelected = {},
             onDeleteZone = {},
             onRetry = {},
             onAddZoneClick = {},
@@ -56,7 +55,6 @@ private fun WatchZoneListScreenEmptyPreview() {
         WatchZoneListScreen(
             state = WatchZoneListUiState(isLoading = false),
             onZoneSelected = {},
-            onZonePreferencesSelected = {},
             onDeleteZone = {},
             onRetry = {},
             onAddZoneClick = {},
@@ -80,7 +78,6 @@ private fun WatchZoneListScreenFreeAtCapPreview() {
                     showsFreeTierUpsell = true,
                 ),
             onZoneSelected = {},
-            onZonePreferencesSelected = {},
             onDeleteZone = {},
             onRetry = {},
             onAddZoneClick = {},
@@ -104,7 +101,6 @@ private fun WatchZoneListScreenPersonalAtCapPreview() {
                     showsFreeTierUpsell = false,
                 ),
             onZoneSelected = {},
-            onZonePreferencesSelected = {},
             onDeleteZone = {},
             onRetry = {},
             onAddZoneClick = {},

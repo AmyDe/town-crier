@@ -1,135 +1,103 @@
 package uk.towncrierapp.app
 
-import com.auth0.android.result.Credentials
 import kotlinx.coroutines.test.runTest
-import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import uk.towncrierapp.data.auth.CredentialsStore
-import uk.towncrierapp.data.auth.CurrentActivityProvider
-import uk.towncrierapp.data.legal.LegalDocumentAssetReader
-import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
 import uk.towncrierapp.domain.auth.DomainError
-import uk.towncrierapp.domain.auth.FakeAccountErasureMarker
 import uk.towncrierapp.domain.auth.anAuthSession
-import uk.towncrierapp.domain.map.FakeMapPreferencesStore
-import uk.towncrierapp.domain.onboarding.FakeOnboardingRepository
-import uk.towncrierapp.domain.reviewprompt.FakeReviewPromptStore
-import uk.towncrierapp.domain.settings.FakeAppearanceStore
-import uk.towncrierapp.domain.subscriptions.FakeSubscriptionTierCache
+import uk.towncrierapp.presentation.features.settings.exportDirectory
 import uk.towncrierapp.presentation.session.SessionState
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 
 /**
- * Because the Android leaves are constructor parameters, a plain JVM test
- * can construct the whole composition root — wiring drift fails here, in
- * `./gradlew test`, rather than on first launch (android-coding-standards
- * skill, architecture-and-modules.md). Every Android-touching leaf here is
- * an explicit fake — even the default `Call.Factory` — so this test never
- * depends on whether a *real* `OkHttpClient`/`Auth0` happens to tolerate the
- * AGP unit-test android.jar stub.
+ * Android reaches the graph only through [AppPlatform], so a plain JVM test can construct the whole composition
+ * root: wiring drift fails here rather than on first launch.
  */
 class AppGraphSmokeTest {
-    private object NoOpCredentialsStore : CredentialsStore {
-        override fun hasValidCredentials(): Boolean = false
-
-        override suspend fun credentials(): Credentials = error("not used in the composition-root smoke test")
-
-        override fun storedSubject(): String? = null
-
-        override fun saveCredentials(credentials: Credentials) = Unit
-
-        override fun clearCredentials() = Unit
-    }
-
-    private val noOpCallFactory = Call.Factory { error("not used in the composition-root smoke test") }
-
-    private var exportDeletions = 0
-
-    private fun fakeAndroidLeaves() =
-        AndroidLeaves(
-            credentialsStore = NoOpCredentialsStore,
-            activityProvider = CurrentActivityProvider { null },
-            tierCache = FakeSubscriptionTierCache(),
-            preferenceStores =
-                PreferenceStores(
-                    applicationListPreferencesStore = FakeApplicationListPreferencesStore(),
-                    onboardingRepository = FakeOnboardingRepository(),
-                    mapPreferencesStore = FakeMapPreferencesStore(),
-                    accountErasureMarker = FakeAccountErasureMarker(),
-                ),
-            settingsLeaves =
-                SettingsLeaves(
-                    appearanceStore = FakeAppearanceStore(),
-                    reviewPromptStore = FakeReviewPromptStore(),
-                    legalDocumentAssetReader =
-                        LegalDocumentAssetReader { error("not used in the composition-root smoke test") },
-                    deleteExportedData = { exportDeletions++ },
-                ),
-        )
+    @TempDir
+    lateinit var directory: File
 
     @Test
     fun `constructs the composition root without throwing`() {
         val graph =
-            AppGraph(
-                baseUrl = "https://api-dev.towncrierapp.uk",
-                auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
-                androidLeaves = fakeAndroidLeaves(),
-                build = AppBuild("0.1.0", 7),
-                options = AppGraphOptions(callFactory = noOpCallFactory),
-            )
+            testAppGraph(directory)
 
         assertEquals("https://api-dev.towncrierapp.uk", graph.baseUrl)
         assertNotNull(graph.authenticationService)
         assertNotNull(graph.userProfileRepository)
-        assertNotNull(graph.versionConfigService)
         assertNotNull(graph.newAuthCoordinator())
         assertNotNull(graph.sessionController)
-        assertNotNull(graph.watchZoneRepository)
-        assertNotNull(graph.zonePreferencesRepository)
-        assertNotNull(graph.postcodeGeocoder)
-        assertNotNull(graph.applicationCacheStore)
-        assertNotNull(graph.planningApplicationRepository)
-        assertNotNull(graph.offlineAwareApplicationRepository)
-        assertNotNull(graph.savedApplicationRepository)
-        assertNotNull(graph.notificationStateRepository)
-        assertNotNull(graph.applicationListPreferencesStore)
-        assertNotNull(graph.mapPreferencesStore)
-        assertNotNull(graph.onboardingRepository)
-        assertNotNull(graph.appearanceCoordinator)
-        assertNotNull(graph.legalDocumentRepository)
-        assertNotNull(graph.reviewPromptTracker)
         assertNotNull(graph.pendingLinkHolder)
+        assertNotNull(graph.applications.repository)
+        assertNotNull(graph.saved.repository)
+        assertNotNull(graph.watchZones.repository)
+        assertNotNull(graph.map.preferencesStore)
+        assertNotNull(graph.onboarding.repository)
+        assertNotNull(graph.settings.appearanceCoordinator)
+        assertNotNull(graph.legal.repository)
+        assertNotNull(graph.reviewPrompt.tracker)
+        assertNotNull(graph.forceUpdate.versionConfigService)
     }
 
     @Test
-    fun `deviceTokenRepository is null until 777 lands a real implementation`() {
+    fun `no device token repository is wired yet`() {
         val graph =
-            AppGraph(
-                baseUrl = "https://api-dev.towncrierapp.uk",
-                auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
-                androidLeaves = fakeAndroidLeaves(),
-                build = AppBuild("0.1.0", 7),
-                options = AppGraphOptions(callFactory = noOpCallFactory),
-            )
+            testAppGraph(directory)
 
-        assertEquals(null, graph.deviceTokenRepository)
+        assertEquals(null, graph.push.deviceTokenRepository)
     }
+
+    @Test
+    fun `the version check sends no Authorization header, reads no session and cannot expire one`() =
+        runTest {
+            val authorization = mutableListOf<String?>()
+            var credentialReads = 0
+            val countingCredentials =
+                object : CredentialsStore by NoOpCredentialsStore {
+                    override fun hasValidCredentials(): Boolean {
+                        credentialReads++
+                        return false
+                    }
+                }
+            val rejecting =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        authorization += chain.request().header("Authorization")
+                        okhttp3.Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(401)
+                            .message("Unauthorized")
+                            .body("".toResponseBody())
+                            .build()
+                    }.build()
+            val graph = testAppGraph(directory, callFactory = rejecting, credentialsStore = countingCredentials)
+            graph.sessionController.signedIn(anAuthSession())
+            val signedIn = graph.sessionController.state.value
+
+            assertFailsWith<DomainError.ServerError> {
+                graph.forceUpdate.versionConfigService.fetchMinimumVersion()
+            }
+
+            assertEquals(listOf<String?>(null), authorization)
+            assertEquals(0, credentialReads)
+            assertEquals(signedIn, graph.sessionController.state.value)
+        }
 
     @Test
     fun `authAudience defaults to baseUrl when not overridden`() {
         val graph =
-            AppGraph(
-                baseUrl = "https://api-dev.towncrierapp.uk",
-                auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
-                androidLeaves = fakeAndroidLeaves(),
-                build = AppBuild("0.1.0", 7),
-                options = AppGraphOptions(callFactory = noOpCallFactory),
-            )
+            testAppGraph(directory)
 
         assertEquals("https://api-dev.towncrierapp.uk", graph.authAudience)
     }
@@ -137,14 +105,7 @@ class AppGraphSmokeTest {
     @Test
     fun `authAudience overrides independently of baseUrl for the local-flavor dev-audience case`() {
         val graph =
-            AppGraph(
-                baseUrl = "http://10.0.2.2:8080",
-                authAudience = "https://api-dev.towncrierapp.uk",
-                auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
-                androidLeaves = fakeAndroidLeaves(),
-                build = AppBuild("0.1.0", 7),
-                options = AppGraphOptions(callFactory = noOpCallFactory),
-            )
+            testAppGraph(directory, baseUrl = "http://10.0.2.2:8080", authAudience = "https://api-dev.towncrierapp.uk")
 
         assertEquals("http://10.0.2.2:8080", graph.baseUrl)
         assertEquals("https://api-dev.towncrierapp.uk", graph.authAudience)
@@ -154,20 +115,15 @@ class AppGraphSmokeTest {
     fun `a request that finds no credentials ends the session and erases account files`() =
         runTest {
             val graph =
-                AppGraph(
-                    baseUrl = "https://api-dev.towncrierapp.uk",
-                    auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
-                    androidLeaves = fakeAndroidLeaves(),
-                    build = AppBuild("0.1.0", 7),
-                    options = AppGraphOptions(callFactory = noOpCallFactory),
-                )
+                testAppGraph(directory)
             graph.sessionController.signedIn(anAuthSession())
-            val deletionsAtSignIn = exportDeletions
+            val export = File(exportDirectory(directory).apply { mkdirs() }, "town-crier-data.json")
+            export.writeText("{}")
 
-            assertFailsWith<DomainError.SessionExpired> { graph.watchZoneRepository.zones() }
+            assertFailsWith<DomainError.SessionExpired> { graph.watchZones.repository.zones() }
 
             assertEquals(SessionState.Expired, graph.sessionController.state.value)
-            assertEquals(deletionsAtSignIn + 1, exportDeletions)
+            assertFalse(export.exists())
         }
 
     @Test
@@ -189,15 +145,9 @@ class AppGraphSmokeTest {
                             .build()
                     }.build()
             val graph =
-                AppGraph(
-                    baseUrl = "https://api-dev.towncrierapp.uk",
-                    auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
-                    androidLeaves = fakeAndroidLeaves(),
-                    build = AppBuild("0.1.0", 7),
-                    options = AppGraphOptions(callFactory = client),
-                )
+                testAppGraph(directory, callFactory = client)
 
-            graph.versionConfigService.fetchMinimumVersion()
+            graph.forceUpdate.versionConfigService.fetchMinimumVersion()
 
             assertEquals(listOf<String?>("TownCrierAndroid/0.1.0 (7)"), userAgents)
         }

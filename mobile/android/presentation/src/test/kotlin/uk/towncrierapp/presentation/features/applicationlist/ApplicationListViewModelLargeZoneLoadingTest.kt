@@ -8,7 +8,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import uk.towncrierapp.domain.applications.FakeApplicationCacheStore
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
 import uk.towncrierapp.domain.applications.FakeNotificationStateRepository
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
@@ -33,7 +32,6 @@ class ApplicationListViewModelLargeZoneLoadingTest {
             repository,
             FakeWatchZoneRepository(zones.toMutableList()),
             FakeNotificationStateRepository(),
-            FakeApplicationCacheStore(),
             FakeApplicationListPreferencesStore(),
         )
 

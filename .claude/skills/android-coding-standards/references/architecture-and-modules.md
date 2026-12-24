@@ -10,7 +10,7 @@ mobile/android/
 ├── domain/          # pure Kotlin/JVM (`kotlin("jvm")`), zero Android dependencies
 ├── data/            # Android library: ApiClient, DTOs, DataStore, Auth0
 ├── presentation/    # Android library: Compose UI, ViewModels, design system
-└── app/             # Android application: AppGraph, navigation graphs, manifest, flavours
+└── app/             # Android application: AppGraph, feature graphs, navigation graphs, manifest, flavours
 ```
 
 Allowed dependencies (anything not listed is a review flag):
@@ -42,7 +42,7 @@ domain/src/main/kotlin/uk/towncrierapp/domain/
 
 A feature package owns its entities, its ports and its rules. Promote a type to a shared package only when a second feature needs it.
 
-**Visibility:** declare `internal` unless the type is deliberately part of the module's API. Domain entities and ports are; DTOs and mappers are not. Repository implementations are `public` only because `AppGraph` in `:app` constructs them.
+**Visibility:** declare `internal` unless the type is deliberately part of the module's API. Domain entities and ports are; DTOs and mappers are not. Repository implementations are `public` only because the feature graphs in `:app` construct them.
 
 ## Domain modelling
 
@@ -86,25 +86,29 @@ A response that breaks a `require` must not take down a whole list: `ApiWatchZon
 
 ## Composition root
 
-`AppGraph` wires the graph in one place. `TownCrierApplication.onCreate` builds it once and passes in the Android-touching leaves as their interfaces, grouped in `AndroidLeaves`, `PreferenceStores` and `SettingsLeaves`, so `AppGraph` itself can be constructed in a JVM test.
+`AppGraph` wires the shared core (HTTP, authentication, session, account data) and holds one graph per feature (`ApplicationsGraph`, `WatchZonesGraph`, `MapGraph`, ...). Android reaches it only through `AppPlatform` (a lazy `Context`, the preferences `DataStore`, the cache directory, credentials and the current Activity), so the whole graph builds in a JVM test.
 
 ```kotlin
-private val apiClient =
-    ApiClient(
-        baseUrl = baseUrl,
-        transport = transport,
-        authService = authenticationService,
-        enableDebugLogging = options.enableDebugLogging,
-    )
-
-public val watchZoneRepository: WatchZoneRepository = ApiWatchZoneRepository(apiClient)
+internal class MapGraph(
+    core: AppCore,
+) {
+    val preferencesStore: MapPreferencesStore =
+        core.storage.accountStore(::DataStoreMapPreferencesStore) { clearLastSelectedZoneId() }
+}
 ```
 
-`AppGraphOptions` carries the `Call.Factory`, the process `CoroutineScope` and the `Clock`.
+A graph builds its ports from `AppCore`: `apiClient`, `anonymousApiClient`, `storage`, `platform` and `options` (`Call.Factory`, process `CoroutineScope`, `Clock`). Resolve `core.platform.context.value` on first use, never while wiring.
 
-ViewModels take plain constructor parameters. The `*NavGraph.kt` files supply them with `viewModel(factory = viewModelFactory { initializer { ... } })`, reading from `AppGraph`. No service locator, no ambient graph.
+ViewModels take plain constructor parameters. The `*NavGraph.kt` files supply them with `viewModel(factory = viewModelFactory { initializer { ... } })`, reading from `shell.appGraph`. No service locator, no ambient graph.
 
-`AppGraphSmokeTest` constructs the graph with fakes, so wiring drift fails in `./gradlew test` and not on first launch. Keep it green and add every new port to it.
+## Adding a feature
+
+1. **Ports:** `<Feature>Graph.kt` in `:app`, plus one `val` for it in `AppGraph`. Later ports change only the graph file.
+2. **Account data:** a store that holds it is built with `core.storage.accountStore(create) { erase() }`, and needs `object <StoreClassName>Seed : AccountSeed<StoreClassName>` in `app/src/test` (`AccountErasureTest` fails without it). A store of install settings uses `core.storage.deviceStore`. Account data held elsewhere (files, memory) registers with `core.storage.accountData.register { ... }`. Never build a DataStore of your own.
+3. **Screens:** `<Feature>NavGraph.kt` with its routes and a `NavGraphBuilder.<feature>NavGraph(shell)` extension, plus one line in `ShellNavHost`. Further destinations stay in the feature's file. A new tab is one entry in the `tabs` list in `MainActivity`.
+4. **Strings:** `presentation/src/main/res/values/strings_<feature>.xml`. A string that two features use goes in `strings.xml`.
+
+`AppGraphSmokeTest` builds the graph with `testAppGraph(directory)`; add the new graph's ports to it.
 
 ## Where things go
 

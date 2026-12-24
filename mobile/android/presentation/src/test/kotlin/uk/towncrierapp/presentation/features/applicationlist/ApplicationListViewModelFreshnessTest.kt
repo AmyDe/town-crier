@@ -8,7 +8,6 @@ import uk.towncrierapp.domain.applications.ApplicationFilter
 import uk.towncrierapp.domain.applications.ApplicationListPreferencesStore
 import uk.towncrierapp.domain.applications.ApplicationSortOrder
 import uk.towncrierapp.domain.applications.ApplicationStatus
-import uk.towncrierapp.domain.applications.FakeApplicationCacheStore
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
 import uk.towncrierapp.domain.applications.FakeNotificationStateRepository
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
@@ -41,7 +40,6 @@ class ApplicationListViewModelFreshnessTest {
             applications,
             zones,
             FakeNotificationStateRepository(),
-            FakeApplicationCacheStore(),
             FakeApplicationListPreferencesStore(),
         )
 
@@ -149,7 +147,6 @@ class ApplicationListViewModelFreshnessTest {
                 applications,
                 zones,
                 FakeNotificationStateRepository(),
-                FakeApplicationCacheStore(),
                 slowToWrite,
             )
         sut.load()
@@ -177,7 +174,6 @@ class ApplicationListViewModelFreshnessTest {
                 applications,
                 zones,
                 FakeNotificationStateRepository(),
-                FakeApplicationCacheStore(),
                 slowToRead,
             )
         sut.load()
@@ -436,7 +432,6 @@ class ApplicationListViewModelFreshnessTest {
                 applications,
                 zones,
                 notifications,
-                FakeApplicationCacheStore(),
                 FakeApplicationListPreferencesStore(),
             )
         sut.load()
@@ -456,7 +451,6 @@ class ApplicationListViewModelFreshnessTest {
                 applications,
                 zones,
                 notifications,
-                FakeApplicationCacheStore(),
                 FakeApplicationListPreferencesStore(),
             )
 

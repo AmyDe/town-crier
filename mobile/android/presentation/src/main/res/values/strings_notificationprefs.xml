@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_prefs_title">Notification Preferences</string>
+    <string name="notification_prefs_permission_banner_title">Notifications are off</string>
+    <string name="notification_prefs_permission_banner_body">Turn on notifications in system settings to receive push alerts.</string>
+    <string name="notification_prefs_saved_applications_header">Saved Applications</string>
+    <string name="notification_prefs_saved_decision_push_label">Push when a decision is made</string>
+    <string name="notification_prefs_saved_decision_email_label">Email when a decision is made</string>
+    <string name="notification_prefs_digest_header">Weekly Digest</string>
+    <string name="notification_prefs_email_digest_label">Email digest</string>
+    <string name="notification_prefs_digest_day_label">Digest day</string>
+</resources>

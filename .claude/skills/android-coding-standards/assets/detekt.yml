@@ -7,7 +7,7 @@
 #
 # NOTE: rules marked "requires type resolution" only run under the type-resolving
 # Gradle tasks (detektMain/detektTest on JVM modules, detekt<Variant> on Android
-# modules) — the plain `detekt` task silently skips them. CI must run both.
+# modules). CI runs plain `detekt`, which silently skips them, so review enforces them.
 
 coroutines:
   GlobalCoroutineUsage:
@@ -52,9 +52,9 @@ style:
       - value: 'org.robolectric.*'
         reason: 'No Robolectric — JVM units behind interfaces; emulator for real-device flows.'
       - value: 'retrofit2.*'
-        reason: 'Hand-rolled ApiClient over OkHttp (epic #770 pre-resolved decision).'
+        reason: 'Hand-rolled API clients over OkHttp.'
       - value: 'androidx.room.*'
-        reason: 'No Room — DataStore + in-memory TTL cache (epic #770).'
+        reason: 'No Room — persistence is DataStore.'
       - value: 'io.reactivex.*'
         reason: 'Coroutines + Flow, not RxJava.'
       - value: 'androidx.lifecycle.LiveData'

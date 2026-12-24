@@ -1,15 +1,12 @@
 package uk.towncrierapp.data.contract
 
 import uk.towncrierapp.data.watchzones.ApiWatchZoneRepository
-import uk.towncrierapp.data.watchzones.ApiZonePreferencesRepository
 import uk.towncrierapp.data.watchzones.ListWatchZonesResponseDto
-import uk.towncrierapp.data.watchzones.ZonePreferencesDto
 import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundaryResult
 import uk.towncrierapp.domain.watchzones.WatchZoneId
-import uk.towncrierapp.domain.watchzones.ZoneNotificationPreferences
 import uk.towncrierapp.domain.watchzones.aWatchZone
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -17,7 +14,6 @@ import kotlin.test.assertIs
 private const val ZONES_PATH = "/v1/me/watch-zones"
 private const val ZONE_ID = "00000000-0000-4000-8000-0000000000a1"
 private const val ZONE_PATH = "$ZONES_PATH/$ZONE_ID"
-private const val PREFERENCES_PATH = "$ZONE_PATH/preferences"
 
 private val fieldBoundary: WatchZoneBoundary =
     assertIs<WatchZoneBoundaryResult.Valid>(
@@ -77,9 +73,6 @@ private val listedZones =
 private val createResponseKeys =
     setOf("latitude", "longitude", "radiusMetres", "boundary", "workTags", "workTagGroups", "nearbyApplications")
 
-private val preferencesResponseKeys =
-    setOf("zoneId", "newApplicationPush", "newApplicationEmail", "decisionPush", "decisionEmail")
-
 private fun createCase(
     zone: WatchZone,
     ignoredKeys: Set<String> = emptySet(),
@@ -90,11 +83,6 @@ private fun createCase(
 private fun updateCase(zone: WatchZone) =
     ContractCase(path = ZONE_PATH, ignoredKeys = setOf("zone")) { client ->
         ApiWatchZoneRepository(client).update(zone)
-    }
-
-private fun savePreferencesCase(preferences: ZoneNotificationPreferences) =
-    ContractCase(path = PREFERENCES_PATH, ignoredKeys = preferencesResponseKeys) { client ->
-        ApiZonePreferencesRepository(client).updatePreferences(preferences)
     }
 
 internal val watchZoneContractCases: Map<String, ContractCase> =
@@ -113,40 +101,4 @@ internal val watchZoneContractCases: Map<String, ContractCase> =
         "zone-update" to updateCase(aSquareZone(alertsOn = true)),
         "zone-update-shape" to updateCase(aFieldZone),
         "zone-update-alerts-off" to updateCase(aSquareZone(alertsOn = false)),
-        "zone-preferences-get" to
-            ContractCase(
-                path = PREFERENCES_PATH,
-                responseDescriptor = ZonePreferencesDto.serializer().descriptor,
-            ) { client ->
-                assertEquals(
-                    ZoneNotificationPreferences(
-                        zoneId = WatchZoneId(ZONE_ID),
-                        newApplicationPush = false,
-                        newApplicationEmail = true,
-                        decisionPush = true,
-                        decisionEmail = false,
-                    ),
-                    ApiZonePreferencesRepository(client).fetchPreferences(WatchZoneId(ZONE_ID)),
-                )
-            },
-        "zone-preferences-save" to
-            savePreferencesCase(
-                ZoneNotificationPreferences(
-                    zoneId = WatchZoneId(ZONE_ID),
-                    newApplicationPush = true,
-                    newApplicationEmail = true,
-                    decisionPush = true,
-                    decisionEmail = true,
-                ),
-            ),
-        "zone-preferences-save-mixed" to
-            savePreferencesCase(
-                ZoneNotificationPreferences(
-                    zoneId = WatchZoneId(ZONE_ID),
-                    newApplicationPush = true,
-                    newApplicationEmail = false,
-                    decisionPush = false,
-                    decisionEmail = true,
-                ),
-            ),
     )

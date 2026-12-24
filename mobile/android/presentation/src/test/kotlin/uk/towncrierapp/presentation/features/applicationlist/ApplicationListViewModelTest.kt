@@ -8,7 +8,6 @@ import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.applications.ApplicationFilter
 import uk.towncrierapp.domain.applications.ApplicationSortOrder
 import uk.towncrierapp.domain.applications.ApplicationStatus
-import uk.towncrierapp.domain.applications.FakeApplicationCacheStore
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
 import uk.towncrierapp.domain.applications.FakeNotificationStateRepository
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
@@ -33,13 +32,11 @@ class ApplicationListViewModelTest {
         applicationRepository: FakePlanningApplicationRepository = FakePlanningApplicationRepository(),
         watchZoneRepository: FakeWatchZoneRepository = FakeWatchZoneRepository(mutableListOf(aWatchZone())),
         notificationStateRepository: FakeNotificationStateRepository = FakeNotificationStateRepository(),
-        applicationCacheStore: FakeApplicationCacheStore = FakeApplicationCacheStore(),
         preferencesStore: FakeApplicationListPreferencesStore = FakeApplicationListPreferencesStore(),
     ) = ApplicationListViewModel(
         applicationRepository,
         watchZoneRepository,
         notificationStateRepository,
-        applicationCacheStore,
         preferencesStore,
     )
 
@@ -239,14 +236,12 @@ class ApplicationListViewModelTest {
     }
 
     @Test
-    fun `markAllRead invalidates every zone's cache then refetches the active zone`() {
+    fun `markAllRead tells the server then refetches the active zone`() {
         val applicationRepository = FakePlanningApplicationRepository()
-        val applicationCacheStore = FakeApplicationCacheStore()
         val notificationStateRepository = FakeNotificationStateRepository()
         val viewModel =
             makeSut(
                 applicationRepository = applicationRepository,
-                applicationCacheStore = applicationCacheStore,
                 notificationStateRepository = notificationStateRepository,
             )
         viewModel.load()
@@ -255,7 +250,6 @@ class ApplicationListViewModelTest {
         viewModel.markAllRead()
 
         assertEquals(1, notificationStateRepository.markAllReadCallCount)
-        assertEquals(1, applicationCacheStore.invalidateAllCallCount)
         assertTrue(applicationRepository.applicationsCalls.size > callsBeforeMarkAllRead)
     }
 
