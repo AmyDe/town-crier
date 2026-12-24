@@ -2,11 +2,11 @@ import Combine
 import TownCrierDomain
 
 /// The minimal surface `BoundaryDrawingMapView` needs from whatever
-/// ViewModel is driving a custom-shape boundary drawing session (GH#1031).
+/// ViewModel is driving a custom-shape boundary drawing session.
 ///
 /// Factored out so the map view can be reused from more than one feature —
-/// `WatchZoneEditorViewModel` in the watch-zone editor (tc-6he3x.8) and
-/// `OnboardingViewModel` in the onboarding wizard (tc-6he3x.10) — without
+/// `WatchZoneEditorViewModel` in the watch-zone editor and
+/// `OnboardingViewModel` in the onboarding wizard — without
 /// either feature depending on the other, and without `BoundaryDrawingMapView`
 /// being locked to a single concrete ViewModel type.
 @MainActor

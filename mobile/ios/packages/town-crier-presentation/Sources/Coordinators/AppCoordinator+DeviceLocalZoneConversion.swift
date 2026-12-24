@@ -1,6 +1,6 @@
 import TownCrierDomain
 
-/// Post-signup conversion of leftover device-local zones (GH#879 Phase 5).
+/// Post-signup conversion of leftover device-local zones.
 /// The wizard's own zone (if any) is converted separately, via
 /// `AppCoordinator+Onboarding`'s prefill/`completeOnboarding()` seam — this
 /// extension handles everything left over after that: a one-time sheet
@@ -31,7 +31,7 @@ extension AppCoordinator {
       deviceLocalZoneRepository: deviceLocalZoneRepository
     )
     viewModel.onInsufficientEntitlement = { [weak self] in
-      // Quota breach mid-conversion (tc-gpjk precedent): close this sheet and
+      // Quota breach mid-conversion: close this sheet and
       // present the subscription paywall instead of showing an inline error.
       self?.isDeviceLocalZoneConversionPresented = false
       self?.isSubscriptionPresented = true

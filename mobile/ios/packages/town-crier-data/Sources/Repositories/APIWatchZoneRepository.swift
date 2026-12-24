@@ -38,10 +38,9 @@ public final class APIWatchZoneRepository: WatchZoneRepository, Sendable {
     }
   }
 
-  /// The create endpoint's only 403 is "quota exceeded", so a 403 on save means
-  /// the user has hit their tier's watch-zone limit. Normalise it to
-  /// `.insufficientEntitlement` — which carries the "Upgrade Required" UX — so
-  /// the UI routes to the paywall rather than showing a generic "Server Error".
+  /// Normalises an unclassified create 403 (for example, quota exceeded) to
+  /// `.insufficientEntitlement` so the UI routes to the paywall rather than
+  /// showing a generic "Server Error".
   /// An already-mapped `.insufficientEntitlement` (entitlement-shaped body) is
   /// passed through unchanged. The API does not return the required tier here,
   /// so we surface the next tier up.
@@ -188,9 +187,8 @@ struct ListWatchZonesResponse: Decodable, Sendable {
 }
 
 /// The wire shape of a custom-shape watch zone boundary: a GeoJSON Polygon
-/// with a single outer ring, first vertex repeated last to close it —
-/// mirrors the server's `geoJSONPolygon` (`api-go/internal/watchzones/handler.go`)
-/// exactly. `coordinates` is `[ring][vertex][longitude, latitude]`, GeoJSON's
+/// with a single outer ring, first vertex repeated last to close it.
+/// `coordinates` is `[ring][vertex][longitude, latitude]`, GeoJSON's
 /// (lon, lat) ordering.
 struct GeoJSONPolygon: Codable, Sendable {
   let type: String
