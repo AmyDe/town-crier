@@ -20,15 +20,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.LocalAuthority
 import uk.towncrierapp.domain.applications.PlanningApplication
 import uk.towncrierapp.domain.applications.PlanningApplicationId
+import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.DateDisplayFormatter
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.ErrorNotice
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.StatusBadge
 import uk.towncrierapp.presentation.designsystem.components.statusDisplay
@@ -41,6 +46,7 @@ internal fun ApplicationSummarySheetContent(
     onSaveToggleClick: () -> Unit,
     onViewFullDetailsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    saveError: DomainError? = null,
 ) {
     Column(
         modifier =
@@ -48,6 +54,15 @@ internal fun ApplicationSummarySheetContent(
         verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md),
     ) {
         SummaryHeader(application = application, isSaved = isSaved, onSaveToggleClick = onSaveToggleClick)
+
+        if (saveError != null) {
+            // Trying again is tapping the bookmark again, which went back when the save failed.
+            ErrorNotice(
+                error = saveError,
+                onRetry = onSaveToggleClick,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
 
         Text(text = application.description, style = MaterialTheme.typography.titleMedium)
 

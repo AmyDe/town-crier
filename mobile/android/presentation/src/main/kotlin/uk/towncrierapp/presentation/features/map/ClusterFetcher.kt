@@ -96,7 +96,7 @@ internal class ClusterFetcher(
         }
     }
 
-    // A failed refetch keeps the last good pins; an error is shown only when there is nothing else to show.
+    // A failed refetch keeps the last good pins, with the error beside them.
     private suspend fun show(
         viewport: MapViewport,
         zoom: Int,
@@ -104,13 +104,13 @@ internal class ClusterFetcher(
         val zoneId = state.value.selectedZone?.id ?: return
         try {
             val clusters = repository.fetchClusters(zoneId, viewport, zoom, state.value.selectedStatusFilter)
-            state.update { it.copy(clusters = clusters, error = null, isLoading = false, hasLoaded = true) }
+            state.update {
+                it.copy(clusters = clusters, error = null, tapFailure = null, isLoading = false, hasLoaded = true)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: DomainError) {
-            state.update {
-                it.copy(error = e.takeIf { _ -> it.clusters.isEmpty() }, isLoading = false, hasLoaded = true)
-            }
+            state.update { it.copy(error = e, isLoading = false, hasLoaded = true) }
         }
     }
 }
@@ -121,6 +121,8 @@ private fun MapUiState.withoutZone(zones: List<WatchZone>): MapUiState =
         selectedZone = null,
         selectedStatusFilter = null,
         clusters = emptyList(),
+        error = null,
+        tapFailure = null,
         isLoading = false,
         hasLoaded = true,
     )

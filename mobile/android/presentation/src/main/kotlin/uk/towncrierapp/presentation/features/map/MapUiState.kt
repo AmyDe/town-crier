@@ -16,6 +16,12 @@ import uk.towncrierapp.presentation.features.screenPhase
 // What the map shows someone with no watch zone: central London, as on iOS.
 private val DEFAULT_AREA = ZoneArea(Coordinate(51.5074, -0.1278), radiusMetres = 2_000.0)
 
+/** A tapped [cluster] that could not be read, kept so that the tap can be made again. */
+public data class TapFailure(
+    val cluster: MapCluster,
+    val error: DomainError,
+)
+
 /**
  * `MapScreen` state.
  *
@@ -37,6 +43,8 @@ public data class MapUiState(
     val savedApplicationIds: Set<PlanningApplicationId> = emptySet(),
     val stackedApplications: List<PlanningApplication>? = null,
     val zoomTarget: Coordinate? = null,
+    val tapFailure: TapFailure? = null,
+    val saveError: DomainError? = null,
 ) {
     /** The map itself is the content: it stays up once there is a zone to show, whatever a later fetch does. */
     public val phase: ScreenPhase get() = screenPhase(hasLoaded && selectedZone != null, isLoading, error)
@@ -50,7 +58,7 @@ public data class MapUiState(
     public val isSelectedApplicationSaved: Boolean get() = selectedApplication?.id in savedApplicationIds
 
     /** Only once a zone has loaded, so a filter that returns zero clusters doesn't make the chips vanish. */
-    public val showStatusFilters: Boolean get() = hasLoaded && error == null && selectedZone != null
+    public val showStatusFilters: Boolean get() = hasLoaded && selectedZone != null
 
     public val showZonePicker: Boolean get() = zones.size > 1
 

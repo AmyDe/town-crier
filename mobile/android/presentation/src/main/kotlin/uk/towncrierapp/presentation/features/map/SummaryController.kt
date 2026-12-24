@@ -14,6 +14,7 @@ import uk.towncrierapp.domain.applications.PlanningApplicationId
 import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.applications.SavedApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.domain.map.MapCluster
 
 /** The summary sheet and the stacked-cell list: which is open, and the open application's bookmark. */
 internal class SummaryController(
@@ -25,44 +26,41 @@ internal class SummaryController(
     private var readJob: Job? = null
     private var savedJob: Job? = null
 
-    // A failed point read leaves the map as it was; the user can tap the pin again.
-    @Suppress("SwallowedException")
-    fun open(member: PlanningApplicationId) {
-        readJob?.cancel()
-        readJob =
-            scope.launch {
-                try {
-                    select(repository.detail(member.authority, member.name))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: DomainError) {
-                    return@launch
-                }
-            }
+    fun open(cluster: MapCluster) {
+        val member = cluster.member ?: return
+        read(cluster) { select(repository.detail(member.authority, member.name)) }
     }
 
     // All or nothing: a partial list would misrepresent what is at the location.
-    @Suppress("SwallowedException")
-    fun openStack(members: List<PlanningApplicationId>) {
+    fun openStack(cluster: MapCluster) {
+        read(cluster) {
+            val applications =
+                coroutineScope {
+                    cluster.members.map { async { repository.detail(it.authority, it.name) } }.awaitAll()
+                }
+            state.update { it.copy(stackedApplications = applications) }
+        }
+    }
+
+    private fun read(
+        cluster: MapCluster,
+        block: suspend () -> Unit,
+    ) {
         readJob?.cancel()
         readJob =
             scope.launch {
                 try {
-                    val applications =
-                        coroutineScope {
-                            members.map { async { repository.detail(it.authority, it.name) } }.awaitAll()
-                        }
-                    state.update { it.copy(stackedApplications = applications) }
+                    block()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    return@launch
+                    state.update { it.copy(tapFailure = TapFailure(cluster, e)) }
                 }
             }
     }
 
     fun select(application: PlanningApplication) {
-        state.update { it.copy(selectedApplication = application, stackedApplications = null) }
+        state.update { it.copy(selectedApplication = application, stackedApplications = null, saveError = null) }
         savedJob?.cancel()
         savedJob =
             scope.launch {
@@ -72,17 +70,16 @@ internal class SummaryController(
     }
 
     fun dismiss() {
-        state.update { it.copy(selectedApplication = null, stackedApplications = null) }
+        state.update { it.copy(selectedApplication = null, stackedApplications = null, saveError = null) }
     }
 
-    // Reverting the bookmark is the response to the failure.
-    @Suppress("SwallowedException")
     fun toggleSaved() {
         val id = state.value.selectedApplication?.id ?: return
         val wasSaved = state.value.isSelectedApplicationSaved
         // A saved list still in flight predates this tap, so it must not overwrite it.
         savedJob?.cancel()
         setSaved(id, !wasSaved)
+        state.update { it.copy(saveError = null) }
         scope.launch {
             try {
                 if (wasSaved) savedRepository.unsave(id) else savedRepository.save(id)
@@ -90,6 +87,8 @@ internal class SummaryController(
                 throw e
             } catch (e: DomainError) {
                 setSaved(id, wasSaved)
+                // Only the sheet of the application that failed may report it.
+                state.update { if (it.selectedApplication?.id == id) it.copy(saveError = e) else it }
             }
         }
     }

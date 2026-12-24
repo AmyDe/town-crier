@@ -50,7 +50,11 @@ public class MapViewModel(
     public fun load() {
         if (loadJob?.isActive == true || clusters.isFetching) return
         val loadToken = slowLoad.begin()
-        _uiState.update { it.copy(isLoading = it.selectedZone == null || it.error != null, error = null) }
+        // Without a zone this is the first load starting again, and only then is its error cleared.
+        _uiState.update {
+            val hasZone = it.selectedZone != null
+            it.copy(isLoading = !hasZone, error = it.error.takeIf { _ -> hasZone })
+        }
         loadJob =
             viewModelScope.launch {
                 try {
@@ -84,6 +88,7 @@ public class MapViewModel(
                 clusters = emptyList(),
                 isLoading = true,
                 error = null,
+                tapFailure = null,
             )
         }
         // Launched apart from the fetch, so that cancelling a fetch never takes the write down with it.
@@ -108,11 +113,11 @@ public class MapViewModel(
      * A stacked cell opens its list and a single pin its summary. Any other bubble sets [MapUiState.zoomTarget].
      */
     public fun onClusterTapped(cluster: MapCluster) {
-        val member = cluster.member
+        _uiState.update { it.copy(tapFailure = null) }
         when {
-            cluster.isStacked -> summary.openStack(cluster.members)
-            cluster.isSingleMember && member != null -> summary.open(member)
-            !cluster.isSingleMember -> _uiState.update { it.copy(zoomTarget = cluster.coordinate) }
+            cluster.isStacked -> summary.openStack(cluster)
+            cluster.isSingleMember -> summary.open(cluster)
+            else -> _uiState.update { it.copy(zoomTarget = cluster.coordinate) }
         }
     }
 

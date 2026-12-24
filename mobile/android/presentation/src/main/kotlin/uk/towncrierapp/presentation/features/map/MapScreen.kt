@@ -1,21 +1,21 @@
 package uk.towncrierapp.presentation.features.map
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,11 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -116,6 +118,8 @@ internal fun MapScreen(
             onCameraIdle = onCameraIdle,
             onZoomed = onZoomed,
             onRetry = onRetry,
+            // The same status again: the visible area is fetched, and the camera stays where it is.
+            onPinsRetry = { onStatusFilterSelected(state.selectedStatusFilter) },
             header = {
                 if (state.showZonePicker) {
                     ZonePickerRow(state.zones, state.selectedZone, onZoneSelected)
@@ -134,6 +138,7 @@ internal fun MapScreen(
             ApplicationSummarySheetContent(
                 application = selectedApplication,
                 isSaved = state.isSelectedApplicationSaved,
+                saveError = state.saveError,
                 onSaveToggleClick = onSaveToggleClick,
                 onViewFullDetailsClick = onViewFullDetailsClick,
             )
@@ -156,6 +161,7 @@ private fun BoxScope.ZoneMap(
     onCameraIdle: (MapViewport) -> Unit,
     onZoomed: () -> Unit,
     onRetry: () -> Unit,
+    onPinsRetry: () -> Unit,
     header: @Composable ColumnScope.() -> Unit,
     onSettingsClick: () -> Unit,
 ) {
@@ -196,14 +202,44 @@ private fun BoxScope.ZoneMap(
                 content = header,
             )
         }
-        SettingsButton(
-            onClick = onSettingsClick,
+        Row(
             modifier =
                 Modifier
-                    .align(Alignment.End)
+                    .fillMaxWidth()
                     .then(if (hasHeader) Modifier else Modifier.statusBarsPadding())
-                    .padding(top = TownCrierSpacing.sm, end = TownCrierSpacing.md),
-        )
+                    .padding(top = TownCrierSpacing.sm, start = TownCrierSpacing.md, end = TownCrierSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                if (showsMap) {
+                    FailureNotice(
+                        state = state,
+                        onPinsRetry = onPinsRetry,
+                        onTapRetry = onClusterTapped,
+                    )
+                }
+            }
+            SettingsButton(onClick = onSettingsClick)
+        }
+    }
+}
+
+/** What failed while the map stayed up: the last tap, or else the pins. */
+@Composable
+private fun FailureNotice(
+    state: MapUiState,
+    onPinsRetry: () -> Unit,
+    onTapRetry: (MapCluster) -> Unit,
+) {
+    val tap = state.tapFailure
+    val error = tap?.error ?: state.error ?: return
+    Surface(
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        shape = RoundedCornerShape(TownCrierRadius.md),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 4.dp,
+    ) {
+        ErrorNotice(error = error, onRetry = { if (tap != null) onTapRetry(tap.cluster) else onPinsRetry() })
     }
 }
 
@@ -240,21 +276,6 @@ private fun BoxScope.MapStatus(
         }
 
         else -> {
-            val error = state.error
-            if (error != null) {
-                Column(
-                    modifier =
-                        Modifier
-                            .align(Alignment.Center)
-                            .padding(TownCrierSpacing.xl)
-                            .clip(RoundedCornerShape(TownCrierRadius.md))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .verticalScroll(rememberScrollState())
-                            .padding(vertical = TownCrierSpacing.sm),
-                ) {
-                    ErrorNotice(error = error, onRetry = onRetry)
-                }
-            }
             if (state.isLoading || state.showsLargeZoneLoadingMessage) {
                 Spinner(state)
             }
