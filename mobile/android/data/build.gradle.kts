@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "uk.towncrierapp.data"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 26
@@ -47,6 +47,5 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
-    // FakeAuthenticationService, anAuthSession(), ... shared via :domain's testFixtures.
     testImplementation(testFixtures(project(":domain")))
 }

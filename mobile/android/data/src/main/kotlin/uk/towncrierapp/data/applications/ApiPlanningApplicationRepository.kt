@@ -238,16 +238,14 @@ internal fun LatestUnreadEventDto.toDomain(): LatestUnreadEvent? =
 private fun resolveStatus(appState: String?): ApplicationStatus =
     appState?.let(ApplicationStatus::fromWireValue) ?: ApplicationStatus.Unknown("")
 
-// startDate is the primary source; lastDifferent (always present) is the
-// fallback for the rare row missing it — receivedDate is non-nullable
-// domain-side and must resolve to SOMETHING.
+// Falls back to lastDifferent because a rare row has no startDate.
 private fun resolveReceivedDate(
     startDate: String?,
     lastDifferent: String,
 ): LocalDate =
     startDate?.let(DotNetTimeParser::parseDate)
         ?: DotNetTimeParser.parse(lastDifferent)?.toLocalDate()
-        ?: LocalDate.EPOCH
+        ?: LocalDate.ofEpochDay(0)
 
 private fun resolveLocation(
     latitude: Double?,

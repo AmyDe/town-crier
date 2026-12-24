@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Runtime-requested by the onboarding wizard's notification-permission
-         step on API 33+ (tc-7ttz); a no-op declaration below 33, where
-         notification delivery needs no runtime grant at all. -->
+    <!-- Runtime permission from API 33; ignored below it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
@@ -17,11 +17,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <!-- Fully-qualified deliberately: the Kotlin source package
-             (uk.towncrierapp.app, matching the module-naming convention) is
-             not the manifest namespace (uk.towncrierapp.mobile, the branding
-             applicationId). A relative ".MainActivity" would resolve against
-             the namespace and silently point at a class that doesn't exist. -->
+        <!-- Fully qualified because the Kotlin package is not the manifest namespace. -->
         <activity
             android:name="uk.towncrierapp.app.MainActivity"
             android:exported="true"
@@ -32,18 +28,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Inbound App Links (GH#782 - Android port of iOS Universal
-                 Links). autoVerify triggers Android's Digital Asset Links
-                 check against each host's assetlinks.json (api-go's share
-                 domain / web's main-domain static file, both already
-                 deployed to dev) so a tap opens this app directly rather
-                 than falling back to the browser. Two hosts:
-                 share.towncrierapp.uk (the public share surface,
-                 /a/{authoritySlug}/{ref...}) and towncrierapp.uk (the
-                 legacy /applications list + /applications/{uid...} detail
-                 links, e.g. from a digest email). MainActivity/AppLinkParser
-                 does the actual routing - see PendingLinkHolder for the
-                 auth-gated dispatch. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -65,19 +49,10 @@
             </intent-filter>
         </activity>
 
-        <!-- Google Maps SDK API key (GH#776) — injected per flavor via
-             manifestPlaceholders["mapsApiKey"] in app/build.gradle.kts,
-             sourced from a Gradle property (never hardcoded). Empty until
-             the key is created in GCP (see README.md); the map simply won't
-             render tiles until then. -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${mapsApiKey}" />
 
-        <!-- The GDPR data-export share sheet's content:// bridge (tc-4jjw / #778).
-             authorities uses ${applicationId} so the dev/prod/local flavors
-             (different applicationIdSuffix) each get their own non-clashing
-             authority. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -86,6 +61,20 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Stops the Maps Compose and KTX libraries sending their usage attribution ids to Google. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="com.google.maps.android.compose.utils.attribution.AttributionIdInitializer"
+                tools:node="remove" />
+            <meta-data
+                android:name="com.google.maps.android.ktx.utils.attribution.AttributionIdInitializer"
+                tools:node="remove" />
         </provider>
     </application>
 
