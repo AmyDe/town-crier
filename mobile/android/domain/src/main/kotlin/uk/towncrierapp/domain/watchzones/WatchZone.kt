@@ -11,6 +11,8 @@ package uk.towncrierapp.domain.watchzones
  * [centre]/[radiusMetres] server-side, derived from the boundary's centroid
  * and enclosing radius, so no read path needs special-casing beyond checking
  * whether [boundary] is present.
+ *
+ * [workTags] and [workTagGroups] are the stored trade filter. Keys this app does not know are kept.
  */
 public data class WatchZone(
     public val id: WatchZoneId,
@@ -21,6 +23,8 @@ public data class WatchZone(
     public val pushEnabled: Boolean = true,
     public val emailInstantEnabled: Boolean = true,
     public val boundary: WatchZoneBoundary? = null,
+    public val workTags: List<String> = emptyList(),
+    public val workTagGroups: List<String> = emptyList(),
 ) {
     /** Whether this zone is large under [LargeZone]: by area for a custom shape, otherwise by radius. */
     public val isLarge: Boolean

@@ -15,6 +15,7 @@ public class FakeWatchZoneRepository(
     public var beforeZones: suspend () -> Unit = {}
     public val createCalls: MutableList<WatchZone> = mutableListOf()
     public val updateCalls: MutableList<WatchZone> = mutableListOf()
+    public val workFilterCalls: MutableList<WorkFilterUpdate> = mutableListOf()
     public val deleteCalls: MutableList<WatchZoneId> = mutableListOf()
 
     override suspend fun zones(): List<WatchZone> {
@@ -30,8 +31,12 @@ public class FakeWatchZoneRepository(
         stored += zone
     }
 
-    override suspend fun update(zone: WatchZone) {
+    override suspend fun update(
+        zone: WatchZone,
+        workFilter: WorkFilterUpdate,
+    ) {
         updateCalls += zone
+        workFilterCalls += workFilter
         updateFailWith?.let { throw it }
         stored = stored.map { if (it.id == zone.id) zone else it }.toMutableList()
     }
