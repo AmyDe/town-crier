@@ -3,7 +3,6 @@ package admin
 import (
 	"context"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
@@ -11,8 +10,6 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptions"
 )
-
-const appStoreProductPrefix = "uk.towncrierapp."
 
 // statsResponse is the pinned JSON contract for GET /v1/admin/stats. The field
 // order and names are load-bearing: the tc CLI mirrors this shape byte-for-field.
@@ -295,7 +292,7 @@ func classifyPaying(candidates []*profiles.UserProfile, stripe map[string][]enti
 // product id is then a Stripe plan key.
 func appleBacked(c *profiles.UserProfile) bool {
 	return c.OriginalTransactionID != nil &&
-		(c.SubscriptionProductID == nil || strings.HasPrefix(*c.SubscriptionProductID, appStoreProductPrefix))
+		(c.SubscriptionProductID == nil || subscriptions.IsAppStoreProduct(*c.SubscriptionProductID))
 }
 
 // liveStripeGrant returns the highest-tier Stripe grant giving access at now,

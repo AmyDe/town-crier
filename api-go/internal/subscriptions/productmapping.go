@@ -8,6 +8,7 @@ package subscriptions
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -25,6 +26,12 @@ const (
 	// ProductProLifetime is the Pro-tier one-off, non-consumable lifetime purchase.
 	ProductProLifetime = "uk.towncrierapp.pro.lifetime"
 )
+
+// IsAppStoreProduct reports whether productID is in this app's App Store
+// namespace, whether or not TierForProduct recognises it.
+func IsAppStoreProduct(productID string) bool {
+	return strings.HasPrefix(productID, "uk.towncrierapp.")
+}
 
 // UnknownProductError signals a product ID with no tier mapping. Its message is
 // surfaced verbatim in the 400 invalid_transaction_payload response body.

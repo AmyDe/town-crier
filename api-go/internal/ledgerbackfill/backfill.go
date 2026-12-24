@@ -212,10 +212,15 @@ func paid(t entitlements.Tier) bool {
 
 // subscriptionGrant classifies the users row's subscription slot. A row with no
 // product id was written by an offer code or an admin, even when an earlier
-// Apple purchase left its original transaction id behind.
+// Apple purchase left its original transaction id behind. A product id from
+// outside the App Store is written only by the ledger, which therefore already
+// holds that access, so it gives no grant.
 func subscriptionGrant(userID string, c entitlements.Cache, redeemed []offercodes.RedeemedOfferCode, now time.Time) (entitlements.Grant, bool) {
 	lifetimeCovers := c.LifetimeTier == entitlements.TierPro || c.LifetimeTier == c.Tier
 	if !paid(c.Tier) || (c.SubscriptionExpiry == nil && lifetimeCovers) {
+		return entitlements.Grant{}, false
+	}
+	if c.SubscriptionProductID != "" && !subscriptions.IsAppStoreProduct(c.SubscriptionProductID) {
 		return entitlements.Grant{}, false
 	}
 
