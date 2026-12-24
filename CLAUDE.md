@@ -33,6 +33,8 @@ Town Crier is a mobile-first app that monitors UK local authority planning appli
 /mobile/ios         Native iOS (Swift, SwiftUI, SwiftData, MVVM-C). SPM packages under packages/:
                     town-crier-domain, town-crier-data, town-crier-presentation; app shell
                     town-crier-app/, tests town-crier-tests/. xcodegen: project.yml → xcodeproj.
+/mobile/android     Native Android (Kotlin, Compose). Gradle modules :domain, :data, :presentation,
+                    :app. Not yet released; parity plan is GH#1584.
 /web                React/TypeScript (Vite). src/features/<Feature>/ slices (Map, WatchZones,
                     Dashboard, onboarding, …) plus api/, auth/, components/, hooks/.
 /infra              Pulumi IaC (Go). Mostly environment.go (per-env resources) and shared.go,
@@ -47,7 +49,7 @@ Town Crier is a mobile-first app that monitors UK local authority planning appli
 /.beads             bd issue DB (Dolt server mode). Deliberately NO issues.jsonl (see Beads below).
 ```
 
-Testing: go test (API, CLI, infra), Swift Testing (iOS), Vitest (web). CI/CD: GitHub Actions.
+Testing: go test (API, CLI, infra), Swift Testing (iOS), JUnit 5 (Android), Vitest (web). CI/CD: GitHub Actions.
 
 ## Data Sources and Debugging
 
@@ -60,7 +62,7 @@ Testing: go test (API, CLI, infra), Swift Testing (iOS), Vitest (web). CI/CD: Gi
 - **Create the branch as its own step.** A PreToolUse hook blocks `git push` while on `main`, so sequence it: `git checkout -b <branch>`, `git push -u origin <branch>`, `gh pr create`.
 - If branch protection hooks block a git push or tag push, fall back to `gh release create` immediately instead of debugging the hook.
 - After a squash-merge, never `git pull --rebase` local main; use `git fetch origin && git reset --hard origin/main`.
-- **User-facing iOS commits get a `Release-Note:` trailer**: one plain-English line, e.g. `Release-Note: Saved searches now refresh the moment an application changes.` `scripts/ios-release-notes.sh` builds the TestFlight changelog from these verbatim (never from the raw GitHub release body); commits without one fall back to cleaned `feat`/`fix` subjects. Skip it for backend-only, infra, CI or refactor commits. A squash-merge can collapse trailers; confirm they survived before releasing.
+- **User-facing iOS commits get a `Release-Note:` trailer**: one plain-English line, e.g. `Release-Note: Saved searches now refresh the moment an application changes.` `scripts/ios-release-notes.sh` builds the TestFlight changelog from these verbatim (never from the raw GitHub release body); commits without one fall back to cleaned `feat`/`fix` subjects. Skip it for backend-only, infra, CI or refactor commits. User-facing Android commits carry the trailer too (PR Gate has an Android release-note guard). A squash-merge can collapse trailers; confirm they survived before releasing.
 
 ### PR merge: no auto-merge, Claude-routine triage
 

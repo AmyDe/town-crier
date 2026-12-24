@@ -4,24 +4,32 @@ Read when running build/test/lint, bootstrapping ktlint/detekt, editing the vers
 
 ## Commands (run from `mobile/android/`)
 
+Set the environment first. Gradle needs Temurin 21 (a newer JDK on the path breaks the daemon) and a UTF-8 locale (without one, test names with non-ASCII characters fail with `InvalidPathException`):
+
 ```bash
-./gradlew test                       # All JVM unit tests, every module
-./gradlew ktlintFormat               # Auto-format (run before committing)
-./gradlew ktlintCheck detekt         # Lint + static analysis — CI-blocking, zero findings
-./gradlew :app:assembleDevDebug      # Debug build, dev flavor (emulator work)
-./gradlew :app:assembleProdRelease   # Release build, prod flavor
+export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
+export LANG=en_GB.UTF-8
 ```
 
-Two Gradle wirings the lint/test loop silently depends on:
+```bash
+./gradlew test                       # All JVM unit tests, every module, plus verifyModuleGraph
+./gradlew ktlintFormat               # Auto-format (run before committing)
+./gradlew ktlintCheck detekt         # Lint + static analysis, CI-blocking, zero findings
+./gradlew :app:assembleDevDebug      # Debug build, dev flavour (emulator work)
+./gradlew :app:assembleProdRelease   # Release build, prod flavour (not built by CI)
+```
 
-- **JUnit 5 in Android modules.** AGP doesn't run Jupiter tests natively — every Android module with tests needs `testOptions { unitTests.all { it.useJUnitPlatform() } }` (`:domain`, being `kotlin("jvm")`, just calls `useJUnitPlatform()`). Missing wiring = green build, zero tests run.
-- **Type-resolving detekt.** The plain `detekt` task skips type-resolution rules (the coroutines-safety ones in `detekt.yml` marked as such). The full gate also runs `detektMain`/`detektTest` on JVM modules and the `detekt<Variant>` tasks on Android modules.
+The pre-commit gate for any Android bead: `ktlintFormat`, then `test ktlintCheck detekt :app:assembleDevDebug` all green. The `android-lint` and `android-build-test` PR-gate jobs run `ktlintCheck detekt` and `test :app:assembleDevDebug`.
 
-The pre-commit gate for any Android bead: `ktlintFormat`, then `test ktlintCheck detekt :app:assembleDevDebug` all green. CI runs the same four via the `android-lint` / `android-build-test` PR-gate jobs — a local pass should make CI boring. User-visible changes get a `Release-Note:` git trailer (the Play "what's new" is generated from trailers, same as TestFlight).
+**Type-resolution rules do not run.** CI runs the plain `detekt` task, which skips rules that need type resolution, including `SuspendFunSwallowedCancellation` and `SuspendFunWithFlowReturnType` in `detekt.yml`. Check for those by hand: rethrow `CancellationException`, and never return a `Flow` from a `suspend` function.
+
+**JUnit 5 in Android modules.** AGP does not run Jupiter tests by default. Every Android module with tests needs `testOptions { unitTests.all { it.useJUnitPlatform() } }` (`:domain` calls `useJUnitPlatform()` on its test task). Without it the build is green and zero tests run.
+
+User-facing Android changes get a `Release-Note:` git trailer: one plain-English line. The PR gate's `android-release-note-guard` accepts either a trailer or a conventional-commit PR title.
 
 ## Lint configs are skill assets
 
-The canonical configs live in this skill and are copied into the project (same pattern as the Go skill's `.golangci.yml`):
+The canonical configs live in this skill and are copied into the project:
 
 - `assets/.editorconfig` → `mobile/android/.editorconfig` — ktlint (`ktlint_official` code style, 120 cols, Compose function-naming carve-out).
 - `assets/detekt.yml` → `mobile/android/detekt.yml` — applied with `buildUponDefaultConfig = true`, so the file holds only deliberate deviations. Philosophy matches `.golangci.yml`: bug-catching rules on (coroutines misuse, swallowed exceptions, forbidden imports enforcing the skill's bans), style-opinion rules off (ktlint owns formatting).
@@ -42,13 +50,13 @@ If a rule fires on genuinely correct code, prefer restructuring the code; a `@Su
 | Gradle modules | lowercase | `:domain`, `:data`, `:presentation`, `:app` |
 | Packages | `uk.towncrierapp.<module>.<feature>`, lowercase, no underscores | `uk.towncrierapp.domain.watchzones` |
 | Classes/interfaces | PascalCase; interfaces get the plain domain name, no `I` prefix | `WatchZoneRepository` |
-| Implementations | named by what distinguishes them — never `Impl` | `HttpWatchZoneRepository`, `InMemoryApplicationCache`, `DataStoreOnboardingStateStore` |
-| Composables | PascalCase noun (what it *is*, not what it does) | `StatusBadge`, `WatchZonesScreen` |
-| Functions/properties | camelCase; no `get` prefix on Kotlin properties | `val effectiveTier`, `fun redeem(code)` |
-| Constants | UPPER_SNAKE_CASE `const val`, top-level or companion | `MAX_METRES` |
+| Implementations | named by what distinguishes them, never `Impl` | `ApiWatchZoneRepository`, `DataStoreOnboardingRepository`, `OkHttpTransport` |
+| Composables | PascalCase noun (what it *is*, not what it does) | `StatusBadge`, `WatchZoneListScreen` |
+| Functions/properties | camelCase; no `get` prefix on Kotlin properties | `val isLarge`, `fun deleteZone(zone)` |
+| Constants | UPPER_SNAKE_CASE `const val`, top-level or companion | `MAX_VERTICES` |
 | Backing property | leading underscore, private | `_uiState` / `uiState` |
 | Fakes | `Fake` + port name; call-recording lists `<method>Calls` | `FakeWatchZoneRepository`, `deleteCalls` |
 | Fixture factories | indefinite article + type | `aWatchZone()`, `aPlanningApplication()` |
-| Test classes / names | `<Subject><Concern>Test`; backtick behaviour sentences | `WatchZonesViewModelRefreshTest` |
+| Test classes / names | `<Subject><Concern>Test`; backtick behaviour sentences | `MapViewModelDebounceTest` |
 | DTOs | wire name + `Dto`, `internal` to `:data` | `WatchZoneDto` |
 | Files | one primary type per file, named after it; small sealed families may share the parent's file | `WatchZone.kt` |
