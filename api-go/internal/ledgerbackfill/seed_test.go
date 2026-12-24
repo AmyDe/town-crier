@@ -47,6 +47,45 @@ func TestSeeder_ClassifiesTheRowLikeTheBackfill(t *testing.T) {
 	}
 }
 
+func TestSeeder_SeedsOnlyAppStoreProducts(t *testing.T) {
+	t.Parallel()
+	end := future
+	prepare, err := Seeder(fakeRedemptions{}, func() time.Time { return now })(context.Background(), "u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name          string
+		transactionID string
+		productID     string
+		wantApple     bool
+	}{
+		{name: "stripe product with a kept apple transaction", transactionID: "o1", productID: "pro_monthly"},
+		{name: "stripe product alone", productID: "pro_monthly"},
+		{name: "app store product", transactionID: "o1", productID: "uk.towncrierapp.pro.monthly", wantApple: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := prepare(entitlements.Cache{Tier: entitlements.TierPro, SubscriptionExpiry: &end,
+				OriginalTransactionID: tt.transactionID, SubscriptionProductID: tt.productID})
+
+			if !tt.wantApple {
+				if len(got) != 0 {
+					t.Errorf("seed = %+v, want none", got)
+				}
+				return
+			}
+			if len(got) != 1 || got[0].Source != entitlements.SourceApple || got[0].ExternalID != tt.transactionID {
+				t.Fatalf("seed = %+v", got)
+			}
+			if g := got[0].Mutate(nil); g.ProductID != tt.productID {
+				t.Errorf("product = %q, want %q", g.ProductID, tt.productID)
+			}
+		})
+	}
+}
+
 func TestSeeder_ErrorOmitsTheUserID(t *testing.T) {
 	t.Parallel()
 	_, err := Seeder(fakeRedemptions{errFor: "secret-user"}, time.Now)(context.Background(), "secret-user")

@@ -117,9 +117,9 @@ func TestRun_Classification(t *testing.T) {
 			want: []string{strings.Replace(appleGrant, "trial=false had=false", "trial=true had=true", 1)}},
 		"unknown product keeps stored tier": {cache: paid(func(c *entitlements.Cache) {
 			apple(c)
-			c.Tier, c.SubscriptionProductID = entitlements.TierPersonal, "old"
+			c.Tier, c.SubscriptionProductID = entitlements.TierPersonal, "uk.towncrierapp.old"
 		}),
-			want: []string{"apple/otid active Personal product=old interval= end=2026-07-13 grace=- renew=true trial=false had=false"}},
+			want: []string{"apple/otid active Personal product=uk.towncrierapp.old interval= end=2026-07-13 grace=- renew=true trial=false had=false"}},
 		"product tier beats a tier raised by lifetime": {cache: paid(func(c *entitlements.Cache) {
 			apple(c)
 			c.SubscriptionProductID = subscriptions.ProductPersonalMonthly
