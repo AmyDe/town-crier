@@ -88,9 +88,8 @@ class ErrorCopyTest {
 
     @Test
     fun `the table covers every error`() {
-        assertEquals(
-            DomainError::class.sealedSubclasses.size,
-            expected.map { it.first::class }.toSet().size,
-        )
+        val cases = DomainError::class.java.declaredClasses.filter { DomainError::class.java.isAssignableFrom(it) }
+
+        assertEquals(cases.toSet(), expected.map { it.first.javaClass }.toSet())
     }
 }

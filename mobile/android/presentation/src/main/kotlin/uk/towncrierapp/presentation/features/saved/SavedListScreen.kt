@@ -39,7 +39,7 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.ApplicationRow
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
 import uk.towncrierapp.presentation.designsystem.components.Masthead
-import uk.towncrierapp.presentation.features.applicationlist.applicationErrorMessageRes
+import uk.towncrierapp.presentation.errors.errorMessageText
 
 /** Tapping a row hands the already-cached [PlanningApplication] to the caller so detail renders instantly. */
 @Composable
@@ -141,7 +141,7 @@ private fun SavedListContent(
         }
         state.error?.let { error ->
             Text(
-                text = stringResource(applicationErrorMessageRes(error)),
+                text = errorMessageText(error),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(TownCrierSpacing.md),

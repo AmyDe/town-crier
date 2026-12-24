@@ -1,6 +1,5 @@
 package uk.towncrierapp.presentation.features.watchzones
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -244,13 +243,13 @@ internal fun NotificationsSection(
 
 @Composable
 internal fun ErrorSection(
-    @StringRes messageRes: Int,
+    message: String,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
         Icon(imageVector = Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
         Text(
-            text = stringResource(messageRes),
+            text = message,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.error,
         )

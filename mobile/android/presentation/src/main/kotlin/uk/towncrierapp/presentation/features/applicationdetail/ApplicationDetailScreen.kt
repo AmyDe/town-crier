@@ -43,7 +43,7 @@ import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.StatusBadge
 import uk.towncrierapp.presentation.designsystem.components.StatusTimeline
 import uk.towncrierapp.presentation.designsystem.components.statusDisplay
-import uk.towncrierapp.presentation.features.applicationlist.applicationErrorMessageRes
+import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.sharing.ShareUrl
 import java.time.LocalDate
 
@@ -174,7 +174,7 @@ private fun ApplicationDetailContent(
         }
         state.error?.let { error ->
             Text(
-                text = stringResource(applicationErrorMessageRes(error)),
+                text = errorMessageText(error),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )

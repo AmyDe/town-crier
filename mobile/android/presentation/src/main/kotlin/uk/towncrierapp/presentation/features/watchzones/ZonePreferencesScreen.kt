@@ -30,6 +30,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.GatedToggle
+import uk.towncrierapp.presentation.errors.errorMessageText
 
 /**
  * Per-zone notification preferences: four toggles (push/email ×
@@ -130,7 +131,7 @@ internal fun ZonePreferencesScreen(
                         tint = MaterialTheme.colorScheme.error,
                     )
                     Text(
-                        text = stringResource(watchZoneErrorMessageRes(error)),
+                        text = errorMessageText(error),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.error,
                     )

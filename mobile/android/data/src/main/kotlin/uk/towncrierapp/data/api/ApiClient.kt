@@ -32,9 +32,8 @@ private class UnauthorizedException : Exception()
  * requires a session first (else [DomainError.SessionExpired], no network
  * call); attaches `Authorization: Bearer`, `Accept: application/json`
  * always, `Content-Type: application/json` only with a body; on 401,
- * refreshes the session once and retries once; 403 is sniffed for an
- * `insufficient_entitlement` body; 404 and other >=400 map to their
- * `DomainError` cases; nothing else retries. A request that ends in
+ * refreshes the session once and retries once; other failures map by status and
+ * error code to a [DomainError] and are not retried. A request that ends in
  * [DomainError.SessionExpired] is reported to [sessionExpiry]. Bodies are read
  * and decoded on [io]; results and [sessionExpiry] resume in the caller's context.
  */
@@ -127,7 +126,7 @@ public class ApiClient(
         executeRaw(endpoint, accessToken).use { response ->
             withContext(io) {
                 val bodyText = response.body?.string().orEmpty()
-                mapHttpStatus(response.code, bodyText)
+                throwIfFailed(response.code, bodyText)
                 PagedResult(decode(bodyText, serializer), response.header("X-Next-Cursor"))
             }
         }
@@ -139,7 +138,7 @@ public class ApiClient(
         executeRaw(endpoint, accessToken).use { response ->
             withContext(io) {
                 val bytes = response.body?.bytes() ?: ByteArray(0)
-                mapHttpStatus(response.code, String(bytes, Charsets.UTF_8))
+                throwIfFailed(response.code, String(bytes, Charsets.UTF_8))
                 bytes
             }
         }
@@ -164,6 +163,16 @@ private suspend fun <T> SessionExpiryReporter.reporting(block: suspend () -> T):
     } catch (e: DomainError.SessionExpired) {
         sessionExpired(sessionToken)
         throw e
+    }
+}
+
+private fun throwIfFailed(
+    status: Int,
+    body: String,
+) {
+    when {
+        status == 401 -> throw UnauthorizedException()
+        status >= 400 -> throw apiError(status, body)
     }
 }
 
@@ -222,42 +231,6 @@ private fun buildRequest(
     return builder.build()
 }
 
-// One branch per HTTP status bucket (401/403/404/other) is the contract, not a
-// complexity smell to fix by merging branches.
-@Suppress("ThrowsCount")
-private fun mapHttpStatus(
-    code: Int,
-    body: String,
-) {
-    when {
-        code in 200..299 -> return
-        code == 401 -> throw UnauthorizedException()
-        code == 403 -> throw mapForbidden(body)
-        code == 404 -> throw DomainError.NotFound
-        code >= 400 -> throw DomainError.ServerError(code, body.ifBlank { null })
-    }
-}
-
-private fun mapForbidden(body: String): DomainError {
-    val required = insufficientEntitlementRequired(body)
-    return if (required != null) {
-        DomainError.InsufficientEntitlement(required)
-    } else {
-        DomainError.ServerError(403, body.ifBlank { null })
-    }
-}
-
-@Suppress("SwallowedException")
-// Most 403s aren't the entitlement envelope, so a parse failure is routine.
-private fun insufficientEntitlementRequired(body: String): String? =
-    try {
-        val decoded = json.decodeFromString(InsufficientEntitlementBody.serializer(), body)
-        decoded.required.takeIf { decoded.error == "insufficient_entitlement" }
-    } catch (e: IllegalArgumentException) {
-        // SerializationException extends IllegalArgumentException.
-        null
-    }
-
 private fun <T> decode(
     body: String,
     serializer: KSerializer<T>,
@@ -267,9 +240,3 @@ private fun <T> decode(
     } catch (e: IllegalArgumentException) {
         throw DomainError.Unexpected("Failed to decode response: ${e.message}", cause = e)
     }
-
-@kotlinx.serialization.Serializable
-private data class InsufficientEntitlementBody(
-    val error: String,
-    val required: String,
-)

@@ -52,7 +52,7 @@ import uk.towncrierapp.presentation.designsystem.TownCrierRadius
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneAwareSpinner
-import uk.towncrierapp.presentation.features.applicationlist.applicationErrorMessageRes
+import uk.towncrierapp.presentation.errors.errorMessageText
 
 /**
  * The Map tab: server-side cluster rendering via `GoogleMap`/maps-compose
@@ -247,7 +247,7 @@ private fun BoxScope.MapBody(
                 state.error != null -> {
                     MapOverlayCard(modifier = Modifier.align(Alignment.Center).padding(TownCrierSpacing.md)) {
                         Text(
-                            text = stringResource(applicationErrorMessageRes(state.error)),
+                            text = errorMessageText(state.error),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }

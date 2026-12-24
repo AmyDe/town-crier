@@ -121,7 +121,7 @@ private fun LoginScreenLoadingPreview() {
 private fun LoginScreenErrorPreview() {
     TownCrierTheme {
         LoginScreen(
-            state = LoginUiState(errorMessageRes = R.string.login_error_authentication_failed),
+            state = LoginUiState(errorMessageRes = R.string.error_message_sign_in_failed),
             onSignInClick = {},
         )
     }

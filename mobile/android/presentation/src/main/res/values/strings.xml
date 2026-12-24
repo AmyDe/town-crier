@@ -4,9 +4,6 @@
     <string name="login_branding_title">Town Crier</string>
     <string name="login_branding_subtitle">Planning applications near you</string>
     <string name="login_sign_in_button">Sign in</string>
-    <string name="login_error_authentication_failed">Sign in failed. Please try again.</string>
-    <string name="login_error_session_expired">Your session has expired. Please sign in again.</string>
-    <string name="login_error_generic">Something went wrong. Please try again.</string>
 
     <!-- Force update (epic #770 "API contract essentials") -->
     <string name="force_update_title">Update Required</string>
@@ -22,10 +19,6 @@
     <string name="upgrade_badge_label">Upgrade</string>
 
     <!-- Watch zone errors (tc-z95t) -->
-    <string name="watch_zone_error_network">Check your internet connection and try again.</string>
-    <string name="watch_zone_error_not_found">We couldn\'t find that postcode. Please check and try again.</string>
-    <string name="watch_zone_error_upgrade_required">This feature is on a higher plan. Upgrade to use it.</string>
-    <string name="watch_zone_error_generic">Something went wrong. Please try again.</string>
 
     <!-- Watch zone list (tc-z95t) -->
     <string name="watch_zones_title">Watch Zones</string>
@@ -120,8 +113,6 @@
     <string name="applications_no_zones_title">No watch zones yet</string>
     <string name="applications_no_zones_message">Add a watch zone to start browsing planning applications near you.</string>
     <string name="applications_no_zones_cta">Add Watch Zone</string>
-    <string name="applications_error_network">Check your internet connection and try again.</string>
-    <string name="applications_error_generic">Something went wrong. Please try again.</string>
 
     <!-- Saved applications (GH#775) -->
     <string name="saved_title">Saved</string>
@@ -149,10 +140,6 @@
     <string name="onboarding_postcode_placeholder">Postcode</string>
     <string name="onboarding_postcode_lookup_button">Look up</string>
     <string name="onboarding_postcode_continue_button">Continue</string>
-    <string name="onboarding_postcode_error_invalid">That doesn\'t look like a UK postcode. Check it and try again.</string>
-    <string name="onboarding_postcode_error_not_found">We couldn\'t find that postcode. Check it and try again.</string>
-    <string name="onboarding_postcode_error_network">Check your internet connection and try again.</string>
-    <string name="onboarding_postcode_error_generic">Something went wrong. Try again.</string>
 
     <string name="onboarding_radius_title">Set your watch zone size</string>
     <string name="onboarding_radius_subtitle">Drag to choose how far out to watch. You can change this any time.</string>
@@ -254,4 +241,49 @@
     <string name="map_summary_view_full_details">View full details</string>
     <string name="map_stacked_title">Applications at this location</string>
     <string name="map_stacked_subtitle">%1$d applications share this address</string>
+
+    <string name="error_title_no_connection">No Connection</string>
+    <string name="error_title_server">Server Error</string>
+    <string name="error_title_session_expired">Session Expired</string>
+    <string name="error_title_sign_in_failed">Sign In Failed</string>
+    <string name="error_title_sign_out_failed">Sign Out Failed</string>
+    <string name="error_title_not_found">Not Found</string>
+    <string name="error_title_generic">Something Went Wrong</string>
+    <string name="error_title_purchase_pending">Purchase Pending</string>
+    <string name="error_title_purchase">Purchase Error</string>
+    <string name="error_title_upgrade_required">Upgrade Required</string>
+    <string name="error_title_area_limit">Area Limit Reached</string>
+    <string name="error_title_invalid_postcode">Invalid Postcode</string>
+    <string name="error_title_postcode_not_found">Postcode Not Found</string>
+    <string name="error_title_invalid_area">Invalid Area</string>
+    <string name="error_title_name_taken">Name Already Used</string>
+    <string name="error_title_subscription_claimed">Subscription Already Claimed</string>
+    <string name="error_title_webhook">Webhook Problem</string>
+    <string name="error_message_network">Check your internet connection and try again.</string>
+    <string name="error_message_server">The server encountered an error. Please try again later.</string>
+    <string name="error_message_session_expired">Your session has expired. Please sign in again.</string>
+    <string name="error_message_sign_in_failed">Unable to sign in. Please try again.</string>
+    <string name="error_message_sign_out_failed">Unable to sign out. Please try again.</string>
+    <string name="error_message_not_found">The planning application could not be found.</string>
+    <string name="error_message_notification_permission">Notification permission is required. Enable it in Settings.</string>
+    <string name="error_message_purchase_pending">Your purchase is waiting for approval. We\'ll unlock it once it\'s approved.</string>
+    <string name="error_message_purchase">There was a problem with your purchase. Please try again.</string>
+    <string name="error_message_upgrade_required">This feature is on a higher plan. Upgrade to use it.</string>
+    <string name="error_message_area_limit">You can save one area on this device. Create a free account to add more.</string>
+    <string name="error_message_invalid_postcode">The postcode \'%1$s\' doesn\'t look right. Please enter a valid UK postcode.</string>
+    <string name="error_message_postcode_not_found">We couldn\'t find the location for that postcode. Please check and try again.</string>
+    <string name="error_message_boundary_vertex_count">A custom area needs between 3 and 50 points.</string>
+    <string name="error_message_boundary_duplicate_point">A custom area can\'t have two points in the same place.</string>
+    <string name="error_message_boundary_self_intersecting">This shape crosses itself. Try drawing it again without crossing lines.</string>
+    <string name="error_message_boundary_out_of_bounds">A custom area must be drawn within the UK.</string>
+    <string name="error_message_boundary_too_large">This area is too large. Try drawing a smaller shape.</string>
+    <string name="error_message_zone_name_taken">You already have a watch zone with this name. Choose a different name.</string>
+    <string name="error_message_transaction_claimed">The subscription on this Google account is already linked to a different Town Crier account. Sign in with that account to use it, or get in touch and we\'ll sort it out.</string>
+    <string name="error_message_webhook_url_invalid">Enter a public https address. Only port 443 works.</string>
+    <string name="error_message_webhook_format_invalid">Choose JSON, Slack or Discord.</string>
+    <string name="error_message_webhook_requires_pro">Webhooks need a Pro subscription.</string>
+    <string name="error_message_webhook_test_cooldown">Wait 10 seconds before you send another test.</string>
+    <string name="error_message_webhook_not_found">That webhook no longer exists.</string>
+    <string name="error_message_work_tags_out_of_date">Those trade filters are out of date. Open Trade filters and pick again.</string>
+    <string name="error_message_unexpected">An unexpected error occurred. Please try again.</string>
 </resources>

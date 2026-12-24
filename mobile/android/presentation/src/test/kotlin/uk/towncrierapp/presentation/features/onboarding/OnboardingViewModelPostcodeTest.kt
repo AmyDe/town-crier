@@ -36,7 +36,7 @@ class OnboardingViewModelPostcodeTest {
         viewModel.lookUpPostcode()
 
         assertTrue(geocoder.geocodeCalls.isEmpty())
-        assertIs<DomainError.GeocodingFailed>(viewModel.uiState.value.postcodeError)
+        assertIs<DomainError.InvalidPostcode>(viewModel.uiState.value.postcodeError)
         assertNull(viewModel.uiState.value.geocodedCoordinate)
     }
 
@@ -49,7 +49,7 @@ class OnboardingViewModelPostcodeTest {
         viewModel.lookUpPostcode()
 
         assertTrue(geocoder.geocodeCalls.isEmpty())
-        assertIs<DomainError.GeocodingFailed>(viewModel.uiState.value.postcodeError)
+        assertIs<DomainError.InvalidPostcode>(viewModel.uiState.value.postcodeError)
     }
 
     @Test

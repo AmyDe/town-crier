@@ -43,7 +43,11 @@ public class ApiWatchZoneRepository(
 
     override suspend fun update(zone: WatchZone) {
         val body = json.encodeToString(UpdateWatchZoneRequestDto.serializer(), zone.toUpdateRequestDto())
-        apiClient.requestBytes(ApiEndpoint.patch("/v1/me/watch-zones/${zone.id.value}", body = body))
+        try {
+            apiClient.requestBytes(ApiEndpoint.patch("/v1/me/watch-zones/${zone.id.value}", body = body))
+        } catch (e: DomainError.NotFound) {
+            throw DomainError.Unexpected("Watch zone not found", cause = e)
+        }
     }
 
     @Suppress("SwallowedException")
@@ -58,17 +62,9 @@ public class ApiWatchZoneRepository(
     }
 }
 
-/**
- * The create endpoint's only 403 is "quota exceeded", so ANY 403 on create
- * normalises to `insufficientEntitlement("personal")`. Deliberately simpler
- * than iOS, which preserves an entitlement-shaped body's `required` value.
- */
+// A plain-prose 403 on create is the zone quota; a 403 that names its tier keeps it.
 private fun DomainError.normalisedForCreateQuota(): DomainError =
-    when (this) {
-        is DomainError.InsufficientEntitlement -> DomainError.InsufficientEntitlement("personal")
-        is DomainError.ServerError -> if (status == 403) DomainError.InsufficientEntitlement("personal") else this
-        else -> this
-    }
+    if (this is DomainError.ServerError && status == 403) DomainError.InsufficientEntitlement("personal") else this
 
 @Suppress("SwallowedException")
 // A domain-invariant violation (e.g. an out-of-range legacy coordinate, or a

@@ -23,6 +23,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
+import uk.towncrierapp.presentation.errors.errorMessageText
 
 /**
  * Step 2 - free-text postcode entry. Shows a "Look up" button while there's
@@ -61,7 +62,7 @@ internal fun PostcodeEntryStep(
         )
         state.postcodeError?.let { error ->
             Text(
-                text = stringResource(onboardingPostcodeErrorMessageRes(error)),
+                text = errorMessageText(error),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -137,7 +138,7 @@ private fun PostcodeEntryStepErrorPreview() {
             state =
                 OnboardingUiState(
                     postcodeInput = "NOTAPOSTCODE",
-                    postcodeError = DomainError.GeocodingFailed("NOTAPOSTCODE"),
+                    postcodeError = DomainError.InvalidPostcode("NOTAPOSTCODE"),
                 ),
             onPostcodeChange = {},
             onLookUpClick = {},

@@ -1,13 +1,6 @@
 package uk.towncrierapp.domain.auth
 
-/**
- * Errors thrown from `:data` and caught in `:presentation` (only `:domain`
- * is visible to both, per the module dependency rule).
- *
- * User-facing `userTitle`/`userMessage` strings are deliberately NOT here:
- * they live as `:presentation` string resources, keyed off these cases (see
- * the login screen's error caption mapping).
- */
+/** The failures `:data` throws and `:presentation` words for the user. */
 public sealed class DomainError : Exception() {
     /** No session (or an unrecoverable refresh failure) — the user must sign in again. */
     public object SessionExpired : DomainError()
@@ -18,15 +11,62 @@ public sealed class DomainError : Exception() {
     /** The resource genuinely does not exist (HTTP 404). */
     public object NotFound : DomainError()
 
-    /** HTTP 403 with an `{"error":"insufficient_entitlement","required":"..."}` body. */
+    /** The action needs the [required] tier. */
     public data class InsufficientEntitlement(
         public val required: String,
     ) : DomainError()
 
-    /** [postcode] failed local format validation or its remote geocode lookup. */
+    /** [postcode] is not a well-formed UK postcode. */
+    public data class InvalidPostcode(
+        public val postcode: String,
+    ) : DomainError()
+
+    /** No location could be found for [postcode]. */
     public data class GeocodingFailed(
         public val postcode: String,
     ) : DomainError()
+
+    public object BoundaryVertexCount : DomainError()
+
+    public object BoundaryDuplicatePoint : DomainError()
+
+    public object BoundarySelfIntersecting : DomainError()
+
+    public object BoundaryOutOfBounds : DomainError()
+
+    public object BoundaryTooLarge : DomainError()
+
+    public object WatchZoneNameTaken : DomainError()
+
+    /** The store subscription is linked to a different account. */
+    public object TransactionAlreadyClaimed : DomainError()
+
+    public object WebhookUrlInvalid : DomainError()
+
+    public object WebhookFormatInvalid : DomainError()
+
+    public object WebhookRequiresPro : DomainError()
+
+    public object WebhookTestCooldown : DomainError()
+
+    public object WebhookNotFound : DomainError()
+
+    /** A zone's work filter holds a key the server does not know. */
+    public object WorkTagsOutOfDate : DomainError()
+
+    public object NotificationPermissionDenied : DomainError()
+
+    public object PurchasePending : DomainError()
+
+    public object PurchaseFailed : DomainError()
+
+    public object PurchaseCancelled : DomainError()
+
+    public object ProductNotFound : DomainError()
+
+    public object RestoreFailed : DomainError()
+
+    public object DeviceLocalZoneLimitReached : DomainError()
 
     /** Any other HTTP error (>= 400 and not one of the cases above). [body] is the raw response text. */
     public data class ServerError(
@@ -67,20 +107,41 @@ public sealed class DomainError : Exception() {
     }
 }
 
-/** Whether the error is transient and retrying may succeed. */
+/** Whether the same action may succeed if tried again unchanged. */
 public val DomainError.isRetryable: Boolean
     get() =
         when (this) {
             DomainError.NetworkUnavailable,
             DomainError.SessionExpired,
+            DomainError.PurchaseFailed,
+            DomainError.RestoreFailed,
+            DomainError.WebhookTestCooldown,
             is DomainError.ServerError,
             is DomainError.Unexpected,
             is DomainError.LogoutFailed,
+            is DomainError.GeocodingFailed,
             -> true
 
             DomainError.NotFound,
+            DomainError.BoundaryVertexCount,
+            DomainError.BoundaryDuplicatePoint,
+            DomainError.BoundarySelfIntersecting,
+            DomainError.BoundaryOutOfBounds,
+            DomainError.BoundaryTooLarge,
+            DomainError.WatchZoneNameTaken,
+            DomainError.TransactionAlreadyClaimed,
+            DomainError.WebhookUrlInvalid,
+            DomainError.WebhookFormatInvalid,
+            DomainError.WebhookRequiresPro,
+            DomainError.WebhookNotFound,
+            DomainError.WorkTagsOutOfDate,
+            DomainError.NotificationPermissionDenied,
+            DomainError.PurchasePending,
+            DomainError.PurchaseCancelled,
+            DomainError.ProductNotFound,
+            DomainError.DeviceLocalZoneLimitReached,
+            is DomainError.InvalidPostcode,
             is DomainError.InsufficientEntitlement,
             is DomainError.AuthenticationFailed,
-            is DomainError.GeocodingFailed,
             -> false
         }
