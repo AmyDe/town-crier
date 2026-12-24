@@ -166,4 +166,27 @@ class MapViewModelFreshnessTest {
         assertEquals(1, zones.zonesCallCount)
         assertEquals(1, planning.fetchClustersCalls.size)
     }
+
+    @Test
+    fun `a zone with no pins keeps the map up, and a reload picks up new ones`() {
+        planning.fetchClustersResult = emptyList()
+        sut.load()
+        assertEquals(ScreenPhase.Content, sut.uiState.value.phase)
+
+        planning.fetchClustersResult = listOf(aSingleMemberMapCluster())
+        sut.load()
+
+        assertEquals(1, sut.uiState.value.clusters.size)
+        assertFalse(sut.uiState.value.isEmpty)
+    }
+
+    @Test
+    fun `an error is not also reported as an empty map`() {
+        planning.fetchClustersFailWith = DomainError.NetworkUnavailable
+
+        sut.load()
+
+        assertEquals(DomainError.NetworkUnavailable, sut.uiState.value.error)
+        assertFalse(sut.uiState.value.isEmpty)
+    }
 }

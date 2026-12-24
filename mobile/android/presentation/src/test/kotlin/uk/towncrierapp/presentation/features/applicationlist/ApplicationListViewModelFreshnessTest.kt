@@ -305,4 +305,52 @@ class ApplicationListViewModelFreshnessTest {
         assertNull(sut.uiState.value.nextPageError)
         assertEquals("c2", applications.applicationsCalls.last().cursor)
     }
+
+    @Test
+    fun `choosing the filter already chosen does not refetch`() {
+        val sut = makeSut()
+        sut.load()
+
+        sut.selectFilter(ApplicationFilter.All)
+
+        assertEquals(1, applications.applicationsCalls.size)
+    }
+
+    @Test
+    fun `a failed mark all read reports the error beside the rows`() {
+        applications.applicationsResult = page(row("1"))
+        val notifications = FakeNotificationStateRepository()
+        val sut =
+            ApplicationListViewModel(
+                applications,
+                zones,
+                notifications,
+                FakeApplicationCacheStore(),
+                FakeApplicationListPreferencesStore(),
+            )
+        sut.load()
+        notifications.markAllReadFailWith = DomainError.NetworkUnavailable
+
+        sut.markAllRead()
+
+        assertEquals(ScreenPhase.Content, sut.uiState.value.phase)
+        assertEquals(DomainError.NetworkUnavailable, sut.uiState.value.error)
+    }
+
+    @Test
+    fun `tapping a row already read sends nothing`() {
+        val notifications = FakeNotificationStateRepository()
+        val sut =
+            ApplicationListViewModel(
+                applications,
+                zones,
+                notifications,
+                FakeApplicationCacheStore(),
+                FakeApplicationListPreferencesStore(),
+            )
+
+        sut.markAsRead(row("1"))
+
+        assertEquals(0, notifications.markReadCalls.size)
+    }
 }

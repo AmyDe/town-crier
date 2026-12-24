@@ -72,6 +72,7 @@ public class ApplicationListViewModel(
     }
 
     public fun selectFilter(filter: ApplicationFilter) {
+        if (filter == _uiState.value.filter) return
         _uiState.update { it.withoutRows().copy(filter = filter) }
         pager.fetchFirstPage()
     }

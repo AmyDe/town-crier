@@ -76,4 +76,16 @@ class SavedListViewModelFreshnessTest {
 
         assertFalse(sut.uiState.value.isRefreshing)
     }
+
+    @Test
+    fun `a retry clears the error`() {
+        repository.savedApplicationsFailWith = DomainError.NetworkUnavailable
+        sut.load()
+        repository.savedApplicationsFailWith = null
+
+        sut.load()
+
+        assertEquals(null, sut.uiState.value.error)
+        assertEquals(ScreenPhase.Content, sut.uiState.value.phase)
+    }
 }
