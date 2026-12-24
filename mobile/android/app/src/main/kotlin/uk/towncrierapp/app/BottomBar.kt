@@ -7,8 +7,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import uk.towncrierapp.presentation.designsystem.ChromeTextScale
 import uk.towncrierapp.presentation.features.LeaveGuard
 
 @Composable
@@ -40,7 +42,16 @@ internal fun BottomBar(
                     if (tap != TabTap.ASKING && !returned) navController.navigateToTab(tab.route)
                 },
                 icon = { Icon(imageVector = tab.icon, contentDescription = null) },
-                label = { Text(stringResource(tab.label)) },
+                label = {
+                    ChromeTextScale {
+                        Text(
+                            text = stringResource(tab.label),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
             )
         }
     }

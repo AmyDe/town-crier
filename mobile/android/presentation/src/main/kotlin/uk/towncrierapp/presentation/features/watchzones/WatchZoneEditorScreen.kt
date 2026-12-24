@@ -24,10 +24,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.presentation.R
+import uk.towncrierapp.presentation.designsystem.ChromeTextScale
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
@@ -241,19 +243,22 @@ private fun EditorTopBar(
     modifier: Modifier = Modifier,
 ) {
     val titleRes = if (state.isEditing) R.string.watch_zone_editor_title_edit else R.string.watch_zone_editor_title_new
-    TopAppBar(
-        modifier = modifier,
-        title = { Text(stringResource(titleRes)) },
-        navigationIcon = {
-            TextButton(onClick = onCancelClick) { Text(stringResource(R.string.watch_zone_editor_cancel_button)) }
-        },
-        actions = {
-            TextButton(onClick = onSaveClick, enabled = state.isSaveEnabled && !state.isLoading) {
-                Text(stringResource(R.string.watch_zone_editor_save_button))
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(),
-    )
+    // The title shares one line with two text buttons.
+    ChromeTextScale {
+        TopAppBar(
+            modifier = modifier,
+            title = { Text(text = stringResource(titleRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = {
+                TextButton(onClick = onCancelClick) { Text(stringResource(R.string.watch_zone_editor_cancel_button)) }
+            },
+            actions = {
+                TextButton(onClick = onSaveClick, enabled = state.isSaveEnabled && !state.isLoading) {
+                    Text(stringResource(R.string.watch_zone_editor_save_button))
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(),
+        )
+    }
 }
 
 @Preview(name = "new zone, light")
