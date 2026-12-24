@@ -9,6 +9,7 @@ import uk.towncrierapp.data.auth.CurrentActivityProvider
 import uk.towncrierapp.data.legal.LegalDocumentAssetReader
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
 import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.domain.auth.FakeAccountErasureMarker
 import uk.towncrierapp.domain.auth.anAuthSession
 import uk.towncrierapp.domain.map.FakeMapPreferencesStore
 import uk.towncrierapp.domain.onboarding.FakeOnboardingRepository
@@ -56,6 +57,7 @@ class AppGraphSmokeTest {
                     applicationListPreferencesStore = FakeApplicationListPreferencesStore(),
                     onboardingRepository = FakeOnboardingRepository(),
                     mapPreferencesStore = FakeMapPreferencesStore(),
+                    accountErasureMarker = FakeAccountErasureMarker(),
                 ),
             settingsLeaves =
                 SettingsLeaves(
@@ -157,10 +159,11 @@ class AppGraphSmokeTest {
                     options = AppGraphOptions(callFactory = noOpCallFactory),
                 )
             graph.sessionController.signedIn(anAuthSession())
+            val deletionsAtSignIn = exportDeletions
 
             assertFailsWith<DomainError.SessionExpired> { graph.watchZoneRepository.zones() }
 
             assertEquals(SessionState.Expired, graph.sessionController.state.value)
-            assertEquals(1, exportDeletions)
+            assertEquals(deletionsAtSignIn + 1, exportDeletions)
         }
 }

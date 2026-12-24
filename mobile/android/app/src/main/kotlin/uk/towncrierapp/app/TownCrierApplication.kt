@@ -11,6 +11,7 @@ import com.auth0.android.authentication.storage.SharedPreferencesStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uk.towncrierapp.data.applications.DataStoreApplicationListPreferencesStore
+import uk.towncrierapp.data.auth.DataStoreAccountErasureMarker
 import uk.towncrierapp.data.auth.SecureCredentialsManagerStore
 import uk.towncrierapp.data.legal.LegalDocumentAssetReader
 import uk.towncrierapp.data.map.DataStoreMapPreferencesStore
@@ -77,6 +78,7 @@ public class TownCrierApplication : Application() {
                                 applicationListPreferencesStore = applicationListPreferencesStore,
                                 onboardingRepository = onboardingRepository,
                                 mapPreferencesStore = mapPreferencesStore,
+                                accountErasureMarker = DataStoreAccountErasureMarker(tierPreferencesDataStore),
                             ),
                         settingsLeaves =
                             SettingsLeaves(
@@ -84,7 +86,9 @@ public class TownCrierApplication : Application() {
                                 reviewPromptStore = reviewPromptStore,
                                 legalDocumentAssetReader = legalDocumentAssetReader,
                                 deleteExportedData = {
-                                    withContext(Dispatchers.IO) { exportDirectory(cacheDir).deleteRecursively() }
+                                    withContext(Dispatchers.IO) {
+                                        check(exportDirectory(cacheDir).deleteRecursively()) { "Export not deleted" }
+                                    }
                                 },
                             ),
                     ),

@@ -108,6 +108,14 @@ class DataStoreApplicationListPreferencesStoreTest {
 
             assertFailsWith<CancellationException> { sut.writeLastSelectedZoneId(WatchZoneId("wz-9")) }
         }
+
+    @Test
+    fun `clearLastSelectedZoneId reports a failed write, so the caller knows the value is still there`() =
+        runTest {
+            val sut = DataStoreApplicationListPreferencesStore(ThrowingDataStore(IOException("disk full")))
+
+            assertFailsWith<IOException> { sut.clearLastSelectedZoneId() }
+        }
 }
 
 /** A [DataStore] whose `updateData` (and so `edit { }`) always throws [exception] — proves write methods guard against it. */

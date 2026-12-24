@@ -53,6 +53,7 @@ public class SessionController(
             if (accountId == null) {
                 end(SessionState.SignedOut)
             } else {
+                accountData.eraseIfPending()
                 enter(AccountScope(accountId, key = accountId))
             }
         }
@@ -61,6 +62,8 @@ public class SessionController(
     public suspend fun signedIn(session: AuthSession) {
         transitions.withLock {
             if (_state.value is SessionState.SignedIn) end(SessionState.SignedOut)
+            // Again, in case the last erasure failed or the process died part-way through it.
+            accountData.erase()
             enter(AccountScope(session.userProfile.userId, key = UUID.randomUUID().toString()))
         }
     }

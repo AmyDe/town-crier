@@ -79,6 +79,14 @@ class DataStoreSubscriptionTierCacheTest {
 
             assertFailsWith<CancellationException> { sut.write(SubscriptionTier.PRO) }
         }
+
+    @Test
+    fun `clear reports a failed write, so the caller knows the value is still there`() =
+        runTest {
+            val sut = DataStoreSubscriptionTierCache(ThrowingDataStore(IOException("disk full")))
+
+            assertFailsWith<IOException> { sut.clear() }
+        }
 }
 
 /** A [DataStore] whose `updateData` (and so `edit { }`) always throws [exception]. */

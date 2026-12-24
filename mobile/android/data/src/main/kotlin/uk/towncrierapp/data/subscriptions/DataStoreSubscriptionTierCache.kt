@@ -26,15 +26,8 @@ public class DataStoreSubscriptionTierCache(
                 preferences[CACHED_SUBSCRIPTION_TIER_KEY]?.let { SubscriptionTier.fromWireValue(it) }
             }.first()
 
-    @Suppress("SwallowedException")
     override suspend fun clear() {
-        try {
-            dataStore.edit { preferences -> preferences.remove(CACHED_SUBSCRIPTION_TIER_KEY) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            // Best-effort write: no caller handles a disk-IO failure.
-        }
+        dataStore.edit { preferences -> preferences.remove(CACHED_SUBSCRIPTION_TIER_KEY) }
     }
 
     @Suppress("SwallowedException")

@@ -19,6 +19,7 @@ import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import uk.towncrierapp.presentation.sharing.DeepLink
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
@@ -196,12 +197,13 @@ class SessionControllerTest {
             val harness = SessionHarness()
             harness.controller.signedIn(aSessionFor("auth0|a"))
             val token = harness.controller.currentSessionToken()
+            val erasuresBefore = harness.otherErasures
 
             repeat(4) { launch { harness.controller.sessionExpired(token) } }
             testScheduler.advanceUntilIdle()
 
             assertEquals(1, harness.authService.clearLocalSessionCalls.size)
-            assertEquals(1, harness.otherErasures)
+            assertEquals(erasuresBefore + 1, harness.otherErasures)
         }
 
     @Test
@@ -304,5 +306,84 @@ class SessionControllerTest {
 
             assertTrue(probe.cleared)
             assertEquals("auth0|a", harness.account.accountId)
+        }
+
+    @Test
+    fun `a failed erasure step stops neither the other steps nor the sign-out`() =
+        runTest {
+            val harness = SessionHarness()
+            harness.controller.signedIn(aSessionFor("auth0|a"))
+            harness.seedAccountData()
+            harness.tierCache.clearFailure = IOException("disk full")
+
+            harness.controller.signedOut(harness.account)
+
+            assertEquals(SessionState.SignedOut, harness.controller.state.value)
+            assertEquals(false, harness.onboarding.complete)
+            assertNull(harness.listPreferences.storedZoneId)
+            assertNull(harness.mapPreferences.storedZoneId)
+            assertTrue(harness.erasureMarker.pending)
+        }
+
+    @Test
+    fun `a failed erasure escapes neither an expiry nor a restore`() =
+        runTest {
+            val harness = SessionHarness()
+            harness.otherErasureFailure = IllegalStateException("export not deleted")
+            harness.erasureMarker.failure = IOException("disk full")
+            harness.controller.restore()
+
+            harness.controller.sessionExpired(harness.controller.currentSessionToken())
+
+            assertEquals(SessionState.Expired, harness.controller.state.value)
+
+            val signedOut = SessionHarness(FakeAuthenticationService(currentSessionResult = null))
+            signedOut.tierCache.clearFailure = IOException("disk full")
+
+            signedOut.controller.restore()
+
+            assertEquals(SessionState.SignedOut, signedOut.controller.state.value)
+        }
+
+    @Test
+    fun `a new login erases again, so data a failed erasure left does not reach it`() =
+        runTest {
+            val harness = SessionHarness()
+            harness.controller.signedIn(aSessionFor("auth0|a"))
+            harness.seedAccountData()
+            harness.tierCache.clearFailure = IOException("disk full")
+            harness.controller.signedOut(harness.account)
+            harness.tierCache.clearFailure = null
+
+            harness.controller.signedIn(aSessionFor("auth0|b"))
+
+            assertNull(harness.tierCache.stored)
+            assertEquals(false, harness.erasureMarker.pending)
+        }
+
+    @Test
+    fun `restore finishes an erasure the last process did not`() =
+        runTest {
+            val harness = SessionHarness(FakeAuthenticationService(aSessionFor("auth0|b")))
+            harness.seedAccountData()
+            harness.erasureMarker.pending = true
+
+            harness.controller.restore()
+
+            harness.assertNoAccountData()
+            assertEquals(false, harness.erasureMarker.pending)
+        }
+
+    @Test
+    fun `an ordinary restore erases nothing`() =
+        runTest {
+            val harness = SessionHarness(FakeAuthenticationService(aSessionFor("auth0|a")))
+            harness.seedAccountData()
+
+            harness.controller.restore()
+
+            assertEquals(SubscriptionTier.PRO, harness.tierCache.stored)
+            assertEquals(true, harness.onboarding.complete)
+            assertEquals(0, harness.otherErasures)
         }
 }

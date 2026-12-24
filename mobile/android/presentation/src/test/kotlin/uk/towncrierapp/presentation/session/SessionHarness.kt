@@ -2,6 +2,7 @@ package uk.towncrierapp.presentation.session
 
 import uk.towncrierapp.domain.applications.FakeApplicationCacheStore
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
+import uk.towncrierapp.domain.auth.FakeAccountErasureMarker
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
 import uk.towncrierapp.domain.map.FakeMapPreferencesStore
 import uk.towncrierapp.domain.onboarding.FakeOnboardingRepository
@@ -12,6 +13,8 @@ internal class SessionHarness(
     val authService: FakeAuthenticationService = FakeAuthenticationService(),
 ) {
     val tierCache = FakeSubscriptionTierCache()
+    val erasureMarker = FakeAccountErasureMarker()
+    var otherErasureFailure: Exception? = null
     val onboarding = FakeOnboardingRepository()
     val listPreferences = FakeApplicationListPreferencesStore()
     val mapPreferences = FakeMapPreferencesStore()
@@ -22,7 +25,10 @@ internal class SessionHarness(
         SessionController(
             authService,
             pendingLinks,
-            AccountData(tierCache, onboarding, listPreferences, mapPreferences, applicationCache) { otherErasures++ },
+            AccountData(tierCache, onboarding, listPreferences, mapPreferences, applicationCache, erasureMarker) {
+                otherErasures++
+                otherErasureFailure?.let { throw it }
+            },
         )
 
     val account: AccountScope

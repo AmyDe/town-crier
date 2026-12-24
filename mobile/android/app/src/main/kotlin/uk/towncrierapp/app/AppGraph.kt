@@ -30,6 +30,7 @@ import uk.towncrierapp.domain.applications.NotificationStateRepository
 import uk.towncrierapp.domain.applications.OfflineAwareRepository
 import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.applications.SavedApplicationRepository
+import uk.towncrierapp.domain.auth.AccountErasureMarker
 import uk.towncrierapp.domain.auth.AuthenticationService
 import uk.towncrierapp.domain.devicetoken.DeviceTokenRepository
 import uk.towncrierapp.domain.legal.LegalDocumentRepository
@@ -69,6 +70,7 @@ public class PreferenceStores(
     public val applicationListPreferencesStore: ApplicationListPreferencesStore,
     public val onboardingRepository: OnboardingRepository,
     public val mapPreferencesStore: MapPreferencesStore,
+    public val accountErasureMarker: AccountErasureMarker,
 )
 
 /** The leaves that need a real `Context`, passed in as interfaces so [AppGraph] stays a pure-JVM type. */
@@ -142,6 +144,7 @@ public class AppGraph(
                     applicationListPreferences = applicationListPreferencesStore,
                     mapPreferences = mapPreferencesStore,
                     applicationCache = applicationCacheStore,
+                    erasureMarker = androidLeaves.preferenceStores.accountErasureMarker,
                 ) {
                     reviewPromptTracker.resetSession()
                     androidLeaves.settingsLeaves.deleteExportedData()
