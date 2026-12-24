@@ -34,8 +34,8 @@ private class UnauthorizedException : Exception()
  * always, `Content-Type: application/json` only with a body; on 401,
  * refreshes the session once and retries once; other failures map by status and
  * error code to a [DomainError] and are not retried. A request that ends in
- * [DomainError.SessionExpired] is reported to [sessionExpiry]. Bodies are read
- * and decoded on [io]; results and [sessionExpiry] resume in the caller's context.
+ * [DomainError.SessionExpired] is reported to [sessionExpiry]. Responses are read,
+ * decoded and closed on [io]; results and [sessionExpiry] resume in the caller's context.
  */
 public class ApiClient(
     private val baseUrl: String,
@@ -123,36 +123,37 @@ public class ApiClient(
         accessToken: String,
         serializer: KSerializer<T>,
     ): PagedResult<T> =
-        executeRaw(endpoint, accessToken).use { response ->
-            withContext(io) {
-                val bodyText = response.body?.string().orEmpty()
-                throwIfFailed(response.code, bodyText)
-                PagedResult(decode(bodyText, serializer), response.header("X-Next-Cursor"))
-            }
+        exchange(endpoint, accessToken) { response ->
+            val bodyText = response.body?.string().orEmpty()
+            throwIfFailed(response.code, bodyText)
+            PagedResult(decode(bodyText, serializer), response.header("X-Next-Cursor"))
         }
 
     private suspend fun executeBytes(
         endpoint: ApiEndpoint,
         accessToken: String,
     ): ByteArray =
-        executeRaw(endpoint, accessToken).use { response ->
-            withContext(io) {
-                val bytes = response.body?.bytes() ?: ByteArray(0)
-                throwIfFailed(response.code, String(bytes, Charsets.UTF_8))
-                bytes
-            }
+        exchange(endpoint, accessToken) { response ->
+            val bytes = response.body?.bytes() ?: ByteArray(0)
+            throwIfFailed(response.code, String(bytes, Charsets.UTF_8))
+            bytes
         }
 
-    private suspend fun executeRaw(
+    // The response never leaves [io]: closing one with an unread body does network I/O, which Android
+    // forbids on the main thread, and a cancellation would otherwise skip straight to that close.
+    private suspend fun <T> exchange(
         endpoint: ApiEndpoint,
         accessToken: String,
-    ): Response {
-        val request = buildRequest(baseUrl, endpoint, accessToken)
-        log(enableDebugLogging) { "→ ${endpoint.method} ${endpoint.path}" }
-        val response = transport.execute(request)
-        log(enableDebugLogging) { "← ${endpoint.method} ${endpoint.path} ${response.code}" }
-        return response
-    }
+        read: (Response) -> T,
+    ): T =
+        withContext(io) {
+            val request = buildRequest(baseUrl, endpoint, accessToken)
+            log(enableDebugLogging) { "→ ${endpoint.method} ${endpoint.path}" }
+            transport.execute(request).use { response ->
+                log(enableDebugLogging) { "← ${endpoint.method} ${endpoint.path} ${response.code}" }
+                read(response)
+            }
+        }
 }
 
 private suspend fun <T> SessionExpiryReporter.reporting(block: suspend () -> T): T {

@@ -47,7 +47,7 @@ public class ApiVersionConfigService(
                 .build()
 
         return try {
-            transport.execute(request).use { response -> withContext(io) { minimumVersion(response) } }
+            withContext(io) { transport.execute(request).use(::minimumVersion) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
