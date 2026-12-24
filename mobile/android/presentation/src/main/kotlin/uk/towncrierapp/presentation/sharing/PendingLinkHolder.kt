@@ -26,8 +26,15 @@ public class PendingLinkHolder {
         }
     }
 
-    /** Called on every auth-state transition; dispatches a held link the moment sign-in completes. */
+    /**
+     * Called on every auth-state transition; dispatches a held link the moment sign-in completes. Signing out
+     * drops any link the account had not consumed.
+     */
     public fun onAuthenticationChanged(authenticated: Boolean) {
+        if (isAuthenticated && !authenticated) {
+            heldLink = null
+            _readyLink.value = null
+        }
         isAuthenticated = authenticated
         if (authenticated) {
             heldLink?.let {

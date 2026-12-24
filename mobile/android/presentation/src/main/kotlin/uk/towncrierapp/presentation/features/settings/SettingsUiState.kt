@@ -29,6 +29,7 @@ public data class SettingsUiState(
     val isShowingDeleteConfirmation: Boolean = false,
     val isDeletingAccount: Boolean = false,
     val deletionError: DomainError? = null,
+    val signOutFailed: Boolean = false,
     val isExporting: Boolean = false,
     val exportedData: ExportedData? = null,
     val exportError: DomainError? = null,

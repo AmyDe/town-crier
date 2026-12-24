@@ -12,18 +12,19 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.toRoute
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import uk.towncrierapp.domain.legal.LegalDocumentType
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.features.legal.LegalDocumentRoute
 import uk.towncrierapp.presentation.features.legal.LegalDocumentViewModel
-import uk.towncrierapp.presentation.features.login.LoginViewModel
 import uk.towncrierapp.presentation.features.notificationprefs.NotificationPreferencesRoute
 import uk.towncrierapp.presentation.features.notificationprefs.NotificationPreferencesViewModel
 import uk.towncrierapp.presentation.features.settings.SettingsRoute
 import uk.towncrierapp.presentation.features.settings.SettingsSignOutSupport
 import uk.towncrierapp.presentation.features.settings.SettingsViewModel
+import uk.towncrierapp.presentation.session.AccountScope
 
 /** The Settings destination — reachable from the settings icon on every bottom-nav-hosting screen. */
 @Serializable
@@ -52,8 +53,8 @@ private fun LegalDocumentDestination.toType(): LegalDocumentType = LegalDocument
 @Composable
 internal fun SettingsDestinationContent(
     appGraph: AppGraph,
-    subscriptionTier: SubscriptionTier,
-    loginViewModel: LoginViewModel,
+    tier: StateFlow<SubscriptionTier>,
+    account: AccountScope,
     navController: NavHostController,
 ) {
     val context = LocalContext.current
@@ -67,14 +68,14 @@ internal fun SettingsDestinationContent(
                             authenticationService = appGraph.authenticationService,
                             userProfileRepository = appGraph.userProfileRepository,
                             appearanceCoordinator = appGraph.appearanceCoordinator,
-                            tier = subscriptionTier,
+                            tier = tier,
                             appVersion = appGraph.currentVersion,
                             signOutSupport =
                                 SettingsSignOutSupport(
                                     deviceTokenRepository = appGraph.deviceTokenRepository,
-                                    // Resets the shell's own auth state without a second
-                                    // AuthenticationService.logout() call.
-                                    onSignedOut = loginViewModel::markSignedOut,
+                                    onSigningOut = { appGraph.sessionController.signingOut(account) },
+                                    onSignOutFailed = { appGraph.sessionController.signOutFailed(account) },
+                                    onSignedOut = { appGraph.sessionController.signedOut(account) },
                                 ),
                         )
                     }

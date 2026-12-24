@@ -54,7 +54,7 @@ public class ApiClient(
 
     /** Returns the raw response body bytes untouched, for opaque payloads. */
     internal suspend fun requestBytes(endpoint: ApiEndpoint): ByteArray =
-        reportingExpiry {
+        sessionExpiry.reporting {
             val session = requireSession()
             withRetryOn401(session.accessToken) { accessToken -> executeBytes(endpoint, accessToken) }
         }
@@ -63,21 +63,10 @@ public class ApiClient(
         endpoint: ApiEndpoint,
         serializer: KSerializer<T>,
     ): PagedResult<T> =
-        reportingExpiry {
+        sessionExpiry.reporting {
             val session = requireSession()
             withRetryOn401(session.accessToken) { accessToken -> executeAndDecode(endpoint, accessToken, serializer) }
         }
-
-    private suspend fun <T> reportingExpiry(block: suspend () -> T): T {
-        // Read before the request, so a late failure can only end the session it was made in.
-        val sessionToken = sessionExpiry.currentSessionToken()
-        return try {
-            block()
-        } catch (e: DomainError.SessionExpired) {
-            sessionExpiry.sessionExpired(sessionToken)
-            throw e
-        }
-    }
 
     @Suppress("SwallowedException", "TooGenericExceptionCaught")
     private suspend fun <T> withRetryOn401(
@@ -156,6 +145,17 @@ public class ApiClient(
         val response = transport.execute(request)
         log(enableDebugLogging) { "← ${endpoint.method} ${endpoint.path} ${response.code}" }
         return response
+    }
+}
+
+private suspend fun <T> SessionExpiryReporter.reporting(block: suspend () -> T): T {
+    // Read before the request, so a late failure can only end the session it was made in.
+    val sessionToken = currentSessionToken()
+    return try {
+        block()
+    } catch (e: DomainError.SessionExpired) {
+        sessionExpired(sessionToken)
+        throw e
     }
 }
 

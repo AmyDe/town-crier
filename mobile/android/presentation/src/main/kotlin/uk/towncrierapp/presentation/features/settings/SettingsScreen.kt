@@ -139,6 +139,7 @@ internal fun SettingsScreen(
             DangerZoneSection(
                 isDeletingAccount = state.isDeletingAccount,
                 deletionError = state.deletionError,
+                signOutFailed = state.signOutFailed,
                 onSignOutClick = onSignOutClick,
                 onDeleteAccountClick = onDeleteAccountClick,
                 onRetryDeleteAccount = onConfirmDeleteAccount,
@@ -195,7 +196,7 @@ private fun shareExportedData(
     context: Context,
     bytes: ByteArray,
 ) {
-    val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
+    val exportsDir = exportDirectory(context.cacheDir).apply { mkdirs() }
     val file = File(exportsDir, "towncrier-data-export.json")
     file.writeBytes(bytes)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)

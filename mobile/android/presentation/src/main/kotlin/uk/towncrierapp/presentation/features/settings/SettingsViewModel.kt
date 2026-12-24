@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uk.towncrierapp.domain.auth.AuthenticationService
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.devicetoken.DeviceTokenRepository
@@ -25,7 +27,9 @@ import uk.towncrierapp.presentation.designsystem.Appearance
  */
 public class SettingsSignOutSupport(
     public val deviceTokenRepository: DeviceTokenRepository? = null,
-    public val onSignedOut: () -> Unit = {},
+    public val onSigningOut: () -> Unit = {},
+    public val onSignOutFailed: () -> Unit = {},
+    public val onSignedOut: suspend () -> Unit = {},
 )
 
 /**
@@ -37,28 +41,39 @@ public class SettingsViewModel(
     private val authenticationService: AuthenticationService,
     private val userProfileRepository: UserProfileRepository,
     private val appearanceCoordinator: AppearanceCoordinator,
-    tier: SubscriptionTier,
+    tier: StateFlow<SubscriptionTier>,
     appVersion: String,
-    signOutSupport: SettingsSignOutSupport = SettingsSignOutSupport(),
+    private val signOutSupport: SettingsSignOutSupport = SettingsSignOutSupport(),
 ) : ViewModel() {
-    private val deviceTokenRepository = signOutSupport.deviceTokenRepository
-    private val onSignedOut = signOutSupport.onSignedOut
+    private var isSigningOut = false
 
     private val _uiState =
-        MutableStateFlow(SettingsUiState(subscriptionTier = tier, appVersion = appVersion))
+        MutableStateFlow(SettingsUiState(subscriptionTier = tier.value, appVersion = appVersion))
     public val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
         appearanceCoordinator.appearance
             .onEach { appearance -> _uiState.update { it.copy(appearance = appearance) } }
             .launchIn(viewModelScope)
+        tier
+            .onEach { value -> _uiState.update { it.copy(subscriptionTier = value) } }
+            .launchIn(viewModelScope)
     }
 
     /** Loads account display fields from the current session. [uk.towncrierapp.domain.auth.UserProfile.email] may legitimately be blank (SIWA). */
+    @Suppress("SwallowedException")
+    // Offline, the account rows stay blank; the rest of the screen still works.
     public fun load() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            val session = authenticationService.currentSession()
+            val session =
+                try {
+                    authenticationService.currentSession()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DomainError) {
+                    null
+                }
             _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -89,10 +104,12 @@ public class SettingsViewModel(
      *    error is shown and the user stays signed in.
      * 2. Only on success: a best-effort device-token removal (never blocks
      *    on failure).
-     * 3. Local credential/session wipe via [AuthenticationService.logout].
-     * 4. [onSignedOut] fires so the shell can route to Login — the client
+     * 3. Local wipe via [AuthenticationService.deleteAccount], then the browser sign-out.
+     * 4. The account always ends signed out, whether or not the browser step worked. The client
      *    never calls Auth0's management API directly; the server cascades it.
      */
+    @Suppress("SwallowedException", "TooGenericExceptionCaught")
+    // The account no longer exists, so no failure after the server delete may keep it signed in.
     public fun confirmDeleteAccount() {
         _uiState.update { it.copy(isShowingDeleteConfirmation = false, isDeletingAccount = true, deletionError = null) }
         viewModelScope.launch {
@@ -104,19 +121,40 @@ public class SettingsViewModel(
                 _uiState.update { it.copy(isDeletingAccount = false, deletionError = e) }
                 return@launch
             }
-            removeDeviceTokenBestEffort()
-            authenticationService.logout()
+            signOutSupport.onSigningOut()
+            try {
+                removeDeviceTokenBestEffort()
+                authenticationService.deleteAccount()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Swallowed: local credentials are already cleared.
+            } finally {
+                withContext(NonCancellable) { signOutSupport.onSignedOut() }
+            }
             _uiState.update { it.copy(isDeletingAccount = false) }
-            onSignedOut()
         }
     }
 
-    /** Best-effort device-token removal, then the local session wipe — no server erasure involved (contrast [confirmDeleteAccount]). */
+    /** Signs out, keeping the session and setting [SettingsUiState.signOutFailed] if the browser sign-out fails. */
+    @Suppress("SwallowedException")
     public fun signOut() {
+        if (isSigningOut) return
+        isSigningOut = true
+        _uiState.update { it.copy(signOutFailed = false) }
         viewModelScope.launch {
+            signOutSupport.onSigningOut()
             removeDeviceTokenBestEffort()
-            authenticationService.logout()
-            onSignedOut()
+            try {
+                authenticationService.logout()
+                signOutSupport.onSignedOut()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DomainError) {
+                signOutSupport.onSignOutFailed()
+                _uiState.update { it.copy(signOutFailed = true) }
+            }
+            isSigningOut = false
         }
     }
 
@@ -155,7 +193,7 @@ public class SettingsViewModel(
     // block sign-out or account deletion.
     private suspend fun removeDeviceTokenBestEffort() {
         try {
-            deviceTokenRepository?.removeDeviceToken()
+            signOutSupport.deviceTokenRepository?.removeDeviceToken()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

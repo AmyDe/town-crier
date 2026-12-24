@@ -6,6 +6,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uk.towncrierapp.domain.applications.ApplicationCacheStore
@@ -33,14 +35,19 @@ import java.util.UUID
 public class WatchZoneEditorViewModel(
     private val geocoder: PostcodeGeocoder,
     private val repository: WatchZoneRepository,
-    tier: SubscriptionTier,
+    private val tier: StateFlow<SubscriptionTier>,
     private val editingZone: WatchZone? = null,
     private val applicationCacheStore: ApplicationCacheStore = NoOpApplicationCacheStore,
 ) : ViewModel() {
-    private val limits = WatchZoneLimits(tier)
+    private val limits: WatchZoneLimits
+        get() = WatchZoneLimits(tier.value)
 
-    private val _uiState = MutableStateFlow(initialState(tier, limits, editingZone))
+    private val _uiState = MutableStateFlow(initialState(tier.value, limits, editingZone))
     public val uiState: StateFlow<WatchZoneEditorUiState> = _uiState.asStateFlow()
+
+    init {
+        tier.onEach { value -> _uiState.update { it.withTier(value) } }.launchIn(viewModelScope)
+    }
 
     public fun updateName(value: String) {
         _uiState.update { it.copy(name = value).withSaveEnabled() }
@@ -178,6 +185,17 @@ public class WatchZoneEditorViewModel(
     public fun consumeNavigateToPaywall() {
         _uiState.update { it.copy(navigateToPaywall = false) }
     }
+}
+
+// Leaves everything the user has entered alone; save() clamps the radius to the tier in force then.
+private fun WatchZoneEditorUiState.withTier(tier: SubscriptionTier): WatchZoneEditorUiState {
+    val limits = WatchZoneLimits(tier)
+    return copy(
+        maxRadiusMetres = limits.maxRadiusMetres.toFloat(),
+        featureGate = FeatureGate(tier),
+        canUnlockLargerRadius = tier < SubscriptionTier.PRO,
+        allowsCustomBoundary = limits.allowsCustomBoundary,
+    )
 }
 
 private fun WatchZoneEditorUiState.withSaveEnabled(): WatchZoneEditorUiState =

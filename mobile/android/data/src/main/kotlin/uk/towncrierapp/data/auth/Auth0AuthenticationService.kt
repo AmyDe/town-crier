@@ -21,6 +21,8 @@ import java.time.Clock
  * [auth0] is lazy: constructing a real `com.auth0.android.Auth0` touches
  * `android.text.TextUtils`, which crashes under plain JVM unit tests.
  */
+@Suppress("LongParameterList")
+// Each parameter is a separate leaf the composition root or a test supplies.
 public class Auth0AuthenticationService(
     private val config: Auth0Config,
     private val credentialsStore: CredentialsStore,

@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,11 +25,11 @@ import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 @Composable
 public fun LoginRoute(
     viewModel: LoginViewModel,
+    sessionExpired: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.checkExistingSession() }
-    LoginScreen(state = state, onSignInClick = viewModel::login, modifier = modifier)
+    LoginScreen(state = state.showingExpiry(sessionExpired), onSignInClick = viewModel::login, modifier = modifier)
 }
 
 @Composable

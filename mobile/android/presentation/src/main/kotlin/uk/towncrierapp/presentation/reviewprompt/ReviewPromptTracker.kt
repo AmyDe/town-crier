@@ -32,6 +32,11 @@ public class ReviewPromptTracker(
         isSessionSuppressed = true
     }
 
+    /** Lifts [suppressThisSession] when the account changes. */
+    public fun resetSession() {
+        isSessionSuppressed = false
+    }
+
     /**
      * Records an engagement signal: updates the persisted state via the
      * policy and, on a FIRE decision, requests the native review dialog.

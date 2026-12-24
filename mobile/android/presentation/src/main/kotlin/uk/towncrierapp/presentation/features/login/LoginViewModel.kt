@@ -9,73 +9,30 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import uk.towncrierapp.domain.auth.AuthSession
 import uk.towncrierapp.domain.auth.AuthenticationService
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.presentation.R
 
-/**
- * Sign in, sign out, and cold-start session restore. [onAuthenticated] fires
- * on every transition into the signed-in state (fresh login or a restored
- * session), which is what the auth-state coordinator hooks to sequence
- * ensure-profile → tier resolution.
- */
+/** Interactive sign-in. [onSignedIn] receives the new session. */
 public class LoginViewModel(
     private val authService: AuthenticationService,
+    private val onSignedIn: suspend (AuthSession) -> Unit,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LoginUiState())
     public val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
-
-    public var onAuthenticated: (() -> Unit)? = null
 
     public fun login() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessageRes = null) }
             try {
-                authService.login()
-                _uiState.update { it.copy(isLoading = false, isAuthenticated = true) }
-                onAuthenticated?.invoke()
+                onSignedIn(authService.login())
+                _uiState.value = LoginUiState()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
                 _uiState.update { it.copy(isLoading = false, errorMessageRes = errorMessageRes(e)) }
             }
-        }
-    }
-
-    public fun logout() {
-        viewModelScope.launch {
-            try {
-                authService.logout()
-                _uiState.value = LoginUiState()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: DomainError) {
-                _uiState.update { it.copy(errorMessageRes = errorMessageRes(e)) }
-            }
-        }
-    }
-
-    /**
-     * Resets this ViewModel's own `isAuthenticated` state WITHOUT calling
-     * [AuthenticationService.logout] again — for a sign-out that already ran
-     * the full `AuthenticationService.logout()` sequence elsewhere (Settings'
-     * Sign Out / Delete Account flows). Calling [logout] a second
-     * time here would re-launch the SSO browser tab needlessly.
-     */
-    public fun markSignedOut() {
-        _uiState.value = LoginUiState()
-    }
-
-    /**
-     * Checks for an already-stored session (cold start). `currentSession()`
-     * itself is responsible for auto-renewing a near-expiry access token
-     * so a non-null result here is already usable.
-     */
-    public fun checkExistingSession() {
-        viewModelScope.launch {
-            authService.currentSession() ?: return@launch
-            _uiState.update { it.copy(isAuthenticated = true) }
-            onAuthenticated?.invoke()
         }
     }
 

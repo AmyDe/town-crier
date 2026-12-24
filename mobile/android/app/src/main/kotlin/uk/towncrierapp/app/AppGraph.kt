@@ -46,50 +46,31 @@ import uk.towncrierapp.domain.watchzones.ZonePreferencesRepository
 import uk.towncrierapp.presentation.appearance.AppearanceCoordinator
 import uk.towncrierapp.presentation.auth.AuthCoordinator
 import uk.towncrierapp.presentation.reviewprompt.ReviewPromptTracker
+import uk.towncrierapp.presentation.session.AccountData
+import uk.towncrierapp.presentation.session.SessionController
 import uk.towncrierapp.presentation.sharing.PendingLinkHolder
 import java.time.Clock
 
-/** Auth0 tenant identity — same across build flavors (epic #770 D4); only the audience differs, via [AppGraph.authAudience]. */
+/** One Auth0 application serves every flavor; only [AppGraph.authAudience] differs. */
 public data class Auth0Tenant(
     val clientId: String,
     val domain: String,
 )
 
-/**
- * The tc-4jjw (#778) Android-touching leaves — grouped separately from
- * [AndroidLeaves] so that constructor's own parameter list stays under
- * detekt's threshold, same rationale as [AppGraphOptions].
- */
 public class SettingsLeaves(
     public val appearanceStore: AppearanceStore,
     public val reviewPromptStore: ReviewPromptStore,
     public val legalDocumentAssetReader: LegalDocumentAssetReader,
+    public val deleteExportedData: suspend () -> Unit,
 )
 
-/**
- * The plain DataStore-backed device latches — one per feature tab's own
- * "remembered selection/sort" state (GH#776 grouping: adding
- * [mapPreferencesStore] as a standalone [AndroidLeaves] parameter would have
- * pushed that constructor over detekt's LongParameterList threshold, same
- * rationale as [SettingsLeaves]).
- */
 public class PreferenceStores(
     public val applicationListPreferencesStore: ApplicationListPreferencesStore,
     public val onboardingRepository: OnboardingRepository,
     public val mapPreferencesStore: MapPreferencesStore,
 )
 
-/**
- * The leaves that genuinely need a real `Context` —
- * `TownCrierApplication` builds them (`SecureCredentialsManagerStore` over a
- * real `SecureCredentialsManager`, an `Application.ActivityLifecycleCallbacks`
- * tracker, a `DataStoreSubscriptionTierCache`, and — via [PreferenceStores] —
- * a `DataStoreApplicationListPreferencesStore`, a `DataStoreOnboardingRepository`,
- * a `DataStoreMapPreferencesStore`, and — via [SettingsLeaves] — a
- * `DataStoreAppearanceStore`, a `DataStoreReviewPromptStore`, and an
- * `AssetManager`-backed [LegalDocumentAssetReader]) and hands them to the
- * otherwise Context-free [AppGraph].
- */
+/** The leaves that need a real `Context`, passed in as interfaces so [AppGraph] stays a pure-JVM type. */
 public class AndroidLeaves(
     public val credentialsStore: CredentialsStore,
     public val activityProvider: CurrentActivityProvider,
@@ -98,7 +79,6 @@ public class AndroidLeaves(
     public val settingsLeaves: SettingsLeaves,
 )
 
-/** Rarely-overridden technical knobs, grouped so [AppGraph]'s own constructor stays short. */
 public class AppGraphOptions(
     public val enableDebugLogging: Boolean = false,
     public val callFactory: Call.Factory = OkHttpClient.Builder().build(),
@@ -106,37 +86,20 @@ public class AppGraphOptions(
     public val clock: Clock = Clock.systemUTC(),
 )
 
-/**
- * Town Crier's composition root: the single place `:app` hand-wires the
- * dependency graph from `:domain` ports to `:data` implementations, via
- * manual constructor injection (epic #770 — no DI framework, no Hilt/Koin).
- * Android-touching leaves come in through the constructor (via
- * [AndroidLeaves]) as their domain interfaces, so this class itself stays a
- * pure-JVM type — which is what lets [AppGraphSmokeTest] construct it in a
- * plain JVM test.
- */
+/** The composition root: the one place the dependency graph is wired. */
 public class AppGraph(
     public val baseUrl: String,
     auth0Tenant: Auth0Tenant,
     androidLeaves: AndroidLeaves,
     public val currentVersion: String,
     options: AppGraphOptions = AppGraphOptions(),
-    // Defaults to baseUrl (dev/prod: audience == the flavor's own API), but is
-    // independently overridable — the `local` flavor talks to a local API
-    // (baseUrl = http://10.0.2.2:8080) while still requesting dev-audience
-    // JWTs, because the local API is configured to validate that audience.
+    // Separate from baseUrl because the local flavor calls a local API that validates the dev audience.
     public val authAudience: String = baseUrl,
 ) {
     private val transport = OkHttpTransport(options.callFactory)
 
-    // Surfaced publicly (not just used to build authenticationService below)
-    // because the "Rate the App" settings row also needs a foreground
-    // Activity for its own, differently-failure-handled Play In-App Review
-    // attempt — see PlayReviewRequester.kt's `requestReviewOrOpenStoreListing`.
     public val activityProvider: CurrentActivityProvider = androidLeaves.activityProvider
 
-    // dev and prod share one Auth0 Native application; only the audience (and
-    // therefore the access-token claims) differ per flavor (epic #770 D4).
     public val authenticationService: AuthenticationService =
         Auth0AuthenticationService(
             config = Auth0Config(clientId = auth0Tenant.clientId, domain = auth0Tenant.domain, audience = authAudience),
@@ -147,12 +110,50 @@ public class AppGraph(
             clock = options.clock,
         )
 
+    public val pendingLinkHolder: PendingLinkHolder = PendingLinkHolder()
+
+    public val applicationCacheStore: ApplicationCacheStore = InMemoryApplicationCacheStore()
+
+    public val applicationListPreferencesStore: ApplicationListPreferencesStore =
+        androidLeaves.preferenceStores.applicationListPreferencesStore
+
+    public val mapPreferencesStore: MapPreferencesStore = androidLeaves.preferenceStores.mapPreferencesStore
+
+    public val onboardingRepository: OnboardingRepository = androidLeaves.preferenceStores.onboardingRepository
+
+    private val tierCache: SubscriptionTierCache = androidLeaves.tierCache
+
+    public val reviewPromptTracker: ReviewPromptTracker =
+        ReviewPromptTracker(
+            store = androidLeaves.settingsLeaves.reviewPromptStore,
+            requester = PlayReviewRequester(activityProvider),
+            clock = options.clock,
+        )
+
+    public val sessionController: SessionController =
+        SessionController(
+            authService = authenticationService,
+            pendingLinkHolder = pendingLinkHolder,
+            accountData =
+                AccountData(
+                    tierCache = tierCache,
+                    onboardingRepository = onboardingRepository,
+                    applicationListPreferences = applicationListPreferencesStore,
+                    mapPreferences = mapPreferencesStore,
+                    applicationCache = applicationCacheStore,
+                ) {
+                    reviewPromptTracker.resetSession()
+                    androidLeaves.settingsLeaves.deleteExportedData()
+                },
+        )
+
     private val apiClient =
         ApiClient(
             baseUrl = baseUrl,
             transport = transport,
             authService = authenticationService,
             enableDebugLogging = options.enableDebugLogging,
+            sessionExpiry = sessionController,
         )
 
     public val userProfileRepository: UserProfileRepository = ApiUserProfileRepository(apiClient)
@@ -163,38 +164,24 @@ public class AppGraph(
 
     public val watchZoneRepository: WatchZoneRepository = ApiWatchZoneRepository(apiClient)
 
-    public val authCoordinator: AuthCoordinator =
-        AuthCoordinator(authenticationService, userProfileRepository, androidLeaves.tierCache, watchZoneRepository)
+    /** One per signed-in account. */
+    public fun newAuthCoordinator(): AuthCoordinator =
+        AuthCoordinator(
+            authenticationService,
+            userProfileRepository,
+            tierCache,
+            watchZoneRepository,
+            onboardingRepository,
+            onOnboardingRequired = reviewPromptTracker::suppressThisSession,
+        )
 
     public val zonePreferencesRepository: ZonePreferencesRepository = ApiZonePreferencesRepository(apiClient)
 
     public val postcodeGeocoder: PostcodeGeocoder = ApiPostcodeGeocoder(apiClient)
 
-    // The offline cache seam (GH#775 / tc-cnme): a single InMemoryApplicationCacheStore
-    // instance backs BOTH the (currently dormant — see offlineAwareApplicationRepository
-    // below) OfflineAwareRepository decorator AND the explicit
-    // invalidate(zoneId)/invalidateAll() hooks a watch-zone edit and a
-    // mark-all-read fire — same object, so an invalidation is always visible.
-    public val applicationCacheStore: ApplicationCacheStore = InMemoryApplicationCacheStore()
-
-    // The interactive Applications tab/detail screen's every fetch — first
-    // page included — goes straight to the network, matching iOS parity: on
-    // iOS every current sort is server-driven, so ApplicationListViewModel's
-    // `fetchPage` always calls `offlineRepository.fetchApplicationsPage`
-    // (network-only) and the OfflineAwareRepository-cached
-    // `fetchApplications(for:)` path is DORMANT plumbing "kept generic
-    // should a future client-only sort ever be added" (iOS
-    // ApplicationListViewModel+Pagination.swift) — it is never reached in
-    // practice. Routing the interactive screen through the cache instead
-    // would silently freeze filter/sort changes for the 900s TTL, since the
-    // cache key is zone-only (verified live on-device, GH#775).
     public val planningApplicationRepository: PlanningApplicationRepository =
         ApiPlanningApplicationRepository(apiClient)
 
-    // Built and available (mirrors iOS's own dormant `OfflineAwareRepository`
-    // — kept for a hypothetical future non-server-sorted mode) but not
-    // currently consumed by any ViewModel; see planningApplicationRepository's
-    // doc above.
     public val offlineAwareApplicationRepository: OfflineAwareRepository =
         OfflineAwareRepository(
             remote = planningApplicationRepository,
@@ -206,36 +193,13 @@ public class AppGraph(
 
     public val notificationStateRepository: NotificationStateRepository = ApiNotificationStateRepository(apiClient)
 
-    public val applicationListPreferencesStore: ApplicationListPreferencesStore =
-        androidLeaves.preferenceStores.applicationListPreferencesStore
-
-    // The Map tab's own zone-selection latch (GH#776) — distinct DataStore
-    // key from the Applications tab's applicationListPreferencesStore, same
-    // shared "town_crier_preferences" file (see TownCrierApplication).
-    public val mapPreferencesStore: MapPreferencesStore = androidLeaves.preferenceStores.mapPreferencesStore
-
-    public val onboardingRepository: OnboardingRepository = androidLeaves.preferenceStores.onboardingRepository
-
     public val appearanceCoordinator: AppearanceCoordinator =
         AppearanceCoordinator(androidLeaves.settingsLeaves.appearanceStore)
 
     public val legalDocumentRepository: LegalDocumentRepository =
         LegalDocumentLoader(androidLeaves.settingsLeaves.legalDocumentAssetReader)
 
-    public val reviewPromptTracker: ReviewPromptTracker =
-        ReviewPromptTracker(
-            store = androidLeaves.settingsLeaves.reviewPromptStore,
-            requester = PlayReviewRequester(activityProvider),
-            clock = options.clock,
-        )
-
     // No real device-token registration exists yet, so `null` makes sign-out and
     // deletion token removal a no-op.
     public val deviceTokenRepository: DeviceTokenRepository? = null
-
-    // Cold-start / running-instance App Link holder (GH#782): MainActivity
-    // feeds every inbound ACTION_VIEW intent's parsed DeepLink in here;
-    // TownCrierApp observes readyLink and dispatches it once authed. One
-    // instance for the process lifetime — plain state, no Android leaf needed.
-    public val pendingLinkHolder: PendingLinkHolder = PendingLinkHolder()
 }

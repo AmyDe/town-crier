@@ -74,4 +74,29 @@ class PendingLinkHolderTest {
 
         assertEquals(second, holder.readyLink.value)
     }
+
+    @Test
+    fun `a link surfaced to one account is dropped when it signs out`() {
+        val holder = PendingLinkHolder()
+        holder.onAuthenticationChanged(authenticated = true)
+        holder.linkReceived(link)
+
+        holder.onAuthenticationChanged(authenticated = false)
+        holder.onAuthenticationChanged(authenticated = true)
+
+        assertNull(holder.readyLink.value)
+    }
+
+    @Test
+    fun `a link received after sign-out is held for the next sign-in`() {
+        val holder = PendingLinkHolder()
+        holder.onAuthenticationChanged(authenticated = true)
+        holder.onAuthenticationChanged(authenticated = false)
+
+        holder.linkReceived(link)
+        holder.onAuthenticationChanged(authenticated = false)
+        holder.onAuthenticationChanged(authenticated = true)
+
+        assertEquals(link, holder.readyLink.value)
+    }
 }

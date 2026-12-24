@@ -21,12 +21,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -35,6 +38,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import uk.towncrierapp.domain.reviewprompt.ReviewSignal
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
@@ -45,27 +49,25 @@ import uk.towncrierapp.presentation.features.forceupdate.ForceUpdateViewModel
 import uk.towncrierapp.presentation.features.forceupdate.PLAY_STORE_URL
 import uk.towncrierapp.presentation.features.login.LoginRoute
 import uk.towncrierapp.presentation.features.login.LoginViewModel
-import uk.towncrierapp.presentation.sharing.AppLinkParser
+import uk.towncrierapp.presentation.session.AccountScope
+import uk.towncrierapp.presentation.session.AccountViewModel
+import uk.towncrierapp.presentation.session.SessionState
 import uk.towncrierapp.presentation.sharing.DeepLinkResolution
 import uk.towncrierapp.presentation.sharing.DeepLinkViewModel
+import uk.towncrierapp.presentation.sharing.linkToOpen
 import uk.towncrierapp.presentation.R as PresentationR
 
 /**
- * Town Crier's single activity — see android-coding-standards skill:
- * single-activity Compose, no Fragments. `launchMode="singleTask"`
- * (AndroidManifest.xml) keeps App Link taps routed to this one instance via
- * [onNewIntent] rather than spawning a second activity on top (GH#782).
+ * Town Crier's single activity. `launchMode="singleTask"` keeps App Link taps routed to this one instance
+ * through [onNewIntent].
  */
 public class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val appGraph = (application as TownCrierApplication).appGraph
-        handleAppLinkIntent(appGraph, intent)
+        openAppLink(appGraph, intent, isRecreation = savedInstanceState != null)
         setContent {
-            // The four-way appearance picker (tc-4jjw / #778): restyles the
-            // whole app the instant `SettingsViewModel.setAppearance` writes
-            // a new value, since this StateFlow IS what feeds TownCrierTheme.
             val appearance by appGraph.appearanceCoordinator.appearance.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) { appGraph.appearanceCoordinator.load() }
             TownCrierTheme(appearance = appearance) {
@@ -74,47 +76,39 @@ public class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Re-delivery to the already-running singleTask instance (a link tapped while the app is open, GH#782). */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleAppLinkIntent((application as TownCrierApplication).appGraph, intent)
+        openAppLink((application as TownCrierApplication).appGraph, intent, isRecreation = false)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) (application as TownCrierApplication).appGraph.sessionController.releaseViewModels()
     }
 }
 
-/**
- * Parses [intent]'s data (if any) as an App Link and, if recognised, hands it
- * to [AppGraph.pendingLinkHolder] — held there until the user is
- * authenticated, then dispatched by [TownCrierApp] (GH#782). Not every
- * inbound intent carries link data (e.g. the plain launcher intent), and not
- * every URL this activity could theoretically receive matches one of the
- * three recognised shapes — both are silently ignored, matching iOS
- * `OpenURLRoute.resolve`'s "no match falls through" contract.
- */
-private fun handleAppLinkIntent(
+private fun openAppLink(
     appGraph: AppGraph,
     intent: Intent,
+    isRecreation: Boolean,
 ) {
-    val data = intent.dataString ?: return
-    AppLinkParser.parse(data)?.let(appGraph.pendingLinkHolder::linkReceived)
+    linkToOpen(
+        data = intent.dataString,
+        isRecreation = isRecreation,
+        isFromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0,
+    )?.let(appGraph.pendingLinkHolder::linkReceived)
 }
 
-/**
- * The Applications tab (GH#775) — first bottom-nav destination, replacing the
- * #771 Home placeholder now that there's a real daily-use surface to land on.
- */
 @Serializable
 internal data object Applications
 
-/** The watch-zones tab (tc-z95t) — 2nd bottom-nav destination. */
 @Serializable
 internal data object WatchZones
 
-/** The Saved tab (GH#775) — 3rd bottom-nav destination. */
 @Serializable
 internal data object Saved
 
-/** The Map tab (GH#776) — 4th bottom-nav destination. */
 @Serializable
 internal data object Map
 
@@ -127,24 +121,17 @@ private val WATCH_ZONES_ROUTE = WatchZones::class.qualifiedName
 private val SAVED_ROUTE = Saved::class.qualifiedName
 private val MAP_ROUTE = Map::class.qualifiedName
 
-/**
- * Root routing: pre-login force-update gate, then Login, then - once
- * authenticated - the onboarding gate (tc-7ttz: `Undetermined` shows a
- * loading screen, never a flash of the wrong state) before the authed shell.
- * Port of iOS `TownCrierApp.body`'s `Group { if requiresUpdate ... else if
- * isAuthenticated ... else Login }` extended by `AppCoordinator+Onboarding`.
- * Re-checks the version gate and re-runs the signed-in sequence (ensure
- * profile → resolve tier → resolve the onboarding gate, #549 / tc-f2il /
- * tc-7ttz) on every auth-state transition, keyed off `isAuthenticated` so a
- * fresh sign-in re-triggers it.
- */
+/** Root routing: the force-update gate, then whatever the [SessionState] calls for. */
 @Composable
-public fun TownCrierApp(
-    appGraph: AppGraph,
-    navController: NavHostController = rememberNavController(),
-) {
+public fun TownCrierApp(appGraph: AppGraph) {
+    val sessionController = appGraph.sessionController
     val loginViewModel: LoginViewModel =
-        viewModel(factory = viewModelFactory { initializer { LoginViewModel(appGraph.authenticationService) } })
+        viewModel(
+            factory =
+                viewModelFactory {
+                    initializer { LoginViewModel(appGraph.authenticationService, sessionController::signedIn) }
+                },
+        )
     val forceUpdateViewModel: ForceUpdateViewModel =
         viewModel(
             factory =
@@ -153,96 +140,91 @@ public fun TownCrierApp(
                 },
         )
 
-    val loginState by loginViewModel.uiState.collectAsStateWithLifecycle()
+    val session by sessionController.state.collectAsStateWithLifecycle()
     val forceUpdateState by forceUpdateViewModel.uiState.collectAsStateWithLifecycle()
-    val onboardingPresentation by appGraph.authCoordinator.onboardingPresentation.collectAsStateWithLifecycle()
-    val subscriptionTier by appGraph.authCoordinator.subscriptionTier.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    LaunchedEffect(loginState.isAuthenticated) {
-        forceUpdateViewModel.checkVersion()
-        if (loginState.isAuthenticated) {
-            appGraph.authCoordinator.onSignedIn()
-        }
-        // Auth-gated App Link dispatch (GH#782): a link tapped signed-out is
-        // held, never resolved, until this transitions to true — see
-        // PendingLinkHolder's doc for the "no signed-out detail view day-1" rationale.
-        appGraph.pendingLinkHolder.onAuthenticationChanged(loginState.isAuthenticated)
-    }
+    LaunchedEffect(Unit) { sessionController.restore() }
+    LaunchedEffect(session is SessionState.SignedIn) { forceUpdateViewModel.checkVersion() }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        when {
-            forceUpdateState.requiresUpdate -> {
-                ForceUpdateScreen(
-                    onUpdateClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_URL))) },
-                )
-            }
+        if (forceUpdateState.requiresUpdate) {
+            ForceUpdateScreen(
+                onUpdateClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_URL))) },
+            )
+        } else {
+            when (val current = session) {
+                SessionState.Restoring -> {
+                    LoadingScreen()
+                }
 
-            loginState.isAuthenticated -> {
-                AuthedContent(
-                    appGraph = appGraph,
-                    navController = navController,
-                    onboardingPresentation = onboardingPresentation,
-                    subscriptionTier = subscriptionTier,
-                    loginViewModel = loginViewModel,
-                )
-            }
+                SessionState.SignedOut, SessionState.Expired -> {
+                    LoginRoute(viewModel = loginViewModel, sessionExpired = current == SessionState.Expired)
+                }
 
-            else -> {
-                LoginRoute(viewModel = loginViewModel)
+                is SessionState.SignedIn -> {
+                    // Keyed so saved UI state, the back stack included, never crosses to another session.
+                    key(current.account.key) {
+                        AccountContent(appGraph = appGraph, account = current.account)
+                    }
+                }
             }
         }
     }
 }
 
-/** Onboarding gate, evaluated only once signed in - see [TownCrierApp]'s doc for the full ordering contract. */
+/** Everything belonging to one account: its ViewModels live in [account], then the onboarding gate and shell. */
 @Composable
-private fun AuthedContent(
+private fun AccountContent(
     appGraph: AppGraph,
-    navController: NavHostController,
-    onboardingPresentation: OnboardingPresentation,
-    subscriptionTier: SubscriptionTier,
-    loginViewModel: LoginViewModel,
+    account: AccountScope,
 ) {
-    when (onboardingPresentation) {
-        OnboardingPresentation.Undetermined -> {
-            OnboardingLoadingScreen()
-        }
-
-        OnboardingPresentation.Required -> {
-            OnboardingGate(
-                appGraph = appGraph,
-                subscriptionTier = subscriptionTier,
-                onOnboardingComplete = appGraph.authCoordinator::onOnboardingCompleted,
+    CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
+        val accountViewModel: AccountViewModel =
+            viewModel(
+                factory = viewModelFactory { initializer { AccountViewModel(appGraph.newAuthCoordinator()) } },
             )
-        }
+        val coordinator = accountViewModel.coordinator
+        val onboardingPresentation by coordinator.onboardingPresentation.collectAsStateWithLifecycle()
+        val navController = rememberNavController()
 
-        OnboardingPresentation.NotRequired -> {
-            AuthedShell(appGraph = appGraph, navController = navController, loginViewModel = loginViewModel)
+        when (onboardingPresentation) {
+            OnboardingPresentation.Undetermined -> {
+                LoadingScreen()
+            }
+
+            OnboardingPresentation.Required -> {
+                OnboardingGate(
+                    appGraph = appGraph,
+                    tier = coordinator.subscriptionTier,
+                    onOnboardingComplete = coordinator::onOnboardingCompleted,
+                )
+            }
+
+            OnboardingPresentation.NotRequired -> {
+                AuthedShell(
+                    appGraph = appGraph,
+                    account = account,
+                    tier = coordinator.subscriptionTier,
+                    navController = navController,
+                )
+            }
         }
     }
 }
 
 /**
- * The signed-in shell: bottom navigation (Applications, Zones, Saved)
- * wrapping the NavHost. Each of the three bottom-nav tabs' own existing top
- * app bar gets a settings action (epic #770's Material-native-idiom
- * chapter) via [onSettingsClick] — not a second, wrapping top bar, which
- * would double up with `ApplicationListScreen`/`WatchZoneListScreen`/
- * `SavedListScreen`'s already-present `TopAppBar`s. The watch-zone
- * destinations' content lives in `WatchZoneNavGraph.kt`, the
- * applications-browsing destinations' in `ApplicationNavGraph.kt`, and the
- * settings-area destinations' in `SettingsNavGraph.kt`, to keep every file
- * under detekt's per-file function-count budget.
+ * The signed-in shell: bottom navigation around the NavHost. Each tab's own top app bar carries the settings
+ * action, so there is no second bar here.
  */
 @Composable
 private fun AuthedShell(
     appGraph: AppGraph,
+    account: AccountScope,
+    tier: StateFlow<SubscriptionTier>,
     navController: NavHostController,
-    loginViewModel: LoginViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val subscriptionTier by appGraph.authCoordinator.subscriptionTier.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -254,24 +236,15 @@ private fun AuthedShell(
     ) { contentPadding ->
         AuthedNavHost(
             appGraph = appGraph,
+            account = account,
+            tier = tier,
             navController = navController,
-            loginViewModel = loginViewModel,
-            subscriptionTier = subscriptionTier,
             modifier = Modifier.padding(contentPadding),
         )
     }
 }
 
-/**
- * Observes [AppGraph.pendingLinkHolder]'s ready link (only ever non-null once
- * signed in — see `PendingLinkHolder`'s doc), resolves it via
- * [DeepLinkViewModel], and navigates the moment a resolution lands. A no-UI
- * composable (GH#782) — kept separate from [AuthedShell] so its two
- * `LaunchedEffect`s don't crowd that function's own state reads. A failed
- * resolution (e.g. an unknown/expired share link) is dropped silently —
- * best-effort, matching `ApplicationDetailViewModel.checkSavedState`'s
- * precedent for a background fetch the user didn't directly initiate.
- */
+/** Resolves the ready App Link and navigates to it. A link that fails to resolve is dropped. */
 @Composable
 private fun DeepLinkDispatcher(
     appGraph: AppGraph,
@@ -284,9 +257,6 @@ private fun DeepLinkDispatcher(
                     initializer {
                         DeepLinkViewModel(
                             appGraph.planningApplicationRepository,
-                            // openedAlert fires only for the by-id path (push taps and
-                            // legacy /applications/{uid} links) — never for a public
-                            // share link (GH#782, iOS AppCoordinator.handleDeepLink parity).
                             onOpenedAlert = { appGraph.reviewPromptTracker.recordSignal(ReviewSignal.OpenedAlert) },
                         )
                     }
@@ -321,9 +291,9 @@ private fun DeepLinkDispatcher(
 @Composable
 private fun AuthedNavHost(
     appGraph: AppGraph,
+    account: AccountScope,
+    tier: StateFlow<SubscriptionTier>,
     navController: NavHostController,
-    loginViewModel: LoginViewModel,
-    subscriptionTier: SubscriptionTier,
     modifier: Modifier = Modifier,
 ) {
     val onSettingsClick: () -> Unit = { navController.navigate(SettingsDestination) }
@@ -334,7 +304,7 @@ private fun AuthedNavHost(
         composable<WatchZones> { backStackEntry ->
             WatchZonesTab(
                 appGraph = appGraph,
-                subscriptionTier = subscriptionTier,
+                tier = tier,
                 navController = navController,
                 onSettingsClick = onSettingsClick,
                 backStackEntry = backStackEntry,
@@ -350,7 +320,7 @@ private fun AuthedNavHost(
             WatchZoneEditorDestinationContent(
                 entry = entry,
                 appGraph = appGraph,
-                subscriptionTier = subscriptionTier,
+                tier = tier,
                 navController = navController,
             )
         }
@@ -358,7 +328,7 @@ private fun AuthedNavHost(
             ZonePreferencesDestinationContent(
                 entry = entry,
                 appGraph = appGraph,
-                subscriptionTier = subscriptionTier,
+                tier = tier,
                 navController = navController,
             )
         }
@@ -368,8 +338,8 @@ private fun AuthedNavHost(
         composable<SettingsDestination> {
             SettingsDestinationContent(
                 appGraph = appGraph,
-                subscriptionTier = subscriptionTier,
-                loginViewModel = loginViewModel,
+                tier = tier,
+                account = account,
                 navController = navController,
             )
         }

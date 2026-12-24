@@ -3,7 +3,6 @@ package uk.towncrierapp.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -11,8 +10,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.toRoute
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
-import uk.towncrierapp.domain.subscriptions.FeatureGate
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.WatchZone
@@ -87,38 +86,24 @@ private fun WatchZoneEditorDestination.toEditingZone(): WatchZone? {
 }
 
 /**
- * The watch-zones tab: rebuilds [WatchZoneListViewModel] whenever
- * [subscriptionTier] changes (`key(subscriptionTier)`) so the upgrade
- * badge/upsell state never goes stale after a tier change.
- * [backStackEntry] is this destination's own back-stack entry — its
- * `SavedStateHandle` is where a successful zone edit/create leaves the
- * [ZONE_SAVED_RESULT_KEY] result telling this tab to
- * [WatchZoneListViewModel.reload], bypassing the load-once guard
- * for that one explicit "something changed" signal — a plain tab revisit
- * with no such signal still does not refetch.
+ * The watch-zones tab. A successful save in the editor leaves [ZONE_SAVED_RESULT_KEY] on [backStackEntry],
+ * which reloads the list past its load-once guard.
  */
 @Composable
 internal fun WatchZonesTab(
     appGraph: AppGraph,
-    subscriptionTier: SubscriptionTier,
+    tier: StateFlow<SubscriptionTier>,
     navController: NavHostController,
     onSettingsClick: () -> Unit,
     backStackEntry: NavBackStackEntry,
 ) {
     val listViewModel: WatchZoneListViewModel =
-        key(subscriptionTier) {
-            viewModel(
-                factory =
-                    viewModelFactory {
-                        initializer {
-                            WatchZoneListViewModel(
-                                appGraph.watchZoneRepository,
-                                FeatureGate(subscriptionTier),
-                            )
-                        }
-                    },
-            )
-        }
+        viewModel(
+            factory =
+                viewModelFactory {
+                    initializer { WatchZoneListViewModel(appGraph.watchZoneRepository, tier) }
+                },
+        )
     LaunchedEffect(listViewModel) { listViewModel.load() }
     val zoneSaved by backStackEntry.savedStateHandle
         .getStateFlow(ZONE_SAVED_RESULT_KEY, false)
@@ -145,7 +130,7 @@ internal fun WatchZonesTab(
 internal fun WatchZoneEditorDestinationContent(
     entry: NavBackStackEntry,
     appGraph: AppGraph,
-    subscriptionTier: SubscriptionTier,
+    tier: StateFlow<SubscriptionTier>,
     navController: NavHostController,
 ) {
     val route = entry.toRoute<WatchZoneEditorDestination>()
@@ -158,7 +143,7 @@ internal fun WatchZoneEditorDestinationContent(
                         WatchZoneEditorViewModel(
                             appGraph.postcodeGeocoder,
                             appGraph.watchZoneRepository,
-                            subscriptionTier,
+                            tier,
                             editingZone,
                             appGraph.applicationCacheStore,
                         )
@@ -184,7 +169,7 @@ internal fun WatchZoneEditorDestinationContent(
 internal fun ZonePreferencesDestinationContent(
     entry: NavBackStackEntry,
     appGraph: AppGraph,
-    subscriptionTier: SubscriptionTier,
+    tier: StateFlow<SubscriptionTier>,
     navController: NavHostController,
 ) {
     val route = entry.toRoute<ZonePreferencesDestination>()
@@ -197,7 +182,7 @@ internal fun ZonePreferencesDestinationContent(
                             appGraph.zonePreferencesRepository,
                             WatchZoneId(route.zoneId),
                             route.zoneName,
-                            subscriptionTier,
+                            tier,
                         )
                     }
                 },
