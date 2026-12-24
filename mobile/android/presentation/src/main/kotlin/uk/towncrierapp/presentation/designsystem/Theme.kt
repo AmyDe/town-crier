@@ -41,13 +41,8 @@ private const val ERROR_CONTAINER_ALPHA = 0.12f
 
 private val LocalTownCrierColors = staticCompositionLocalOf { extendedColors(LightPalette) }
 
-/**
- * OLED is a dark sub-variant, not a fourth appearance in its own right: an
- * explicit [Appearance.OledDark] choice always resolves OLED, and a plain
- * [Appearance.Dark] resolves OLED only when the separate `oled` preference
- * (e.g. a "True Black" settings toggle) is set. Never true when not dark.
- */
-internal fun resolveIsDark(
+/** Whether the app draws itself dark: the in-app [appearance] wins over the system setting. */
+public fun resolveIsDark(
     appearance: Appearance,
     systemInDarkTheme: Boolean,
 ): Boolean =
@@ -57,6 +52,7 @@ internal fun resolveIsDark(
         Appearance.Dark, Appearance.OledDark -> true
     }
 
+// OLED is a variant of dark: chosen as an appearance, or added to plain Dark by the separate preference.
 internal fun resolveIsOled(
     appearance: Appearance,
     oled: Boolean?,
