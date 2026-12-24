@@ -20,12 +20,15 @@ public class ApplicationDetailViewModel(
     private val savedApplicationRepository: SavedApplicationRepository,
     initial: PlanningApplication,
     private val onSaved: suspend () -> Unit = {},
+    private val onPortalOpened: suspend () -> Unit = {},
 ) : ViewModel() {
     private val _uiState =
         MutableStateFlow(ApplicationDetailUiState(application = initial, authoritySlug = initial.authority.slug))
     public val uiState: StateFlow<ApplicationDetailUiState> = _uiState.asStateFlow()
 
     private var refreshJob: Job? = null
+
+    public fun portalOpened() {}
 
     /** Refreshes by id in the background. A second call while one is already in flight is ignored, not queued or restarted. */
     public fun refresh() {
