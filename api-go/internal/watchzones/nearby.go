@@ -89,8 +89,7 @@ func NearbyRoutes(
 // createRequest is the POST body. The optional flags default to true.
 // Boundary is an optional GeoJSON polygon: when present,
 // Latitude/Longitude/RadiusMetres are ignored and derived server-side from
-// the boundary's centroid and enclosing radius instead (see create and
-// (createRequest).valid).
+// the boundary's centroid and enclosing radius instead.
 type createRequest struct {
 	Name                string           `json:"name"`
 	Latitude            float64          `json:"latitude"`
@@ -236,8 +235,6 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		req.RadiusMetres = radius
 	}
 
-	// A nil profileCAS is a wiring bug; fail closed rather than run an
-	// unprotected count-then-save.
 	if h.profileCAS == nil {
 		h.serverError(w, r, "quota gate", errProfileCASNotWired)
 		return
@@ -454,9 +451,7 @@ func (h *handler) findZonePage(ctx context.Context, userID string, zone WatchZon
 
 // clusters implements GET /v1/me/watch-zones/{zoneId}/applications/clusters:
 // 404 if the zone is not owned, 400 for a malformed ?bbox=, ?zoom= or ?status=,
-// else the grid-aggregated clusters for the viewport as a JSON array. The
-// zoom -> grid-size policy lives here, not in the store, so density can be tuned
-// without a store change.
+// else the grid-aggregated clusters for the viewport as a JSON array.
 func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 	userID := auth.Subject(r.Context())
 	zoneID := r.PathValue("zoneId")
@@ -601,12 +596,10 @@ func parseStatus(raw string) (status string, ok bool) {
 // so a typo'd flag is a clean 400 rather than being silently treated as off.
 func parseUnread(raw string) (unread, ok bool) {
 	switch raw {
-	case "":
+	case "", "false":
 		return false, true
 	case "true":
 		return true, true
-	case "false":
-		return false, true
 	default:
 		return false, false
 	}

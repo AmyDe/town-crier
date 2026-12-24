@@ -73,8 +73,8 @@ func scanZone(row pgx.Row) (WatchZone, error) {
 	if err != nil {
 		return WatchZone{}, err
 	}
-	zone.WorkTags = nonNilStrings(workTags)
-	zone.WorkTagGroups = nonNilStrings(workGroups)
+	zone.WorkTags = emptyIfNil(workTags)
+	zone.WorkTagGroups = emptyIfNil(workGroups)
 	if boundaryGeoJSON != nil {
 		boundary, err := decodeBoundaryGeoJSON(*boundaryGeoJSON)
 		if err != nil {
@@ -83,13 +83,6 @@ func scanZone(row pgx.Row) (WatchZone, error) {
 		zone.Boundary = boundary
 	}
 	return zone, nil
-}
-
-func nonNilStrings(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
 }
 
 func nullIfEmpty(s []string) []string {
