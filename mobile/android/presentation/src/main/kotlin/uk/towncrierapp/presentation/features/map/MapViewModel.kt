@@ -66,9 +66,7 @@ public class MapViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    _uiState.update {
-                        it.copy(error = e.takeIf { _ -> it.selectedZone == null }, isLoading = false, hasLoaded = true)
-                    }
+                    _uiState.update { it.copy(error = e, isLoading = false, hasLoaded = true) }
                     slowLoad.end(loadToken)
                 }
             }
