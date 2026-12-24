@@ -31,7 +31,7 @@ import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.components.holdsFormScroll
-import uk.towncrierapp.presentation.features.map.toCoordinate
+import uk.towncrierapp.presentation.maps.toCoordinate
 import uk.towncrierapp.presentation.maps.toLatLng
 
 /**
