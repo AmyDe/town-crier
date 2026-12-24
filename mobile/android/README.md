@@ -53,7 +53,7 @@ Run from `mobile/android/`:
 ./gradlew ktlintFormat                # Auto-format (run before committing)
 ./gradlew ktlintCheck detekt          # Lint + static analysis — CI-blocking
 ./gradlew :app:assembleDevDebug       # Debug build, dev flavor (emulator work)
-./gradlew :app:assembleProdRelease    # Release build, prod flavor
+./gradlew :app:bundleProdRelease      # Release bundle, prod flavor (needs MAPS_API_KEY)
 ```
 
 The pre-flight gate for any change here: `ktlintFormat`, then
@@ -163,7 +163,8 @@ one replaces the other. It is the only flavor allowed cleartext HTTP
 
 The Map tab uses `maps-compose`. The key is injected as
 `manifestPlaceholders["mapsApiKey"]` in `app/build.gradle.kts` from the `MAPS_API_KEY`
-Gradle property. Without it the build succeeds and the map shows no tiles.
+Gradle property. Without it a debug build succeeds and the map shows no tiles. A release
+build fails (see "Release build").
 
 Maps SDK for Android map loads are
 [free and unlimited](https://developers.google.com/maps/billing-and-pricing/pricing),
@@ -182,6 +183,25 @@ Creating the key is an owner step (GH#1584, O3); agents must not do it. Create i
      once the first bundle is uploaded (R3). Not the upload key's.
 3. Pass it with `-PMAPS_API_KEY=...` or set it in `~/.gradle/gradle.properties`. Never
    commit it.
+
+## Release build
+
+| Input | Gradle property or environment variable | If it is absent |
+|---|---|---|
+| Maps key | `MAPS_API_KEY` (Gradle property) | the release build fails |
+| Version code | `versionCode` (Gradle property, positive integer) | 1 |
+| Upload keystore file | `ANDROID_UPLOAD_KEYSTORE_PATH` (absolute path) | see below |
+| Keystore password | `ANDROID_KEYSTORE_PASSWORD` | see below |
+| Key alias | `ANDROID_KEY_ALIAS` | see below |
+| Key password | `ANDROID_KEY_PASSWORD` | see below |
+
+With none of the four signing inputs the release is unsigned. With some of them it fails
+and names the missing ones. They are for CI, which decodes the `ANDROID_UPLOAD_KEYSTORE`
+secret (base64) to a file. Never commit a keystore.
+
+`versionName` is set in `app/build.gradle.kts` and bumped by hand. Never take it from a
+git tag. A build that only has to compile the release can pass
+`MAPS_API_KEY=PLACEHOLDER_MAPS_API_KEY_NOT_FOR_PLAY`, which a signed build rejects.
 
 ## Design system
 
