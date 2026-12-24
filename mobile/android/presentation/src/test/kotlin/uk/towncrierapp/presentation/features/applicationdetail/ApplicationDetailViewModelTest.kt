@@ -3,14 +3,18 @@ package uk.towncrierapp.presentation.features.applicationdetail
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
 import uk.towncrierapp.domain.applications.FakeSavedApplicationRepository
+import uk.towncrierapp.domain.applications.StatusEvent
 import uk.towncrierapp.domain.applications.aLocalAuthority
 import uk.towncrierapp.domain.applications.aPlanningApplication
 import uk.towncrierapp.domain.applications.aPlanningApplicationId
 import uk.towncrierapp.domain.applications.aSavedApplication
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.presentation.MainDispatcherExtension
+import uk.towncrierapp.presentation.designsystem.components.TimelineItem
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -62,7 +66,7 @@ class ApplicationDetailViewModelTest {
     }
 
     @Test
-    fun `a refresh failure surfaces an error but keeps the stale application rendered`() {
+    fun `a refresh failure is silent and keeps the application already shown`() {
         val initial = aPlanningApplication()
         val repository = FakePlanningApplicationRepository().apply { detailFailWith = DomainError.NetworkUnavailable }
         val viewModel = ApplicationDetailViewModel(repository, FakeSavedApplicationRepository(), initial)
@@ -70,7 +74,8 @@ class ApplicationDetailViewModelTest {
         viewModel.refresh()
 
         assertEquals(initial, viewModel.uiState.value.application)
-        assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.error)
+        assertNull(viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isRefreshing)
     }
 
     @Test
@@ -209,5 +214,75 @@ class ApplicationDetailViewModelTest {
         viewModel.toggleSave()
 
         assertEquals(0, onSavedCallCount)
+    }
+
+    @Test
+    fun `the timeline runs oldest first and marks the latest entry as current`() {
+        val submitted = StatusEvent(ApplicationStatus.Undecided, LocalDate.of(2026, 1, 1))
+        val decided = StatusEvent(ApplicationStatus.Permitted, LocalDate.of(2026, 3, 1))
+        val application =
+            aPlanningApplication(status = ApplicationStatus.Permitted, statusHistory = listOf(decided, submitted))
+        val viewModel =
+            ApplicationDetailViewModel(
+                FakePlanningApplicationRepository(),
+                FakeSavedApplicationRepository(),
+                application,
+            )
+
+        assertEquals(
+            listOf(TimelineItem(submitted, isCurrent = false), TimelineItem(decided, isCurrent = true)),
+            viewModel.uiState.value.timeline,
+        )
+    }
+
+    @Test
+    fun `with no history the timeline is the current status on the received date`() {
+        val application =
+            aPlanningApplication(
+                status = ApplicationStatus.Withdrawn,
+                receivedDate = LocalDate.of(2026, 2, 2),
+                statusHistory = emptyList(),
+            )
+        val viewModel =
+            ApplicationDetailViewModel(
+                FakePlanningApplicationRepository(),
+                FakeSavedApplicationRepository(),
+                application,
+            )
+
+        val only = StatusEvent(ApplicationStatus.Withdrawn, LocalDate.of(2026, 2, 2))
+        assertEquals(listOf(TimelineItem(only, isCurrent = true)), viewModel.uiState.value.timeline)
+    }
+
+    @Test
+    fun `each share gets a link with a fresh code`() {
+        val codes = ArrayDeque(listOf("aB3dE9", "Zz0000"))
+        val application =
+            aPlanningApplication(
+                id = aPlanningApplicationId(name = "24/0001"),
+                authority = aLocalAuthority(slug = "camden"),
+            )
+        val viewModel =
+            ApplicationDetailViewModel(
+                FakePlanningApplicationRepository(),
+                FakeSavedApplicationRepository(),
+                application,
+                newLinkCode = { codes.removeFirst() },
+            )
+
+        assertEquals("https://share.towncrierapp.uk/a/camden/24/0001?s=aB3dE9", viewModel.makeShareLink())
+        assertEquals("https://share.towncrierapp.uk/a/camden/24/0001?s=Zz0000", viewModel.makeShareLink())
+    }
+
+    @Test
+    fun `there is no share link without an authority slug`() {
+        val viewModel =
+            ApplicationDetailViewModel(
+                FakePlanningApplicationRepository(),
+                FakeSavedApplicationRepository(),
+                aPlanningApplication(authority = aLocalAuthority(slug = null)),
+            )
+
+        assertNull(viewModel.makeShareLink())
     }
 }

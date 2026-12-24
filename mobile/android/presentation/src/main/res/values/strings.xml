@@ -17,8 +17,8 @@
     <string name="application_status_appealed">Appealed</string>
     <string name="application_status_unknown">Unknown</string>
     <string name="applications_filter_all">All</string>
-    <string name="application_detail_save_content_description">Save application</string>
-    <string name="application_detail_unsave_content_description">Remove from saved</string>
+    <string name="application_detail_save_content_description">Save</string>
+    <string name="application_detail_unsave_content_description">Unsave</string>
     <string name="settings_content_description">Settings</string>
     <string name="error_title_no_connection">No Connection</string>
     <string name="error_title_server">Server Error</string>

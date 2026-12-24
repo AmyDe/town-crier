@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.sharing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,25 +28,30 @@ public class DeepLinkViewModel(
     private val _uiState = MutableStateFlow(DeepLinkUiState())
     public val uiState: StateFlow<DeepLinkUiState> = _uiState.asStateFlow()
 
+    private var resolveJob: Job? = null
+
+    /** A newer link abandons one still loading. */
     public fun resolve(deepLink: DeepLink) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isResolving = true, error = null) }
-            when (deepLink) {
-                DeepLink.ApplicationsList -> {
-                    _uiState.update {
-                        it.copy(isResolving = false, resolution = DeepLinkResolution.ShowApplicationsList)
+        resolveJob?.cancel()
+        resolveJob =
+            viewModelScope.launch {
+                _uiState.update { it.copy(isResolving = true, error = null) }
+                when (deepLink) {
+                    DeepLink.ApplicationsList -> {
+                        _uiState.update {
+                            it.copy(isResolving = false, resolution = DeepLinkResolution.ShowApplicationsList)
+                        }
+                    }
+
+                    is DeepLink.ApplicationDetail -> {
+                        resolveApplicationDetail(deepLink)
+                    }
+
+                    is DeepLink.ShareApplication -> {
+                        resolveShareApplication(deepLink)
                     }
                 }
-
-                is DeepLink.ApplicationDetail -> {
-                    resolveApplicationDetail(deepLink)
-                }
-
-                is DeepLink.ShareApplication -> {
-                    resolveShareApplication(deepLink)
-                }
             }
-        }
     }
 
     private suspend fun resolveApplicationDetail(deepLink: DeepLink.ApplicationDetail) {

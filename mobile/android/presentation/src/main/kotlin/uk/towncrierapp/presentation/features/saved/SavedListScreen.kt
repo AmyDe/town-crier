@@ -127,12 +127,14 @@ private fun SavedListContent(
             header = {
                 Column {
                     Masthead(title = stringResource(R.string.saved_title))
-                    SavedFilterChipsRow(
-                        filter = state.filter,
-                        onFilterSelected = onFilterSelected,
-                        listState = filterChips,
-                        modifier = Modifier.padding(vertical = TownCrierSpacing.sm),
-                    )
+                    if (state.showsFilterChips) {
+                        SavedFilterChipsRow(
+                            filter = state.filter,
+                            onFilterSelected = onFilterSelected,
+                            listState = filterChips,
+                            modifier = Modifier.padding(vertical = TownCrierSpacing.sm),
+                        )
+                    }
                 }
             },
             onRetry = onRetry,
