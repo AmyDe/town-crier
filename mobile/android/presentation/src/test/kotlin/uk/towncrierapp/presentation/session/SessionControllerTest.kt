@@ -386,4 +386,19 @@ class SessionControllerTest {
             assertEquals(true, harness.onboarding.complete)
             assertEquals(0, harness.otherErasures)
         }
+
+    @Test
+    fun `restore leaves Restoring even when the stored account cannot be read`() =
+        runTest {
+            val authService =
+                FakeAuthenticationService().apply {
+                    currentSessionFailure = IllegalStateException("keystore")
+                    storedAccountIdFailure = IllegalStateException("keystore")
+                }
+            val harness = SessionHarness(authService)
+
+            harness.controller.restore()
+
+            assertEquals(SessionState.SignedOut, harness.controller.state.value)
+        }
 }

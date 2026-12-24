@@ -48,7 +48,7 @@ public class SessionController(
                     expire()
                     return
                 } catch (e: Exception) {
-                    authService.storedAccountId()
+                    storedAccountIdOrNull()
                 }
             if (accountId == null) {
                 end(SessionState.SignedOut)
@@ -100,6 +100,18 @@ public class SessionController(
     /** Drops the account's ViewModels without ending its session, for when no Activity is left. */
     public fun releaseViewModels() {
         currentAccount?.viewModelStore?.clear()
+    }
+
+    @Suppress("SwallowedException", "TooGenericExceptionCaught")
+    // A throw here would leave the state Restoring for good.
+    private val storedAccountIdOrNull: suspend () -> String? = {
+        try {
+            authService.storedAccountId()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private val enter: (AccountScope) -> Unit = { account ->

@@ -11,7 +11,14 @@ internal class FakeCredentialsStore(
     val saveCredentialsCalls: MutableList<Credentials> = mutableListOf()
     val clearCredentialsCalls: MutableList<Unit> = mutableListOf()
 
-    override fun hasValidCredentials(): Boolean = hasValidCredentialsResult
+    var readFailure: Exception? = null
+    var saveFailure: Exception? = null
+    var clearFailure: Exception? = null
+
+    override fun hasValidCredentials(): Boolean {
+        readFailure?.let { throw it }
+        return hasValidCredentialsResult
+    }
 
     var storedSubjectResult: String? = null
 
@@ -21,7 +28,10 @@ internal class FakeCredentialsStore(
     /** What the store holds, as the real SDK saves a renewed token itself. */
     var holdsCredentials: Boolean = true
 
-    override fun storedSubject(): String? = storedSubjectResult
+    override fun storedSubject(): String? {
+        readFailure?.let { throw it }
+        return storedSubjectResult
+    }
 
     override suspend fun credentials(): Credentials {
         credentialsGate?.await()
@@ -32,10 +42,12 @@ internal class FakeCredentialsStore(
 
     override fun saveCredentials(credentials: Credentials) {
         saveCredentialsCalls += credentials
+        saveFailure?.let { throw it }
     }
 
     override fun clearCredentials() {
         clearCredentialsCalls += Unit
+        clearFailure?.let { throw it }
         holdsCredentials = false
     }
 }

@@ -23,8 +23,8 @@ private const val DEV_AUDIENCE = "https://api-dev.towncrierapp.uk"
 
 /**
  * `currentSession()`/`refreshSession()` are the unit-testable surface of
- * [Auth0AuthenticationService] — `login()`/`logout()` need a real Activity
- * and Custom Tabs and are verified on-device.
+ * [Auth0AuthenticationService] — the browser halves of sign-in and sign-out
+ * need a real Activity and are verified on-device.
  */
 class Auth0AuthenticationServiceTest {
     private fun aCredentials(
@@ -49,6 +49,7 @@ class Auth0AuthenticationServiceTest {
         credentialsStore: FakeCredentialsStore = FakeCredentialsStore(),
         audience: String = DEV_AUDIENCE,
         browserSignOut: BrowserSignOut = BrowserSignOut { },
+        browserSignIn: BrowserSignIn = BrowserSignIn { aCredentials() },
         sessionCache: SessionCache = SessionCache(scope = CoroutineScope(UnconfinedTestDispatcher())),
     ) = Auth0AuthenticationService(
         config = Auth0Config(clientId = "client-id", domain = "towncrierapp.uk.auth0.com", audience = audience),
@@ -59,6 +60,7 @@ class Auth0AuthenticationServiceTest {
         auth0 = lazy { error("not used by currentSession()/refreshSession()") },
         sessionCache = sessionCache,
         browserSignOut = browserSignOut,
+        browserSignIn = browserSignIn,
         clock = Clock.fixed(Instant.parse("2026-07-20T10:00:00Z"), ZoneOffset.UTC),
     )
 
@@ -224,6 +226,45 @@ class Auth0AuthenticationServiceTest {
             assertFailsWith<DomainError.LogoutFailed> { sut.logout() }
 
             assertTrue(store.holdsCredentials)
+        }
+
+    @Test
+    fun `a sign-in that cannot be saved fails as authentication and leaves no credentials`() =
+        runTest {
+            val store = FakeCredentialsStore().apply { saveFailure = IllegalStateException("keystore") }
+            val sut = makeSut(store)
+
+            assertFailsWith<DomainError.AuthenticationFailed> { sut.login() }
+
+            assertEquals(1, store.clearCredentialsCalls.size)
+            assertNull(sut.currentSession())
+        }
+
+    @Test
+    fun `signing out completes when the store cannot clear`() =
+        runTest {
+            val store =
+                FakeCredentialsStore(
+                    hasValidCredentialsResult = true,
+                    credentialsResult = Result.success(aCredentials()),
+                ).apply { clearFailure = IllegalStateException("keystore") }
+            val sessionCache = SessionCache(scope = CoroutineScope(UnconfinedTestDispatcher()))
+            val sut = makeSut(store, sessionCache = sessionCache)
+            sut.currentSession()
+
+            sut.logout()
+
+            assertNull(sessionCache.current(Clock.fixed(Instant.parse("2026-07-20T10:00:00Z"), ZoneOffset.UTC)))
+        }
+
+    @Test
+    fun `an unreadable store is reported as a domain error, and has no stored account`() =
+        runTest {
+            val store = FakeCredentialsStore().apply { readFailure = IllegalStateException("keystore") }
+            val sut = makeSut(store)
+
+            assertFailsWith<DomainError.Unexpected> { sut.currentSession() }
+            assertNull(sut.storedAccountId())
         }
 
     @Test

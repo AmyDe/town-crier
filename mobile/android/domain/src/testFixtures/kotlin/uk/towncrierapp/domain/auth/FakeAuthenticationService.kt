@@ -15,6 +15,7 @@ public class FakeAuthenticationService(
     public var logoutResult: Result<Unit> = Result.success(Unit)
     public var deleteAccountResult: Result<Unit> = Result.success(Unit)
     public var storedAccountIdResult: String? = null
+    public var storedAccountIdFailure: Exception? = null
 
     public val deleteAccountCalls: MutableList<Unit> = mutableListOf()
     public val clearLocalSessionCalls: MutableList<Unit> = mutableListOf()
@@ -41,7 +42,10 @@ public class FakeAuthenticationService(
         clearLocalSessionCalls += Unit
     }
 
-    override suspend fun storedAccountId(): String? = storedAccountIdResult
+    override suspend fun storedAccountId(): String? {
+        storedAccountIdFailure?.let { throw it }
+        return storedAccountIdResult
+    }
 
     override suspend fun refreshSession(): AuthSession {
         refreshSessionCalls += Unit

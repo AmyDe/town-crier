@@ -31,30 +31,24 @@ public class Auth0AuthenticationService(
     private val sessionCache: SessionCache,
     private val clock: Clock = Clock.systemUTC(),
     private val browserSignOut: BrowserSignOut = Auth0BrowserSignOut(activityProvider, auth0),
+    private val browserSignIn: BrowserSignIn = Auth0BrowserSignIn(config, activityProvider, auth0),
 ) : AuthenticationService {
     // Held across every credentials-store read and write: the SDK saves a renewed token itself, so a sign-out
     // that did not wait for a renewal would be overwritten by it.
     private val storeLock = Mutex()
 
+    @Suppress("SwallowedException", "TooGenericExceptionCaught")
+    // The Keystore can fail in ways the SDK does not type, and a half-saved token must not survive.
     override suspend fun login(): AuthSession {
-        val activity =
-            activityProvider.currentActivity()
-                ?: throw DomainError.AuthenticationFailed("No active screen to present sign-in")
-        try {
-            val credentials =
-                WebAuthProvider
-                    .login(auth0.value)
-                    .withScope(Auth0Config.SCOPE)
-                    .withAudience(config.audience)
-                    .await(activity)
-            return storeLock.withLock {
+        val credentials = browserSignIn.signIn()
+        return storeLock.withLock {
+            try {
                 credentialsStore.saveCredentials(credentials)
-                credentials.toAuthSession().also { sessionCache.store(it) }
+            } catch (e: Exception) {
+                wipe()
+                throw DomainError.AuthenticationFailed("Sign-in could not be saved", cause = e)
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: AuthenticationException) {
-            throw DomainError.AuthenticationFailed(e.getDescription(), cause = e)
+            credentials.toAuthSession().also { sessionCache.store(it) }
         }
     }
 
@@ -72,9 +66,15 @@ public class Auth0AuthenticationService(
         withContext(NonCancellable) { storeLock.withLock { wipe() } }
     }
 
+    @Suppress("SwallowedException", "TooGenericExceptionCaught")
+    // Unreadable is the documented `null`.
     override suspend fun storedAccountId(): String? =
         storeLock.withLock {
-            if (credentialsStore.hasValidCredentials()) credentialsStore.storedSubject() else null
+            try {
+                if (credentialsStore.hasValidCredentials()) credentialsStore.storedSubject() else null
+            } catch (e: Exception) {
+                null
+            }
         }
 
     override suspend fun refreshSession(): AuthSession =
@@ -100,12 +100,12 @@ public class Auth0AuthenticationService(
     private suspend fun loadFromStore(): AuthSession? {
         // hasValidCredentials() already folds in refresh-token renewability, so
         // no separate canRenew() check is needed.
-        if (!credentialsStore.hasValidCredentials()) return null
+        if (!readingStore { credentialsStore.hasValidCredentials() }) return null
         val credentials = renewedCredentials()
         if (!JwtClaims.audienceMatches(credentials.accessToken, config.audience)) {
             // Fails open elsewhere (see JwtClaims.audienceMatches); a genuine
             // mismatch here means the token is unusable, so discard it.
-            credentialsStore.clearCredentials()
+            credentialsStore.clearQuietly()
             return null
         }
         return credentials.toAuthSession()
@@ -115,7 +115,7 @@ public class Auth0AuthenticationService(
     // The store's failure is already classified; its cause adds nothing a caller can act on.
     private suspend fun renewedCredentials(): Credentials =
         try {
-            credentialsStore.credentials()
+            readingStore { credentialsStore.credentials() }
         } catch (e: CredentialsStoreException.Unrecoverable) {
             wipe()
             throw DomainError.SessionExpired
@@ -125,8 +125,59 @@ public class Auth0AuthenticationService(
         }
 
     private suspend fun wipe() {
-        credentialsStore.clearCredentials()
+        credentialsStore.clearQuietly()
         sessionCache.clear()
+    }
+}
+
+// Keeps the store's untyped failures inside the DomainError contract.
+@Suppress("TooGenericExceptionCaught")
+private inline fun <T> readingStore(block: () -> T): T =
+    try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: CredentialsStoreException) {
+        throw e
+    } catch (e: Exception) {
+        throw DomainError.Unexpected("Credentials store failed", cause = e)
+    }
+
+@Suppress("SwallowedException", "TooGenericExceptionCaught")
+// Sign-out must complete whatever the Keystore does.
+private fun CredentialsStore.clearQuietly() {
+    try {
+        clearCredentials()
+    } catch (e: Exception) {
+        // Nothing to fall back to.
+    }
+}
+
+/** The interactive half of sign-in. Throws [DomainError.AuthenticationFailed]. */
+public fun interface BrowserSignIn {
+    public suspend fun signIn(): Credentials
+}
+
+private class Auth0BrowserSignIn(
+    private val config: Auth0Config,
+    private val activityProvider: CurrentActivityProvider,
+    private val auth0: Lazy<Auth0>,
+) : BrowserSignIn {
+    override suspend fun signIn(): Credentials {
+        val activity =
+            activityProvider.currentActivity()
+                ?: throw DomainError.AuthenticationFailed("No active screen to present sign-in")
+        return try {
+            WebAuthProvider
+                .login(auth0.value)
+                .withScope(Auth0Config.SCOPE)
+                .withAudience(config.audience)
+                .await(activity)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AuthenticationException) {
+            throw DomainError.AuthenticationFailed(e.getDescription(), cause = e)
+        }
     }
 }
 
