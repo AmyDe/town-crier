@@ -5,12 +5,9 @@ import uk.towncrierapp.domain.subscriptions.Quota
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 
 /**
- * Per-tier watch-zone limits. Zone count delegates to [EntitlementMap] so
- * there is a single source of truth kept in sync with the API's
- * `EntitlementMap.cs`; the radius cap is this type's own table and is
- * client-enforced only — the server ceiling is a flat 10 km for every tier
- * (bump the server first before ever raising these). Port of iOS
- * `WatchZoneLimits`.
+ * Per-tier watch-zone limits. Zone count delegates to [EntitlementMap]; the
+ * radius cap is client-enforced only. The server ceiling is a flat 10 km for
+ * every tier, so bump the server first before ever raising these.
  */
 public data class WatchZoneLimits(
     public val tier: SubscriptionTier,

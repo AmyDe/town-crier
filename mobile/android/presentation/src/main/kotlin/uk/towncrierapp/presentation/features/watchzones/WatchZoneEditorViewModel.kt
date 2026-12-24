@@ -35,7 +35,6 @@ public class WatchZoneEditorViewModel(
     private val repository: WatchZoneRepository,
     tier: SubscriptionTier,
     private val editingZone: WatchZone? = null,
-    // Defaults to a no-op; the composition root wires the real cache.
     private val applicationCacheStore: ApplicationCacheStore = NoOpApplicationCacheStore,
 ) : ViewModel() {
     private val limits = WatchZoneLimits(tier)
@@ -71,15 +70,9 @@ public class WatchZoneEditorViewModel(
     }
 
     /**
-     * Routes every shape-mode/polygon-drawing interaction
-     * through one dispatch point — see [WatchZoneShapeEvent] for why a
-     * single method covers five distinct user actions. All the actual rules
-     * (the 3-vertex close gate, the 50-vertex cap, [WatchZoneBoundary.of]
-     * validation, the Free-tier custom-mode guard) live in
-     * [PolygonDrawingState.applyShapeEvent] —
-     * shared with onboarding's custom-shape drawing step rather than
-     * duplicated — kept out of this class so its own function/complexity
-     * budgets stay unaffected by them.
+     * Single entry point for shape-mode and polygon-drawing interactions; the
+     * rules live in [PolygonDrawingState.applyShapeEvent], shared with
+     * onboarding's custom-shape step.
      */
     public fun onShapeEvent(event: WatchZoneShapeEvent) {
         _uiState.update { state ->
@@ -147,12 +140,8 @@ public class WatchZoneEditorViewModel(
                 WatchZone(
                     id = editingZone?.id ?: WatchZoneId(UUID.randomUUID().toString()),
                     name = state.name.trim(),
-                    // A custom-shape zone's centre/radius are derived from its
-                    // boundary (centroid + enclosing radius), same as the
-                    // server — circle mode keeps clamping the
-                    // slider value to the tier's radius cap; a drawn shape
-                    // isn't reshaped to fit, it's sent as drawn and the server
-                    // is the source of truth on `boundary_too_large`.
+                    // A drawn shape isn't clamped to the tier's radius cap; the
+                    // server is the source of truth on `boundary_too_large`.
                     centre = boundary?.centroid ?: coordinate,
                     radiusMetres = boundary?.enclosingRadiusMetres ?: limits.clampRadius(state.radiusMetres.toDouble()),
                     authorityId = editingZone?.authorityId ?: 0,

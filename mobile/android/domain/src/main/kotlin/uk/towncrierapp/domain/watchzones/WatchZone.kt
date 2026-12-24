@@ -6,7 +6,7 @@ package uk.towncrierapp.domain.watchzones
  * the server reverse-geocodes it from [centre] when a zone is created
  * without one.
  *
- * [boundary] is `null` for the original circle-only zones and non-null for a
+ * [boundary] is `null` for circle zones and non-null for a
  * custom-shape zone. A polygon zone still populates
  * [centre]/[radiusMetres] server-side, derived from the boundary's centroid
  * and enclosing radius, so no read path needs special-casing beyond checking

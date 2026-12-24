@@ -170,7 +170,7 @@ internal fun ShapeModeSection(
 
 /**
  * What a Free-tier user (no [WatchZoneEditorUiState.allowsCustomBoundary])
- * sees in place of [ShapeModeSection]: the Phase 4 upsell graphic
+ * sees in place of [ShapeModeSection]: the upsell graphic
  * ([CustomShapeUpsellGraphic]) plus a CTA to the paywall placeholder — never
  * a toggle they could tap into a mode they're not entitled to.
  */

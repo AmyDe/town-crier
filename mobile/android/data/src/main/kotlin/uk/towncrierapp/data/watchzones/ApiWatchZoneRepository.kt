@@ -145,11 +145,9 @@ internal data class UpdateWatchZoneRequestDto(
 
 /**
  * The wire shape of a custom-shape watch zone boundary: a GeoJSON Polygon
- * with a single outer ring, first vertex repeated last to close it —
- * mirrors the server's `geoJSONPolygon`
- * (`api-go/internal/watchzones/store_postgres.go`) exactly. `coordinates` is
- * `[ring][vertex][longitude, latitude]`, GeoJSON's (lon, lat) ordering. Port
- * of iOS `GeoJSONPolygon`.
+ * with a single outer ring, first vertex repeated last to close it.
+ * `coordinates` is `[ring][vertex][longitude, latitude]`, GeoJSON's (lon, lat)
+ * ordering.
  *
  * [type] deliberately has no default: this class is always constructed with
  * `type = "Polygon"` (see [toGeoJsonDto]), and with `encodeDefaults = false`
