@@ -62,23 +62,7 @@ class ApplicationListViewModelTest {
     }
 
     @Test
-    fun `load does not refetch once it has already succeeded — tc-hlbx`() {
-        val watchZoneRepository = FakeWatchZoneRepository(mutableListOf(aWatchZone()))
-        val applicationRepository = FakePlanningApplicationRepository()
-        val viewModel =
-            makeSut(applicationRepository = applicationRepository, watchZoneRepository = watchZoneRepository)
-        viewModel.load()
-        val zonesCallsAfterFirstLoad = watchZoneRepository.zonesCallCount
-        val applicationsCallsAfterFirstLoad = applicationRepository.applicationsCalls.size
-
-        viewModel.load()
-
-        assertEquals(zonesCallsAfterFirstLoad, watchZoneRepository.zonesCallCount)
-        assertEquals(applicationsCallsAfterFirstLoad, applicationRepository.applicationsCalls.size)
-    }
-
-    @Test
-    fun `load retries after a previous attempt failed — tc-hlbx`() {
+    fun `load retries after a previous attempt failed`() {
         val watchZoneRepository =
             FakeWatchZoneRepository(mutableListOf(aWatchZone())).apply {
                 zonesFailWith = DomainError.NetworkUnavailable

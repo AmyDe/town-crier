@@ -1,0 +1,99 @@
+package uk.towncrierapp.presentation.features.watchzones
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.applications.FakeApplicationCacheStore
+import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
+import uk.towncrierapp.domain.applications.FakeNotificationStateRepository
+import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
+import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.domain.subscriptions.SubscriptionTier
+import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
+import uk.towncrierapp.domain.watchzones.WatchZoneId
+import uk.towncrierapp.domain.watchzones.aWatchZone
+import uk.towncrierapp.presentation.MainDispatcherExtension
+import uk.towncrierapp.presentation.features.ScreenPhase
+import uk.towncrierapp.presentation.features.applicationlist.ApplicationListViewModel
+import kotlin.test.assertEquals
+
+@ExtendWith(MainDispatcherExtension::class)
+class WatchZoneListViewModelFreshnessTest {
+    private val home = aWatchZone(id = WatchZoneId("wz-home"), name = "Home")
+    private val office = aWatchZone(id = WatchZoneId("wz-office"), name = "Office")
+    private val repository = FakeWatchZoneRepository(mutableListOf(home, office))
+
+    private fun makeSut() = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO))
+
+    @Test
+    fun `a screen that has not loaded yet is loading, not empty`() {
+        assertEquals(ScreenPhase.Loading, makeSut().uiState.value.phase)
+    }
+
+    @Test
+    fun `an offline first load is an error rather than no zones`() {
+        repository.zonesFailWith = DomainError.NetworkUnavailable
+        val sut = makeSut()
+
+        sut.load()
+
+        assertEquals(ScreenPhase.Failed(DomainError.NetworkUnavailable), sut.uiState.value.phase)
+    }
+
+    @Test
+    fun `each load fetches again, so a zone saved in the editor appears`() {
+        val sut = makeSut()
+        sut.load()
+        val cottage = aWatchZone(id = WatchZoneId("wz-cottage"))
+        repository.stored += cottage
+
+        sut.load()
+
+        assertEquals(listOf(home, office, cottage), sut.uiState.value.zones)
+    }
+
+    @Test
+    fun `a deleted zone leaves the list at once`() {
+        val sut = makeSut()
+        sut.load()
+        repository.beforeDelete = { CompletableDeferred<Unit>().await() }
+
+        sut.deleteZone(home)
+
+        assertEquals(listOf(office), sut.uiState.value.zones)
+    }
+
+    @Test
+    fun `a failed delete shows its error and puts the zone back where it was`() {
+        val sut = makeSut()
+        sut.load()
+        repository.deleteFailWith = DomainError.NetworkUnavailable
+
+        sut.deleteZone(home)
+
+        assertEquals(listOf(home, office), sut.uiState.value.zones)
+        assertEquals(DomainError.NetworkUnavailable, sut.uiState.value.error)
+        assertEquals(ScreenPhase.Content, sut.uiState.value.phase)
+    }
+
+    @Test
+    fun `zones created and deleted here change the application chips on their next load`() {
+        val zonesScreen = makeSut()
+        val applicationsScreen =
+            ApplicationListViewModel(
+                FakePlanningApplicationRepository(),
+                repository,
+                FakeNotificationStateRepository(),
+                FakeApplicationCacheStore(),
+                FakeApplicationListPreferencesStore(),
+            )
+        applicationsScreen.load()
+        zonesScreen.load()
+
+        zonesScreen.deleteZone(home)
+        applicationsScreen.load()
+
+        assertEquals(listOf(office), applicationsScreen.uiState.value.zones)
+    }
+}

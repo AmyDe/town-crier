@@ -49,18 +49,7 @@ class WatchZoneListViewModelTest {
     }
 
     @Test
-    fun `load does not refetch once it has already succeeded — tc-hlbx`() {
-        val repository = FakeWatchZoneRepository(mutableListOf(aWatchZone()))
-        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PERSONAL))
-        viewModel.load()
-
-        viewModel.load()
-
-        assertEquals(1, repository.zonesCallCount)
-    }
-
-    @Test
-    fun `load retries after a previous attempt failed — tc-hlbx`() {
+    fun `load retries after a previous attempt failed`() {
         val repository = FakeWatchZoneRepository().apply { zonesFailWith = DomainError.NetworkUnavailable }
         val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.FREE))
         viewModel.load()
