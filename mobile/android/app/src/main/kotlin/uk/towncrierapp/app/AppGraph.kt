@@ -112,6 +112,7 @@ internal class AppGraph(
     val reviewPrompt = ReviewPromptGraph(core)
     val forceUpdate = ForceUpdateGraph(core)
     val push = PushGraph(core)
+    val webhooks = WebhooksGraph(core)
 
     /** One per signed-in account. */
     fun newAuthCoordinator(): AuthCoordinator =

@@ -18,5 +18,6 @@ internal fun ShellNavHost(
         settingsNavGraph(shell)
         notificationPreferencesNavGraph(shell)
         legalNavGraph(shell)
+        webhooksNavGraph(shell)
     }
 }
