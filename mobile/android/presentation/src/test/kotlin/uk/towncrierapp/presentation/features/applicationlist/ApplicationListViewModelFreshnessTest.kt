@@ -1,9 +1,12 @@
 package uk.towncrierapp.presentation.features.applicationlist
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.applications.ApplicationFilter
+import uk.towncrierapp.domain.applications.ApplicationListPreferencesStore
+import uk.towncrierapp.domain.applications.ApplicationSortOrder
 import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.FakeApplicationCacheStore
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
@@ -130,6 +133,87 @@ class ApplicationListViewModelFreshnessTest {
 
         assertEquals(ScreenPhase.Content, sut.uiState.value.phase)
         assertEquals(DomainError.NetworkUnavailable, sut.uiState.value.error)
+    }
+
+    @Test
+    fun `a sort picked while the zones load is not replaced by the stored one`() {
+        val stored = FakeApplicationListPreferencesStore(storedSort = ApplicationSortOrder.OLDEST)
+        val slowToWrite =
+            object : ApplicationListPreferencesStore by stored {
+                override suspend fun writeSort(sort: ApplicationSortOrder) = awaitCancellation()
+            }
+        val gate = CompletableDeferred<Unit>()
+        zones.beforeZones = { gate.await() }
+        val sut =
+            ApplicationListViewModel(
+                applications,
+                zones,
+                FakeNotificationStateRepository(),
+                FakeApplicationCacheStore(),
+                slowToWrite,
+            )
+        sut.load()
+
+        sut.selectSort(ApplicationSortOrder.NEWEST)
+        gate.complete(Unit)
+        sut.load()
+
+        assertEquals(ApplicationSortOrder.NEWEST, sut.uiState.value.sort)
+        assertEquals(List(2) { ApplicationSortOrder.NEWEST }, applications.applicationsCalls.map { it.sort })
+    }
+
+    @Test
+    fun `choosing a sort or filter with no zone stays empty`() {
+        zones.stored = mutableListOf()
+        val sut = makeSut()
+        sut.load()
+
+        sut.selectSort(ApplicationSortOrder.NEWEST)
+        assertEquals(ScreenPhase.Empty, sut.uiState.value.phase)
+
+        sut.selectFilter(ApplicationFilter.Unread)
+        assertEquals(ScreenPhase.Empty, sut.uiState.value.phase)
+        assertEquals(ApplicationSortOrder.NEWEST, sut.uiState.value.sort)
+        assertEquals(ApplicationFilter.Unread, sut.uiState.value.filter)
+    }
+
+    @Test
+    fun `choosing a sort after a failed first load keeps the error`() {
+        zones.zonesFailWith = DomainError.NetworkUnavailable
+        val sut = makeSut()
+        sut.load()
+
+        sut.selectSort(ApplicationSortOrder.NEWEST)
+
+        assertEquals(ScreenPhase.Failed(DomainError.NetworkUnavailable), sut.uiState.value.phase)
+    }
+
+    @Test
+    fun `a selection made while the first zones load leaves the screen loading`() {
+        zones.beforeZones = { CompletableDeferred<Unit>().await() }
+        val sut = makeSut()
+        sut.load()
+
+        sut.selectSort(ApplicationSortOrder.NEWEST)
+
+        assertEquals(ScreenPhase.Loading, sut.uiState.value.phase)
+    }
+
+    @Test
+    fun `a reload that finds no zone ends the loading of a selection made during it`() {
+        applications.applicationsResult = page(row("1"))
+        val sut = makeSut()
+        sut.load()
+        val gate = CompletableDeferred<Unit>()
+        zones.beforeZones = { gate.await() }
+        sut.load()
+        applications.beforeApplications = { CompletableDeferred<Unit>().await() }
+        sut.selectFilter(ApplicationFilter.Unread)
+
+        zones.stored = mutableListOf()
+        gate.complete(Unit)
+
+        assertEquals(ScreenPhase.Empty, sut.uiState.value.phase)
     }
 
     @Test
