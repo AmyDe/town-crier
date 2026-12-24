@@ -22,7 +22,11 @@ android {
     }
 
     testOptions {
-        unitTests.all { it.useJUnitPlatform() }
+        unitTests.all {
+            it.useJUnitPlatform()
+            // WindowColorTest reads these, so a change to them must run the tests again.
+            it.inputs.files(rootProject.fileTree("app/src/main/res") { include("values*/colors.xml") })
+        }
         unitTests.isIncludeAndroidResources = false
     }
 }
