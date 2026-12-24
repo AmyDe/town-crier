@@ -21,7 +21,7 @@ internal data class PagedResult<T>(
 private class UnauthorizedException : Exception()
 
 /**
- * Hand-rolled API client (no Retrofit). Every request:
+ * The client for endpoints that act for the signed-in user. Every request:
  * requires a session first (else [DomainError.SessionExpired], no network
  * call); attaches `Authorization: Bearer`, `Accept: application/json`
  * always, `Content-Type: application/json` only with a body; on 401,

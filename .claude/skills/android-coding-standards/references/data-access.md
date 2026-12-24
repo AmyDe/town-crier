@@ -17,6 +17,10 @@ There is no Retrofit. `ApiClient` owns, in one visible place: base URL and heade
 - A feature that needs to tell statuses or body codes apart maps them to a `DomainError` case, as `ApiWatchZoneRepository` does for the create quota. Add the case to `DomainError` and handle it in every exhaustive `when`.
 - Reading and decoding a body blocks. New code that does either must run it on an injected dispatcher.
 
+## Requests with no session
+
+`AnonymousApiClient` serves endpoints that need no session (version config today). It sends no `Authorization` header, never retries and never expires the session: a 401 is a `ServerError`. Other failures map as in `ApiClient`, and both share the request building and response reading in `HttpExchange.kt`. Never make the session optional in `ApiClient`.
+
 ## DTOs and kotlinx.serialization
 
 - DTOs are `@Serializable`, `internal` to `:data`, named `*Dto` and shaped like the wire. Each has an explicit mapper (`internal fun WatchZoneDto.toDomain(): WatchZone`). The domain never sees a DTO.
@@ -46,5 +50,5 @@ An update must send every field the server would otherwise clear. A custom-shape
 ## Local persistence: DataStore only
 
 - Persistent state is deliberately tiny: device latches, preferences, review-prompt state, cached tier, appearance. Each sits behind a small domain port (`OnboardingRepository`, `AppearanceStore`), implemented in `:data` over Preferences DataStore (`DataStoreOnboardingRepository`, `DataStoreAppearanceStore`).
-- **No offline cache.** `OfflineAwareRepository`, `ApplicationCacheStore` and `InMemoryApplicationCacheStore` are dormant: nothing reads them and GH#1584 F5 deletes them. Do not use or extend them.
+- **No offline cache.** Lists reload from the API on every appearance.
 - If a bead seems to need more persistence than this, stop and flag it. "Add Room" is an architecture change.

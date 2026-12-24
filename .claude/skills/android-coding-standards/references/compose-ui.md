@@ -39,17 +39,16 @@ Destinations are type-safe `@Serializable` objects and classes. No hand-rolled r
 
 ```kotlin
 @Serializable
-internal data class ZonePreferencesDestination(
-    val zoneId: String,
+internal data class WatchZoneEditorDestination(
+    val zoneId: String? = null,
 )
 
-composable<ZonePreferencesDestination> { entry ->
-    val route = entry.toRoute<ZonePreferencesDestination>()
-    // build the ViewModel with WatchZoneId(route.zoneId) and let it load the rest
+internal fun NavGraphBuilder.watchZonesNavGraph(shell: Shell) {
+    composable<WatchZoneEditorDestination> { entry -> WatchZoneEditorContent(entry, shell) }
 }
 ```
 
-`ApplicationDetailDestination`, `WatchZoneEditorDestination` and `ZonePreferencesDestination` carry more than ids today. Do not copy that.
+`WatchZoneEditorContent` takes the seed from `shell.entities` and loads by id through `RouteEntityViewModel` when it is absent.
 
 Use `rememberSaveable` or `SavedStateHandle` for user input that must survive process death (form text, drawn points, wizard step).
 
@@ -60,7 +59,7 @@ One immutable `UiState` type per screen, exposed as a single `StateFlow`:
 - **Flat data class** when aspects overlap (content while loading, an error over content): `WatchZoneListUiState(zones, isLoading, error, ...)`.
 - **Sealed interface** when states are mutually exclusive by design, rendered with an exhaustive `when`.
 - Fields hold what the Screen renders. No `MutableState`, no lambdas, no ViewModel references.
-- **User-facing text is a resource** in `presentation/src/main/res/values/strings.xml`. UiState carries the `DomainError` (or a `@StringRes` id) and the presentation layer maps it, as `watchZoneErrorMessageRes` does. ViewModels and domain code never hold English copy.
+- **User-facing text is a resource** in `presentation/src/main/res/values/strings_<feature>.xml`; `strings.xml` holds what two features share. UiState carries the `DomainError` (or a `@StringRes` id) and the presentation layer maps it with `userCopy()`. ViewModels and domain code never hold English copy.
 
 ## Loading, errors, empty
 
