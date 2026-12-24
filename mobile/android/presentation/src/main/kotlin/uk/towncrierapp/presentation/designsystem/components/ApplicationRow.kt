@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -75,8 +76,14 @@ private fun DocHeaderStrip(
     receivedDate: LocalDate,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(text = reference, style = TownCrierTheme.mono, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // A date that does not fit beside the reference takes its own line.
+    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            text = reference,
+            style = TownCrierTheme.mono,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = TownCrierSpacing.sm),
+        )
         Text(
             text = DateDisplayFormatter.format(receivedDate),
             style = TownCrierTheme.mono,
@@ -120,6 +127,14 @@ private fun ApplicationRowUnreadPreview() {
                 ),
             onClick = {},
         )
+    }
+}
+
+@Preview(name = "200% font, long reference", fontScale = 2f, widthDp = 360)
+@Composable
+private fun ApplicationRowLargeFontPreview() {
+    TownCrierTheme {
+        ApplicationRow(application = previewApplication.copy(reference = "Westminster/26/05301/ADFULL"), onClick = {})
     }
 }
 
