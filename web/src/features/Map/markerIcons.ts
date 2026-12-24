@@ -10,10 +10,6 @@ const STATUS_TOKEN: Record<string, string> = {
   Referred: '--tc-status-appealed',
 };
 
-function statusToken(appState: string): string {
-  return STATUS_TOKEN[appState] ?? '--tc-status-withdrawn';
-}
-
 /** The amber token is inline because Leaflet divIcons inject raw HTML outside CSS-module scope. */
 export function countBubbleHtml(count: number): string {
   return `<div class="tc-cluster-bubble" style="background: var(--tc-amber)">${count}</div>`;
@@ -21,7 +17,7 @@ export function countBubbleHtml(count: number): string {
 
 /** The status colour is passed as `--tc-pin-color` so `.tc-status-pin` can theme the SVG fill. */
 export function statusPinHtml(appState: string): string {
-  const token = statusToken(appState);
+  const token = STATUS_TOKEN[appState] ?? '--tc-status-withdrawn';
   return `<div class="tc-status-pin" style="--tc-pin-color: var(${token})">
     <svg viewBox="0 0 25 41" width="25" height="41" xmlns="http://www.w3.org/2000/svg">
       <path d="M12.5 0C5.6 0 0 5.6 0 12.5C0 21.9 12.5 41 12.5 41S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0Z"/>
