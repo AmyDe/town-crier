@@ -11,7 +11,6 @@ import uk.towncrierapp.data.api.townCrierCallFactory
 import uk.towncrierapp.data.applications.ApiNotificationStateRepository
 import uk.towncrierapp.data.applications.ApiPlanningApplicationRepository
 import uk.towncrierapp.data.applications.ApiSavedApplicationRepository
-import uk.towncrierapp.data.applications.InMemoryApplicationCacheStore
 import uk.towncrierapp.data.auth.Auth0AuthenticationService
 import uk.towncrierapp.data.auth.Auth0Config
 import uk.towncrierapp.data.auth.CredentialsStore
@@ -23,10 +22,8 @@ import uk.towncrierapp.data.profile.ApiUserProfileRepository
 import uk.towncrierapp.data.versionconfig.ApiVersionConfigService
 import uk.towncrierapp.data.watchzones.ApiPostcodeGeocoder
 import uk.towncrierapp.data.watchzones.ApiWatchZoneRepository
-import uk.towncrierapp.domain.applications.ApplicationCacheStore
 import uk.towncrierapp.domain.applications.ApplicationListPreferencesStore
 import uk.towncrierapp.domain.applications.NotificationStateRepository
-import uk.towncrierapp.domain.applications.OfflineAwareRepository
 import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.applications.SavedApplicationRepository
 import uk.towncrierapp.domain.auth.AccountErasureMarker
@@ -121,8 +118,6 @@ public class AppGraph(
 
     public val pendingLinkHolder: PendingLinkHolder = PendingLinkHolder()
 
-    public val applicationCacheStore: ApplicationCacheStore = InMemoryApplicationCacheStore()
-
     public val applicationListPreferencesStore: ApplicationListPreferencesStore =
         androidLeaves.preferenceStores.applicationListPreferencesStore
 
@@ -149,7 +144,6 @@ public class AppGraph(
                     onboardingRepository = onboardingRepository,
                     applicationListPreferences = applicationListPreferencesStore,
                     mapPreferences = mapPreferencesStore,
-                    applicationCache = applicationCacheStore,
                     erasureMarker = androidLeaves.preferenceStores.accountErasureMarker,
                 ) {
                     reviewPromptTracker.resetSession()
@@ -191,13 +185,6 @@ public class AppGraph(
 
     public val planningApplicationRepository: PlanningApplicationRepository =
         ApiPlanningApplicationRepository(apiClient)
-
-    public val offlineAwareApplicationRepository: OfflineAwareRepository =
-        OfflineAwareRepository(
-            remote = planningApplicationRepository,
-            cache = applicationCacheStore,
-            clock = options.clock,
-        )
 
     public val savedApplicationRepository: SavedApplicationRepository = ApiSavedApplicationRepository(apiClient)
 

@@ -56,7 +56,6 @@ internal fun ApplicationsTab(
                             appGraph.planningApplicationRepository,
                             appGraph.watchZoneRepository,
                             appGraph.notificationStateRepository,
-                            appGraph.applicationCacheStore,
                             appGraph.applicationListPreferencesStore,
                         )
                     }

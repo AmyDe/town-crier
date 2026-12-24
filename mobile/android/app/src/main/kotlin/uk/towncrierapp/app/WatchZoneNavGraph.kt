@@ -106,7 +106,6 @@ private fun WatchZoneEditor(
                             appGraph.watchZoneRepository,
                             tier,
                             editingZone,
-                            appGraph.applicationCacheStore,
                         )
                     }
                 },

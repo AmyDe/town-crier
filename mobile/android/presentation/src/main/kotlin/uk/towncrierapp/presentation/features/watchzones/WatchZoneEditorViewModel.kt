@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import uk.towncrierapp.domain.applications.ApplicationCacheStore
-import uk.towncrierapp.domain.applications.CachedApplicationPage
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.Entitlement
 import uk.towncrierapp.domain.subscriptions.FeatureGate
@@ -36,7 +34,6 @@ public class WatchZoneEditorViewModel(
     private val repository: WatchZoneRepository,
     private val tier: StateFlow<SubscriptionTier>,
     private val editingZone: WatchZone? = null,
-    private val applicationCacheStore: ApplicationCacheStore = NoOpApplicationCacheStore,
 ) : ViewModel() {
     private val limits: WatchZoneLimits
         get() = WatchZoneLimits(tier.value)
@@ -158,9 +155,6 @@ public class WatchZoneEditorViewModel(
             try {
                 if (editingZone != null) {
                     repository.update(zone)
-                    // Only edits invalidate: a new zone has no cached
-                    // applications-list entry.
-                    applicationCacheStore.invalidate(zone.id)
                 } else {
                     repository.create(zone)
                 }
@@ -226,19 +220,6 @@ private fun WatchZoneEditorUiState.withPolygonDrawing(drawing: PolygonDrawingSta
     )
 
 private fun WatchZoneEditorUiState.resolveShapeForSave(): ShapeForSave = toPolygonDrawingState().resolveShapeForSave()
-
-private object NoOpApplicationCacheStore : ApplicationCacheStore {
-    override suspend fun get(zoneId: WatchZoneId): CachedApplicationPage? = null
-
-    override suspend fun put(
-        zoneId: WatchZoneId,
-        entry: CachedApplicationPage,
-    ) = Unit
-
-    override suspend fun invalidate(zoneId: WatchZoneId) = Unit
-
-    override suspend fun invalidateAll() = Unit
-}
 
 private fun initialState(
     tier: SubscriptionTier,

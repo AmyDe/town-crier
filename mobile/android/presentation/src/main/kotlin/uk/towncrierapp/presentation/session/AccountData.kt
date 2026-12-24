@@ -4,7 +4,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import uk.towncrierapp.domain.applications.ApplicationCacheStore
 import uk.towncrierapp.domain.applications.ApplicationListPreferencesStore
 import uk.towncrierapp.domain.auth.AccountErasureMarker
 import uk.towncrierapp.domain.map.MapPreferencesStore
@@ -22,7 +21,6 @@ public class AccountData(
     private val onboardingRepository: OnboardingRepository,
     private val applicationListPreferences: ApplicationListPreferencesStore,
     private val mapPreferences: MapPreferencesStore,
-    private val applicationCache: ApplicationCacheStore,
     private val erasureMarker: AccountErasureMarker,
     private val eraseOther: suspend () -> Unit = {},
 ) {
@@ -39,7 +37,6 @@ public class AccountData(
                     { onboardingRepository.setOnboardingComplete(false) },
                     { applicationListPreferences.clearLastSelectedZoneId() },
                     { mapPreferences.clearLastSelectedZoneId() },
-                    { applicationCache.invalidateAll() },
                     eraseOther,
                 )
             var erasedEverything = true

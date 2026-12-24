@@ -51,7 +51,6 @@ class AccountBoundaryTest {
                         FakePlanningApplicationRepository(),
                         zones,
                         FakeNotificationStateRepository(),
-                        harness.applicationCache,
                         harness.listPreferences,
                     )
                 }

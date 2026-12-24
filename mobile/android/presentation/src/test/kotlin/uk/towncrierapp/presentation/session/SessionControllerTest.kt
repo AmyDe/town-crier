@@ -57,7 +57,6 @@ class SessionControllerTest {
         assertEquals(false, onboarding.complete)
         assertNull(listPreferences.storedZoneId)
         assertNull(mapPreferences.storedZoneId)
-        assertTrue(applicationCache.invalidateAllCallCount > 0)
         assertTrue(otherErasures > 0)
     }
 
