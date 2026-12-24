@@ -1,0 +1,13 @@
+{
+  "userId": "auth0|contract-user",
+  "pushEnabled": true,
+  "digestDay": "Wednesday",
+  "emailDigestEnabled": false,
+  "savedDecisionPush": false,
+  "savedDecisionEmail": true,
+  "tier": "Pro",
+  "subscriptionSource": "apple",
+  "subscriptionAutoRenew": true,
+  "subscriptionPeriodEnd": "2099-06-01T00:00:00+00:00",
+  "appAccountToken": "00000000-0000-4000-8000-0000000000b1"
+}

@@ -18,7 +18,16 @@ android {
     }
 
     testOptions {
-        unitTests.all { it.useJUnitPlatform() }
+        unitTests.all {
+            it.useJUnitPlatform()
+            val contractDir = rootProject.layout.projectDirectory.dir("../../api-go/testdata/contract")
+            // Declared as an input so that editing only a golden reruns the tests.
+            it.inputs
+                .dir(contractDir)
+                .withPropertyName("contractGoldens")
+                .withPathSensitivity(PathSensitivity.RELATIVE)
+            it.systemProperty("contract.dir", contractDir.asFile.absolutePath)
+        }
         unitTests.isIncludeAndroidResources = false
     }
 }

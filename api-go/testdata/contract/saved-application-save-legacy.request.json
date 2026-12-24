@@ -1,0 +1,15 @@
+{
+  "name": "24/00123/FUL",
+  "uid": "9001/24/00123/FUL",
+  "areaName": "Exampleton",
+  "areaId": 9001,
+  "address": "1 Example Street, Exampleton",
+  "description": "Loft conversion with rear dormer and solar panels",
+  "appState": "Permitted",
+  "startDate": "2026-01-15",
+  "decidedDate": "2026-03-12",
+  "longitude": 0.122,
+  "latitude": 52.206,
+  "url": "https://planning.example.org/24-00123-FUL",
+  "lastDifferent": "2026-03-13T09:30:00.000Z"
+}

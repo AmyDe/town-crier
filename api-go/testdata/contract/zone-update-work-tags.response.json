@@ -1,0 +1,46 @@
+{
+  "zone": {
+    "id": "00000000-0000-4000-8000-0000000000a1",
+    "name": "Example Field",
+    "latitude": 52.206499999926585,
+    "longitude": 0.12199999999985288,
+    "radiusMetres": 389.3261433173386,
+    "pushEnabled": true,
+    "emailInstantEnabled": true,
+    "paused": false,
+    "workTags": [
+      "loft_dormer",
+      "solar_pv"
+    ],
+    "workTagGroups": [
+      "renewables"
+    ],
+    "boundary": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0.118,
+            52.204
+          ],
+          [
+            0.126,
+            52.204
+          ],
+          [
+            0.126,
+            52.209
+          ],
+          [
+            0.118,
+            52.209
+          ],
+          [
+            0.118,
+            52.204
+          ]
+        ]
+      ]
+    }
+  }
+}

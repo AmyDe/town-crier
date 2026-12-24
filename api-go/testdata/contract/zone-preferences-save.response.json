@@ -1,0 +1,7 @@
+{
+  "zoneId": "00000000-0000-4000-8000-0000000000a1",
+  "newApplicationPush": true,
+  "newApplicationEmail": true,
+  "decisionPush": true,
+  "decisionEmail": true
+}

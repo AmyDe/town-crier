@@ -19,7 +19,7 @@ public class ApiZonePreferencesRepository(
             .toDomain()
 
     override suspend fun updatePreferences(preferences: ZoneNotificationPreferences) {
-        val body = json.encodeToString(ZonePreferencesDto.serializer(), preferences.toDto())
+        val body = json.encodeToString(ZonePreferencesRequestDto.serializer(), preferences.toRequestDto())
         apiClient.requestBytes(
             ApiEndpoint.put("/v1/me/watch-zones/${preferences.zoneId.value}/preferences", body = body),
         )
@@ -44,8 +44,19 @@ internal fun ZonePreferencesDto.toDomain(): ZoneNotificationPreferences =
         decisionEmail = decisionEmail,
     )
 
-internal fun ZoneNotificationPreferences.toDto(): ZonePreferencesDto =
-    ZonePreferencesDto(
+// No defaults: kotlinx.serialization omits a property that equals its default,
+// and the server reads an omitted flag as false.
+@Serializable
+internal data class ZonePreferencesRequestDto(
+    val zoneId: String,
+    val newApplicationPush: Boolean,
+    val newApplicationEmail: Boolean,
+    val decisionPush: Boolean,
+    val decisionEmail: Boolean,
+)
+
+internal fun ZoneNotificationPreferences.toRequestDto(): ZonePreferencesRequestDto =
+    ZonePreferencesRequestDto(
         zoneId = zoneId.value,
         newApplicationPush = newApplicationPush,
         newApplicationEmail = newApplicationEmail,

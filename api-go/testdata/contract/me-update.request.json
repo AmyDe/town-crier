@@ -1,0 +1,7 @@
+{
+  "pushEnabled": true,
+  "digestDay": "Wednesday",
+  "emailDigestEnabled": true,
+  "savedDecisionPush": true,
+  "savedDecisionEmail": true
+}

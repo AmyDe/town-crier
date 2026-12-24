@@ -1,0 +1,11 @@
+{
+  "name": "Example Field",
+  "latitude": 52.2065,
+  "longitude": 0.122,
+  "radiusMetres": 400.0,
+  "pushEnabled": true,
+  "emailInstantEnabled": true,
+  "boundary": {"type": "Polygon", "coordinates": [[[0.118, 52.204], [0.126, 52.204], [0.126, 52.209], [0.118, 52.209], [0.118, 52.204]]]},
+  "workTags": ["loft_dormer", "solar_pv"],
+  "workTagGroups": ["renewables"]
+}
