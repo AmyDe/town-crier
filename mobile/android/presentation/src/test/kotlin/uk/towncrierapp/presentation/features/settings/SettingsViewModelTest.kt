@@ -11,12 +11,13 @@ import uk.towncrierapp.domain.auth.UserProfile
 import uk.towncrierapp.domain.auth.anAuthSession
 import uk.towncrierapp.domain.devicetoken.FakeDeviceTokenRepository
 import uk.towncrierapp.domain.profile.FakeUserProfileRepository
+import uk.towncrierapp.domain.profile.SubscriptionSource
+import uk.towncrierapp.domain.profile.aServerProfile
 import uk.towncrierapp.domain.settings.FakeAppearanceStore
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import uk.towncrierapp.presentation.appearance.AppearanceCoordinator
 import uk.towncrierapp.presentation.designsystem.Appearance
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -342,55 +343,80 @@ class SettingsViewModelTest {
         assertNull(viewModel.uiState.value.email)
     }
 
-    // region Data export
+    // region Plan
 
-    @Test
-    fun `exportData fetches the server bytes byte-for-byte unmodified`() {
-        val scriptedBytes = """{"profile":{"userId":"auth0|1"}}""".toByteArray(Charsets.UTF_8)
-        val userProfileRepository = FakeUserProfileRepository(exportDataResult = Result.success(scriptedBytes))
-        val viewModel = makeSut(userProfileRepository = userProfileRepository)
-
-        viewModel.exportData()
-
-        val exported = viewModel.uiState.value.exportedData
-        assertContentEquals(scriptedBytes, exported?.bytes)
-        assertFalse(viewModel.uiState.value.isExporting)
+    private fun planState(
+        source: SubscriptionSource?,
+        tier: SubscriptionTier = SubscriptionTier.PRO,
+    ): SettingsUiState {
+        val repository =
+            FakeUserProfileRepository(
+                fetchProfileResult = Result.success(aServerProfile(subscriptionSource = source)),
+            )
+        val viewModel = makeSut(userProfileRepository = repository, tier = tier)
+        viewModel.load()
+        return viewModel.uiState.value
     }
 
     @Test
-    fun `exportData failure surfaces an error and produces no artifact`() {
-        val userProfileRepository =
-            FakeUserProfileRepository(exportDataResult = Result.failure(DomainError.NetworkUnavailable))
-        val viewModel = makeSut(userProfileRepository = userProfileRepository)
-
-        viewModel.exportData()
-
-        assertNull(viewModel.uiState.value.exportedData)
-        assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.exportError)
-        assertFalse(viewModel.uiState.value.isExporting)
+    fun `someone who pays on the website is told so`() {
+        assertEquals(PaymentNotice.WEBSITE, planState(SubscriptionSource.STRIPE).paymentNotice)
+        assertEquals(PaymentNotice.WEBSITE, planState(SubscriptionSource.STRIPE_LIFETIME).paymentNotice)
     }
 
     @Test
-    fun `dismissExportShare clears the exported artifact`() {
-        val viewModel = makeSut()
-        viewModel.exportData()
-
-        viewModel.dismissExportShare()
-
-        assertNull(viewModel.uiState.value.exportedData)
+    fun `someone who pays through Apple is told so`() {
+        assertEquals(PaymentNotice.APP_STORE, planState(SubscriptionSource.APPLE).paymentNotice)
     }
 
     @Test
-    fun `dismissExportError clears the export error`() {
-        val userProfileRepository =
-            FakeUserProfileRepository(exportDataResult = Result.failure(DomainError.NetworkUnavailable))
-        val viewModel = makeSut(userProfileRepository = userProfileRepository)
-        viewModel.exportData()
+    fun `no payment notice for a free plan, a grant or a one-off Apple purchase`() {
+        assertNull(planState(SubscriptionSource.STRIPE, tier = SubscriptionTier.FREE).paymentNotice)
+        assertNull(planState(SubscriptionSource.APPLE_LIFETIME).paymentNotice)
+        assertNull(planState(SubscriptionSource.OFFER_CODE).paymentNotice)
+        assertNull(planState(SubscriptionSource.ADMIN).paymentNotice)
+        assertNull(planState(null).paymentNotice)
+    }
 
-        viewModel.dismissExportError()
+    @Test
+    fun `a lifetime purchase shows the Lifetime badge`() {
+        assertTrue(planState(SubscriptionSource.APPLE_LIFETIME).isLifetime)
+        assertTrue(planState(SubscriptionSource.STRIPE_LIFETIME).isLifetime)
+        assertFalse(planState(SubscriptionSource.APPLE).isLifetime)
+    }
 
-        assertNull(viewModel.uiState.value.exportError)
+    @Test
+    fun `a profile that cannot be read keeps the last known plan source`() {
+        val repository =
+            FakeUserProfileRepository(
+                fetchProfileResult =
+                    Result.success(aServerProfile(subscriptionSource = SubscriptionSource.STRIPE)),
+            )
+        val viewModel = makeSut(userProfileRepository = repository, tier = SubscriptionTier.PRO)
+        viewModel.load()
+        repository.fetchProfileResult = Result.failure(DomainError.NetworkUnavailable)
+
+        viewModel.load()
+
+        assertEquals(PaymentNotice.WEBSITE, viewModel.uiState.value.paymentNotice)
     }
 
     // endregion
+
+    @Test
+    fun `settings sections are in the iOS order`() {
+        assertEquals(
+            listOf(
+                "ACCOUNT",
+                "APPEARANCE",
+                "NOTIFICATIONS",
+                "SUBSCRIPTION",
+                "ATTRIBUTION",
+                "LEGAL",
+                "SIGN_OUT",
+                "ABOUT",
+            ),
+            SettingsSection.entries.map { it.name },
+        )
+    }
 }

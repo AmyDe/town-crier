@@ -1,6 +1,7 @@
 package uk.towncrierapp.presentation.features.notificationprefs
 
 import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.domain.notifications.NotificationPermissionStatus
 import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.presentation.features.ScreenPhase
 import uk.towncrierapp.presentation.features.screenPhase
@@ -14,6 +15,9 @@ public data class NotificationPreferencesUiState(
     val isLoading: Boolean = true,
     val loadError: DomainError? = null,
     val saveError: DomainError? = null,
+    val permission: NotificationPermissionStatus? = null,
+    val zoneCount: Int? = null,
+    val isCountingZones: Boolean = true,
 ) {
     public val phase: ScreenPhase get() = screenPhase(preferences != null, isLoading, loadError)
 }

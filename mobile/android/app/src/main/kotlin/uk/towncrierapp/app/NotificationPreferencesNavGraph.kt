@@ -29,7 +29,11 @@ private fun NotificationPreferencesContent(shell: Shell) {
             factory =
                 viewModelFactory {
                     initializer {
-                        NotificationPreferencesViewModel(shell.appGraph.userProfileRepository) {
+                        NotificationPreferencesViewModel(
+                            shell.appGraph.userProfileRepository,
+                            shell.appGraph.watchZones.repository,
+                            shell.appGraph.settings.notificationPermission,
+                        ) {
                             shell.appGraph.sessionController.currentSessionToken() === shell.account
                         }
                     }

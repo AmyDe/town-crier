@@ -15,10 +15,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.auth.isRetryable
+import uk.towncrierapp.domain.notifications.FakeNotificationPermission
 import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.FakeUserProfileRepository
 import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.domain.profile.aServerProfile
+import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import uk.towncrierapp.presentation.features.ScreenPhase
 import kotlin.test.assertEquals
@@ -56,7 +58,7 @@ class NotificationPreferencesViewModelTest {
                         ),
                     ),
             )
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
 
         viewModel.load()
 
@@ -87,7 +89,7 @@ class NotificationPreferencesViewModelTest {
     @Test
     fun `nothing can be changed or sent before the saved preferences arrive`() {
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(saved))
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
 
         viewModel.changeEverything()
 
@@ -99,7 +101,7 @@ class NotificationPreferencesViewModelTest {
     @Test
     fun `a failed load shows the error, never defaults, and sends nothing`() {
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.failure(DomainError.NetworkUnavailable))
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
 
         viewModel.load()
         viewModel.changeEverything()
@@ -112,7 +114,7 @@ class NotificationPreferencesViewModelTest {
     @Test
     fun `a missing profile is an error that can be retried, and sends nothing`() {
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(null))
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
 
         viewModel.load()
         viewModel.changeEverything()
@@ -126,7 +128,7 @@ class NotificationPreferencesViewModelTest {
     fun `a retry after a failed load keeps every saved value when one is changed`() {
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.failure(DomainError.NetworkUnavailable))
         repository.updatePreferencesResult = Result.success(saved)
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
         repository.fetchProfileResult = Result.success(saved)
 
@@ -149,7 +151,7 @@ class NotificationPreferencesViewModelTest {
     fun `a reload waits for a change still being saved, so it cannot read the old value back`() {
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(saved))
         repository.updatePreferencesResult = Result.success(saved.copy(savedDecisionEmail = true))
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
         val gate = CompletableDeferred<Unit>()
         repository.beforeUpdatePreferences = { gate.await() }
@@ -177,7 +179,7 @@ class NotificationPreferencesViewModelTest {
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(initial))
         repository.updatePreferencesResult =
             Result.success(initial.copy(savedDecisionPush = false))
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
 
         viewModel.setSavedDecisionPush(false)
@@ -212,7 +214,7 @@ class NotificationPreferencesViewModelTest {
             )
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(initial))
         repository.updatePreferencesResult = Result.success(initial.copy(savedDecisionEmail = false))
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
 
         viewModel.setSavedDecisionEmail(false)
@@ -246,7 +248,7 @@ class NotificationPreferencesViewModelTest {
             )
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(initial))
         repository.updatePreferencesResult = Result.success(initial.copy(emailDigestEnabled = false))
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
 
         viewModel.setEmailDigestEnabled(false)
@@ -280,7 +282,7 @@ class NotificationPreferencesViewModelTest {
             )
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(initial))
         repository.updatePreferencesResult = Result.success(initial.copy(digestDay = DigestDay.SATURDAY))
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
 
         viewModel.setDigestDay(DigestDay.SATURDAY)
@@ -307,7 +309,7 @@ class NotificationPreferencesViewModelTest {
         val initial = aProfile(savedDecisionPush = true)
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(initial))
         repository.updatePreferencesResult = Result.failure(DomainError.NetworkUnavailable)
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
 
         viewModel.setSavedDecisionPush(false)
@@ -326,7 +328,7 @@ class NotificationPreferencesViewModelTest {
             aProfile(digestDay = DigestDay.THURSDAY, emailDigestEnabled = false, savedDecisionEmail = false)
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(initial))
         repository.updatePreferencesResult = Result.failure(DomainError.NetworkUnavailable)
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
 
         viewModel.setSavedDecisionPush(false)
@@ -340,7 +342,7 @@ class NotificationPreferencesViewModelTest {
     @Test
     fun `a second change is not sent until the first save has answered`() {
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(saved))
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
         val first = CompletableDeferred<Unit>()
         repository.beforeUpdatePreferences = { first.await() }
@@ -358,7 +360,7 @@ class NotificationPreferencesViewModelTest {
     @Test
     fun `a late failure of an earlier save does not undo a later change`() {
         val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(saved))
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
         val first = CompletableDeferred<Unit>()
         val second = CompletableDeferred<Unit>()
@@ -395,7 +397,7 @@ class NotificationPreferencesViewModelTest {
                         aProfile(savedDecisionPush = true, savedDecisionEmail = false),
                     ),
             )
-        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission()) { true }
         viewModel.load()
         viewModel.setSavedDecisionPush(true)
         repository.updatePreferencesResult = Result.failure(DomainError.NetworkUnavailable)
@@ -421,7 +423,7 @@ class NotificationPreferencesViewModelTest {
         isAccountActive: () -> Boolean,
     ): Pair<ViewModelStore, CompletableDeferred<Unit>> {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val viewModel = NotificationPreferencesViewModel(repository, isAccountActive)
+        val viewModel = NotificationPreferencesViewModel(repository, FakeWatchZoneRepository(), FakeNotificationPermission(), isAccountActive)
         val store = ViewModelStore()
         ViewModelProvider.create(store, viewModelFactory { initializer { viewModel } })[
             NotificationPreferencesViewModel::class,

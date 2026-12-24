@@ -17,4 +17,5 @@ public data class ServerProfile(
     val emailDigestEnabled: Boolean = true,
     val savedDecisionPush: Boolean = true,
     val savedDecisionEmail: Boolean = true,
+    val subscriptionSource: SubscriptionSource? = null,
 )

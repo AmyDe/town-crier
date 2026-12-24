@@ -12,10 +12,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.domain.notifications.NotificationPermission
 import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.ServerProfile
 import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.domain.profile.UserProfileRepository
+import uk.towncrierapp.domain.watchzones.WatchZoneRepository
 
 /**
  * Global notification preferences, read with `GET /v1/me`. A change shows at once and PATCHes the whole set, one save
@@ -27,6 +29,8 @@ import uk.towncrierapp.domain.profile.UserProfileRepository
  */
 public class NotificationPreferencesViewModel(
     private val userProfileRepository: UserProfileRepository,
+    private val watchZoneRepository: WatchZoneRepository,
+    private val notificationPermission: NotificationPermission,
     private val isAccountActive: () -> Boolean,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(NotificationPreferencesUiState())
@@ -54,6 +58,10 @@ public class NotificationPreferencesViewModel(
                     }
             }
     }
+
+    public fun refreshPermission() {}
+
+    public fun onPermissionRequested() {}
 
     public fun setSavedDecisionPush(value: Boolean) {
         persist { it.copy(savedDecisionPush = value) }

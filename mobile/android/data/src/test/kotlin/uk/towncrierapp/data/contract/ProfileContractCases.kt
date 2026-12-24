@@ -4,6 +4,7 @@ import uk.towncrierapp.data.profile.ApiUserProfileRepository
 import uk.towncrierapp.data.profile.ServerProfileDto
 import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.ServerProfile
+import uk.towncrierapp.domain.profile.SubscriptionSource
 import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import kotlin.test.assertEquals
@@ -12,7 +13,7 @@ private const val ME_PATH = "/v1/me"
 private const val USER_ID = "auth0|contract-user"
 
 private val unreadProfileKeys =
-    setOf("subscriptionSource", "subscriptionAutoRenew", "subscriptionPeriodEnd", "appAccountToken")
+    setOf("subscriptionAutoRenew", "subscriptionPeriodEnd", "appAccountToken")
 
 private fun getCase(expected: ServerProfile) =
     ContractCase(
@@ -46,6 +47,7 @@ internal val profileContractCases: Map<String, ContractCase> =
                     emailDigestEnabled = false,
                     savedDecisionPush = false,
                     savedDecisionEmail = true,
+                    subscriptionSource = SubscriptionSource.APPLE,
                 ),
             ),
         "me-get-free" to
@@ -77,6 +79,7 @@ internal val profileContractCases: Map<String, ContractCase> =
                     emailDigestEnabled = true,
                     savedDecisionPush = true,
                     savedDecisionEmail = true,
+                    subscriptionSource = SubscriptionSource.APPLE,
                 ),
             ),
         "me-update-off" to
@@ -96,6 +99,7 @@ internal val profileContractCases: Map<String, ContractCase> =
                     emailDigestEnabled = false,
                     savedDecisionPush = false,
                     savedDecisionEmail = false,
+                    subscriptionSource = SubscriptionSource.APPLE,
                 ),
             ),
     )

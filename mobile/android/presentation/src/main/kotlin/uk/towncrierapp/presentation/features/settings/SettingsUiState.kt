@@ -2,6 +2,7 @@ package uk.towncrierapp.presentation.features.settings
 
 import uk.towncrierapp.domain.auth.AuthMethod
 import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.domain.profile.SubscriptionSource
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.designsystem.Appearance
 
@@ -34,4 +35,15 @@ public data class SettingsUiState(
     val exportedData: ExportedData? = null,
     val exportError: DomainError? = null,
     val appVersion: String = "",
-)
+    val subscriptionSource: SubscriptionSource? = null,
+) {
+    public val isLifetime: Boolean get() = false
+
+    public val paymentNotice: PaymentNotice? get() = null
+}
+
+/** Says where a plan bought elsewhere is paid for. It never links anywhere. */
+public enum class PaymentNotice {
+    WEBSITE,
+    APP_STORE,
+}
