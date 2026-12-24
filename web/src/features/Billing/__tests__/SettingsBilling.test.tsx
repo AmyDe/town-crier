@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -9,7 +9,7 @@ import { freeUserProfile, proUserProfile } from '../../Settings/__tests__/fixtur
 import { AuthProvider } from '../../../auth/auth-context';
 import { SpyAuthPort } from '../../../auth/__tests__/spies/spy-auth-port';
 import { ApiRequestError } from '../../../api/client';
-import type { UserProfile } from '../../../domain/types';
+import type { SubscriptionSource, UserProfile } from '../../../domain/types';
 import { SpyBillingRepository } from './spies/spy-billing-repository';
 
 vi.mock('../../../hooks/useTheme', () => ({
@@ -60,6 +60,12 @@ const ALL_PLANS = [
   'Subscribe to Pro for life',
 ];
 const PRO_PLANS = ALL_PLANS.slice(1);
+
+const GOOGLE_NOTICE =
+  'You pay through Google Play. To change plan, open Town Crier on your Android phone. To cancel, use your subscriptions in Google Play.';
+const ELSEWHERE_NOTICE =
+  'You pay for this plan somewhere else. To change or cancel it, use the place where you subscribed.';
+const UNKNOWN_SOURCE = 'carrier_pigeon' as SubscriptionSource;
 
 beforeEach(() => {
   settings = new SpySettingsRepository();
@@ -215,6 +221,84 @@ describe('Billing section', () => {
     expect(subscribeButtons()).toEqual(ALL_PLANS);
   });
 
+  it('sends a renewing Google Play subscriber to Google', async () => {
+    await renderBillingFor({
+      subscriptionSource: 'google',
+      subscriptionAutoRenew: true,
+      subscriptionPeriodEnd: '2098-07-11T12:00:00+00:00',
+    });
+
+    expect(screen.getByText("You're on Pro. It renews on 11 July 2098.")).toBeInTheDocument();
+    expect(screen.getByText(GOOGLE_NOTICE)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Manage your Google Play subscriptions' })).toHaveAttribute(
+      'href',
+      'https://play.google.com/store/account/subscriptions',
+    );
+    expect(screen.queryByRole('button', { name: 'Manage billing' })).not.toBeInTheDocument();
+    expect(subscribeButtons()).toEqual([]);
+  });
+
+  it('offers plans once a Google Play subscription stops renewing', async () => {
+    await renderBillingFor({
+      subscriptionSource: 'google',
+      subscriptionAutoRenew: false,
+      subscriptionPeriodEnd: '2098-07-11T12:00:00+00:00',
+    });
+
+    expect(screen.getByText("You're on Pro. It ends on 11 July 2098.")).toBeInTheDocument();
+    expect(screen.queryByText(GOOGLE_NOTICE)).not.toBeInTheDocument();
+    expect(subscribeButtons()).toEqual(ALL_PLANS);
+  });
+
+  it('asks a Google Play subscriber to fix a failed payment', async () => {
+    await renderBillingFor({
+      subscriptionSource: 'google',
+      subscriptionAutoRenew: true,
+      subscriptionPeriodEnd: '2020-01-01T00:00:00+00:00',
+    });
+
+    expect(
+      screen.getByText(
+        "You're on Pro. Your last payment didn't go through. Update your payment method in Google Play.",
+      ),
+    ).toBeInTheDocument();
+    expect(subscribeButtons()).toEqual([]);
+  });
+
+  it('shows no buttons for Google Play lifetime', async () => {
+    await renderBillingFor({ subscriptionSource: 'google_lifetime' });
+
+    expect(screen.getByText('You have Pro for life.')).toBeInTheDocument();
+    expect(screen.queryByText(GOOGLE_NOTICE)).not.toBeInTheDocument();
+    expect(subscribeButtons()).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Manage billing' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['renewing', true, '2098-07-11T12:00:00+00:00'],
+    ['ending', false, '2098-07-11T12:00:00+00:00'],
+    ['past its period end', true, '2020-01-01T00:00:00+00:00'],
+  ])('treats an unknown source that is %s as paid elsewhere', async (_name, autoRenew, end) => {
+    await renderBillingFor({
+      subscriptionSource: UNKNOWN_SOURCE,
+      subscriptionAutoRenew: autoRenew,
+      subscriptionPeriodEnd: end,
+    });
+
+    expect(screen.getByText("You're on Pro.")).toBeInTheDocument();
+    expect(screen.getByText(ELSEWHERE_NOTICE)).toBeInTheDocument();
+    expect(screen.queryByText(/renews on|ends on|last payment/i)).not.toBeInTheDocument();
+    expect(subscribeButtons()).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Manage billing' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /subscriptions/i })).not.toBeInTheDocument();
+  });
+
+  it('offers plans to a Free user whatever the source says', async () => {
+    await renderBillingFor({ tier: 'Free', subscriptionSource: UNKNOWN_SOURCE });
+
+    expect(subscribeButtons()).toEqual(ALL_PLANS);
+  });
+
   it('redirects to checkout and disables the buttons', async () => {
     await renderBillingFor({ tier: 'Free', subscriptionSource: null });
 
@@ -274,6 +358,34 @@ describe('Billing section', () => {
     expect(subscribeButtons()).toEqual([]);
   });
 
+  it.each([
+    ['google', GOOGLE_NOTICE],
+    ['google_lifetime', GOOGLE_NOTICE],
+    ['carrier_pigeon', ELSEWHERE_NOTICE],
+  ])('shows the matching notice on a 409 from %s', async (source, notice) => {
+    billing.createCheckoutError = new ApiRequestError(409, 'x', undefined, { source });
+    await renderBillingFor({ tier: 'Free', subscriptionSource: null });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Subscribe to Pro, monthly' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(notice);
+  });
+
+  it('moves to the Google Play state after a google 409 and says so once', async () => {
+    await subscribeAfterStateChanged('google', { subscriptionSource: 'google' });
+
+    expect(screen.getByText("You're on Pro. It renews on 11 July 2098.")).toBeInTheDocument();
+    expect(screen.getAllByText(GOOGLE_NOTICE)).toHaveLength(1);
+    expect(subscribeButtons()).toEqual([]);
+  });
+
+  it('moves to the paid elsewhere state after an unknown 409 and says so once', async () => {
+    await subscribeAfterStateChanged('carrier_pigeon', { subscriptionSource: UNKNOWN_SOURCE });
+
+    expect(screen.getAllByText(ELSEWHERE_NOTICE)).toHaveLength(1);
+    expect(subscribeButtons()).toEqual([]);
+  });
+
   it('keeps the message when the profile cannot be refetched', async () => {
     billing.createCheckoutError = new ApiRequestError(409, 'x', undefined, { source: 'apple' });
     await renderBillingFor({ tier: 'Free', subscriptionSource: null });
@@ -308,10 +420,10 @@ describe('Return from checkout', () => {
     renderPage({ url: '/settings?checkout=success' });
 
     const message = await screen.findByText("You're on Pro.");
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^$/));
 
     expect(message.closest('[aria-live="polite"]')).not.toBeNull();
     expect(message.closest('[aria-live="polite"]')).toHaveFocus();
-    expect(screen.getByTestId('search')).toHaveTextContent(/^$/);
     expect(planChanges).toBe(1);
   });
 
