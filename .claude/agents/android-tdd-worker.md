@@ -56,7 +56,7 @@ export LANG=en_GB.UTF-8
 cd mobile/android && ./gradlew ktlintFormat && ./gradlew test ktlintCheck detekt :app:assembleDevDebug
 ```
 
-Commit any fixes: `"chore: pre-flight fixes (<bead-id>)"`. User-visible changes get a `Release-Note:` git trailer on the final commit: one plain-English line.
+Commit any fixes: `"chore: pre-flight fixes (<bead-id>)"`. Do not add a `Release-Note:` trailer: `scripts/ios-release-notes.sh` reads trailers from every commit, so an Android note would reach iOS testers.
 
 ## Completion
 
