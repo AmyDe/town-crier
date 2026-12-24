@@ -6,6 +6,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.auth0.android.Auth0
+import com.auth0.android.authentication.AuthenticationAPIClient
 import com.auth0.android.authentication.storage.SecureCredentialsManager
 import com.auth0.android.authentication.storage.SharedPreferencesStorage
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +49,8 @@ public class TownCrierApplication : Application() {
         registerActivityLifecycleCallbacks(activityTracker)
 
         val auth0 = Auth0.getInstance(AUTH0_CLIENT_ID, AUTH0_DOMAIN)
-        val credentialsManager = SecureCredentialsManager(this, auth0, SharedPreferencesStorage(this))
+        val credentialsManager =
+            SecureCredentialsManager(AuthenticationAPIClient(auth0), this, SharedPreferencesStorage(this))
         val credentialsStore = SecureCredentialsManagerStore(credentialsManager)
 
         val tierCache = DataStoreSubscriptionTierCache(tierPreferencesDataStore)

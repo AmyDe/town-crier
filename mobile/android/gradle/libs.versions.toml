@@ -17,7 +17,7 @@ serialization = "1.13.0"
 
 # okhttp stays on 4.x because the Auth0 SDK and its logging-interceptor are built against 4.12.0.
 okhttp = "4.12.1"
-auth0 = "3.20.0"
+auth0 = "4.3.1"
 datastorePreferences = "1.2.1"
 startup = "1.2.0"
 
