@@ -4,18 +4,11 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// Tests covering the in-app notification preferences ViewModel which owns
-/// *what* triggers a notification (saved-app push/email, weekly digest,
-/// digest day) and exposes a read-only watch-zone count for navigation.
-///
-/// All four setters mirror `SettingsViewModel.persistSavedDecisionPreference`
-/// — optimistic UI update, full-profile PATCH so unchanged fields round-trip,
-/// rollback on failure.
 @Suite("NotificationPreferencesViewModel")
 @MainActor
 struct NotificationPreferencesViewModelTests {
 
-  private func makeSUT(
+  func makeSUT(
     profile: Result<ServerProfile, Error> = .success(.freeUser),
     zones: Result<[WatchZone], Error> = .success([]),
     authorizationStatus: NotificationAuthorizationStatus = .authorized
@@ -26,7 +19,8 @@ struct NotificationPreferencesViewModelTests {
     SpyNotificationService
   ) {
     let profileSpy = SpyUserProfileRepository()
-    profileSpy.createResult = profile
+    profileSpy.fetchResult = profile.map(Optional.some)
+    profileSpy.createResult = .success(.freeUser)
     let zoneSpy = SpyWatchZoneRepository()
     zoneSpy.loadAllResult = zones
     let notificationSpy = SpyNotificationService()
@@ -39,7 +33,7 @@ struct NotificationPreferencesViewModelTests {
     return (sut, profileSpy, zoneSpy, notificationSpy)
   }
 
-  private static func profile(
+  static func profile(
     pushEnabled: Bool = true,
     digestDay: DayOfWeek = .monday,
     emailDigestEnabled: Bool = true,
@@ -87,10 +81,10 @@ struct NotificationPreferencesViewModelTests {
 
     await sut.load()
 
-    #expect(sut.savedDecisionPush == false)
-    #expect(sut.savedDecisionEmail == true)
-    #expect(sut.emailDigestEnabled == false)
-    #expect(sut.digestDay == .friday)
+    #expect(sut.preferences?.savedDecisionPush == false)
+    #expect(sut.preferences?.savedDecisionEmail == true)
+    #expect(sut.preferences?.emailDigestEnabled == false)
+    #expect(sut.preferences?.digestDay == .friday)
     #expect(sut.error == nil)
   }
 
@@ -114,19 +108,57 @@ struct NotificationPreferencesViewModelTests {
     #expect(sut.watchZoneCount == nil)
   }
 
-  @Test func loadFallsBackToDefaultsOnRepositoryThrow() async {
-    let (sut, _, _, _) = makeSUT(
-      profile: .failure(DomainError.networkUnavailable),
-      zones: .failure(DomainError.networkUnavailable)
+  @Test func savedProfileIsShownAndSurvivesAToggle() async {
+    let saved = Self.profile(
+      pushEnabled: false,
+      digestDay: .thursday,
+      emailDigestEnabled: false,
+      savedDecisionPush: false,
+      savedDecisionEmail: false
     )
+    let (sut, profileSpy, _, _) = makeSUT(profile: .success(saved))
+    profileSpy.createResult = .success(Self.profile())
 
     await sut.load()
 
-    #expect(sut.savedDecisionPush == true)
-    #expect(sut.savedDecisionEmail == true)
-    #expect(sut.emailDigestEnabled == true)
-    #expect(sut.digestDay == .monday)
-    #expect(sut.watchZoneCount == nil)
+    #expect(sut.preferences?.savedDecisionPush == false)
+    #expect(sut.preferences?.savedDecisionEmail == false)
+    #expect(sut.preferences?.emailDigestEnabled == false)
+    #expect(sut.preferences?.digestDay == .thursday)
+
+    await sut.setSavedDecisionPush(true)
+
+    #expect(
+      profileSpy.updateCalls == [
+        .init(
+          pushEnabled: false,
+          digestDay: .thursday,
+          emailDigestEnabled: false,
+          savedDecisionPush: true,
+          savedDecisionEmail: false
+        )
+      ])
+    #expect(profileSpy.createCallCount == 0)
+  }
+
+  @Test func retryAfterFailureLoadsSavedValuesAndTogglesWork() async {
+    let (sut, profileSpy, _, _) = makeSUT(profile: .failure(DomainError.networkUnavailable))
+    await sut.load()
+    profileSpy.fetchResult = .success(Self.profile(digestDay: .friday, savedDecisionEmail: false))
+
+    await sut.load()
+    await sut.setEmailDigestEnabled(false)
+
+    #expect(
+      profileSpy.updateCalls == [
+        .init(
+          pushEnabled: true,
+          digestDay: .friday,
+          emailDigestEnabled: false,
+          savedDecisionPush: true,
+          savedDecisionEmail: false
+        )
+      ])
   }
 
   // MARK: - Setters
@@ -159,7 +191,7 @@ struct NotificationPreferencesViewModelTests {
     #expect(call.emailDigestEnabled == false)
     #expect(call.savedDecisionPush == false)
     #expect(call.savedDecisionEmail == true)
-    #expect(sut.savedDecisionPush == false)
+    #expect(sut.preferences?.savedDecisionPush == false)
   }
 
   @Test func setSavedDecisionEmailRoundTripsOtherFields() async {
@@ -190,7 +222,7 @@ struct NotificationPreferencesViewModelTests {
     #expect(call.emailDigestEnabled == true)
     #expect(call.savedDecisionPush == true)
     #expect(call.savedDecisionEmail == false)
-    #expect(sut.savedDecisionEmail == false)
+    #expect(sut.preferences?.savedDecisionEmail == false)
   }
 
   @Test func setEmailDigestEnabledRoundTripsOtherFields() async {
@@ -221,7 +253,7 @@ struct NotificationPreferencesViewModelTests {
     #expect(call.emailDigestEnabled == false)
     #expect(call.savedDecisionPush == false)
     #expect(call.savedDecisionEmail == true)
-    #expect(sut.emailDigestEnabled == false)
+    #expect(sut.preferences?.emailDigestEnabled == false)
   }
 
   @Test func setDigestDayRoundTripsOtherFields() async {
@@ -252,7 +284,7 @@ struct NotificationPreferencesViewModelTests {
     #expect(call.emailDigestEnabled == true)
     #expect(call.savedDecisionPush == true)
     #expect(call.savedDecisionEmail == false)
-    #expect(sut.digestDay == .saturday)
+    #expect(sut.preferences?.digestDay == .saturday)
   }
 
   // MARK: - Rollback / error
@@ -271,10 +303,10 @@ struct NotificationPreferencesViewModelTests {
 
     await sut.setSavedDecisionPush(false)
 
-    #expect(sut.savedDecisionPush == true)
-    #expect(sut.savedDecisionEmail == true)
-    #expect(sut.emailDigestEnabled == true)
-    #expect(sut.digestDay == .monday)
+    #expect(sut.preferences?.savedDecisionPush == true)
+    #expect(sut.preferences?.savedDecisionEmail == true)
+    #expect(sut.preferences?.emailDigestEnabled == true)
+    #expect(sut.preferences?.digestDay == .monday)
   }
 
   @Test func failedUpdatePopulatesError() async {

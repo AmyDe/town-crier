@@ -23,12 +23,16 @@ final class SpyUserProfileRepository: UserProfileRepository, @unchecked Sendable
 
   var fetchDelay: Duration?
 
+  var onFetch: (@MainActor () async -> Void)?
+
   func fetch() async throws -> ServerProfile? {
     fetchCallCount += 1
     if let fetchDelay {
       try await Task.sleep(for: fetchDelay)
     }
-    return try fetchResult.get()
+    let result = fetchResult
+    await onFetch?()
+    return try result.get()
   }
 
   struct UpdateCall: Equatable {
@@ -50,6 +54,8 @@ final class SpyUserProfileRepository: UserProfileRepository, @unchecked Sendable
     )
   )
 
+  var onUpdate: (@MainActor () async -> Void)?
+
   func update(
     pushEnabled: Bool,
     digestDay: DayOfWeek,
@@ -65,7 +71,9 @@ final class SpyUserProfileRepository: UserProfileRepository, @unchecked Sendable
         savedDecisionPush: savedDecisionPush,
         savedDecisionEmail: savedDecisionEmail
       ))
-    return try updateResult.get()
+    let result = updateResult
+    await onUpdate?()
+    return try result.get()
   }
 
   private(set) var deleteCallCount = 0

@@ -52,8 +52,7 @@ public struct NotificationPreferencesView: View {
   public var body: some View {
     Form {
       permissionSection
-      savedApplicationsSection
-      emailDigestSection
+      profileSections
       watchZonesSection
       if !shouldHideSystemSettingsLink {
         systemSettingsFooter
@@ -112,12 +111,39 @@ public struct NotificationPreferencesView: View {
     }
   }
 
-  private var savedApplicationsSection: some View {
+  @ViewBuilder
+  private var profileSections: some View {
+    switch viewModel.profileState {
+    case .loading:
+      Section {
+        ProgressView()
+          .frame(maxWidth: .infinity)
+          .accessibilityLabel("Loading notification settings")
+          .listRowBackground(Color.tcBackground)
+      }
+    case .loaded(let preferences):
+      savedApplicationsSection(preferences)
+      emailDigestSection(preferences)
+    case .failed(let error):
+      Section {
+        ErrorStateView(error: error) {
+          await viewModel.load()
+        }
+        .frame(maxWidth: .infinity)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.tcBackground)
+      }
+    }
+  }
+
+  private func savedApplicationsSection(
+    _ preferences: NotificationPreferencesViewModel.Preferences
+  ) -> some View {
     Section {
       Toggle(
         "Push",
         isOn: Binding(
-          get: { viewModel.savedDecisionPush },
+          get: { preferences.savedDecisionPush },
           set: { newValue in
             Task { await viewModel.setSavedDecisionPush(newValue) }
           }
@@ -129,7 +155,7 @@ public struct NotificationPreferencesView: View {
       Toggle(
         "Email",
         isOn: Binding(
-          get: { viewModel.savedDecisionEmail },
+          get: { preferences.savedDecisionEmail },
           set: { newValue in
             Task { await viewModel.setSavedDecisionEmail(newValue) }
           }
@@ -147,12 +173,14 @@ public struct NotificationPreferencesView: View {
     }
   }
 
-  private var emailDigestSection: some View {
+  private func emailDigestSection(
+    _ preferences: NotificationPreferencesViewModel.Preferences
+  ) -> some View {
     Section {
       Toggle(
         "Weekly digest",
         isOn: Binding(
-          get: { viewModel.emailDigestEnabled },
+          get: { preferences.emailDigestEnabled },
           set: { newValue in
             Task { await viewModel.setEmailDigestEnabled(newValue) }
           }
@@ -164,7 +192,7 @@ public struct NotificationPreferencesView: View {
       Picker(
         "Send on",
         selection: Binding(
-          get: { viewModel.digestDay },
+          get: { preferences.digestDay },
           set: { newValue in
             Task { await viewModel.setDigestDay(newValue) }
           }
@@ -174,7 +202,7 @@ public struct NotificationPreferencesView: View {
           Text(day.displayName).tag(day)
         }
       }
-      .disabled(!viewModel.emailDigestEnabled)
+      .disabled(!preferences.emailDigestEnabled)
       .accessibilityLabel("Digest day")
     } header: {
       Text("Email digest")
