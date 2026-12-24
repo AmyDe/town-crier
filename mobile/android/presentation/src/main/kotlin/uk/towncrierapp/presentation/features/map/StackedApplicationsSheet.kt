@@ -2,6 +2,7 @@ package uk.towncrierapp.presentation.features.map
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -68,7 +69,7 @@ private fun StackedApplicationRow(
             verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
                     val display = statusDisplay(application.status)
                     Text(text = display.label, style = MaterialTheme.typography.labelMedium, color = display.color)
                     Text(

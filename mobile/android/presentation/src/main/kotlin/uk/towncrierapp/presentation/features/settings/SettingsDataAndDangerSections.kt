@@ -137,6 +137,7 @@ internal fun DangerZoneSection(
                     text = stringResource(R.string.settings_delete_error_generic),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = onRetryDeleteAccount) {
                     Text(stringResource(R.string.settings_delete_retry_button))

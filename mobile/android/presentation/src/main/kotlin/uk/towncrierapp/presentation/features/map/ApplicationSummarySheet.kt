@@ -2,8 +2,8 @@ package uk.towncrierapp.presentation.features.map
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -48,14 +48,21 @@ internal fun ApplicationSummarySheetContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
         ) {
-            val display = statusDisplay(application.status)
-            StatusBadge(label = display.label, color = display.color, icon = display.icon)
-            Text(
-                text = application.reference,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.weight(1f))
+            // Takes what the save button leaves, so large text wraps instead of pushing the button off.
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                val display = statusDisplay(application.status)
+                StatusBadge(label = display.label, color = display.color, icon = display.icon)
+                Text(
+                    text = application.reference,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             IconButton(onClick = onSaveToggleClick) {
                 Icon(
                     imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
