@@ -5,16 +5,7 @@ import com.auth0.android.authentication.storage.CredentialsManagerException
 import com.auth0.android.authentication.storage.SecureCredentialsManager
 import com.auth0.android.result.Credentials
 
-/**
- * Production [CredentialsStore]: a thin adapter over the real
- * `SecureCredentialsManager` (Keystore-backed). Deliberately not unit tested
- * — `SecureCredentialsManager` needs a real `Context`/Keystore and has an
- * `internal` SDK constructor (android-coding-standards testing.md: "what not
- * to test" — thin, delegation-only Android glue; verified on the emulator).
- * [isUnrecoverable] is the one piece of real logic here, classifying the
- * SDK's `CredentialsManagerException` (whose `Code` enum is internal to the
- * SDK module) via its exposed singleton constants.
- */
+/** [CredentialsStore] over the Keystore-backed `SecureCredentialsManager`. */
 public class SecureCredentialsManagerStore(
     private val manager: SecureCredentialsManager,
 ) : CredentialsStore {
@@ -34,6 +25,8 @@ public class SecureCredentialsManagerStore(
             }
         }
 
+    override fun storedSubject(): String? = manager.userProfile?.getId()
+
     override fun saveCredentials(credentials: Credentials): Unit = manager.saveCredentials(credentials)
 
     override fun clearCredentials(): Unit = manager.clearCredentials()
@@ -44,7 +37,8 @@ public class SecureCredentialsManagerStore(
                 true
             }
 
-            error == CredentialsManagerException.NO_CREDENTIALS -> {
+            error == CredentialsManagerException.NO_CREDENTIALS ||
+                error == CredentialsManagerException.SESSION_EXPIRED -> {
                 true
             }
 

@@ -8,7 +8,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.auth0.android.Auth0
 import com.auth0.android.authentication.storage.SecureCredentialsManager
 import com.auth0.android.authentication.storage.SharedPreferencesStorage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import uk.towncrierapp.data.applications.DataStoreApplicationListPreferencesStore
+import uk.towncrierapp.data.auth.DataStoreAccountErasureMarker
 import uk.towncrierapp.data.auth.SecureCredentialsManagerStore
 import uk.towncrierapp.data.legal.LegalDocumentAssetReader
 import uk.towncrierapp.data.map.DataStoreMapPreferencesStore
@@ -17,6 +20,7 @@ import uk.towncrierapp.data.reviewprompt.DataStoreReviewPromptStore
 import uk.towncrierapp.data.settings.DataStoreAppearanceStore
 import uk.towncrierapp.data.subscriptions.DataStoreSubscriptionTierCache
 import uk.towncrierapp.mobile.BuildConfig
+import uk.towncrierapp.presentation.features.settings.exportDirectory
 
 /** Auth0 tenant — same across flavors; only the audience (`BuildConfig.AUTH0_AUDIENCE`) differs per flavor. */
 internal const val AUTH0_CLIENT_ID = "2HHUYWnJ3q37a6Elv0cqyFVGbGIbqx34"
@@ -74,12 +78,18 @@ public class TownCrierApplication : Application() {
                                 applicationListPreferencesStore = applicationListPreferencesStore,
                                 onboardingRepository = onboardingRepository,
                                 mapPreferencesStore = mapPreferencesStore,
+                                accountErasureMarker = DataStoreAccountErasureMarker(tierPreferencesDataStore),
                             ),
                         settingsLeaves =
                             SettingsLeaves(
                                 appearanceStore = appearanceStore,
                                 reviewPromptStore = reviewPromptStore,
                                 legalDocumentAssetReader = legalDocumentAssetReader,
+                                deleteExportedData = {
+                                    withContext(Dispatchers.IO) {
+                                        check(exportDirectory(cacheDir).deleteRecursively()) { "Export not deleted" }
+                                    }
+                                },
                             ),
                     ),
                 currentVersion = BuildConfig.VERSION_NAME,

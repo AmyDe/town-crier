@@ -13,6 +13,7 @@ import okhttp3.Response
 import uk.towncrierapp.domain.auth.AuthSession
 import uk.towncrierapp.domain.auth.AuthenticationService
 import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.domain.auth.SessionExpiryReporter
 import java.io.IOException
 
 /** `requestPaged`'s result: the decoded body plus the opaque `X-Next-Cursor` continuation token (`null` on the last page). */
@@ -30,7 +31,8 @@ private class UnauthorizedException : Exception()
  * always, `Content-Type: application/json` only with a body; on 401,
  * refreshes the session once and retries once; 403 is sniffed for an
  * `insufficient_entitlement` body; 404 and other >=400 map to their
- * `DomainError` cases; nothing else retries.
+ * `DomainError` cases; nothing else retries. A request that ends in
+ * [DomainError.SessionExpired] is reported to [sessionExpiry].
  */
 public class ApiClient(
     private val baseUrl: String,
@@ -38,6 +40,7 @@ public class ApiClient(
     private val authService: AuthenticationService,
     private val json: Json = Json { ignoreUnknownKeys = true },
     private val enableDebugLogging: Boolean = false,
+    private val sessionExpiry: SessionExpiryReporter = SessionExpiryReporter.None,
 ) {
     internal suspend fun <T> request(
         endpoint: ApiEndpoint,
@@ -50,20 +53,20 @@ public class ApiClient(
     ): PagedResult<T> = performRequest(endpoint, serializer)
 
     /** Returns the raw response body bytes untouched, for opaque payloads. */
-    internal suspend fun requestBytes(endpoint: ApiEndpoint): ByteArray {
-        val session = requireSession()
-        return withRetryOn401(session.accessToken) { accessToken -> executeBytes(endpoint, accessToken) }
-    }
+    internal suspend fun requestBytes(endpoint: ApiEndpoint): ByteArray =
+        sessionExpiry.reporting {
+            val session = requireSession()
+            withRetryOn401(session.accessToken) { accessToken -> executeBytes(endpoint, accessToken) }
+        }
 
     private suspend fun <T> performRequest(
         endpoint: ApiEndpoint,
         serializer: KSerializer<T>,
-    ): PagedResult<T> {
-        val session = requireSession()
-        return withRetryOn401(
-            session.accessToken,
-        ) { accessToken -> executeAndDecode(endpoint, accessToken, serializer) }
-    }
+    ): PagedResult<T> =
+        sessionExpiry.reporting {
+            val session = requireSession()
+            withRetryOn401(session.accessToken) { accessToken -> executeAndDecode(endpoint, accessToken, serializer) }
+        }
 
     @Suppress("SwallowedException", "TooGenericExceptionCaught")
     private suspend fun <T> withRetryOn401(
@@ -97,20 +100,19 @@ public class ApiClient(
         }
     }
 
-    /**
-     * Any non-IO refresh failure maps to [DomainError.SessionExpired], so the
-     * final catch is deliberately generic.
-     */
-    @Suppress("SwallowedException", "TooGenericExceptionCaught")
+    // An unrecognised failure must not sign the user out, so it is never mapped to SessionExpired.
+    @Suppress("SwallowedException", "TooGenericExceptionCaught", "ThrowsCount")
     private suspend fun refreshOrThrow(): AuthSession =
         try {
             authService.refreshSession()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: DomainError) {
+            throw e
         } catch (e: IOException) {
             throw DomainError.NetworkUnavailable
         } catch (e: Exception) {
-            throw DomainError.SessionExpired
+            throw DomainError.Unexpected("Could not refresh the session", cause = e)
         }
 
     private suspend fun <T> executeAndDecode(
@@ -143,6 +145,17 @@ public class ApiClient(
         val response = transport.execute(request)
         log(enableDebugLogging) { "← ${endpoint.method} ${endpoint.path} ${response.code}" }
         return response
+    }
+}
+
+private suspend fun <T> SessionExpiryReporter.reporting(block: suspend () -> T): T {
+    // Read before the request, so a late failure can only end the session it was made in.
+    val sessionToken = currentSessionToken()
+    return try {
+        block()
+    } catch (e: DomainError.SessionExpired) {
+        sessionExpired(sessionToken)
+        throw e
     }
 }
 

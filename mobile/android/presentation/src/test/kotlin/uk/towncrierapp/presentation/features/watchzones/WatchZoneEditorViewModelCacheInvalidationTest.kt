@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.features.watchzones
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.applications.FakeApplicationCacheStore
@@ -30,7 +31,7 @@ class WatchZoneEditorViewModelCacheInvalidationTest {
             WatchZoneEditorViewModel(
                 geocoder,
                 repository,
-                SubscriptionTier.PRO,
+                MutableStateFlow(SubscriptionTier.PRO),
                 editingZone = zone,
                 applicationCacheStore = cacheStore,
             )
@@ -46,7 +47,12 @@ class WatchZoneEditorViewModelCacheInvalidationTest {
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
         val cacheStore = FakeApplicationCacheStore()
         val viewModel =
-            WatchZoneEditorViewModel(geocoder, repository, SubscriptionTier.FREE, applicationCacheStore = cacheStore)
+            WatchZoneEditorViewModel(
+                geocoder,
+                repository,
+                MutableStateFlow(SubscriptionTier.FREE),
+                applicationCacheStore = cacheStore,
+            )
         viewModel.updateName("Home")
         viewModel.updatePostcode("CB1 2AD")
         viewModel.submitPostcode()
@@ -70,7 +76,7 @@ class WatchZoneEditorViewModelCacheInvalidationTest {
             WatchZoneEditorViewModel(
                 geocoder,
                 repository,
-                SubscriptionTier.PRO,
+                MutableStateFlow(SubscriptionTier.PRO),
                 editingZone = zone,
                 applicationCacheStore = cacheStore,
             )

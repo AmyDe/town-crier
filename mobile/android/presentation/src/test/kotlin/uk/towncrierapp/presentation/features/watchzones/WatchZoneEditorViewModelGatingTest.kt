@@ -1,10 +1,12 @@
 package uk.towncrierapp.presentation.features.watchzones
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
+import uk.towncrierapp.domain.watchzones.WatchZoneLimits
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -19,7 +21,7 @@ import kotlin.test.assertTrue
 @ExtendWith(MainDispatcherExtension::class)
 class WatchZoneEditorViewModelGatingTest {
     private fun makeViewModel(tier: SubscriptionTier) =
-        WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), tier)
+        WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), MutableStateFlow(tier))
 
     @Test
     fun `featureGate carries the tier`() {
@@ -67,5 +69,27 @@ class WatchZoneEditorViewModelGatingTest {
         val state = viewModel.uiState.value
         assertTrue(state.navigateToPaywall)
         assertNull(state.error)
+    }
+
+    @Test
+    fun `a tier change unlocks the larger radius and custom shape without losing what was typed`() {
+        val tier = MutableStateFlow(SubscriptionTier.FREE)
+        val viewModel = WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), tier)
+        viewModel.updateName("Allotments")
+        viewModel.updatePostcode("CB1 2AD")
+        viewModel.updateRadius(900f)
+        viewModel.updatePushEnabled(false)
+
+        tier.value = SubscriptionTier.PRO
+
+        val state = viewModel.uiState.value
+        assertEquals("Allotments", state.name)
+        assertEquals("CB1 2AD", state.postcode)
+        assertEquals(900f, state.radiusMetres)
+        assertFalse(state.pushEnabled)
+        assertEquals(WatchZoneLimits(SubscriptionTier.PRO).maxRadiusMetres.toFloat(), state.maxRadiusMetres)
+        assertEquals(SubscriptionTier.PRO, state.featureGate.tier)
+        assertTrue(state.allowsCustomBoundary)
+        assertFalse(state.canUnlockLargerRadius)
     }
 }

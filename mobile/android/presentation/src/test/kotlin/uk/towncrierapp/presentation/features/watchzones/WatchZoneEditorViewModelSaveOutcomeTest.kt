@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.features.watchzones
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
@@ -26,7 +27,7 @@ class WatchZoneEditorViewModelSaveOutcomeTest {
         repository: FakeWatchZoneRepository = FakeWatchZoneRepository(),
     ): WatchZoneEditorViewModel {
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
-        val viewModel = WatchZoneEditorViewModel(geocoder, repository, SubscriptionTier.FREE)
+        val viewModel = WatchZoneEditorViewModel(geocoder, repository, MutableStateFlow(SubscriptionTier.FREE))
         viewModel.updateName("Home")
         viewModel.updatePostcode("CB1 2AD")
         viewModel.submitPostcode()
@@ -78,7 +79,8 @@ class WatchZoneEditorViewModelSaveOutcomeTest {
         val zone = aWatchZone()
         val repository = FakeWatchZoneRepository(mutableListOf(zone))
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
-        val viewModel = WatchZoneEditorViewModel(geocoder, repository, SubscriptionTier.PRO, editingZone = zone)
+        val viewModel =
+            WatchZoneEditorViewModel(geocoder, repository, MutableStateFlow(SubscriptionTier.PRO), editingZone = zone)
 
         viewModel.save()
 

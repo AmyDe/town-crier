@@ -95,6 +95,7 @@ internal fun ExportDataRow(
 internal fun DangerZoneSection(
     isDeletingAccount: Boolean,
     deletionError: DomainError?,
+    signOutFailed: Boolean,
     onSignOutClick: () -> Unit,
     onDeleteAccountClick: () -> Unit,
     onRetryDeleteAccount: () -> Unit,
@@ -103,6 +104,13 @@ internal fun DangerZoneSection(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
         SectionHeader(stringResource(R.string.settings_danger_header))
         SettingsRow(label = stringResource(R.string.settings_sign_out_row), onClick = onSignOutClick)
+        if (signOutFailed) {
+            Text(
+                text = stringResource(R.string.settings_sign_out_error),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         SettingsRow(
             label = stringResource(R.string.settings_delete_account_row),
             onClick = onDeleteAccountClick,

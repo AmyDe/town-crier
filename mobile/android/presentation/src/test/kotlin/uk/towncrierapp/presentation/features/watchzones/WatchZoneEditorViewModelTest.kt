@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.features.watchzones
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
@@ -26,7 +27,11 @@ class WatchZoneEditorViewModelTest {
     @Test
     fun `a new editor is not editing and starts with save disabled`() {
         val viewModel =
-            WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.FREE)
+            WatchZoneEditorViewModel(
+                FakePostcodeGeocoder(),
+                FakeWatchZoneRepository(),
+                MutableStateFlow(SubscriptionTier.FREE),
+            )
 
         val state = viewModel.uiState.value
 
@@ -41,7 +46,7 @@ class WatchZoneEditorViewModelTest {
             WatchZoneEditorViewModel(
                 FakePostcodeGeocoder(),
                 FakeWatchZoneRepository(),
-                SubscriptionTier.PERSONAL,
+                MutableStateFlow(SubscriptionTier.PERSONAL),
                 editingZone = zone,
             )
 
@@ -57,7 +62,8 @@ class WatchZoneEditorViewModelTest {
     @Test
     fun `submitting a postcode geocodes and enables save once a name is present`() {
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
-        val viewModel = WatchZoneEditorViewModel(geocoder, FakeWatchZoneRepository(), SubscriptionTier.FREE)
+        val viewModel =
+            WatchZoneEditorViewModel(geocoder, FakeWatchZoneRepository(), MutableStateFlow(SubscriptionTier.FREE))
         viewModel.updateName("Home")
         viewModel.updatePostcode("CB1 2AD")
 
@@ -72,7 +78,8 @@ class WatchZoneEditorViewModelTest {
     @Test
     fun `submitting a postcode defaults a blank name to the postcode`() {
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
-        val viewModel = WatchZoneEditorViewModel(geocoder, FakeWatchZoneRepository(), SubscriptionTier.FREE)
+        val viewModel =
+            WatchZoneEditorViewModel(geocoder, FakeWatchZoneRepository(), MutableStateFlow(SubscriptionTier.FREE))
         viewModel.updatePostcode("CB1 2AD")
 
         viewModel.submitPostcode()
@@ -83,7 +90,8 @@ class WatchZoneEditorViewModelTest {
     @Test
     fun `a geocoding failure sets the inline error and does not enable save`() {
         val geocoder = FakePostcodeGeocoder(Result.failure(DomainError.NotFound))
-        val viewModel = WatchZoneEditorViewModel(geocoder, FakeWatchZoneRepository(), SubscriptionTier.FREE)
+        val viewModel =
+            WatchZoneEditorViewModel(geocoder, FakeWatchZoneRepository(), MutableStateFlow(SubscriptionTier.FREE))
         viewModel.updatePostcode("ZZ99 9ZZ")
 
         viewModel.submitPostcode()
@@ -97,7 +105,8 @@ class WatchZoneEditorViewModelTest {
     @Test
     fun `save without geocoding does nothing`() {
         val repository = FakeWatchZoneRepository()
-        val viewModel = WatchZoneEditorViewModel(FakePostcodeGeocoder(), repository, SubscriptionTier.FREE)
+        val viewModel =
+            WatchZoneEditorViewModel(FakePostcodeGeocoder(), repository, MutableStateFlow(SubscriptionTier.FREE))
         viewModel.updateName("Home")
 
         viewModel.save()
@@ -110,7 +119,7 @@ class WatchZoneEditorViewModelTest {
     fun `radius is clamped to the tier max on save`() {
         val repository = FakeWatchZoneRepository()
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
-        val viewModel = WatchZoneEditorViewModel(geocoder, repository, SubscriptionTier.FREE)
+        val viewModel = WatchZoneEditorViewModel(geocoder, repository, MutableStateFlow(SubscriptionTier.FREE))
         viewModel.updateName("Home")
         viewModel.updatePostcode("CB1 2AD")
         viewModel.submitPostcode()
@@ -124,7 +133,11 @@ class WatchZoneEditorViewModelTest {
     @Test
     fun `a circle shows the large zone warning only above a 2 km circle`() {
         val viewModel =
-            WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.PRO)
+            WatchZoneEditorViewModel(
+                FakePostcodeGeocoder(),
+                FakeWatchZoneRepository(),
+                MutableStateFlow(SubscriptionTier.PRO),
+            )
 
         viewModel.updateRadius(2_001f)
         assertTrue(viewModel.uiState.value.showsLargeZoneWarning)
@@ -136,7 +149,11 @@ class WatchZoneEditorViewModelTest {
     @Test
     fun `slider float error above 2 km does not show the large zone warning`() {
         val viewModel =
-            WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.PRO)
+            WatchZoneEditorViewModel(
+                FakePostcodeGeocoder(),
+                FakeWatchZoneRepository(),
+                MutableStateFlow(SubscriptionTier.PRO),
+            )
 
         viewModel.updateRadius(2_000.0001f)
 
@@ -146,7 +163,11 @@ class WatchZoneEditorViewModelTest {
     @Test
     fun `a custom shape shows the large zone warning only when its area exceeds a 2 km circle`() {
         val viewModel =
-            WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.PRO)
+            WatchZoneEditorViewModel(
+                FakePostcodeGeocoder(),
+                FakeWatchZoneRepository(),
+                MutableStateFlow(SubscriptionTier.PRO),
+            )
         viewModel.onShapeEvent(WatchZoneShapeEvent.ModeSelected(WatchZoneShapeMode.CUSTOM))
         listOf(
             Coordinate(51.50, -0.20),
@@ -165,7 +186,11 @@ class WatchZoneEditorViewModelTest {
     @Test
     fun `a custom shape with too few vertices does not show the large zone warning`() {
         val viewModel =
-            WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), SubscriptionTier.PRO)
+            WatchZoneEditorViewModel(
+                FakePostcodeGeocoder(),
+                FakeWatchZoneRepository(),
+                MutableStateFlow(SubscriptionTier.PRO),
+            )
         viewModel.updateRadius(5_000f)
         viewModel.onShapeEvent(WatchZoneShapeEvent.ModeSelected(WatchZoneShapeMode.CUSTOM))
 

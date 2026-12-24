@@ -1,5 +1,7 @@
 package uk.towncrierapp.presentation.features.settings
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.AuthMethod
@@ -22,22 +24,29 @@ import kotlin.test.assertTrue
 
 @ExtendWith(MainDispatcherExtension::class)
 class SettingsViewModelTest {
+    @Suppress("LongParameterList") // Test factory: every parameter defaults.
     private fun makeSut(
         authService: FakeAuthenticationService = FakeAuthenticationService(),
         userProfileRepository: FakeUserProfileRepository = FakeUserProfileRepository(),
         deviceTokenRepository: FakeDeviceTokenRepository? = FakeDeviceTokenRepository(),
         tier: SubscriptionTier = SubscriptionTier.FREE,
         onSignedOut: () -> Unit = {},
+        sessionEvents: MutableList<String> = mutableListOf(),
     ) = SettingsViewModel(
         authenticationService = authService,
         userProfileRepository = userProfileRepository,
         appearanceCoordinator = AppearanceCoordinator(FakeAppearanceStore()),
-        tier = tier,
+        tier = MutableStateFlow(tier),
         appVersion = "1.2.3",
         signOutSupport =
             SettingsSignOutSupport(
                 deviceTokenRepository = deviceTokenRepository,
-                onSignedOut = onSignedOut,
+                onSigningOut = { sessionEvents += "signingOut" },
+                onSignOutFailed = { sessionEvents += "signOutFailed" },
+                onSignedOut = {
+                    sessionEvents += "signedOut"
+                    onSignedOut()
+                },
             ),
     )
 
@@ -100,7 +109,7 @@ class SettingsViewModelTest {
                 authenticationService = FakeAuthenticationService(),
                 userProfileRepository = FakeUserProfileRepository(),
                 appearanceCoordinator = coordinator,
-                tier = SubscriptionTier.FREE,
+                tier = MutableStateFlow(SubscriptionTier.FREE),
                 appVersion = "1.0",
             )
 
@@ -140,7 +149,7 @@ class SettingsViewModelTest {
 
         assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.deletionError)
         assertFalse(viewModel.uiState.value.isDeletingAccount)
-        assertTrue(authService.logoutCalls.isEmpty())
+        assertTrue(authService.deleteAccountCalls.isEmpty())
         assertEquals(0, signedOutCallCount)
     }
 
@@ -157,7 +166,7 @@ class SettingsViewModelTest {
         viewModel.confirmDeleteAccount()
 
         assertEquals(1, deviceTokenRepository.removeDeviceTokenCalls.size)
-        assertEquals(1, authService.logoutCalls.size)
+        assertEquals(1, authService.deleteAccountCalls.size)
         assertEquals(1, signedOutCallCount)
         assertNull(viewModel.uiState.value.deletionError)
     }
@@ -175,7 +184,7 @@ class SettingsViewModelTest {
 
         viewModel.confirmDeleteAccount()
 
-        assertEquals(1, authService.logoutCalls.size)
+        assertEquals(1, authService.deleteAccountCalls.size)
         assertEquals(1, signedOutCallCount)
     }
 
@@ -188,7 +197,7 @@ class SettingsViewModelTest {
 
         viewModel.confirmDeleteAccount()
 
-        assertEquals(1, authService.logoutCalls.size)
+        assertEquals(1, authService.deleteAccountCalls.size)
         assertEquals(1, signedOutCallCount)
     }
 
@@ -230,6 +239,108 @@ class SettingsViewModelTest {
     }
 
     // endregion
+
+    @Test
+    fun `a failed browser sign-out after deletion still ends signed out, without an error`() {
+        val authService =
+            FakeAuthenticationService().apply {
+                deleteAccountResult = Result.failure(DomainError.LogoutFailed("closed"))
+            }
+        val events = mutableListOf<String>()
+        val viewModel = makeSut(authService = authService, sessionEvents = events)
+
+        viewModel.confirmDeleteAccount()
+
+        assertEquals(listOf("signingOut", "signedOut"), events)
+        assertEquals(0, authService.logoutCalls.size)
+        assertNull(viewModel.uiState.value.deletionError)
+        assertFalse(viewModel.uiState.value.signOutFailed)
+    }
+
+    @Test
+    fun `a failed sign-out keeps the session and says so`() {
+        val authService =
+            FakeAuthenticationService().apply { logoutResult = Result.failure(DomainError.LogoutFailed("closed")) }
+        val events = mutableListOf<String>()
+        val viewModel = makeSut(authService = authService, sessionEvents = events)
+
+        viewModel.signOut()
+
+        assertEquals(listOf("signingOut", "signOutFailed"), events)
+        assertTrue(viewModel.uiState.value.signOutFailed)
+    }
+
+    @Test
+    fun `signing out again after a failure clears the message and signs out`() {
+        val authService =
+            FakeAuthenticationService().apply { logoutResult = Result.failure(DomainError.LogoutFailed("closed")) }
+        val events = mutableListOf<String>()
+        val viewModel = makeSut(authService = authService, sessionEvents = events)
+        viewModel.signOut()
+        authService.logoutResult = Result.success(Unit)
+
+        viewModel.signOut()
+
+        assertFalse(viewModel.uiState.value.signOutFailed)
+        assertEquals("signedOut", events.last())
+    }
+
+    @Test
+    fun `an untyped sign-out failure still allows another attempt and restores expiry reports`() {
+        val authService =
+            FakeAuthenticationService().apply { logoutResult = Result.failure(IllegalStateException("sdk")) }
+        val events = mutableListOf<String>()
+        val viewModel = makeSut(authService = authService, sessionEvents = events)
+
+        viewModel.signOut()
+        authService.logoutResult = Result.success(Unit)
+        viewModel.signOut()
+
+        assertEquals(listOf("signingOut", "signOutFailed", "signingOut", "signedOut"), events)
+    }
+
+    @Test
+    fun `a cancelled sign-out still allows another attempt and restores expiry reports`() {
+        val authService =
+            FakeAuthenticationService().apply { logoutResult = Result.failure(CancellationException("cancelled")) }
+        val events = mutableListOf<String>()
+        val viewModel = makeSut(authService = authService, sessionEvents = events)
+
+        viewModel.signOut()
+        authService.logoutResult = Result.success(Unit)
+        viewModel.signOut()
+
+        assertEquals(listOf("signingOut", "signOutFailed", "signingOut", "signedOut"), events)
+    }
+
+    @Test
+    fun `the plan shown follows a tier that resolves later`() {
+        val tier = MutableStateFlow(SubscriptionTier.FREE)
+        val viewModel =
+            SettingsViewModel(
+                authenticationService = FakeAuthenticationService(),
+                userProfileRepository = FakeUserProfileRepository(),
+                appearanceCoordinator = AppearanceCoordinator(FakeAppearanceStore()),
+                tier = tier,
+                appVersion = "1.0",
+            )
+
+        tier.value = SubscriptionTier.PRO
+
+        assertEquals(SubscriptionTier.PRO, viewModel.uiState.value.subscriptionTier)
+    }
+
+    @Test
+    fun `an account load that finds no network leaves the screen usable`() {
+        val authService =
+            FakeAuthenticationService().apply { currentSessionFailure = DomainError.NetworkUnavailable }
+        val viewModel = makeSut(authService = authService)
+
+        viewModel.load()
+
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertNull(viewModel.uiState.value.email)
+    }
 
     // region Data export
 

@@ -50,4 +50,8 @@ public class DataStoreApplicationListPreferencesStore(
             // Swallowed: best-effort write.
         }
     }
+
+    override suspend fun clearLastSelectedZoneId() {
+        dataStore.edit { preferences -> preferences.remove(LAST_SELECTED_ZONE_KEY) }
+    }
 }

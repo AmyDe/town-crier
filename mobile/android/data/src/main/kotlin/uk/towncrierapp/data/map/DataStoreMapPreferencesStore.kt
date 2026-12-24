@@ -36,4 +36,8 @@ public class DataStoreMapPreferencesStore(
             // Swallowed: see class-level rationale above.
         }
     }
+
+    override suspend fun clearLastSelectedZoneId() {
+        dataStore.edit { preferences -> preferences.remove(LAST_SELECTED_ZONE_KEY) }
+    }
 }

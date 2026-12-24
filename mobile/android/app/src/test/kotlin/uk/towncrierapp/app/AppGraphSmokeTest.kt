@@ -1,18 +1,24 @@
 package uk.towncrierapp.app
 
 import com.auth0.android.result.Credentials
+import kotlinx.coroutines.test.runTest
 import okhttp3.Call
 import org.junit.jupiter.api.Test
 import uk.towncrierapp.data.auth.CredentialsStore
 import uk.towncrierapp.data.auth.CurrentActivityProvider
 import uk.towncrierapp.data.legal.LegalDocumentAssetReader
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
+import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.domain.auth.FakeAccountErasureMarker
+import uk.towncrierapp.domain.auth.anAuthSession
 import uk.towncrierapp.domain.map.FakeMapPreferencesStore
 import uk.towncrierapp.domain.onboarding.FakeOnboardingRepository
 import uk.towncrierapp.domain.reviewprompt.FakeReviewPromptStore
 import uk.towncrierapp.domain.settings.FakeAppearanceStore
 import uk.towncrierapp.domain.subscriptions.FakeSubscriptionTierCache
+import uk.towncrierapp.presentation.session.SessionState
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 /**
@@ -30,12 +36,16 @@ class AppGraphSmokeTest {
 
         override suspend fun credentials(): Credentials = error("not used in the composition-root smoke test")
 
+        override fun storedSubject(): String? = null
+
         override fun saveCredentials(credentials: Credentials) = Unit
 
         override fun clearCredentials() = Unit
     }
 
     private val noOpCallFactory = Call.Factory { error("not used in the composition-root smoke test") }
+
+    private var exportDeletions = 0
 
     private fun fakeAndroidLeaves() =
         AndroidLeaves(
@@ -47,6 +57,7 @@ class AppGraphSmokeTest {
                     applicationListPreferencesStore = FakeApplicationListPreferencesStore(),
                     onboardingRepository = FakeOnboardingRepository(),
                     mapPreferencesStore = FakeMapPreferencesStore(),
+                    accountErasureMarker = FakeAccountErasureMarker(),
                 ),
             settingsLeaves =
                 SettingsLeaves(
@@ -54,6 +65,7 @@ class AppGraphSmokeTest {
                     reviewPromptStore = FakeReviewPromptStore(),
                     legalDocumentAssetReader =
                         LegalDocumentAssetReader { error("not used in the composition-root smoke test") },
+                    deleteExportedData = { exportDeletions++ },
                 ),
         )
 
@@ -72,7 +84,8 @@ class AppGraphSmokeTest {
         assertNotNull(graph.authenticationService)
         assertNotNull(graph.userProfileRepository)
         assertNotNull(graph.versionConfigService)
-        assertNotNull(graph.authCoordinator)
+        assertNotNull(graph.newAuthCoordinator())
+        assertNotNull(graph.sessionController)
         assertNotNull(graph.watchZoneRepository)
         assertNotNull(graph.zonePreferencesRepository)
         assertNotNull(graph.postcodeGeocoder)
@@ -133,4 +146,24 @@ class AppGraphSmokeTest {
         assertEquals("http://10.0.2.2:8080", graph.baseUrl)
         assertEquals("https://api-dev.towncrierapp.uk", graph.authAudience)
     }
+
+    @Test
+    fun `a request that finds no credentials ends the session and erases account files`() =
+        runTest {
+            val graph =
+                AppGraph(
+                    baseUrl = "https://api-dev.towncrierapp.uk",
+                    auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
+                    androidLeaves = fakeAndroidLeaves(),
+                    currentVersion = "0.1.0",
+                    options = AppGraphOptions(callFactory = noOpCallFactory),
+                )
+            graph.sessionController.signedIn(anAuthSession())
+            val deletionsAtSignIn = exportDeletions
+
+            assertFailsWith<DomainError.SessionExpired> { graph.watchZoneRepository.zones() }
+
+            assertEquals(SessionState.Expired, graph.sessionController.state.value)
+            assertEquals(deletionsAtSignIn + 1, exportDeletions)
+        }
 }

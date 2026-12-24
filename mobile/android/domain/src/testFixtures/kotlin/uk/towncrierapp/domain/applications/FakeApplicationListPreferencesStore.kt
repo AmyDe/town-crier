@@ -18,4 +18,8 @@ public class FakeApplicationListPreferencesStore(
     override suspend fun writeLastSelectedZoneId(zoneId: WatchZoneId) {
         storedZoneId = zoneId
     }
+
+    override suspend fun clearLastSelectedZoneId() {
+        storedZoneId = null
+    }
 }

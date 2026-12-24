@@ -6,6 +6,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uk.towncrierapp.domain.auth.DomainError
@@ -15,22 +17,23 @@ import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
 
-/**
- * Lists the user's watch zones with proactive tier-based gating. [featureGate]
- * is injected at construction time from the session's subscription tier
- * (the NavHost recreates this ViewModel — keyed on tier — whenever it
- * changes, so the badge/upsell state never goes stale; see
- * `WatchZonesRoute`).
- */
+/** Lists the user's watch zones with proactive tier-based gating that follows [tier]. */
 public class WatchZoneListViewModel(
     private val repository: WatchZoneRepository,
-    public val featureGate: FeatureGate,
+    private val tier: StateFlow<SubscriptionTier>,
 ) : ViewModel() {
+    private val featureGate: FeatureGate
+        get() = FeatureGate(tier.value)
+
     private val _uiState = MutableStateFlow(WatchZoneListUiState().deriveFromGate())
     public val uiState: StateFlow<WatchZoneListUiState> = _uiState.asStateFlow()
 
     // Guards against a spurious refetch on every tab revisit.
     private var hasLoadedSuccessfully = false
+
+    init {
+        tier.onEach { _uiState.update { it.deriveFromGate() } }.launchIn(viewModelScope)
+    }
 
     public fun load() {
         if (hasLoadedSuccessfully) return

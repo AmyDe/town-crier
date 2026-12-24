@@ -26,6 +26,10 @@ public class DataStoreSubscriptionTierCache(
                 preferences[CACHED_SUBSCRIPTION_TIER_KEY]?.let { SubscriptionTier.fromWireValue(it) }
             }.first()
 
+    override suspend fun clear() {
+        dataStore.edit { preferences -> preferences.remove(CACHED_SUBSCRIPTION_TIER_KEY) }
+    }
+
     @Suppress("SwallowedException")
     override suspend fun write(tier: SubscriptionTier) {
         try {

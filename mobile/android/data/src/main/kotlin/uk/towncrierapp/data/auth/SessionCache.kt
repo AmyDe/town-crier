@@ -75,13 +75,12 @@ public class SessionCache(
         mutex.withLock { cached = session }
     }
 
-    /** Drops the cached session and cancels any in-flight load. */
+    /** Drops the cached session. A load still in flight returns its result to its callers but is not cached. */
     @Suppress("RedundantSuspendModifier")
     // False positive — see current() above.
     public suspend fun clear() {
         mutex.withLock {
             cached = null
-            inFlight?.cancel()
             inFlight = null
         }
     }

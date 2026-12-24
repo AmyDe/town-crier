@@ -26,6 +26,18 @@ class DataStoreApplicationListPreferencesStoreTest {
         PreferenceDataStoreFactory.create { File(directory, "test.preferences_pb") }
 
     @Test
+    fun `clearing forgets the selected zone`(
+        @TempDir directory: File,
+    ) = runTest {
+        val sut = DataStoreApplicationListPreferencesStore(aDataStore(directory))
+        sut.writeLastSelectedZoneId(WatchZoneId("wz-1"))
+
+        sut.clearLastSelectedZoneId()
+
+        assertNull(sut.readLastSelectedZoneId())
+    }
+
+    @Test
     fun `readSort returns null when nothing has been written yet`(
         @TempDir directory: File,
     ) = runTest {
@@ -95,6 +107,14 @@ class DataStoreApplicationListPreferencesStoreTest {
             val sut = DataStoreApplicationListPreferencesStore(ThrowingDataStore(CancellationException("cancelled")))
 
             assertFailsWith<CancellationException> { sut.writeLastSelectedZoneId(WatchZoneId("wz-9")) }
+        }
+
+    @Test
+    fun `clearLastSelectedZoneId reports a failed write, so the caller knows the value is still there`() =
+        runTest {
+            val sut = DataStoreApplicationListPreferencesStore(ThrowingDataStore(IOException("disk full")))
+
+            assertFailsWith<IOException> { sut.clearLastSelectedZoneId() }
         }
 }
 

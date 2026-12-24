@@ -6,6 +6,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uk.towncrierapp.domain.auth.DomainError
@@ -26,11 +28,15 @@ public class ZonePreferencesViewModel(
     private val repository: ZonePreferencesRepository,
     private val zoneId: WatchZoneId,
     zoneName: String,
-    tier: SubscriptionTier,
+    tier: StateFlow<SubscriptionTier>,
 ) : ViewModel() {
     private val _uiState =
-        MutableStateFlow(ZonePreferencesUiState(zoneName = zoneName, featureGate = FeatureGate(tier)))
+        MutableStateFlow(ZonePreferencesUiState(zoneName = zoneName, featureGate = FeatureGate(tier.value)))
     public val uiState: StateFlow<ZonePreferencesUiState> = _uiState.asStateFlow()
+
+    init {
+        tier.onEach { value -> _uiState.update { it.copy(featureGate = FeatureGate(value)) } }.launchIn(viewModelScope)
+    }
 
     public fun load() {
         viewModelScope.launch {

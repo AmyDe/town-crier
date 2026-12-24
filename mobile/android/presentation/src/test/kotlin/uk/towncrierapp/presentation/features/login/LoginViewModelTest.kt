@@ -2,6 +2,7 @@ package uk.towncrierapp.presentation.features.login
 
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.auth.AuthSession
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
 import uk.towncrierapp.domain.auth.anAuthSession
@@ -10,103 +11,64 @@ import uk.towncrierapp.presentation.R
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
-/**
- * `login()`/`logout()`/`checkExistingSession()`. Error copy is asserted by
- * string resource id.
- */
 @ExtendWith(MainDispatcherExtension::class)
 class LoginViewModelTest {
+    private val signedIn = mutableListOf<AuthSession>()
+
+    private fun makeSut(authService: FakeAuthenticationService = FakeAuthenticationService()) =
+        LoginViewModel(authService, onSignedIn = { signedIn += it })
+
     @Test
-    fun `initial state is unauthenticated with no error`() {
-        val viewModel = LoginViewModel(FakeAuthenticationService())
+    fun `initial state is idle with no error`() {
+        val state = makeSut().uiState.value
 
-        val state = viewModel.uiState.value
-
-        assertFalse(state.isAuthenticated)
         assertFalse(state.isLoading)
         assertNull(state.errorMessageRes)
     }
 
     @Test
-    fun `login succeeds, becomes authenticated, and fires onAuthenticated once`() {
-        val authService = FakeAuthenticationService()
-        val viewModel = LoginViewModel(authService)
-        var authenticatedCalls = 0
-        viewModel.onAuthenticated = { authenticatedCalls++ }
+    fun `a successful login hands the session on once and leaves the screen reset`() {
+        val session = anAuthSession(accessToken = "new")
+        val authService = FakeAuthenticationService().apply { loginResult = Result.success(session) }
+        val viewModel = makeSut(authService)
 
         viewModel.login()
 
-        assertTrue(viewModel.uiState.value.isAuthenticated)
-        assertFalse(viewModel.uiState.value.isLoading)
-        assertEquals(1, authenticatedCalls)
-        assertEquals(1, authService.loginCalls.size)
+        assertEquals(listOf(session), signedIn)
+        assertEquals(LoginUiState(), viewModel.uiState.value)
     }
 
     @Test
-    fun `login failure surfaces the sign-in-failed caption and does not authenticate`() {
+    fun `login failure surfaces the sign-in-failed caption and hands nothing on`() {
         val authService =
             FakeAuthenticationService().apply {
-                loginResult =
-                    Result.failure(DomainError.AuthenticationFailed("cancelled"))
+                loginResult = Result.failure(DomainError.AuthenticationFailed("cancelled"))
             }
-        val viewModel = LoginViewModel(authService)
-        var authenticatedCalls = 0
-        viewModel.onAuthenticated = { authenticatedCalls++ }
+        val viewModel = makeSut(authService)
 
         viewModel.login()
 
-        assertFalse(viewModel.uiState.value.isAuthenticated)
         assertEquals(R.string.login_error_authentication_failed, viewModel.uiState.value.errorMessageRes)
-        assertEquals(0, authenticatedCalls)
+        assertEquals(emptyList(), signedIn)
     }
 
     @Test
-    fun `a session-expired login failure surfaces the session-expired caption`() {
-        val authService = FakeAuthenticationService().apply { loginResult = Result.failure(DomainError.SessionExpired) }
-        val viewModel = LoginViewModel(authService)
+    fun `an expired session is explained on the login screen`() {
+        val state = LoginUiState().showingExpiry(true)
 
-        viewModel.login()
-
-        assertEquals(R.string.login_error_session_expired, viewModel.uiState.value.errorMessageRes)
+        assertEquals(R.string.login_error_session_expired, state.errorMessageRes)
     }
 
     @Test
-    fun `logout resets to the signed-out state`() {
-        val authService = FakeAuthenticationService()
-        val viewModel = LoginViewModel(authService)
-        viewModel.login()
+    fun `a failed sign-in replaces the expiry explanation`() {
+        val state = LoginUiState(errorMessageRes = R.string.login_error_authentication_failed).showingExpiry(true)
 
-        viewModel.logout()
-
-        assertFalse(viewModel.uiState.value.isAuthenticated)
-        assertEquals(1, authService.logoutCalls.size)
+        assertEquals(R.string.login_error_authentication_failed, state.errorMessageRes)
     }
 
     @Test
-    fun `checkExistingSession authenticates and fires onAuthenticated when a session is already stored`() {
-        val authService = FakeAuthenticationService(currentSessionResult = anAuthSession())
-        val viewModel = LoginViewModel(authService)
-        var authenticatedCalls = 0
-        viewModel.onAuthenticated = { authenticatedCalls++ }
-
-        viewModel.checkExistingSession()
-
-        assertTrue(viewModel.uiState.value.isAuthenticated)
-        assertEquals(1, authenticatedCalls)
-    }
-
-    @Test
-    fun `checkExistingSession leaves the signed-out state alone when there is no stored session`() {
-        val authService = FakeAuthenticationService(currentSessionResult = null)
-        val viewModel = LoginViewModel(authService)
-        var authenticatedCalls = 0
-        viewModel.onAuthenticated = { authenticatedCalls++ }
-
-        viewModel.checkExistingSession()
-
-        assertFalse(viewModel.uiState.value.isAuthenticated)
-        assertEquals(0, authenticatedCalls)
+    fun `a plain signed-out screen shows no explanation`() {
+        assertNull(LoginUiState().showingExpiry(false).errorMessageRes)
     }
 }

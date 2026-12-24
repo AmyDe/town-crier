@@ -16,10 +16,10 @@ export LANG=en_GB.UTF-8
 ./gradlew ktlintFormat               # Auto-format (run before committing)
 ./gradlew ktlintCheck detekt         # Lint + static analysis, CI-blocking, zero findings
 ./gradlew :app:assembleDevDebug      # Debug build, dev flavour (emulator work)
-./gradlew :app:assembleProdRelease   # Release build, prod flavour (not built by CI)
+./gradlew :app:assembleProdRelease   # Release build, prod flavour
 ```
 
-The pre-commit gate for any Android bead: `ktlintFormat`, then `test ktlintCheck detekt :app:assembleDevDebug` all green. The `android-lint` and `android-build-test` PR-gate jobs run `ktlintCheck detekt` and `test :app:assembleDevDebug`.
+The pre-commit gate for any Android bead: `ktlintFormat`, then `test ktlintCheck detekt :app:assembleDevDebug` all green. The `android-lint` and `android-build-test` PR-gate jobs run `ktlintCheck detekt` and `test :app:assembleDevDebug`; `android-release` runs `:app:bundleProdRelease` and `:app:lintProdRelease`.
 
 **Type-resolution rules do not run.** CI runs the plain `detekt` task, which skips rules that need type resolution, including `SuspendFunSwallowedCancellation` and `SuspendFunWithFlowReturnType` in `detekt.yml`. Check for those by hand: rethrow `CancellationException`, and never return a `Flow` from a `suspend` function.
 

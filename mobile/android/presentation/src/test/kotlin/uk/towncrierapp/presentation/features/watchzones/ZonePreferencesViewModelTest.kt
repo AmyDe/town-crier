@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.features.watchzones
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
@@ -28,7 +29,13 @@ class ZonePreferencesViewModelTest {
                     ),
                 ),
             )
-        val viewModel = ZonePreferencesViewModel(repository, WatchZoneId("wz-1"), "Home", SubscriptionTier.PERSONAL)
+        val viewModel =
+            ZonePreferencesViewModel(
+                repository,
+                WatchZoneId("wz-1"),
+                "Home",
+                MutableStateFlow(SubscriptionTier.PERSONAL),
+            )
 
         viewModel.load()
 
@@ -45,7 +52,8 @@ class ZonePreferencesViewModelTest {
     @Test
     fun `load failure surfaces the error`() {
         val repository = FakeZonePreferencesRepository(Result.failure(DomainError.NetworkUnavailable))
-        val viewModel = ZonePreferencesViewModel(repository, WatchZoneId("wz-1"), "Home", SubscriptionTier.FREE)
+        val viewModel =
+            ZonePreferencesViewModel(repository, WatchZoneId("wz-1"), "Home", MutableStateFlow(SubscriptionTier.FREE))
 
         viewModel.load()
 
@@ -55,7 +63,13 @@ class ZonePreferencesViewModelTest {
     @Test
     fun `save sends the current toggle state and completes on success`() {
         val repository = FakeZonePreferencesRepository()
-        val viewModel = ZonePreferencesViewModel(repository, WatchZoneId("wz-1"), "Home", SubscriptionTier.PERSONAL)
+        val viewModel =
+            ZonePreferencesViewModel(
+                repository,
+                WatchZoneId("wz-1"),
+                "Home",
+                MutableStateFlow(SubscriptionTier.PERSONAL),
+            )
         viewModel.updateNewApplicationPush(false)
         viewModel.updateDecisionEmail(false)
 
@@ -75,7 +89,13 @@ class ZonePreferencesViewModelTest {
                 updatePreferencesFailWith =
                     DomainError.NetworkUnavailable
             }
-        val viewModel = ZonePreferencesViewModel(repository, WatchZoneId("wz-1"), "Home", SubscriptionTier.PERSONAL)
+        val viewModel =
+            ZonePreferencesViewModel(
+                repository,
+                WatchZoneId("wz-1"),
+                "Home",
+                MutableStateFlow(SubscriptionTier.PERSONAL),
+            )
 
         viewModel.save()
 
@@ -90,7 +110,7 @@ class ZonePreferencesViewModelTest {
                 FakeZonePreferencesRepository(),
                 WatchZoneId("wz-1"),
                 "Home",
-                SubscriptionTier.FREE,
+                MutableStateFlow(SubscriptionTier.FREE),
             )
         assertEquals(SubscriptionTier.FREE, free.uiState.value.featureGate.tier)
 
@@ -99,8 +119,20 @@ class ZonePreferencesViewModelTest {
                 FakeZonePreferencesRepository(),
                 WatchZoneId("wz-1"),
                 "Home",
-                SubscriptionTier.PERSONAL,
+                MutableStateFlow(SubscriptionTier.PERSONAL),
             )
         assertEquals(SubscriptionTier.PERSONAL, personal.uiState.value.featureGate.tier)
+    }
+
+    @Test
+    fun `a tier change unlocks the toggles and keeps unsaved choices`() {
+        val tier = MutableStateFlow(SubscriptionTier.FREE)
+        val viewModel = ZonePreferencesViewModel(FakeZonePreferencesRepository(), WatchZoneId("wz-1"), "Home", tier)
+        viewModel.updateDecisionEmail(false)
+
+        tier.value = SubscriptionTier.PRO
+
+        assertEquals(SubscriptionTier.PRO, viewModel.uiState.value.featureGate.tier)
+        assertFalse(viewModel.uiState.value.decisionEmail)
     }
 }

@@ -137,4 +137,26 @@ class ReviewPromptTrackerTest {
 
             assertEquals(reference, store.state.firstLaunchDate)
         }
+
+    @Test
+    fun `resetSession lifts the suppression for the next account`() =
+        runTest {
+            val requester = FakeReviewRequester()
+            val store =
+                FakeReviewPromptStore(
+                    aReviewPromptState(
+                        firstLaunchDate = reference.minus(Duration.ofDays(400)),
+                        engagementScore = 1_000,
+                        saveCount = 10,
+                        distinctActiveDays = 100,
+                    ),
+                )
+            val sut = makeSut(store, requester)
+            sut.suppressThisSession()
+
+            sut.resetSession()
+            sut.recordSignal(ReviewSignal.OpenedAlert)
+
+            assertEquals(1, requester.requestReviewCalls.size)
+        }
 }

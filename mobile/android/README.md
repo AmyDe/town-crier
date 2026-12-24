@@ -53,7 +53,7 @@ Run from `mobile/android/`:
 ./gradlew ktlintFormat                # Auto-format (run before committing)
 ./gradlew ktlintCheck detekt          # Lint + static analysis — CI-blocking
 ./gradlew :app:assembleDevDebug       # Debug build, dev flavor (emulator work)
-./gradlew :app:assembleProdRelease    # Release build, prod flavor (not built by CI)
+./gradlew :app:assembleProdRelease    # Release build, prod flavor
 ```
 
 The pre-flight gate for any change here: `ktlintFormat`, then
