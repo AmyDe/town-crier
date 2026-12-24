@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.watchzones
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.watchzones.FakeWorkTagCatalogRepository
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
@@ -21,7 +22,7 @@ import kotlin.test.assertTrue
 @ExtendWith(MainDispatcherExtension::class)
 class WatchZoneEditorViewModelGatingTest {
     private fun makeViewModel(tier: SubscriptionTier) =
-        WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), MutableStateFlow(tier))
+        WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), MutableStateFlow(tier), catalogRepository = FakeWorkTagCatalogRepository())
 
     @Test
     fun `featureGate carries the tier`() {
@@ -74,7 +75,7 @@ class WatchZoneEditorViewModelGatingTest {
     @Test
     fun `a tier change unlocks the larger radius and custom shape without losing what was typed`() {
         val tier = MutableStateFlow(SubscriptionTier.FREE)
-        val viewModel = WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), tier)
+        val viewModel = WatchZoneEditorViewModel(FakePostcodeGeocoder(), FakeWatchZoneRepository(), tier, catalogRepository = FakeWorkTagCatalogRepository())
         viewModel.updateName("Allotments")
         viewModel.updatePostcode("CB1 2AD")
         viewModel.updateRadius(900f)

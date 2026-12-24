@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.watchzones
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.watchzones.FakeWorkTagCatalogRepository
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
@@ -26,7 +27,7 @@ class WatchZoneListViewModelTest {
     @Test
     fun `load replaces zones and clears a previous error`() {
         val repository = FakeWatchZoneRepository(mutableListOf(aWatchZone()))
-        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PERSONAL))
+        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PERSONAL), FakeWorkTagCatalogRepository())
 
         viewModel.load()
 
@@ -39,7 +40,7 @@ class WatchZoneListViewModelTest {
     @Test
     fun `load failure surfaces the error and clears the loading flag`() {
         val repository = FakeWatchZoneRepository().apply { zonesFailWith = DomainError.NetworkUnavailable }
-        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.FREE))
+        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.FREE), FakeWorkTagCatalogRepository())
 
         viewModel.load()
 
@@ -51,7 +52,7 @@ class WatchZoneListViewModelTest {
     @Test
     fun `load retries after a previous attempt failed`() {
         val repository = FakeWatchZoneRepository().apply { zonesFailWith = DomainError.NetworkUnavailable }
-        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.FREE))
+        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.FREE), FakeWorkTagCatalogRepository())
         viewModel.load()
         assertEquals(1, repository.zonesCallCount)
 
@@ -65,7 +66,7 @@ class WatchZoneListViewModelTest {
     @Test
     fun `free tier at quota shows the inline upsell card and the upgrade badge`() {
         val repository = FakeWatchZoneRepository(mutableListOf(aWatchZone()))
-        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.FREE))
+        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.FREE), FakeWorkTagCatalogRepository())
 
         viewModel.load()
 
@@ -84,7 +85,7 @@ class WatchZoneListViewModelTest {
                 aWatchZone(id = WatchZoneId("3")),
             )
         val repository = FakeWatchZoneRepository(zones)
-        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PERSONAL))
+        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PERSONAL), FakeWorkTagCatalogRepository())
 
         viewModel.load()
 
@@ -97,7 +98,7 @@ class WatchZoneListViewModelTest {
     @Test
     fun `under quota shows neither the badge nor the inline upsell card`() {
         val repository = FakeWatchZoneRepository()
-        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.FREE))
+        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.FREE), FakeWorkTagCatalogRepository())
 
         viewModel.load()
 
@@ -111,7 +112,7 @@ class WatchZoneListViewModelTest {
     fun `pro tier is never at quota regardless of zone count`() {
         val zones = (1..50).map { aWatchZone(id = WatchZoneId("$it")) }.toMutableList()
         val repository = FakeWatchZoneRepository(zones)
-        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO))
+        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO), FakeWorkTagCatalogRepository())
 
         viewModel.load()
 
@@ -125,7 +126,7 @@ class WatchZoneListViewModelTest {
     fun `deleteZone removes the zone from state on success`() {
         val zone = aWatchZone()
         val repository = FakeWatchZoneRepository(mutableListOf(zone))
-        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO))
+        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO), FakeWorkTagCatalogRepository())
         viewModel.load()
 
         viewModel.deleteZone(zone)
@@ -139,7 +140,7 @@ class WatchZoneListViewModelTest {
         val zone = aWatchZone()
         val repository =
             FakeWatchZoneRepository(mutableListOf(zone)).apply { deleteFailWith = DomainError.NetworkUnavailable }
-        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO))
+        val viewModel = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO), FakeWorkTagCatalogRepository())
         viewModel.load()
 
         viewModel.deleteZone(zone)
@@ -151,7 +152,7 @@ class WatchZoneListViewModelTest {
     @Test
     fun `the add gate follows a tier that resolves after the list loaded`() {
         val tier = MutableStateFlow(SubscriptionTier.FREE)
-        val viewModel = WatchZoneListViewModel(FakeWatchZoneRepository(mutableListOf(aWatchZone())), tier)
+        val viewModel = WatchZoneListViewModel(FakeWatchZoneRepository(mutableListOf(aWatchZone())), tier, FakeWorkTagCatalogRepository())
         viewModel.load()
         assertFalse(viewModel.uiState.value.canAddZone)
 

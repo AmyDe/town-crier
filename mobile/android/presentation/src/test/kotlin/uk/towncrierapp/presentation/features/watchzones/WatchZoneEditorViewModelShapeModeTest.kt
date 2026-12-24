@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.watchzones
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.watchzones.FakeWorkTagCatalogRepository
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
@@ -48,14 +49,14 @@ class WatchZoneEditorViewModelShapeModeTest {
         tier: SubscriptionTier,
         repository: FakeWatchZoneRepository = FakeWatchZoneRepository(),
         editingZone: uk.towncrierapp.domain.watchzones.WatchZone? = null,
-    ) = WatchZoneEditorViewModel(FakePostcodeGeocoder(), repository, MutableStateFlow(tier), editingZone = editingZone)
+    ) = WatchZoneEditorViewModel(FakePostcodeGeocoder(), repository, MutableStateFlow(tier), editingZone = editingZone, catalogRepository = FakeWorkTagCatalogRepository())
 
     private fun geocodedViewModel(
         tier: SubscriptionTier,
         repository: FakeWatchZoneRepository = FakeWatchZoneRepository(),
     ): WatchZoneEditorViewModel {
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
-        val viewModel = WatchZoneEditorViewModel(geocoder, repository, MutableStateFlow(tier))
+        val viewModel = WatchZoneEditorViewModel(geocoder, repository, MutableStateFlow(tier), catalogRepository = FakeWorkTagCatalogRepository())
         viewModel.updateName("Home")
         viewModel.updatePostcode("CB1 2AD")
         viewModel.submitPostcode()

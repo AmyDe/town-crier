@@ -15,6 +15,7 @@ import okio.Buffer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import uk.towncrierapp.domain.watchzones.FakeWorkTagCatalogRepository
 import uk.towncrierapp.data.api.ApiClient
 import uk.towncrierapp.data.api.HttpTransport
 import uk.towncrierapp.data.watchzones.ApiWatchZoneRepository
@@ -75,8 +76,7 @@ class ZoneEditRouteTest {
                 FakePostcodeGeocoder(),
                 repository,
                 MutableStateFlow(SubscriptionTier.PRO),
-                editing,
-            )
+                editing, catalogRepository = FakeWorkTagCatalogRepository())
         editor.save()
         editor.uiState.first { it.saveCompleted }
     }

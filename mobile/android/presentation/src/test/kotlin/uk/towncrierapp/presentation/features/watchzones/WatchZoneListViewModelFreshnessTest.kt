@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.watchzones.FakeWorkTagCatalogRepository
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
 import uk.towncrierapp.domain.applications.FakeNotificationStateRepository
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
@@ -23,7 +24,7 @@ class WatchZoneListViewModelFreshnessTest {
     private val office = aWatchZone(id = WatchZoneId("wz-office"), name = "Office")
     private val repository = FakeWatchZoneRepository(mutableListOf(home, office))
 
-    private fun makeSut() = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO))
+    private fun makeSut() = WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO), FakeWorkTagCatalogRepository())
 
     @Test
     fun `a screen that has not loaded yet is loading, not empty`() {
@@ -98,7 +99,7 @@ class WatchZoneListViewModelFreshnessTest {
     @Test
     fun `reading an empty zone list again keeps the empty state on screen`() {
         val zones = FakeWatchZoneRepository()
-        val sut = WatchZoneListViewModel(zones, MutableStateFlow(SubscriptionTier.FREE))
+        val sut = WatchZoneListViewModel(zones, MutableStateFlow(SubscriptionTier.FREE), FakeWorkTagCatalogRepository())
         sut.load()
         zones.beforeZones = { CompletableDeferred<Unit>().await() }
 

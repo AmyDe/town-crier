@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.watchzones
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.watchzones.FakeWorkTagCatalogRepository
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
@@ -20,8 +21,7 @@ class WatchZoneEditorUnsavedChangesTest {
             FakePostcodeGeocoder(Result.success(aCoordinate())),
             FakeWatchZoneRepository(),
             MutableStateFlow(SubscriptionTier.FREE),
-            editing,
-        )
+            editing, catalogRepository = FakeWorkTagCatalogRepository())
 
     @Test
     fun `an untouched editor has nothing to lose`() {
