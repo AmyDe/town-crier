@@ -59,12 +59,15 @@ jobs:
           categories: cli,ios,android,web,infra,go,gha,worker
           # The iOS and Android tests read the API contract goldens, so an
           # api-go-only edit to them must run both client lanes too.
+          # scripts/ has no lane of its own; gha runs the release script tests.
           trigger-files: |
             api-go/testdata/contract/:ios,android
+            scripts/:gha
             .github/workflows/pr-gate.yml:cli,ios,android,web,infra,go,worker
             .github/workflows/cd-dev.yml:web,infra,go
             .github/workflows/cd-prod.yml:infra
             .github/workflows/cd-ios-testflight.yml:ios
+            .github/workflows/cd-android-play.yml:android
 
   # ── Go API ───────────────────────────────────────────
 
@@ -585,6 +588,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: uvx "zizmor@1.26.1" --format=github .
 
+  # ── Release scripts ──────────────────────────────────
+
+  release-scripts-test:
+    name: "Release scripts: Test"
+    needs: changes
+    if: needs.changes.outputs.gha == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - run: bash scripts/android-release-notes_test.sh
+      - run: bash .github/scripts/android-play-config_test.sh
+      - run: bash .github/scripts/play-api_test.sh
+
   # ── Go vulnerability scan ────────────────────────────
 
   govulncheck:
@@ -625,7 +644,7 @@ jobs:
     name: PR Gate
     # `changes` must stay listed: if it fails, every job that needs it is skipped
     # rather than failed, and the gate would pass.
-    needs: [changes, go-lint, go-test, go-integration, cli-lint, cli-build-test, ios-lint, ios-build-test, ios-release-note-guard, android-lint, android-build-test, android-release, android-release-note-guard, web-lint, web-build-test, infra-preview, worker-test, github-actions-lint, govulncheck]
+    needs: [changes, go-lint, go-test, go-integration, cli-lint, cli-build-test, ios-lint, ios-build-test, ios-release-note-guard, android-lint, android-build-test, android-release, android-release-note-guard, web-lint, web-build-test, infra-preview, worker-test, github-actions-lint, release-scripts-test, govulncheck]
     if: always() && (github.event_name != 'pull_request' || github.event.action != 'closed')
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -651,6 +670,7 @@ jobs:
             "${{ needs.infra-preview.result }}"
             "${{ needs.worker-test.result }}"
             "${{ needs.github-actions-lint.result }}"
+            "${{ needs.release-scripts-test.result }}"
             "${{ needs.govulncheck.result }}"
           )
           for r in "${results[@]}"; do

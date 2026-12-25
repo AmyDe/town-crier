@@ -36,76 +36,17 @@ set -euo pipefail
 PREV="${1:-}"
 CURRENT="${2:-HEAD}"
 
-if [ -n "$PREV" ]; then
-  RANGE="${PREV}..${CURRENT}"
-else
-  RANGE="$CURRENT"
-fi
+# shellcheck source=lib/release-notes.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/release-notes.sh"
+
+RANGE="$(release_range "$PREV" "$CURRENT")"
 
 STOCK="Bug fixes and performance improvements."
 
-# --- Source 1: authored Release-Note: trailers (verbatim, any commit) --------
-# GitHub hard-wraps squash-commit bodies at ~72 chars, so a trailer authored as
-# one line can arrive wrapped across several. Join continuation lines until the
-# paragraph ends: a blank line, another `Key:` trailer, or a markdown-ish line
-# (`---` rule, list bullet, heading, HTML comment). A directly following
-# Release-Note: line starts a new note rather than being swallowed.
-trailer_notes="$(
-  git log --format='%B' "$RANGE" 2>/dev/null \
-    | awk '
-        function flush() { if (collecting) { print note; collecting = 0 } }
-        {
-          if (collecting) {
-            if ($0 ~ /^[[:space:]]*$/ \
-                || $0 ~ /^[[:alnum:]][[:alnum:]-]*:([[:space:]]|$)/ \
-                || $0 ~ /^(---|\*|-[[:space:]]|#|<|`)/) {
-              flush()
-            } else {
-              sub(/[[:space:]]+$/, "")
-              note = note " " $0
-              next
-            }
-          }
-          if ($0 ~ /^[Rr]elease-[Nn]ote:[[:space:]]*/) {
-            note = $0
-            sub(/^[Rr]elease-[Nn]ote:[[:space:]]*/, "", note)
-            sub(/[[:space:]]+$/, "", note)
-            collecting = 1
-          }
-        }
-        END { flush() }
-      ' || true
-)"
-
-# --- Source 2: cleaned mobile/ios subjects for commits WITHOUT a trailer -----
-# Skipping trailer-carrying commits is what keeps the two sources from either
-# duplicating a change (subject + its own trailer) or — the bug this replaces —
-# letting one source suppress the other. Non-user-facing types and version-bump
-# plumbing are excluded so they can never leak to App Store users.
-subject_notes="$(
-  while IFS= read -r h; do
-    [ -z "$h" ] && continue
-    if git show -s --format='%B' "$h" 2>/dev/null | grep -qiE '^Release-Note:'; then
-      continue   # its trailer already covers it (Source 1)
-    fi
-    git show -s --format='%s' "$h" 2>/dev/null
-  done < <(git log --no-merges --format='%H' "$RANGE" -- mobile/ios/ 2>/dev/null) \
-    | grep -viE '^(chore|ci|docs|test|build|style|refactor|perf)(\([^)]*\))?!?:' \
-    | sed -E 's/^(feat|fix)(\([^)]*\))?!?:[[:space:]]*//' \
-    | sed -E 's/[[:space:]]*\(#[0-9]+\)//g; s/[[:space:]]*\(tc-[a-z0-9]+\)//g; s/[[:space:]]+$//' \
-    | grep -viE 'bump.*version|marketing version|version bump' || true
-)"
-
-# --- Merge, dedupe, tidy -----------------------------------------------------
-notes="$(
-  printf '%s\n%s\n' "$trailer_notes" "$subject_notes" \
-    | awk 'NF && !seen[$0]++ {
-        first = substr($0, 1, 1); second = substr($0, 2, 1)
-        # Capitalise the lead char, but leave "iOS"/"macOS"-style words alone.
-        if (first ~ /[a-z]/ && second !~ /[A-Z]/) $0 = toupper(first) substr($0, 2)
-        print
-      }'
-)"
+# Trailers count from any commit, subjects only from mobile/ios/ commits.
+trailers="$(trailer_notes "$RANGE")"
+subjects="$(subject_notes "$RANGE" mobile/ios/)"
+notes="$(merge_notes "$trailers" "$subjects")"
 
 # --- Stock catch-all ---------------------------------------------------------
 if [ -z "$notes" ]; then
