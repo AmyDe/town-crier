@@ -31,7 +31,6 @@ public class MapViewModel(
     savedApplicationRepository: SavedApplicationRepository,
     private val mapPreferencesStore: MapPreferencesStore,
     private val debounceMillis: Long = DEBOUNCE_MILLIS,
-    slowLoadDelayMillis: Long = SLOW_LOAD_DELAY_MILLIS,
     private val framingGraceMillis: Long = FRAMING_GRACE_MILLIS,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MapUiState())
@@ -40,7 +39,7 @@ public class MapViewModel(
     private var loadJob: Job? = null
 
     private val slowLoad =
-        SlowLoadTracker(viewModelScope, slowLoadDelayMillis) { isSlow ->
+        SlowLoadTracker(viewModelScope, SLOW_LOAD_DELAY_MILLIS) { isSlow ->
             _uiState.update { it.copy(loadHasBeenSlow = isSlow) }
         }
 

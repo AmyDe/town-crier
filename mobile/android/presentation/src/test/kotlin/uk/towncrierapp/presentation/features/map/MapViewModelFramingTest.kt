@@ -1,6 +1,7 @@
 package uk.towncrierapp.presentation.features.map
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -28,6 +29,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** How many cluster requests the framing of an area costs, with the camera reporting what it then shows. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class MapViewModelFramingTest {
     private val testDispatcher = StandardTestDispatcher()
     private val home = aWatchZone(id = WatchZoneId("wz-home"), name = "Home")

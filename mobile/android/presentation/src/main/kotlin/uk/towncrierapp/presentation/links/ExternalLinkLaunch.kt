@@ -39,7 +39,7 @@ public fun Context.openExternalLink(
 
 /** Tells the user on [host] when an attempt to open a link did not work: pass the attempt's answer. */
 @Composable
-public fun rememberLinkReporter(host: SnackbarHostState): (Boolean) -> Boolean {
+public fun rememberLinkReporter(host: SnackbarHostState): (Boolean) -> Unit {
     val scope = rememberCoroutineScope()
     val message = stringResource(R.string.link_open_failed)
     return { opened ->
@@ -49,7 +49,6 @@ public fun rememberLinkReporter(host: SnackbarHostState): (Boolean) -> Boolean {
                 host.showSnackbar(message)
             }
         }
-        opened
     }
 }
 
@@ -58,5 +57,5 @@ public fun rememberLinkReporter(host: SnackbarHostState): (Boolean) -> Boolean {
 public fun rememberWebPageOpener(host: SnackbarHostState): (String) -> Boolean {
     val context = LocalContext.current
     val report = rememberLinkReporter(host)
-    return { url -> report(context.openExternalLink(url, inTab = true)) }
+    return { url -> context.openExternalLink(url, inTab = true).also(report) }
 }
