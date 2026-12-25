@@ -51,6 +51,6 @@ class OkHttpTransportTest {
 
     @Test
     fun `the API's HTTP client allows 30 seconds for a read`() {
-        assertEquals(30_000, townCrierCallFactory().readTimeoutMillis)
+        assertEquals(30_000, townCrierClient().readTimeoutMillis)
     }
 }
