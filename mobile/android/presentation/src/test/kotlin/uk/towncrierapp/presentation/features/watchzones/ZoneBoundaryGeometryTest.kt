@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 
 /**
  * Pure-JVM tests for [ZoneBoundaryGeometry] — the lon/lat-to-Canvas-pixel
- * mapping behind [ZoneBoundaryThumbnail]. Mirrors
+ * mapping behind [ZonePreview]. Mirrors
  * `CustomShapePolygonGeometryTest`'s approach: exercise the geometry
  * directly, with no Compose rendering pipeline involved
  * (android-coding-standards skill, testing.md "What not to test").
@@ -19,10 +19,10 @@ class ZoneBoundaryGeometryTest {
     fun `canvasVertices maps a unit square to the full canvas without padding`() {
         val vertices =
             listOf(
-                Coordinate(latitude = 0.0, longitude = 0.0),
-                Coordinate(latitude = 0.0, longitude = 1.0),
-                Coordinate(latitude = 1.0, longitude = 1.0),
-                Coordinate(latitude = 1.0, longitude = 0.0),
+                Coordinate(latitude = -0.5, longitude = 0.0),
+                Coordinate(latitude = -0.5, longitude = 1.0),
+                Coordinate(latitude = 0.5, longitude = 1.0),
+                Coordinate(latitude = 0.5, longitude = 0.0),
             )
 
         val offsets = ZoneBoundaryGeometry.canvasVertices(vertices, Size(100f, 100f))
@@ -62,10 +62,10 @@ class ZoneBoundaryGeometryTest {
     fun `canvasVertices letterboxes a wide boundary instead of stretching it to fill a square canvas`() {
         val vertices =
             listOf(
-                Coordinate(latitude = 0.0, longitude = 0.0),
-                Coordinate(latitude = 0.0, longitude = 2.0),
-                Coordinate(latitude = 1.0, longitude = 2.0),
-                Coordinate(latitude = 1.0, longitude = 0.0),
+                Coordinate(latitude = -0.5, longitude = 0.0),
+                Coordinate(latitude = -0.5, longitude = 2.0),
+                Coordinate(latitude = 0.5, longitude = 2.0),
+                Coordinate(latitude = 0.5, longitude = 0.0),
             )
 
         val offsets = ZoneBoundaryGeometry.canvasVertices(vertices, Size(100f, 100f))
@@ -82,10 +82,10 @@ class ZoneBoundaryGeometryTest {
     fun `canvasVertices insets the shape by the given padding on every side`() {
         val vertices =
             listOf(
-                Coordinate(latitude = 0.0, longitude = 0.0),
-                Coordinate(latitude = 0.0, longitude = 1.0),
-                Coordinate(latitude = 1.0, longitude = 1.0),
-                Coordinate(latitude = 1.0, longitude = 0.0),
+                Coordinate(latitude = -0.5, longitude = 0.0),
+                Coordinate(latitude = -0.5, longitude = 1.0),
+                Coordinate(latitude = 0.5, longitude = 1.0),
+                Coordinate(latitude = 0.5, longitude = 0.0),
             )
 
         val offsets = ZoneBoundaryGeometry.canvasVertices(vertices, Size(100f, 100f), paddingPx = 10f)
@@ -100,9 +100,9 @@ class ZoneBoundaryGeometryTest {
     fun `canvasVertices returns one offset per input vertex`() {
         val vertices =
             listOf(
-                Coordinate(latitude = 0.0, longitude = 0.0),
-                Coordinate(latitude = 0.0, longitude = 1.0),
-                Coordinate(latitude = 1.0, longitude = 1.0),
+                Coordinate(latitude = -0.5, longitude = 0.0),
+                Coordinate(latitude = -0.5, longitude = 1.0),
+                Coordinate(latitude = 0.5, longitude = 1.0),
             )
 
         val offsets = ZoneBoundaryGeometry.canvasVertices(vertices, Size(100f, 100f))
@@ -115,5 +115,23 @@ class ZoneBoundaryGeometryTest {
         val offsets = ZoneBoundaryGeometry.canvasVertices(emptyList(), Size(100f, 100f))
 
         assertEquals(emptyList(), offsets)
+    }
+
+    @Test
+    fun `a shape at a UK latitude is not stretched sideways`() {
+        // At 60 degrees north a degree of longitude is half as long as one of latitude.
+        val square =
+            listOf(
+                Coordinate(latitude = 59.995, longitude = 0.00),
+                Coordinate(latitude = 59.995, longitude = 0.02),
+                Coordinate(latitude = 60.005, longitude = 0.02),
+                Coordinate(latitude = 60.005, longitude = 0.00),
+            )
+
+        val offsets = ZoneBoundaryGeometry.canvasVertices(square, Size(100f, 100f))
+
+        val width = offsets.maxOf { it.x } - offsets.minOf { it.x }
+        val height = offsets.maxOf { it.y } - offsets.minOf { it.y }
+        assertEquals(height, width, absoluteTolerance = 0.05f)
     }
 }

@@ -73,6 +73,7 @@ private val listedZones =
             pushEnabled = false,
             emailInstantEnabled = true,
             boundary = fieldBoundary,
+            paused = true,
             workTags = listOf("solar_pv"),
             workTagGroups = listOf("builders"),
         ),
@@ -101,7 +102,6 @@ internal val watchZoneContractCases: Map<String, ContractCase> =
             ContractCase(
                 path = ZONES_PATH,
                 responseDescriptor = ListWatchZonesResponseDto.serializer().descriptor,
-                ignoredKeys = setOf("zones[].paused"),
             ) { client ->
                 assertEquals(listedZones, ApiWatchZoneRepository(client).zones())
             },

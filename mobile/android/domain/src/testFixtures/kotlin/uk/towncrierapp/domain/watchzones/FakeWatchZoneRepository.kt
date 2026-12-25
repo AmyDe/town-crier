@@ -13,6 +13,7 @@ public class FakeWatchZoneRepository(
 
     public var zonesCallCount: Int = 0
     public var beforeZones: suspend () -> Unit = {}
+    public var beforeWrite: suspend () -> Unit = {}
     public val createCalls: MutableList<WatchZone> = mutableListOf()
     public val updateCalls: MutableList<WatchZone> = mutableListOf()
     public val workFilterCalls: MutableList<WorkFilterUpdate> = mutableListOf()
@@ -27,6 +28,7 @@ public class FakeWatchZoneRepository(
 
     override suspend fun create(zone: WatchZone) {
         createCalls += zone
+        beforeWrite()
         createFailWith?.let { throw it }
         stored += zone
     }
@@ -36,6 +38,7 @@ public class FakeWatchZoneRepository(
         workFilter: WorkFilterUpdate,
     ) {
         updateCalls += zone
+        beforeWrite()
         workFilterCalls += workFilter
         updateFailWith?.let { throw it }
         stored = stored.map { if (it.id == zone.id) zone else it }.toMutableList()

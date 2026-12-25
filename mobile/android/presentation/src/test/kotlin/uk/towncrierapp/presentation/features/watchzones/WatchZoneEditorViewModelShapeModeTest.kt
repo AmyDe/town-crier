@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.watchzones
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
@@ -33,7 +34,7 @@ private fun WatchZoneEditorViewModel.movePolygonVertex(
     coordinate: Coordinate,
 ) = onShapeEvent(WatchZoneShapeEvent.VertexMoved(index, coordinate))
 
-private fun WatchZoneEditorViewModel.closePolygon() = onShapeEvent(WatchZoneShapeEvent.PolygonClosed)
+private fun WatchZoneEditorViewModel.tapFirstPoint() = onShapeEvent(WatchZoneShapeEvent.FirstVertexTapped)
 
 private fun WatchZoneEditorViewModel.undoLastPolygonAction() = onShapeEvent(WatchZoneShapeEvent.UndoRequested)
 
@@ -138,53 +139,14 @@ class WatchZoneEditorViewModelShapeModeTest {
     }
 
     @Test
-    fun `a vertex tapped after the polygon is closed is ignored`() {
-        val viewModel = makeViewModel(SubscriptionTier.PERSONAL)
-        viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
-        triangle.forEach(viewModel::addPolygonVertex)
-        viewModel.closePolygon()
-
-        viewModel.addPolygonVertex(aCoordinate(latitude = 51.52))
-
-        assertEquals(triangle, viewModel.uiState.value.polygonVertices)
-    }
-
-    @Test
-    fun `closing is not allowed below 3 vertices`() {
-        val viewModel = makeViewModel(SubscriptionTier.PERSONAL)
-        viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
-        viewModel.addPolygonVertex(triangle[0])
-        viewModel.addPolygonVertex(triangle[1])
-        assertFalse(viewModel.uiState.value.canClosePolygon)
-
-        viewModel.closePolygon()
-
-        assertFalse(viewModel.uiState.value.isPolygonClosed)
-    }
-
-    @Test
-    fun `closing is allowed once 3 vertices are drawn`() {
-        val viewModel = makeViewModel(SubscriptionTier.PERSONAL)
-        viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
-        triangle.forEach(viewModel::addPolygonVertex)
-        assertTrue(viewModel.uiState.value.canClosePolygon)
-
-        viewModel.closePolygon()
-
-        assertTrue(viewModel.uiState.value.isPolygonClosed)
-        assertFalse(viewModel.uiState.value.boundaryError)
-    }
-
-    @Test
-    fun `closing a self-intersecting shape surfaces a boundary error and stays open`() {
+    fun `tapping the first point of a self-intersecting shape shows the reason`() {
         val viewModel = makeViewModel(SubscriptionTier.PERSONAL)
         viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
         bowtie.forEach(viewModel::addPolygonVertex)
 
-        viewModel.closePolygon()
+        viewModel.tapFirstPoint()
 
-        assertFalse(viewModel.uiState.value.isPolygonClosed)
-        assertTrue(viewModel.uiState.value.boundaryError)
+        assertEquals(DomainError.BoundarySelfIntersecting, viewModel.uiState.value.bannerError)
     }
 
     @Test
@@ -213,48 +175,6 @@ class WatchZoneEditorViewModelShapeModeTest {
     }
 
     @Test
-    fun `moving a vertex on a closed polygon that stays valid keeps it closed`() {
-        val viewModel = makeViewModel(SubscriptionTier.PERSONAL)
-        viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
-        triangle.forEach(viewModel::addPolygonVertex)
-        viewModel.closePolygon()
-        val moved = Coordinate(latitude = 51.505, longitude = -0.095)
-
-        viewModel.movePolygonVertex(1, moved)
-
-        val state = viewModel.uiState.value
-        assertTrue(state.isPolygonClosed)
-        assertFalse(state.boundaryError)
-        assertEquals(moved, state.polygonVertices[1])
-    }
-
-    @Test
-    fun `dragging a closed polygon's vertex into a self-intersecting shape reopens it with a boundary error`() {
-        // A valid rectangle traced in perimeter order (bl, br, tr, tl).
-        val rectangle =
-            listOf(
-                Coordinate(latitude = 51.50, longitude = -0.10),
-                Coordinate(latitude = 51.50, longitude = -0.09),
-                Coordinate(latitude = 51.51, longitude = -0.09),
-                Coordinate(latitude = 51.51, longitude = -0.10),
-            )
-        val viewModel = makeViewModel(SubscriptionTier.PERSONAL)
-        viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
-        rectangle.forEach(viewModel::addPolygonVertex)
-        viewModel.closePolygon()
-        assertTrue(viewModel.uiState.value.isPolygonClosed)
-
-        // Dragging the second vertex (br) above the top edge makes the edge
-        // from the first vertex to it cross the (now non-adjacent) top edge.
-        viewModel.movePolygonVertex(1, Coordinate(latitude = 51.52, longitude = -0.095))
-
-        val state = viewModel.uiState.value
-        assertFalse(state.isPolygonClosed)
-        assertTrue(state.boundaryError)
-        assertFalse(state.isSaveEnabled)
-    }
-
-    @Test
     fun `undo removes the last added vertex`() {
         val viewModel = makeViewModel(SubscriptionTier.PERSONAL)
         viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
@@ -263,19 +183,6 @@ class WatchZoneEditorViewModelShapeModeTest {
         viewModel.undoLastPolygonAction()
 
         assertEquals(triangle.dropLast(1), viewModel.uiState.value.polygonVertices)
-    }
-
-    @Test
-    fun `undo on a closed polygon reopens it without removing a vertex`() {
-        val viewModel = makeViewModel(SubscriptionTier.PERSONAL)
-        viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
-        triangle.forEach(viewModel::addPolygonVertex)
-        viewModel.closePolygon()
-
-        viewModel.undoLastPolygonAction()
-
-        assertFalse(viewModel.uiState.value.isPolygonClosed)
-        assertEquals(triangle, viewModel.uiState.value.polygonVertices)
     }
 
     @Test
@@ -292,24 +199,24 @@ class WatchZoneEditorViewModelShapeModeTest {
     }
 
     @Test
-    fun `save is disabled in custom mode until the polygon is closed`() {
+    fun `save is enabled in custom mode from the third point, without closing the shape`() {
         val viewModel = geocodedViewModel(SubscriptionTier.PERSONAL)
         viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
         assertFalse(viewModel.uiState.value.isSaveEnabled)
 
-        triangle.forEach(viewModel::addPolygonVertex)
+        triangle.take(2).forEach(viewModel::addPolygonVertex)
         assertFalse(viewModel.uiState.value.isSaveEnabled)
 
-        viewModel.closePolygon()
+        viewModel.addPolygonVertex(triangle[2])
         assertTrue(viewModel.uiState.value.isSaveEnabled)
     }
 
     @Test
-    fun `saving with an unclosed custom shape does nothing`() {
+    fun `saving below 3 points does nothing`() {
         val repository = FakeWatchZoneRepository()
         val viewModel = geocodedViewModel(SubscriptionTier.PERSONAL, repository)
         viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
-        triangle.forEach(viewModel::addPolygonVertex)
+        triangle.take(2).forEach(viewModel::addPolygonVertex)
 
         viewModel.save()
 
@@ -317,12 +224,24 @@ class WatchZoneEditorViewModelShapeModeTest {
     }
 
     @Test
-    fun `saving a closed custom shape sends the drawn boundary`() {
+    fun `saving a shape that crosses itself sends nothing and says why`() {
+        val repository = FakeWatchZoneRepository()
+        val viewModel = geocodedViewModel(SubscriptionTier.PERSONAL, repository)
+        viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
+        bowtie.forEach(viewModel::addPolygonVertex)
+
+        viewModel.save()
+
+        assertTrue(repository.createCalls.isEmpty())
+        assertEquals(DomainError.BoundarySelfIntersecting, viewModel.uiState.value.bannerError)
+    }
+
+    @Test
+    fun `saving a drawn custom shape sends the closed boundary`() {
         val repository = FakeWatchZoneRepository()
         val viewModel = geocodedViewModel(SubscriptionTier.PERSONAL, repository)
         viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
         triangle.forEach(viewModel::addPolygonVertex)
-        viewModel.closePolygon()
 
         viewModel.save()
 
@@ -352,7 +271,6 @@ class WatchZoneEditorViewModelShapeModeTest {
 
         val state = viewModel.uiState.value
         assertEquals(WatchZoneShapeMode.CUSTOM, state.shapeMode)
-        assertTrue(state.isPolygonClosed)
         assertEquals(triangle, state.polygonVertices)
     }
 
@@ -363,7 +281,6 @@ class WatchZoneEditorViewModelShapeModeTest {
 
         val state = viewModel.uiState.value
         assertEquals(WatchZoneShapeMode.CIRCLE, state.shapeMode)
-        assertFalse(state.isPolygonClosed)
         assertTrue(state.polygonVertices.isEmpty())
     }
 }

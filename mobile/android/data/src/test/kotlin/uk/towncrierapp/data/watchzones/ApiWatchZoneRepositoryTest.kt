@@ -80,6 +80,22 @@ class ApiWatchZoneRepositoryTest {
         }
 
     @Test
+    fun `zones reads the paused flag and defaults it to false when absent`() =
+        runTest {
+            val transport = FakeHttpTransport()
+            transport.enqueueResponse(
+                200,
+                """{"zones":[{"id":"wz-1","name":"Home","latitude":51.5,"longitude":-0.1,"radiusMetres":500.0,""" +
+                    """"paused":true},{"id":"wz-2","name":"Work","latitude":51.5,"longitude":-0.1,""" +
+                    """"radiusMetres":500.0}]}""",
+            )
+
+            val zones = makeSut(transport).zones()
+
+            assertEquals(listOf(true, false), zones.map { it.paused })
+        }
+
+    @Test
     fun `zones defaults absent pushEnabled and emailInstantEnabled to true for legacy zones`() =
         runTest {
             val transport = FakeHttpTransport()
@@ -141,6 +157,18 @@ class ApiWatchZoneRepositoryTest {
                     assertFailsWith<DomainError> { sut.create(aWatchZone()) },
                 )
             assertEquals("pro", error.required)
+        }
+
+    @Test
+    fun `create keeps a refused custom shape apart from the zone quota`() =
+        runTest {
+            val transport = FakeHttpTransport()
+            transport.enqueueResponse(403, """{"error":"boundary_requires_paid_tier"}""")
+            val sut = makeSut(transport)
+
+            val error = assertFailsWith<DomainError> { sut.create(aWatchZone()) }
+
+            assertEquals(DomainError.CustomShapeRequiresPaidPlan, error)
         }
 
     @Test

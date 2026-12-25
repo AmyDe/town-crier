@@ -13,6 +13,8 @@ package uk.towncrierapp.domain.watchzones
  * whether [boundary] is present.
  *
  * [workTags] and [workTagGroups] are the stored trade filter. Keys this app does not know are kept.
+ *
+ * [paused] is the server's report that the zone is over the tier's limit and sends no new notifications.
  */
 public data class WatchZone(
     public val id: WatchZoneId,
@@ -25,6 +27,7 @@ public data class WatchZone(
     public val boundary: WatchZoneBoundary? = null,
     public val workTags: List<String> = emptyList(),
     public val workTagGroups: List<String> = emptyList(),
+    public val paused: Boolean = false,
 ) {
     /** Whether this zone is large under [LargeZone]: by area for a custom shape, otherwise by radius. */
     public val isLarge: Boolean

@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 
 /**
  * `save()` outcome routing: success completes the save; a quota 403
- * (`InsufficientEntitlement`) routes to the paywall placeholder and leaves
+ * (`InsufficientEntitlement`) shows the upsell and leaves
  * `error` unset; any other failure sets the inline error and leaves the
  * editor open.
  */
@@ -26,6 +26,7 @@ import kotlin.test.assertTrue
 class WatchZoneEditorViewModelSaveOutcomeTest {
     private fun geocodedViewModel(
         repository: FakeWatchZoneRepository = FakeWatchZoneRepository(),
+        onPlanRefusal: () -> Unit = {},
     ): WatchZoneEditorViewModel {
         val geocoder = FakePostcodeGeocoder(Result.success(aCoordinate()))
         val viewModel =
@@ -34,6 +35,7 @@ class WatchZoneEditorViewModelSaveOutcomeTest {
                 repository,
                 MutableStateFlow(SubscriptionTier.FREE),
                 catalogRepository = FakeWorkTagCatalogRepository(),
+                onPlanRefusal = onPlanRefusal,
             )
         viewModel.updateName("Home")
         viewModel.updatePostcode("CB1 2AD")
@@ -55,7 +57,42 @@ class WatchZoneEditorViewModelSaveOutcomeTest {
     }
 
     @Test
-    fun `a quota 403 routes to the paywall without setting an inline error or completing the save`() {
+    fun `a save refused for the plan is reported each time, and opening the alert upsell is not`() {
+        var reports = 0
+        val repository =
+            FakeWatchZoneRepository().apply { createFailWith = DomainError.InsufficientEntitlement("personal") }
+        val viewModel = geocodedViewModel(repository, onPlanRefusal = { reports++ })
+
+        viewModel.requestInstantAlertUpgrade()
+        assertEquals(0, reports)
+
+        viewModel.save()
+        assertEquals(1, reports)
+
+        repository.createFailWith = DomainError.InsufficientEntitlement("pro")
+        viewModel.save()
+        assertEquals(2, reports)
+    }
+
+    @Test
+    fun `a refused custom shape on create shows its own upsell, not the zone limit, and keeps the input`() {
+        var reports = 0
+        val repository =
+            FakeWatchZoneRepository().apply { createFailWith = DomainError.CustomShapeRequiresPaidPlan }
+        val viewModel = geocodedViewModel(repository, onPlanRefusal = { reports++ })
+
+        viewModel.save()
+
+        val state = viewModel.uiState.value
+        assertEquals(EditorUpsell.CUSTOM_SHAPE, state.upsell)
+        assertEquals("Home", state.name)
+        assertFalse(state.saveCompleted)
+        assertNull(state.error)
+        assertEquals(1, reports)
+    }
+
+    @Test
+    fun `a quota 403 on create shows the upsell and keeps the editor and its input`() {
         val repository =
             FakeWatchZoneRepository().apply { createFailWith = DomainError.InsufficientEntitlement("personal") }
         val viewModel = geocodedViewModel(repository)
@@ -63,21 +100,26 @@ class WatchZoneEditorViewModelSaveOutcomeTest {
         viewModel.save()
 
         val state = viewModel.uiState.value
-        assertTrue(state.navigateToPaywall)
+        assertEquals(EditorUpsell.ZONE_QUOTA, state.upsell)
+        assertEquals("Home", state.name)
         assertFalse(state.saveCompleted)
         assertNull(state.error)
+
+        viewModel.dismissUpsell()
+
+        assertNull(viewModel.uiState.value.upsell)
     }
 
     @Test
-    fun `any other failure sets the inline error and does not route to the paywall`() {
+    fun `any other failure sets the banner error and shows no upsell`() {
         val repository = FakeWatchZoneRepository().apply { createFailWith = DomainError.NetworkUnavailable }
         val viewModel = geocodedViewModel(repository)
 
         viewModel.save()
 
         val state = viewModel.uiState.value
-        assertEquals(DomainError.NetworkUnavailable, state.error)
-        assertFalse(state.navigateToPaywall)
+        assertEquals(DomainError.NetworkUnavailable, state.bannerError)
+        assertNull(state.upsell)
         assertFalse(state.saveCompleted)
     }
 

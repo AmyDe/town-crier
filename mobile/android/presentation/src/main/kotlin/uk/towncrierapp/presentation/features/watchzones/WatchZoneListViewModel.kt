@@ -16,6 +16,7 @@ import uk.towncrierapp.domain.subscriptions.FeatureGate
 import uk.towncrierapp.domain.subscriptions.Quota
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.WatchZone
+import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
 import uk.towncrierapp.domain.watchzones.WorkTagCatalogRepository
 
@@ -33,6 +34,7 @@ public class WatchZoneListViewModel(
 
     private var loadJob: Job? = null
     private var catalogJob: Job? = null
+    private val deleting = mutableSetOf<WatchZoneId>()
 
     init {
         tier.onEach { _uiState.update { it.deriveFromGate() } }.launchIn(viewModelScope)
@@ -46,7 +48,8 @@ public class WatchZoneListViewModel(
         loadJob =
             viewModelScope.launch {
                 try {
-                    val zones = repository.zones()
+                    // A zone that is being deleted stays off the list until the server answers.
+                    val zones = repository.zones().filterNot { it.id in deleting }
                     _uiState.update { it.copy(zones = zones, isLoading = false, hasLoaded = true).deriveFromGate() }
                 } catch (e: CancellationException) {
                     throw e
@@ -73,15 +76,26 @@ public class WatchZoneListViewModel(
             }
     }
 
+    /** Asks for confirmation; nothing is sent until [confirmDelete]. */
+    public fun requestDelete(zone: WatchZone) {
+        if (zone.id in deleting) return
+        _uiState.update { it.copy(pendingDelete = zone) }
+    }
+
+    public fun cancelDelete() {
+        _uiState.update { it.copy(pendingDelete = null) }
+    }
+
     /** Removes the zone at once, putting it back where it was if the server refuses. */
-    public fun deleteZone(zone: WatchZone) {
+    public fun confirmDelete() {
+        val zone = _uiState.value.pendingDelete ?: return
+        cancelDelete()
         val index = _uiState.value.zones.indexOfFirst { it.id == zone.id }
-        if (index < 0) return
+        if (index < 0 || !deleting.add(zone.id)) return
         _uiState.update { it.copy(zones = it.zones.without(zone), error = null).deriveFromGate() }
         viewModelScope.launch {
             try {
                 repository.delete(zone.id)
-                _uiState.update { it.copy(zones = it.zones.without(zone)).deriveFromGate() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
@@ -90,8 +104,18 @@ public class WatchZoneListViewModel(
                     restored.add(index.coerceAtMost(restored.size), zone)
                     it.copy(zones = restored, error = e).deriveFromGate()
                 }
+            } finally {
+                deleting.remove(zone.id)
             }
         }
+    }
+
+    public fun showUpsell() {
+        _uiState.update { it.copy(isUpsellShown = true) }
+    }
+
+    public fun dismissUpsell() {
+        _uiState.update { it.copy(isUpsellShown = false) }
     }
 
     private fun List<WatchZone>.without(zone: WatchZone) = filterNot { it.id == zone.id }
@@ -101,11 +125,6 @@ public class WatchZoneListViewModel(
             isPro = featureGate.tier == SubscriptionTier.PRO,
             canAddZone = featureGate.canAdd(Quota.WATCH_ZONES, zones.size),
             showUpgradeBadge = featureGate.shouldShowUpgradeBadge(Quota.WATCH_ZONES, zones.size),
-            // Single source of truth for the richer free-tier inline upsell card:
-            // true only for a free-tier user pinned at their one-zone
-            // cap. A Personal user at their finite 3-zone cap also trips
-            // showUpgradeBadge, which is why this must not simply piggyback on
-            // it — see WatchZoneListViewModelTest.
             showsFreeTierUpsell =
                 featureGate.tier == SubscriptionTier.FREE &&
                     !featureGate.canAdd(

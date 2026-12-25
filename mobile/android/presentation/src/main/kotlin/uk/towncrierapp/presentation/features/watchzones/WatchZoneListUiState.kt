@@ -21,6 +21,9 @@ public data class WatchZoneListUiState(
     val showsFreeTierUpsell: Boolean = false,
     val hasLoaded: Boolean = false,
     val isPro: Boolean = false,
+    // The zone whose delete waits for the user to confirm it.
+    val pendingDelete: WatchZone? = null,
+    val isUpsellShown: Boolean = false,
     // Null until it loads, and after a first load that failed.
     val catalog: WorkTagCatalog? = null,
 ) {

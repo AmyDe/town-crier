@@ -18,6 +18,7 @@ public fun aWatchZone(
     boundary: WatchZoneBoundary? = null,
     workTags: List<String> = emptyList(),
     workTagGroups: List<String> = emptyList(),
+    paused: Boolean = false,
 ): WatchZone =
     WatchZone(
         id = id,
@@ -30,4 +31,5 @@ public fun aWatchZone(
         boundary = boundary,
         workTags = workTags,
         workTagGroups = workTagGroups,
+        paused = paused,
     )

@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import uk.towncrierapp.presentation.R
@@ -32,6 +34,8 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
  */
 @Composable
 public fun LargeZoneWarning(modifier: Modifier = Modifier) {
+    // A screen reader hears the units in full.
+    val spokenAdvice = stringResource(R.string.large_zone_warning_advice_spoken)
     Row(
         modifier =
             modifier
@@ -59,6 +63,8 @@ public fun LargeZoneWarning(modifier: Modifier = Modifier) {
             )
             Text(
                 text = stringResource(R.string.large_zone_warning_advice),
+                modifier =
+                    Modifier.semantics { contentDescription = spokenAdvice },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -23,8 +23,6 @@ import kotlin.test.assertTrue
 private fun OnboardingViewModel.addPolygonVertex(coordinate: Coordinate) =
     onShapeEvent(WatchZoneShapeEvent.VertexAdded(coordinate))
 
-private fun OnboardingViewModel.closePolygon() = onShapeEvent(WatchZoneShapeEvent.PolygonClosed)
-
 /**
  * Onboarding's custom-shape (polygon) drawing step: the already-entitled
  * re-entry point ([OnboardingViewModel.selectCustomShape]),
@@ -169,17 +167,7 @@ class OnboardingViewModelCustomShapeTest {
     }
 
     @Test
-    fun `onShapeEvent closes the polygon once 3 vertices are drawn`() {
-        val viewModel = aViewModelOnBoundaryDrawingStep()
-        triangle.forEach(viewModel::addPolygonVertex)
-
-        viewModel.closePolygon()
-
-        assertTrue(viewModel.uiState.value.isPolygonClosed)
-    }
-
-    @Test
-    fun `confirmBoundary does nothing while the polygon isn't closed`() {
+    fun `confirmBoundary does nothing below 3 points`() {
         val repository = FakeWatchZoneRepository()
         val viewModel =
             OnboardingViewModel(
@@ -193,7 +181,7 @@ class OnboardingViewModelCustomShapeTest {
         viewModel.lookUpPostcode()
         viewModel.advance()
         viewModel.selectCustomShape()
-        triangle.forEach(viewModel::addPolygonVertex)
+        triangle.take(2).forEach(viewModel::addPolygonVertex)
 
         viewModel.confirmBoundary()
 
@@ -206,7 +194,6 @@ class OnboardingViewModelCustomShapeTest {
     fun `confirmBoundary builds the zone from the boundary's centroid and enclosing radius`() {
         val viewModel = aViewModelOnBoundaryDrawingStep()
         triangle.forEach(viewModel::addPolygonVertex)
-        viewModel.closePolygon()
 
         viewModel.confirmBoundary()
 
@@ -233,7 +220,6 @@ class OnboardingViewModelCustomShapeTest {
         viewModel.advance()
         viewModel.selectCustomShape()
         triangle.forEach(viewModel::addPolygonVertex)
-        viewModel.closePolygon()
 
         viewModel.confirmBoundary()
 
@@ -258,7 +244,6 @@ class OnboardingViewModelCustomShapeTest {
     fun `back from NotificationPermission returns to BoundaryDrawing when the zone was built from a custom shape`() {
         val viewModel = aViewModelOnBoundaryDrawingStep()
         triangle.forEach(viewModel::addPolygonVertex)
-        viewModel.closePolygon()
         viewModel.confirmBoundary()
 
         viewModel.back()

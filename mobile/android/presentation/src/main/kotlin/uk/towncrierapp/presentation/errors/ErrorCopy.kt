@@ -60,6 +60,10 @@ internal fun DomainError.userCopy(): ErrorCopy =
             ErrorCopy(R.string.error_title_upgrade_required, R.string.error_message_upgrade_required)
         }
 
+        DomainError.CustomShapeRequiresPaidPlan -> {
+            ErrorCopy(R.string.error_title_upgrade_required, R.string.error_message_custom_shape)
+        }
+
         DomainError.DeviceLocalZoneLimitReached -> {
             ErrorCopy(R.string.error_title_area_limit, R.string.error_message_area_limit)
         }

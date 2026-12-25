@@ -33,9 +33,7 @@ public data class OnboardingUiState(
     val allowsCustomBoundary: Boolean = false,
     val shapeMode: WatchZoneShapeMode = WatchZoneShapeMode.CIRCLE,
     val polygonVertices: List<Coordinate> = emptyList(),
-    val isPolygonClosed: Boolean = false,
-    val canClosePolygon: Boolean = false,
-    val boundaryError: Boolean = false,
+    val boundaryError: DomainError? = null,
     val navigateToPaywall: Boolean = false,
 ) {
     /** False on the first step, where Back leaves the app. */

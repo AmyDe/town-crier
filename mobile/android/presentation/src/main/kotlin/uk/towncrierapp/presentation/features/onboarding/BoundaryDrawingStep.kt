@@ -8,19 +8,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import uk.towncrierapp.domain.watchzones.Coordinate
+import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
+import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.features.watchzones.PolygonDrawingSection
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneShapeEvent
 
 /**
  * Step reached only via [OnboardingViewModel.selectCustomShape] or
  * [OnboardingViewModel.reconcileTierAfterCustomShapeUpgrade], reusing the
- * editor's [PolygonDrawingSection]. [onConfirmClick] is only enabled once the
- * polygon is closed.
+ * editor's [PolygonDrawingSection]. [onConfirmClick] is enabled from three points.
  */
 @Composable
 internal fun BoundaryDrawingStep(
@@ -36,7 +37,7 @@ internal fun BoundaryDrawingStep(
             PrimaryButton(
                 text = stringResource(R.string.onboarding_boundary_drawing_confirm_button),
                 onClick = onConfirmClick,
-                enabled = state.isPolygonClosed,
+                enabled = state.polygonVertices.size >= WatchZoneBoundary.MIN_VERTICES,
             )
         },
     ) {
@@ -53,10 +54,15 @@ internal fun BoundaryDrawingStep(
         if (coordinate != null) {
             PolygonDrawingSection(
                 vertices = state.polygonVertices,
-                isPolygonClosed = state.isPolygonClosed,
-                boundaryError = state.boundaryError,
                 centre = coordinate,
                 onShapeEvent = onShapeEvent,
+            )
+        }
+        state.boundaryError?.let { error ->
+            Text(
+                text = errorMessageText(error),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
             )
         }
         if (state.showsLargeZoneWarning) {
@@ -80,7 +86,6 @@ private fun BoundaryDrawingStepPreview() {
                             Coordinate(51.5090, -0.1260),
                             Coordinate(51.5074, -0.1240),
                         ),
-                    isPolygonClosed = true,
                 ),
             onShapeEvent = {},
             onConfirmClick = {},

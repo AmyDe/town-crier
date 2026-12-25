@@ -16,6 +16,9 @@ public sealed class DomainError : Exception() {
         public val required: String,
     ) : DomainError()
 
+    /** The server refused a custom shape because the account is not on a paid plan. */
+    public object CustomShapeRequiresPaidPlan : DomainError()
+
     /** [postcode] is not a well-formed UK postcode. */
     public data class InvalidPostcode(
         public val postcode: String,
@@ -128,6 +131,7 @@ public val DomainError.isRetryable: Boolean
             DomainError.BoundaryDuplicatePoint,
             DomainError.BoundarySelfIntersecting,
             DomainError.BoundaryOutOfBounds,
+            DomainError.CustomShapeRequiresPaidPlan,
             DomainError.BoundaryTooLarge,
             DomainError.WatchZoneNameTaken,
             DomainError.TransactionAlreadyClaimed,

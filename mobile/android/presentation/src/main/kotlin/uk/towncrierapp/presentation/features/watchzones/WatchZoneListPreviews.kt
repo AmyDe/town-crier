@@ -42,7 +42,7 @@ private fun WatchZoneListScreenPreview() {
             onDeleteZone = {},
             onRetry = {},
             onAddZoneClick = {},
-            onViewPlansClick = {},
+            onViewPlansClick = null,
             onSettingsClick = {},
         )
     }
@@ -58,7 +58,7 @@ private fun WatchZoneListScreenEmptyPreview() {
             onDeleteZone = {},
             onRetry = {},
             onAddZoneClick = {},
-            onViewPlansClick = {},
+            onViewPlansClick = null,
             onSettingsClick = {},
         )
     }
@@ -81,7 +81,7 @@ private fun WatchZoneListScreenFreeAtCapPreview() {
             onDeleteZone = {},
             onRetry = {},
             onAddZoneClick = {},
-            onViewPlansClick = {},
+            onViewPlansClick = null,
             onSettingsClick = {},
         )
     }
@@ -104,7 +104,7 @@ private fun WatchZoneListScreenPersonalAtCapPreview() {
             onDeleteZone = {},
             onRetry = {},
             onAddZoneClick = {},
-            onViewPlansClick = {},
+            onViewPlansClick = null,
             onSettingsClick = {},
         )
     }

@@ -179,8 +179,8 @@ public class OnboardingViewModel(
      * notification-permission step - the [OnboardingStep.BoundaryDrawing]
      * counterpart to [confirmRadius]. Centre/radius are derived from the
      * boundary (centroid + enclosing radius) so circle-shaped read paths
-     * keep working. A no-op while the polygon isn't
-     * closed yet (matches the disabled confirm button); surfaces
+     * keep working. A no-op below three points
+     * (matches the disabled confirm button); surfaces
      * [OnboardingUiState.boundaryError] instead of advancing if the vertices
      * somehow fail [uk.towncrierapp.domain.watchzones.WatchZoneBoundary.of]
      * validation at this point.
@@ -193,8 +193,8 @@ public class OnboardingViewModel(
                 Unit
             }
 
-            ShapeForSave.Invalid -> {
-                _uiState.update { it.copy(boundaryError = true) }
+            is ShapeForSave.Invalid -> {
+                _uiState.update { it.copy(boundaryError = shape.error) }
             }
 
             is ShapeForSave.Custom -> {
@@ -325,8 +325,6 @@ private fun OnboardingUiState.toPolygonDrawingState(): PolygonDrawingState =
     PolygonDrawingState(
         shapeMode = shapeMode,
         polygonVertices = polygonVertices,
-        isPolygonClosed = isPolygonClosed,
-        canClosePolygon = canClosePolygon,
         boundaryError = boundaryError,
     )
 
@@ -334,8 +332,6 @@ private fun OnboardingUiState.withPolygonDrawing(drawing: PolygonDrawingState): 
     copy(
         shapeMode = drawing.shapeMode,
         polygonVertices = drawing.polygonVertices,
-        isPolygonClosed = drawing.isPolygonClosed,
-        canClosePolygon = drawing.canClosePolygon,
         boundaryError = drawing.boundaryError,
     )
 

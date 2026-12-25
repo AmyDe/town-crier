@@ -60,7 +60,7 @@ private fun forbidden(fields: JsonObject?): DomainError? =
         "insufficient_entitlement" -> fields.string("required")?.let { DomainError.InsufficientEntitlement(it) }
         "webhook_requires_pro" -> DomainError.WebhookRequiresPro
         "work_tags_require_pro" -> DomainError.InsufficientEntitlement("pro")
-        "boundary_requires_paid_tier" -> DomainError.InsufficientEntitlement("personal")
+        "boundary_requires_paid_tier" -> DomainError.CustomShapeRequiresPaidPlan
         else -> null
     }
 

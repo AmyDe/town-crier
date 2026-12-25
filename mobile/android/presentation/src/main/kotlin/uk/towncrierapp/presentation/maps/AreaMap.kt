@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.google.android.gms.maps.GoogleMapOptions
+import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.Circle
@@ -31,7 +33,10 @@ internal fun AreaMap(
     cameraPositionState: CameraPositionState,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
-    content: @Composable () -> Unit,
+    options: () -> GoogleMapOptions = { GoogleMapOptions() },
+    onMapClick: (LatLng) -> Unit = {},
+    onMapLoaded: () -> Unit = {},
+    content: @[Composable GoogleMapComposable] () -> Unit,
 ) {
     val style = mapStyleFor(MaterialTheme.colorScheme.background)
     val context = LocalContext.current
@@ -44,6 +49,9 @@ internal fun AreaMap(
         uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false),
         mapColorScheme = style.colorScheme,
         contentPadding = contentPadding,
+        googleMapOptionsFactory = options,
+        onMapClick = onMapClick,
+        onMapLoaded = onMapLoaded,
         content = content,
     )
 }
