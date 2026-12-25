@@ -27,7 +27,10 @@ func (e SitemapEntry) loc() string {
 
 // staticSitemapEntries are indexable pages the web app prerenders that no catalog row describes.
 func staticSitemapEntries() []SitemapEntry {
-	return []SitemapEntry{{Kind: kindStatic, Loc: siteOrigin + "/developers/webhooks"}}
+	return []SitemapEntry{
+		{Kind: kindStatic, Loc: siteOrigin + "/developers/webhooks"},
+		{Kind: kindStatic, Loc: siteOrigin + "/account-deletion"},
+	}
 }
 
 const kindStatic = "static"

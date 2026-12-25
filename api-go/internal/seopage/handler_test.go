@@ -168,8 +168,8 @@ func TestRoutes_Sitemap(t *testing.T) {
 	if err := xml.Unmarshal([]byte(resp.Body), &doc); err != nil {
 		t.Fatalf("sitemap is not valid XML: %v", err)
 	}
-	if len(doc.URLs) != len(fs.pages)+1 {
-		t.Fatalf("sitemap has %d urls, want %d catalog pages plus the webhook docs", len(doc.URLs), len(fs.pages))
+	if len(doc.URLs) != len(fs.pages)+2 {
+		t.Fatalf("sitemap has %d urls, want %d catalog pages plus the two static pages", len(doc.URLs), len(fs.pages))
 	}
 	for i, p := range fs.pages {
 		want := "https://towncrierapp.uk/planning"
