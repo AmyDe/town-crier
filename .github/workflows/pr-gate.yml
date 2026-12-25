@@ -467,16 +467,14 @@ jobs:
 
       - uses: ./.github/actions/setup-go-infra
 
-      # Credential-free validation. Dependabot-triggered runs cannot read Actions
-      # secrets, so the Azure-authenticated pulumi preview below is skipped for
-      # them. A compile + vet check is the meaningful gate for a dependency bump:
-      # Dependabot can only touch go.mod/go.sum, so "does the program still build"
-      # fully covers what it can change.
-      - name: Build & vet infra program
+      # Dependabot runs cannot read Actions secrets, so the pulumi preview below is
+      # skipped for them and this step is their only infra gate.
+      - name: Build, vet & test infra program
         working-directory: infra
         run: |
           go build ./...
           go vet ./...
+          go test ./...
 
       - uses: ./.github/actions/azure-login
         if: github.actor != 'dependabot[bot]'
