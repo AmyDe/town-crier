@@ -80,7 +80,11 @@ class MapViewModelLostSaveTest {
 
         sut.retryFailedSave()
 
-        assertEquals(offline, sut.uiState.value.closedSaveFailure?.error)
+        assertEquals(
+            offline,
+            sut.uiState.value.closedSaveFailure
+                ?.error,
+        )
     }
 
     @Test

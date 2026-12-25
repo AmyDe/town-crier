@@ -17,7 +17,6 @@ import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.map.MapCluster
 import uk.towncrierapp.domain.map.MapPreferencesStore
 import uk.towncrierapp.domain.map.MapViewport
-import uk.towncrierapp.domain.map.area
 import uk.towncrierapp.domain.map.zoom
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
@@ -33,7 +32,7 @@ public class MapViewModel(
     private val mapPreferencesStore: MapPreferencesStore,
     private val debounceMillis: Long = DEBOUNCE_MILLIS,
     slowLoadDelayMillis: Long = SLOW_LOAD_DELAY_MILLIS,
-    framingGraceMillis: Long = FRAMING_GRACE_MILLIS,
+    private val framingGraceMillis: Long = FRAMING_GRACE_MILLIS,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MapUiState())
     public val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
@@ -45,7 +44,7 @@ public class MapViewModel(
             _uiState.update { it.copy(loadHasBeenSlow = isSlow) }
         }
 
-    private val clusters = ClusterFetcher(viewModelScope, repository, _uiState, slowLoad)
+    private val clusters = ClusterFetcher(viewModelScope, repository, _uiState, slowLoad, framingGraceMillis)
     private val summary = SummaryController(viewModelScope, repository, savedApplicationRepository, _uiState)
 
     /** Re-reads the zones and the pins, keeping the map and the area being looked at where nothing has changed. */
@@ -91,10 +90,10 @@ public class MapViewModel(
 
     /** A settled camera: refetches what is visible, coalescing a flurry of moves into one fetch. */
     public fun onCameraIdle(viewport: MapViewport) {
-        clusters.fetch(viewport, viewport.zoom, debounceMillis)
+        clusters.fetchVisible(viewport, viewport.zoom, debounceMillis)
     }
 
-    /** Switches the active zone: persists the choice, clears the status filter, and refetches immediately. */
+    /** Switches the active zone: persists the choice, clears the status filter, and fetches its pins. */
     public fun selectZone(zone: WatchZone) {
         _uiState.update {
             it.copy(
@@ -104,13 +103,13 @@ public class MapViewModel(
                 isLoading = true,
                 pinsError = null,
                 tapFailure = null,
+                closedSaveFailure = null,
             )
         }
         // Launched apart from the fetch, so that cancelling a fetch never takes the write down with it.
         viewModelScope.launch { mapPreferencesStore.writeLastSelectedZoneId(zone.id) }
         slowLoad.begin()
-        val framing = zone.area.framing
-        clusters.fetch(framing, framing.zoom)
+        clusters.fetchFraming(zone, framingGraceMillis)
     }
 
     /** Refetches the visible area with the chip's status; pins are never filtered on the device. */
@@ -128,7 +127,7 @@ public class MapViewModel(
      * A stacked cell opens its list and a single pin its summary. Any other bubble sets [MapUiState.zoomTarget].
      */
     public fun onClusterTapped(cluster: MapCluster) {
-        _uiState.update { it.copy(tapFailure = null) }
+        _uiState.update { it.copy(tapFailure = null, closedSaveFailure = null) }
         when {
             cluster.isStacked -> summary.openStack(cluster)
             cluster.isSingleMember -> summary.open(cluster)
@@ -157,6 +156,7 @@ public class MapViewModel(
 
     /** Makes the change behind [MapUiState.closedSaveFailure] again. */
     public fun retryFailedSave() {
+        summary.retryFailedSave()
     }
 
     /** Flips the open application's bookmark at once, and flips it back if the server refuses. */

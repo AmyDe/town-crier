@@ -32,7 +32,9 @@ class MapViewModelLargeZoneLoadingTest {
             repository,
             FakeWatchZoneRepository(zones.toMutableList()),
             FakeSavedApplicationRepository(),
-            FakeMapPreferencesStore(), framingGraceMillis = 0)
+            FakeMapPreferencesStore(),
+            framingGraceMillis = 0,
+        )
 
     private fun holdFetches(): CompletableDeferred<Unit> {
         val gate = CompletableDeferred<Unit>()

@@ -90,6 +90,7 @@ public fun MapRoute(
         onStackedRowSelected = viewModel::selectFromStack,
         onSettingsClick = onSettingsClick,
         onRetry = viewModel::retry,
+        onRetrySave = viewModel::retryFailedSave,
         modifier = modifier,
     )
 }
@@ -109,6 +110,7 @@ internal fun MapScreen(
     onStackedRowSelected: (PlanningApplication) -> Unit,
     onSettingsClick: () -> Unit,
     onRetry: () -> Unit,
+    onRetrySave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -118,6 +120,7 @@ internal fun MapScreen(
             onCameraIdle = onCameraIdle,
             onZoomed = onZoomed,
             onRetry = onRetry,
+            onRetrySave = onRetrySave,
             header = {
                 if (state.showZonePicker) {
                     ZonePickerRow(state.zones, state.selectedZone, onZoneSelected)
@@ -159,6 +162,7 @@ private fun BoxScope.ZoneMap(
     onCameraIdle: (MapViewport) -> Unit,
     onZoomed: () -> Unit,
     onRetry: () -> Unit,
+    onRetrySave: () -> Unit,
     header: @Composable ColumnScope.() -> Unit,
     onSettingsClick: () -> Unit,
 ) {
@@ -213,6 +217,7 @@ private fun BoxScope.ZoneMap(
                         state = state,
                         onRetry = onRetry,
                         onTapRetry = onClusterTapped,
+                        onRetrySave = onRetrySave,
                     )
                 }
             }
@@ -221,22 +226,33 @@ private fun BoxScope.ZoneMap(
     }
 }
 
-/** What failed while the map stayed up: the last tap, or else a read. */
+/** What failed while the map stayed up: the last tap, or else a bookmark, or else a read. */
 @Composable
 private fun FailureNotice(
     state: MapUiState,
     onRetry: () -> Unit,
     onTapRetry: (MapCluster) -> Unit,
+    onRetrySave: () -> Unit,
 ) {
     val tap = state.tapFailure
-    val error = tap?.error ?: state.error ?: return
+    val save = state.closedSaveFailure
+    val error = tap?.error ?: save?.error ?: state.error ?: return
     Surface(
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         shape = RoundedCornerShape(TownCrierRadius.md),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 4.dp,
     ) {
-        ErrorNotice(error = error, onRetry = { if (tap != null) onTapRetry(tap.cluster) else onRetry() })
+        ErrorNotice(
+            error = error,
+            onRetry = {
+                when {
+                    tap != null -> onTapRetry(tap.cluster)
+                    save != null -> onRetrySave()
+                    else -> onRetry()
+                }
+            },
+        )
     }
 }
 

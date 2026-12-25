@@ -35,7 +35,9 @@ class MapViewModelFreshnessTest {
             planning,
             zones,
             FakeSavedApplicationRepository(),
-            FakeMapPreferencesStore(), framingGraceMillis = 0)
+            FakeMapPreferencesStore(),
+            framingGraceMillis = 0,
+        )
     }
 
     private fun hold() {
@@ -100,7 +102,9 @@ class MapViewModelFreshnessTest {
                 zones,
                 FakeSavedApplicationRepository(),
                 FakeMapPreferencesStore(),
-                debounceMillis = 0, framingGraceMillis = 0)
+                debounceMillis = 0,
+                framingGraceMillis = 0,
+            )
         sut.load()
         val panned = aMapViewport(west = 1.0, south = 51.0, east = 1.1, north = 51.1)
         sut.onCameraIdle(panned)

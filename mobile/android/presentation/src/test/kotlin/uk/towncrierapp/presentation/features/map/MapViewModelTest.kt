@@ -31,7 +31,13 @@ class MapViewModelTest {
         watchZoneRepository: FakeWatchZoneRepository = FakeWatchZoneRepository(),
         savedApplicationRepository: FakeSavedApplicationRepository = FakeSavedApplicationRepository(),
         mapPreferencesStore: FakeMapPreferencesStore = FakeMapPreferencesStore(),
-    ) = MapViewModel(planningRepository, watchZoneRepository, savedApplicationRepository, mapPreferencesStore, framingGraceMillis = 0)
+    ) = MapViewModel(
+        planningRepository,
+        watchZoneRepository,
+        savedApplicationRepository,
+        mapPreferencesStore,
+        framingGraceMillis = 0,
+    )
 
     @Test
     fun `load resolves the previously-persisted zone over the first zone`() =

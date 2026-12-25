@@ -60,7 +60,14 @@ internal class SummaryController(
     }
 
     fun select(application: PlanningApplication) {
-        state.update { it.copy(selectedApplication = application, stackedApplications = null, saveError = null) }
+        state.update {
+            it.copy(
+                selectedApplication = application,
+                stackedApplications = null,
+                saveError = null,
+                closedSaveFailure = null,
+            )
+        }
         savedJob?.cancel()
         savedJob =
             scope.launch {
@@ -81,6 +88,20 @@ internal class SummaryController(
         savedJob?.cancel()
         setSaved(id, !wasSaved)
         state.update { it.copy(saveError = null) }
+        changeSaved(id, wasSaved)
+    }
+
+    fun retryFailedSave() {
+        val failure = state.value.closedSaveFailure ?: return
+        setSaved(failure.applicationId, !failure.wasSaved)
+        state.update { it.copy(closedSaveFailure = null) }
+        changeSaved(failure.applicationId, failure.wasSaved)
+    }
+
+    private fun changeSaved(
+        id: PlanningApplicationId,
+        wasSaved: Boolean,
+    ) {
         scope.launch {
             try {
                 if (wasSaved) savedRepository.unsave(id) else savedRepository.save(id)
@@ -88,8 +109,14 @@ internal class SummaryController(
                 throw e
             } catch (e: DomainError) {
                 setSaved(id, wasSaved)
-                // Only the sheet of the application that failed may report it.
-                state.update { if (it.selectedApplication?.id == id) it.copy(saveError = e) else it }
+                // Only the sheet of the application that failed may report it, and the map if that has closed.
+                state.update {
+                    if (it.selectedApplication?.id == id) {
+                        it.copy(saveError = e)
+                    } else {
+                        it.copy(closedSaveFailure = SaveFailure(id, wasSaved, e))
+                    }
+                }
             }
         }
     }
