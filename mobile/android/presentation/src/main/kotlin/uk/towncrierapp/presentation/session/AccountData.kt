@@ -16,7 +16,14 @@ public class AccountData(
 ) {
     private val erasures = mutableListOf<suspend () -> Unit>()
 
-    /** Adds a step that [erase] runs. */
+    private val sessionEndErasures = mutableListOf<suspend () -> Unit>()
+
+    /** Adds a step that only [eraseAtSessionEnd] runs, for data that a sign-in must be able to read. */
+    public fun registerAtSessionEnd(erasure: suspend () -> Unit) {
+        sessionEndErasures += erasure
+    }
+
+    /** Adds a step that [erase] and [eraseAtSessionEnd] run. */
     public fun register(erasure: suspend () -> Unit) {
         erasures += erasure
     }
@@ -26,10 +33,19 @@ public class AccountData(
      * pending for [eraseIfPending], including across process death.
      */
     public suspend fun erase() {
+        run(erasures)
+    }
+
+    /** [erase], plus the steps added with [registerAtSessionEnd]. */
+    public suspend fun eraseAtSessionEnd() {
+        run(erasures + sessionEndErasures)
+    }
+
+    private suspend fun run(steps: List<suspend () -> Unit>) {
         withContext(NonCancellable) {
             attempt { erasureMarker.setErasurePending(true) }
             var erasedEverything = true
-            for (erasure in erasures) {
+            for (erasure in steps) {
                 erasedEverything = attempt(erasure) && erasedEverything
             }
             if (erasedEverything) attempt { erasureMarker.setErasurePending(false) }
@@ -40,7 +56,7 @@ public class AccountData(
     public suspend fun eraseIfPending() {
         var pending = true
         attempt { pending = erasureMarker.isErasurePending() }
-        if (pending) erase()
+        if (pending) eraseAtSessionEnd()
     }
 
     @Suppress("SwallowedException", "TooGenericExceptionCaught")

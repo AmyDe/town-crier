@@ -63,6 +63,7 @@ public class SessionController(
         transitions.withLock {
             if (_state.value is SessionState.SignedIn) end(SessionState.SignedOut)
             // Again, in case the last erasure failed or the process died part-way through it.
+            accountData.eraseIfPending()
             accountData.erase()
             enter(AccountScope(session.userProfile.userId, key = UUID.randomUUID().toString()))
         }
@@ -137,7 +138,13 @@ public class SessionController(
             ended?.viewModelStore?.clear()
             signingOutAccount = null
             pendingLinkHolder.onAuthenticationChanged(authenticated = false)
-            accountData.erase()
+            if (ended != null) {
+                accountData.eraseAtSessionEnd()
+            } else {
+                // No session ran, so what a signed-out user stored stays.
+                accountData.eraseIfPending()
+                accountData.erase()
+            }
         }
     }
 }

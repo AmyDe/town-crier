@@ -43,7 +43,7 @@ import java.time.LocalDate
 internal fun ApplicationSummarySheetContent(
     application: PlanningApplication,
     isSaved: Boolean,
-    onSaveToggleClick: () -> Unit,
+    onSaveToggleClick: (() -> Unit)?,
     onViewFullDetailsClick: () -> Unit,
     modifier: Modifier = Modifier,
     saveError: DomainError? = null,
@@ -55,7 +55,7 @@ internal fun ApplicationSummarySheetContent(
     ) {
         SummaryHeader(application = application, isSaved = isSaved, onSaveToggleClick = onSaveToggleClick)
 
-        if (saveError != null) {
+        if (saveError != null && onSaveToggleClick != null) {
             // Trying again is tapping the bookmark again, which went back when the save failed.
             ErrorNotice(
                 error = saveError,
@@ -97,7 +97,7 @@ internal fun ApplicationSummarySheetContent(
 private fun SummaryHeader(
     application: PlanningApplication,
     isSaved: Boolean,
-    onSaveToggleClick: () -> Unit,
+    onSaveToggleClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -120,6 +120,7 @@ private fun SummaryHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (onSaveToggleClick == null) return@Row
         IconButton(onClick = onSaveToggleClick) {
             Icon(
                 imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,

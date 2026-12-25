@@ -29,8 +29,8 @@ import kotlinx.coroutines.launch
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.features.forceupdate.ForceUpdateScreen
 import uk.towncrierapp.presentation.features.forceupdate.ForceUpdateViewModel
-import uk.towncrierapp.presentation.features.login.LoginRoute
 import uk.towncrierapp.presentation.features.login.LoginViewModel
+import uk.towncrierapp.presentation.features.login.showingExpiry
 import uk.towncrierapp.presentation.links.openExternalLink
 import uk.towncrierapp.presentation.session.SessionState
 import uk.towncrierapp.presentation.sharing.linkToOpen
@@ -139,7 +139,12 @@ internal fun TownCrierApp(appGraph: AppGraph) {
                 }
 
                 SessionState.SignedOut, SessionState.Expired -> {
-                    LoginRoute(viewModel = loginViewModel, sessionExpired = current == SessionState.Expired)
+                    val login by loginViewModel.uiState.collectAsStateWithLifecycle()
+                    AnonymousContent(
+                        appGraph = appGraph,
+                        login = login.showingExpiry(current == SessionState.Expired),
+                        onSignInRequested = loginViewModel::login,
+                    )
                 }
 
                 is SessionState.SignedIn -> {

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="login_branding_title">Town Crier</string>
-    <string name="login_branding_subtitle">Planning applications near you</string>
-    <string name="login_create_account_button">Create free account</string>
-    <string name="login_sign_in_button">Sign in</string>
-</resources>

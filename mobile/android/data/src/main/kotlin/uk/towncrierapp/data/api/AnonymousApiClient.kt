@@ -2,14 +2,20 @@ package uk.towncrierapp.data.api
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.serialization.KSerializer
 import uk.towncrierapp.domain.auth.DomainError
 import java.io.IOException
+import java.io.InterruptedIOException
+
+private const val RETRY_DELAY_MILLIS = 500L
+private val TRANSIENT_STATUSES = setOf(503, 504)
 
 /**
  * The client for endpoints that need no session. It holds no [uk.towncrierapp.domain.auth.AuthenticationService],
- * sends no `Authorization` header, never retries, and never reports a session expiry: a 401 is a
- * [DomainError.ServerError] like any other unrecognised status. Other failures map as [ApiClient] maps them.
+ * sends no `Authorization` header, and never reports a session expiry: a 401 is a [DomainError.ServerError] like
+ * any other unrecognised status. It retries nothing unless a call asks for it. Other failures map as [ApiClient]
+ * maps them.
  */
 public class AnonymousApiClient(
     private val baseUrl: String,
@@ -20,23 +26,46 @@ public class AnonymousApiClient(
     internal suspend fun <T> request(
         endpoint: ApiEndpoint,
         serializer: KSerializer<T>,
-    ): T = decode(send(endpoint), serializer)
+        retriesOnce: Boolean = false,
+    ): T = decode(send(endpoint, retriesOnce), serializer)
 
-    /** Returns the body of a successful response, which may be empty. */
-    @Suppress("SwallowedException")
-    internal suspend fun send(endpoint: ApiEndpoint): String =
+    /**
+     * Returns the body of a successful response, which may be empty. [retriesOnce] sends once more, half a second
+     * later, after a 503, a 504 or a timeout.
+     */
+    @Suppress("SwallowedException") // Offline is one case to callers, whatever the socket said.
+    internal suspend fun send(
+        endpoint: ApiEndpoint,
+        retriesOnce: Boolean = false,
+    ): String =
         try {
-            transport.exchange(
-                requestBuilder(baseUrl, endpoint).build(),
-                io,
-                enableDebugLogging,
-                ::logToLogcat,
-            ) { response ->
-                val bodyText = response.bodyText()
-                if (response.code >= 400) throw apiError(response.code, bodyText)
-                bodyText
-            }
+            if (retriesOnce) attemptTwice(endpoint) else attempt(endpoint)
         } catch (e: IOException) {
             throw DomainError.NetworkUnavailable
+        }
+
+    @Suppress("SwallowedException") // A timeout is retried, and the second attempt reports for itself.
+    private suspend fun attemptTwice(endpoint: ApiEndpoint): String {
+        try {
+            return attempt(endpoint)
+        } catch (e: InterruptedIOException) {
+            delay(RETRY_DELAY_MILLIS)
+        } catch (e: DomainError.ServerError) {
+            if (e.status !in TRANSIENT_STATUSES) throw e
+            delay(RETRY_DELAY_MILLIS)
+        }
+        return attempt(endpoint)
+    }
+
+    private suspend fun attempt(endpoint: ApiEndpoint): String =
+        transport.exchange(
+            requestBuilder(baseUrl, endpoint).build(),
+            io,
+            enableDebugLogging,
+            ::logToLogcat,
+        ) { response ->
+            val bodyText = response.bodyText()
+            if (response.code >= 400) throw apiError(response.code, bodyText)
+            bodyText
         }
 }

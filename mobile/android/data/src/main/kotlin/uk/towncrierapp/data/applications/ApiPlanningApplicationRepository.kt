@@ -201,6 +201,7 @@ internal fun ApplicationDetailDto.toDomain(): PlanningApplication {
 internal data class MapClusterApplicationIdDto(
     val authority: String,
     val name: String,
+    val authoritySlug: String? = null,
 )
 
 // Server contract: api-go/internal/applications/zoneclusters.go's Cluster.

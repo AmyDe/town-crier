@@ -16,6 +16,7 @@ public data class ApplicationDetailUiState(
     val isSaved: Boolean = false,
     val authoritySlug: String? = null,
     val error: DomainError? = null,
+    val canSave: Boolean = true,
 ) {
     public val canShare: Boolean get() = authoritySlug != null
 

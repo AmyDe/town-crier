@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="anonymous_welcome_title">Town Crier</string>
+    <string name="anonymous_welcome_subtitle">See planning applications happening near you, before you create an account.</string>
+    <string name="anonymous_get_started_button">Get started</string>
+    <string name="anonymous_have_account_button">I already have an account</string>
+    <string name="anonymous_postcode_title">Where should we look?</string>
+    <string name="anonymous_postcode_helper">Enter any UK postcode. We\'ll show planning applications nearby. No account needed.</string>
+    <string name="anonymous_postcode_placeholder">e.g. CB1 2AD</string>
+    <string name="anonymous_postcode_field_description">Postcode</string>
+    <string name="anonymous_radius_content_description">Search radius</string>
+    <string name="anonymous_continue_button">Continue</string>
+    <string name="anonymous_back_button">Back</string>
+    <string name="anonymous_banner_headline">Want to know when something changes here?</string>
+    <string name="anonymous_banner_subline">Create a free account and we\'ll send you alerts for this area.</string>
+    <string name="anonymous_create_account_button">Create free account</string>
+    <string name="anonymous_sign_in_button">Sign in</string>
+    <string name="anonymous_empty_title">No Applications Nearby</string>
+    <string name="anonymous_empty_message">No planning applications found within your chosen area yet.</string>
+</resources>
