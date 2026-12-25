@@ -89,7 +89,7 @@ public fun MapRoute(
         onViewFullDetailsClick = { viewModel.takeSelectionForDetail()?.let(onViewFullDetails) },
         onStackedRowSelected = viewModel::selectFromStack,
         onSettingsClick = onSettingsClick,
-        onRetry = viewModel::load,
+        onRetry = viewModel::retry,
         modifier = modifier,
     )
 }
@@ -118,8 +118,6 @@ internal fun MapScreen(
             onCameraIdle = onCameraIdle,
             onZoomed = onZoomed,
             onRetry = onRetry,
-            // The same status again: the visible area is fetched, and the camera stays where it is.
-            onPinsRetry = { onStatusFilterSelected(state.selectedStatusFilter) },
             header = {
                 if (state.showZonePicker) {
                     ZonePickerRow(state.zones, state.selectedZone, onZoneSelected)
@@ -161,7 +159,6 @@ private fun BoxScope.ZoneMap(
     onCameraIdle: (MapViewport) -> Unit,
     onZoomed: () -> Unit,
     onRetry: () -> Unit,
-    onPinsRetry: () -> Unit,
     header: @Composable ColumnScope.() -> Unit,
     onSettingsClick: () -> Unit,
 ) {
@@ -214,7 +211,7 @@ private fun BoxScope.ZoneMap(
                 if (showsMap) {
                     FailureNotice(
                         state = state,
-                        onPinsRetry = onPinsRetry,
+                        onRetry = onRetry,
                         onTapRetry = onClusterTapped,
                     )
                 }
@@ -224,11 +221,11 @@ private fun BoxScope.ZoneMap(
     }
 }
 
-/** What failed while the map stayed up: the last tap, or else the pins. */
+/** What failed while the map stayed up: the last tap, or else a read. */
 @Composable
 private fun FailureNotice(
     state: MapUiState,
-    onPinsRetry: () -> Unit,
+    onRetry: () -> Unit,
     onTapRetry: (MapCluster) -> Unit,
 ) {
     val tap = state.tapFailure
@@ -239,7 +236,7 @@ private fun FailureNotice(
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 4.dp,
     ) {
-        ErrorNotice(error = error, onRetry = { if (tap != null) onTapRetry(tap.cluster) else onPinsRetry() })
+        ErrorNotice(error = error, onRetry = { if (tap != null) onTapRetry(tap.cluster) else onRetry() })
     }
 }
 

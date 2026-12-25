@@ -77,7 +77,7 @@ internal class ClusterFetcher(
         val lastViewport = viewport.takeIf { isSameArea }
         val lastZoom = zoom.takeIf { isSameArea }
         state.update {
-            val refreshed = it.copy(zones = zones, selectedZone = selected)
+            val refreshed = it.copy(zones = zones, selectedZone = selected, zonesError = null)
             if (previous == null || isSameArea) {
                 refreshed
             } else {
@@ -105,12 +105,12 @@ internal class ClusterFetcher(
         try {
             val clusters = repository.fetchClusters(zoneId, viewport, zoom, state.value.selectedStatusFilter)
             state.update {
-                it.copy(clusters = clusters, error = null, tapFailure = null, isLoading = false, hasLoaded = true)
+                it.copy(clusters = clusters, pinsError = null, tapFailure = null, isLoading = false, hasLoaded = true)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: DomainError) {
-            state.update { it.copy(error = e, isLoading = false, hasLoaded = true) }
+            state.update { it.copy(pinsError = e, isLoading = false, hasLoaded = true) }
         }
     }
 }
@@ -121,7 +121,8 @@ private fun MapUiState.withoutZone(zones: List<WatchZone>): MapUiState =
         selectedZone = null,
         selectedStatusFilter = null,
         clusters = emptyList(),
-        error = null,
+        zonesError = null,
+        pinsError = null,
         tapFailure = null,
         isLoading = false,
         hasLoaded = true,

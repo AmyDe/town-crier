@@ -28,7 +28,7 @@ public data class TapFailure(
  * [stackedApplications] is non-null only while the list for an unsplittable
  * cluster is showing; it and the summary sheet ([selectedApplication]) are
  * never both open. [zoomTarget] is a one-shot request to zoom in on a tapped
- * bubble.
+ * bubble. A failed zone read and a failed pin fetch are held apart, so that each is retried as itself.
  */
 public data class MapUiState(
     val zones: List<WatchZone> = emptyList(),
@@ -38,7 +38,8 @@ public data class MapUiState(
     val isLoading: Boolean = true,
     val loadHasBeenSlow: Boolean = false,
     val hasLoaded: Boolean = false,
-    val error: DomainError? = null,
+    val zonesError: DomainError? = null,
+    val pinsError: DomainError? = null,
     val selectedApplication: PlanningApplication? = null,
     val savedApplicationIds: Set<PlanningApplicationId> = emptySet(),
     val stackedApplications: List<PlanningApplication>? = null,
@@ -46,6 +47,8 @@ public data class MapUiState(
     val tapFailure: TapFailure? = null,
     val saveError: DomainError? = null,
 ) {
+    val error: DomainError? get() = zonesError ?: pinsError
+
     /** The map itself is the content: it stays up once there is a zone to show, whatever a later fetch does. */
     public val phase: ScreenPhase get() = screenPhase(hasLoaded && selectedZone != null, isLoading, error)
 

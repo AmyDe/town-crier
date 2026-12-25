@@ -70,6 +70,7 @@ internal class SummaryController(
     }
 
     fun dismiss() {
+        readJob?.cancel()
         state.update { it.copy(selectedApplication = null, stackedApplications = null, saveError = null) }
     }
 

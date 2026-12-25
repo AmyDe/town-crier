@@ -25,6 +25,7 @@ import uk.towncrierapp.presentation.features.SLOW_LOAD_DELAY_MILLIS
 import uk.towncrierapp.presentation.features.SlowLoadTracker
 
 /** Drives the Map tab: the clusters in view, the zone and status chips, and what a tap on a pin or bubble does. */
+@Suppress("TooManyFunctions") // One per screen event; the controllers do the work.
 public class MapViewModel(
     repository: PlanningApplicationRepository,
     private val watchZoneRepository: WatchZoneRepository,
@@ -48,12 +49,20 @@ public class MapViewModel(
 
     /** Re-reads the zones and the pins, keeping the map and the area being looked at where nothing has changed. */
     public fun load() {
-        if (loadJob?.isActive == true || clusters.isFetching) return
+        if (!clusters.isFetching) readZones()
+    }
+
+    private fun readZones() {
+        if (loadJob?.isActive == true) return
         val loadToken = slowLoad.begin()
         // Without a zone this is the first load starting again, and only then is its error cleared.
         _uiState.update {
             val hasZone = it.selectedZone != null
-            it.copy(isLoading = !hasZone, error = it.error.takeIf { _ -> hasZone })
+            it.copy(
+                isLoading = !hasZone,
+                zonesError = it.zonesError.takeIf { _ -> hasZone },
+                pinsError = it.pinsError.takeIf { _ -> hasZone },
+            )
         }
         loadJob =
             viewModelScope.launch {
@@ -66,14 +75,17 @@ public class MapViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    _uiState.update { it.copy(error = e, isLoading = false, hasLoaded = true) }
+                    _uiState.update { it.copy(zonesError = e, isLoading = false, hasLoaded = true) }
                     slowLoad.end(loadToken)
                 }
             }
     }
 
+    /** Reads again what failed: the zones, which brings their pins with them, or else only the pins. */
     public fun retry() {
-        applyStatusFilter(_uiState.value.selectedStatusFilter)
+        val state = _uiState.value
+        // Not load(), which stands aside while pins are on their way.
+        if (state.zonesError != null) readZones() else applyStatusFilter(state.selectedStatusFilter)
     }
 
     /** A settled camera: refetches what is visible, coalescing a flurry of moves into one fetch. */
@@ -89,7 +101,7 @@ public class MapViewModel(
                 selectedStatusFilter = null,
                 clusters = emptyList(),
                 isLoading = true,
-                error = null,
+                pinsError = null,
                 tapFailure = null,
             )
         }
@@ -106,7 +118,7 @@ public class MapViewModel(
         val zoom = clusters.zoom
         val canFetch = viewport != null && zoom != null
         _uiState.update {
-            it.copy(selectedStatusFilter = status, isLoading = canFetch && it.clusters.isEmpty(), error = null)
+            it.copy(selectedStatusFilter = status, isLoading = canFetch && it.clusters.isEmpty(), pinsError = null)
         }
         if (viewport != null && zoom != null) clusters.fetch(viewport, zoom)
     }
