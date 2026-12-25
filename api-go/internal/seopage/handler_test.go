@@ -188,16 +188,19 @@ func TestRoutes_Sitemap(t *testing.T) {
 	}
 }
 
-func TestRoutes_SitemapListsWebhookDocs(t *testing.T) {
+func TestRoutes_SitemapListsStaticPages(t *testing.T) {
 	t.Parallel()
 	resp := get(t, newTestMux(t, loadFixture(t)), "/sitemap.xml", true)
 	var doc sitemapDoc
 	if err := xml.Unmarshal([]byte(resp.Body), &doc); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	last := doc.URLs[len(doc.URLs)-1]
-	if last.Loc != "https://towncrierapp.uk/developers/webhooks" || last.Lastmod != "" {
-		t.Errorf("last url = %+v, want the webhook docs page without a lastmod", last)
+	static := doc.URLs[len(doc.URLs)-2:]
+	want := []string{"https://towncrierapp.uk/developers/webhooks", "https://towncrierapp.uk/account-deletion"}
+	for i, u := range static {
+		if u.Loc != want[i] || u.Lastmod != "" {
+			t.Errorf("static url %d = %+v, want %q without a lastmod", i, u, want[i])
+		}
 	}
 }
 
