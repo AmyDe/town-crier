@@ -114,8 +114,8 @@ private val anonymousTabs =
 private enum class StoredArea { Reading, Absent, Present }
 
 /**
- * Everything a signed-out user sees: the tabs around the stored area, or else the way to choose one. Its
- * ViewModels live until sign-in.
+ * Everything a signed-out user sees: the tabs around the stored area or else the way to choose one, and share
+ * links. Its ViewModels live until sign-in.
  */
 @Composable
 internal fun AnonymousContent(
@@ -128,11 +128,25 @@ internal fun AnonymousContent(
         remember(areas) { areas.area.map { if (it == null) StoredArea.Absent else StoredArea.Present } }
     val area by storedArea.collectAsStateWithLifecycle(initialValue = StoredArea.Reading)
     CompositionLocalProvider(LocalViewModelStoreOwner provides appGraph.sessionController.signedOutViewModels) {
-        when (area) {
-            StoredArea.Reading -> LoadingScreen()
-            StoredArea.Absent -> EntryScreens(appGraph, login, onSignInRequested)
-            StoredArea.Present -> AnonymousShell(appGraph, login, onSignInRequested)
+        val navController = rememberNavController()
+        NavHost(navController = navController, startDestination = SignedOutScreens) {
+            composable<SignedOutScreens> {
+                when (area) {
+                    StoredArea.Reading -> LoadingScreen()
+                    StoredArea.Absent -> EntryScreens(appGraph, login, onSignInRequested)
+                    StoredArea.Present -> AnonymousShell(appGraph, login, onSignInRequested)
+                }
+            }
+            composable<SharedApplication> { entry ->
+                SharedApplicationScreen(
+                    route = entry.toRoute<SharedApplication>(),
+                    appGraph = appGraph,
+                    onClose = { navController.popBackStack<SharedApplication>(inclusive = true) },
+                    footer = { AnonymousAccountFooter(login, onSignInRequested) },
+                )
+            }
         }
+        SharedLinkDispatcher(appGraph, navController)
     }
 }
 

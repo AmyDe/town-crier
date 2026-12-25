@@ -20,10 +20,12 @@ public sealed interface DeepLink {
      * A public share link `/a/{authoritySlug}/{ref...}` (GH#738 Slice 4 / GH#782).
      * [authoritySlug] is the API-emitted slug and [ref] is the application's
      * full area-prefixed PlanIt name, verbatim (slashes preserved). Resolved
-     * into the native detail screen via the anonymous by-slug read.
+     * into the native detail screen via the anonymous by-slug read. [linkCode]
+     * is the `?s=` code of the link, if it carried a well-formed one.
      */
     public data class ShareApplication(
         val authoritySlug: String,
         val ref: String,
+        val linkCode: String? = null,
     ) : DeepLink
 }

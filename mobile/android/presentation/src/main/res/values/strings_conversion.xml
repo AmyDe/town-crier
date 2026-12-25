@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conversion_title">Add your other areas</string>
+    <string name="conversion_message">You saved these areas before signing up. Add them as watch zones to get alerts.</string>
+    <string name="conversion_add_button">Add These Areas</string>
+    <string name="conversion_adding_button">Adding…</string>
+    <string name="conversion_not_now_button">Not Now</string>
+    <string name="conversion_row_title">1 area from before you signed up</string>
+    <string name="conversion_row_action">Add them</string>
+    <string name="conversion_row_dismiss_description">Dismiss</string>
+    <string name="conversion_discard_title">Delete this saved area?</string>
+    <string name="conversion_discard_message">It only exists on this phone and is not being monitored. Delete it, or keep it to add later.</string>
+    <string name="conversion_discard_confirm">Delete</string>
+    <string name="conversion_discard_keep">Keep for later</string>
+</resources>

@@ -48,11 +48,15 @@ public class ApiAnonymousApplicationsRepository(
     override suspend fun bySlug(
         authoritySlug: String,
         ref: String,
+        linkCode: String?,
     ): PlanningApplication =
         client
             // The client takes path segments as already encoded, so a literal "%" has to be escaped here.
             .request(
-                ApiEndpoint.get("/v1/applications/by-slug/$authoritySlug/${ref.replace("%", "%25")}"),
+                ApiEndpoint.get(
+                    "/v1/applications/by-slug/$authoritySlug/${ref.replace("%", "%25")}",
+                    query = listOfNotNull(linkCode?.let { "s" to it }),
+                ),
                 ApplicationDetailDto.serializer(),
             ).toDomain()
 

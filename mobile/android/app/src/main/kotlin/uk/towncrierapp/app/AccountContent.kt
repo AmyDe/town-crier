@@ -22,6 +22,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import uk.towncrierapp.presentation.auth.OnboardingPresentation
 import uk.towncrierapp.presentation.features.LeaveGuard
+import uk.towncrierapp.presentation.features.conversion.AreaConversionSheet
 import uk.towncrierapp.presentation.reviewprompt.recordUpgrade
 import uk.towncrierapp.presentation.session.AccountEntities
 import uk.towncrierapp.presentation.session.AccountScope
@@ -44,6 +45,7 @@ internal fun AccountContent(
         val onboardingPresentation by coordinator.onboardingPresentation.collectAsStateWithLifecycle()
         val navController = rememberNavController()
         val leaveGuard = remember { LeaveGuard() }
+        val conversion = areaConversionViewModel(appGraph, account)
 
         when (onboardingPresentation) {
             OnboardingPresentation.Undetermined -> {
@@ -54,7 +56,10 @@ internal fun AccountContent(
                 OnboardingGate(
                     appGraph = appGraph,
                     tier = coordinator.subscriptionTier,
-                    onOnboardingComplete = coordinator::onOnboardingCompleted,
+                    onOnboardingComplete = {
+                        conversion.offerAfterOnboarding()
+                        coordinator.onOnboardingCompleted()
+                    },
                 )
             }
 
@@ -69,6 +74,7 @@ internal fun AccountContent(
                         Shell(appGraph, account, entities, coordinator.subscriptionTier, navController, leaveGuard),
                     tabs = tabs,
                 )
+                AreaConversionSheet(conversion)
             }
         }
     }
