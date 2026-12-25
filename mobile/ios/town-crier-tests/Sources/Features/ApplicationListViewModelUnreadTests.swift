@@ -134,14 +134,6 @@ struct ApplicationListViewModelUnreadTests {
   }
 
   // MARK: - Unread filter
-  //
-  // The Unread filter moved server-side in GH#682 slice 4: toggling it issues
-  // `?unread=true`, resets the cursor, and reloads page 1, and the ViewModel
-  // renders the server's returned set verbatim (no client-side
-  // `latestUnreadEvent != nil` post-filter). That behaviour is covered in
-  // `ApplicationListViewModelFilterTests`. The mutual-exclusivity rule below
-  // (the chip + Unread single-select group) is still enforced in the ViewModel's
-  // `didSet`s and stays here.
 
   @Test("toggling unreadOnly clears the status filter (single-select group)")
   func unreadOnly_clearsStatusFilter() async throws {
@@ -223,13 +215,7 @@ struct ApplicationListViewModelUnreadTests {
     #expect(sut.filteredApplications.map(\.id) == serverOrdered.map(\.id))
   }
 
-  // newest/oldest (GH#682 slice 1), status (slice 2) and recent-activity
-  // (slice 3) are all server-driven: the API returns rows already in the
-  // requested order (proven by the Go pgtest suite, #688/#690/#692) and the
-  // client pages them via infinite scroll. The client must not re-sort locally —
-  // that would only order the pages already loaded — so it preserves the
-  // server's order verbatim. (The full reset-cursor-and-reload-on-sort-change
-  // flow is covered by ApplicationListViewModelPaginationTests.)
+  // Ordering is server-side; the client preserves it verbatim.
 
   @Test("newest is server-driven — the list preserves the server's order")
   func sort_newest_preservesServerOrder() async throws {
@@ -266,10 +252,6 @@ struct ApplicationListViewModelUnreadTests {
 
     #expect(sut.filteredApplications.map(\.id) == serverOrdered.map(\.id))
   }
-
-  // Distance-sort tests live in `ApplicationListViewModelDistanceSortTests`
-  // (tc-mso6) — split out to keep this file under SwiftLint's 400-line
-  // ceiling.
 
   // MARK: - Mark all read
 

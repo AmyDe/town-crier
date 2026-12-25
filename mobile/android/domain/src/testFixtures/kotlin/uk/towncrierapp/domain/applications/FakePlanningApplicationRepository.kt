@@ -21,7 +21,6 @@ public data class FetchClustersCall(
     public val status: ApplicationStatus?,
 )
 
-/** Hand-written fake for [PlanningApplicationRepository] — state-based, per testing.md conventions. */
 public class FakePlanningApplicationRepository : PlanningApplicationRepository {
     public var applicationsResult: ApplicationPage = ApplicationPage(emptyList())
     public var applicationsFailWith: DomainError? = null

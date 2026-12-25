@@ -365,7 +365,7 @@ func (s *PostgresStore) findBoundaryZoneThin(ctx context.Context, q InBoundaryQu
 		}
 		run = s.withKNNWalk
 	case q.Status != "" || q.Unread || len(q.Tags) > 0:
-		if query, args, err = buildThinFilteredBoundaryZoneQuery(q, boundaryJSON, c); err != nil {
+		if query, args, err = buildBoundaryZoneQueryOn(q, boundaryJSON, c, thinTable); err != nil {
 			return nil, "", err
 		}
 		run = s.noNestLoopIf(q.Unread || q.Sort == SortRecentActivity)

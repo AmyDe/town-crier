@@ -23,9 +23,8 @@ const IDLE_STATE: SearchState = {
 };
 
 /**
- * ViewModel for the public `/search` page. A location must be confirmed before
- * any search fires, because the API 400s without `lat`/`lon`; a stale response
- * never overwrites newer state.
+ * A location must be confirmed before any search fires, because the API 400s
+ * without `lat`/`lon`; a stale response never overwrites newer state.
  */
 export function useSearch(port: SearchPort) {
   const [query, setQueryState] = useState('');
@@ -70,7 +69,7 @@ export function useSearch(port: SearchPort) {
   const setQuery = useCallback((value: string) => {
     setQueryState(value);
     if (value.trim() === '') {
-      requestIdRef.current += 1; // invalidate any in-flight response
+      requestIdRef.current += 1;
       setState(IDLE_STATE);
     }
   }, []);
@@ -79,7 +78,6 @@ export function useSearch(port: SearchPort) {
     setIsLocationPickerOpen(true);
   }, []);
 
-  // Only exposed once a location exists; the first-time gate can't be dismissed.
   const closeLocationPicker = useCallback(() => {
     setIsLocationPickerOpen(false);
   }, []);

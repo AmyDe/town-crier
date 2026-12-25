@@ -3,13 +3,11 @@ package uk.towncrierapp.domain.applications
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
-/** Fixture factory for [PlanningApplicationId] — override only what a test cares about. */
 public fun aPlanningApplicationId(
     authority: String = "42",
     name: String = "24/0001",
 ): PlanningApplicationId = PlanningApplicationId(authority, name)
 
-/** Fixture factory for [LocalAuthority]. */
 public fun aLocalAuthority(
     code: String = "42",
     name: String = "Camden",
@@ -17,7 +15,7 @@ public fun aLocalAuthority(
     slug: String? = null,
 ): LocalAuthority = LocalAuthority(code, name, areaType, slug)
 
-/** Fixture factory for [PlanningApplication] — a pending application with no history, matching a freshly-submitted row. */
+/** A pending application with no history, matching a freshly-submitted row. */
 public fun aPlanningApplication(
     id: PlanningApplicationId = aPlanningApplicationId(),
     reference: String = id.name,
@@ -45,21 +43,18 @@ public fun aPlanningApplication(
         latestUnreadEvent = latestUnreadEvent,
     )
 
-/** Fixture factory for [LatestUnreadEvent]. */
 public fun aLatestUnreadEvent(
     type: String = "NewApplication",
     decision: String? = null,
     createdAt: OffsetDateTime = OffsetDateTime.parse("2026-01-15T09:00:00Z"),
 ): LatestUnreadEvent = LatestUnreadEvent(type, decision, createdAt)
 
-/** Fixture factory for [SavedApplication]. */
 public fun aSavedApplication(
     applicationUid: PlanningApplicationId = aPlanningApplicationId(),
     savedAt: OffsetDateTime = OffsetDateTime.parse("2026-01-16T09:00:00Z"),
     application: PlanningApplication? = aPlanningApplication(id = applicationUid),
 ): SavedApplication = SavedApplication(applicationUid, savedAt, application)
 
-/** Fixture factory for [ApplicationPage]. */
 public fun anApplicationPage(
     applications: List<PlanningApplication> = listOf(aPlanningApplication()),
     nextCursor: String? = null,

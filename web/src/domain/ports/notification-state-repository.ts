@@ -1,4 +1,3 @@
-/** Port for the server-side notification read-state (per application). */
 export interface NotificationStateRepository {
   /** Marks every unread notification for the user read. */
   markAllRead(): Promise<void>;

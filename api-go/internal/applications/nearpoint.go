@@ -222,9 +222,8 @@ func parseNearPointSort(raw string) (string, bool) {
 	}
 }
 
-// decodeNearPointCursor deliberately parallels watchzones' unexported cursor
-// codec. A malformed value is rejected so a garbage cursor is a clean 400, not
-// a silent reset to the first page.
+// A malformed cursor is rejected so it is a clean 400, not a silent reset to
+// the first page.
 func decodeNearPointCursor(raw string) (string, bool) {
 	if raw == "" {
 		return "", true

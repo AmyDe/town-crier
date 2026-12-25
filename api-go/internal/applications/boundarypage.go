@@ -57,16 +57,9 @@ func encodeBoundaryGeoJSON(ring []Coordinate) (string, error) {
 // stay byte-identical in shape to FindNearbyPage's) for the KNN ORDER BY.
 const boundaryPolygon = "ST_GeomFromGeoJSON($3)::geography"
 
-// findBoundaryFirstPageQuery mirrors findNearbyFirstPageQuery: the same
-// nearest-centroid-first KNN ordering and (distance, planit_name) keyset shape,
-// with ST_Covers against the polygon replacing ST_DWithin against the circle.
-var findBoundaryFirstPageQuery = knnThenExact("ST_Covers("+boundaryPolygon+", location)", "$4")
-
-// findBoundaryKeysetQuery mirrors findNearbyKeysetQuery: the identical keyset
-// predicate, with the same polygon containment swap.
-var findBoundaryKeysetQuery = knnThenExact("ST_Covers("+boundaryPolygon+", location) "+
-	"AND (location <-> "+nearbyPoint+" > $5 "+
-	"OR (location <-> "+nearbyPoint+" = $5 AND planit_name > $6))", "$4")
+// findBoundaryFirstPageQuery and findBoundaryKeysetQuery mirror the nearby
+// queries, with ST_Covers against the polygon replacing ST_DWithin.
+var findBoundaryFirstPageQuery, findBoundaryKeysetQuery = boundaryQueries(appColumns, "applications")
 
 // FindInBoundaryPage is FindNearbyPage's custom-shape counterpart: one
 // nearest-first page of up to limit applications ST_Covers-contained in

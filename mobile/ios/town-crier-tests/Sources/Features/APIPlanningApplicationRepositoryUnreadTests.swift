@@ -4,16 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierData
 
-/// Decoding tests for the `latestUnreadEvent` field added to the per-zone
-/// applications response (tc-1nsa.3 server-side, tc-1nsa.8 client-side).
-///
-/// The field is optional/nullable: older builds may omit it entirely, the
-/// server returns `null` when no notification exists strictly after the
-/// user's `lastReadAt` watermark, and a populated event drives the
-/// muted/saturated styling of the row's status pill plus the
-/// `recent-activity` sort order.
-///
-/// Spec: `docs/specs/notifications-unread-watermark.md#api-augment-applications`.
+/// Decoding tests for the optional, nullable `latestUnreadEvent` field.
 @Suite("APIPlanningApplicationRepository — latestUnreadEvent decoding")
 struct APIPlanningApplicationRepositoryUnreadTests {
 

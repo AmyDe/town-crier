@@ -18,9 +18,7 @@ public final class AnonymousApplicationListViewModel: ObservableObject, ErrorHan
   @Published public private(set) var selectedZone: DeviceLocalZone?
   @Published public var isSignUpCTAPresented = false
 
-  /// Mirrors ``AnonymousMapViewModel/defaultLimit`` — `near-point` returns at
-  /// most this many results in nearest-first order; the anonymous list is a
-  /// single bounded page, as the repository protocol is designed for.
+  /// Cap on the single page requested from `near-point`.
   public static let defaultLimit = AnonymousMapViewModel.defaultLimit
 
   private let repository: AnonymousApplicationsRepository
@@ -66,7 +64,7 @@ public final class AnonymousApplicationListViewModel: ObservableObject, ErrorHan
     self.fallbackRadiusMetres = fallbackRadiusMetres
   }
 
-  /// Fetches (or re-fetches, for pull-to-refresh) one nearest-first page at
+  /// Fetches (or re-fetches, for pull-to-refresh) one most-recent-first page at
   /// the active zone's coordinate/radius, replacing whatever was previously
   /// loaded. Re-reads the zone list from the repository on every call so
   /// edits made on the Zones tab are picked up without a separate refresh

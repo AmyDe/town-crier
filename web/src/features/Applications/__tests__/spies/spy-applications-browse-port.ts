@@ -27,7 +27,6 @@ export class SpyApplicationsBrowsePort implements ApplicationsBrowsePort {
     resolve(result);
   }
 
-  /** Whole-zone unread total returned by `countUnread`. */
   unreadTotal = 0;
   countUnreadCalls: WatchZoneId[] = [];
 

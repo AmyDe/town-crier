@@ -12,9 +12,6 @@ import TownCrierDomain
 /// single-select group with the status chips.
 @MainActor
 public final class ApplicationListViewModel: ObservableObject, ErrorHandlingViewModel {
-  // `internal(set)` (the default for this non-public property) rather than
-  // `private(set)`: the paged load/append lives in `+Pagination` extension file
-  // and mutates this. Still read-only outside the presentation module.
   @Published var applications: [PlanningApplication] = []
   @Published var selectedStatusFilter: ApplicationStatus? {
     didSet {
@@ -41,9 +38,7 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
   @Published var error: DomainError?
   @Published private(set) var zones: [WatchZone] = []
   @Published private(set) var selectedZone: WatchZone?
-  /// Distinct unread applications visible in the current zone. Derived from
-  /// the loaded `applications` array so the chip auto-tracks zone switches
-  /// and Mark-All-Read refetches without an extra round-trip.
+  /// Unread applications among those loaded for the current zone.
   public var unreadCount: Int {
     applications.filter { $0.latestUnreadEvent != nil }.count
   }
@@ -69,32 +64,17 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
     }
   }
 
-  // `repository`/`offlineRepository`/`zone` are internal (not `private`) so the
-  // `+Pagination` extension file can drive the paged fetch.
   let repository: PlanningApplicationRepository?
   let offlineRepository: OfflineAwareRepository?
   private let watchZoneRepository: WatchZoneRepository?
-  // Internal (not `private`) so the `+GlobalUnread` extension file can drive
-  // `refreshGlobalUnread()`.
   let notificationStateRepository: NotificationStateRepository?
-  // Internal (not `private`): `+TapToRead` also pushes decrements here.
   let badgeSetter: BadgeSetting?
   var zone: WatchZone?
-  /// Re-entrancy guard for ``loadApplications()``. A single user action can
-  /// trigger the load repeatedly — `.task` firing alongside `.refreshable`, a
-  /// scenePhase change, or the view re-appearing. While one load is in
-  /// flight, further calls short-circuit.
   private var isLoadInFlight = false
-  /// Continuation token for the next server page, or `nil` when no more pages
-  /// exist (the last page omits `X-Next-Cursor`) or the active sort is
-  /// client-side. Reset to `nil` on every fresh first-page load and on any sort
-  /// change so a stale cursor can never page a differently-ordered set.
-  /// Internal so the `+Pagination` extension can drive it.
+  /// Next-page token; reset on every first-page load so a stale cursor never
+  /// pages a differently-ordered set.
   var nextCursor: String?
-  /// The sort the currently-loaded `applications` were fetched under. Lets a
-  /// sort change decide whether a refetch is needed (server sorts and any
-  /// transition away from one reload; a client→client switch only re-sorts in
-  /// memory).
+  /// The sort the currently-loaded `applications` were fetched under.
   var loadedSort: ApplicationsSort?
   /// The filter the currently-loaded `applications` were fetched under. Lets a
   /// filter change short-circuit when it would not change the query. Set
@@ -121,9 +101,7 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
 
   var onApplicationSelected: ((PlanningApplicationId) -> Void)?
 
-  // Internal (not `private`) so the `+TapToRead` extension file can drive
-  // the per-application mark-read flow. Fire-and-forget in production;
-  // stored so tests can await it.
+  // Fire-and-forget in production; stored so tests can await it.
   var pendingMarkRead: Task<Void, Never>?
 
   /// True when the zone picker should render — i.e. the user has more than one
@@ -141,9 +119,6 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
 
   /// Server's global unread count — same source as the app-icon badge.
   /// Refreshed best-effort per ``loadApplications()`` call, zone-independent.
-  /// Internal (not `private(set)`) so the `+GlobalUnread` extension file can
-  /// mutate it; still read-only outside the presentation module (no `public`
-  /// modifier).
   @Published var globalUnreadCount = 0
 
   /// True when the global unread count is non-zero. Gates the Mark-All-Read
@@ -265,10 +240,8 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
   }
 
   public func loadApplications() async {
-    // Drop re-entrant calls while a load is already running so a single user
-    // action issues at most one fetch for the active zone. The
-    // flag is read and set synchronously before any `await`, so a second call
-    // scheduled on the same actor sees it set and returns immediately.
+    // Read and set before any `await`, so overlapping triggers (`.task`,
+    // `.refreshable`, re-appear) issue one fetch.
     guard !isLoadInFlight else { return }
     isLoadInFlight = true
     defer { isLoadInFlight = false }
@@ -283,10 +256,7 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
       if let watchZoneRepository {
         let loadedZones = try await watchZoneRepository.loadAll()
         zones = loadedZones
-        // Refresh any in-place-edited zone (same id, new radius/centre) so its
-        // updated geometry propagates downstream. If the selection has been
-        // deleted — or nothing is selected yet — fall back to
-        // `resolveInitialSelection`.
+        // Re-read by id: an in-place edit keeps the id but changes radius/centre.
         let currentId = selectedZone?.id
         if let currentId, let updated = loadedZones.first(where: { $0.id == currentId }) {
           selectedZone = updated
@@ -360,8 +330,6 @@ public final class ApplicationListViewModel: ObservableObject, ErrorHandlingView
     selectedZone = zones.first
   }
 
-  /// Internal (not `private`): the `+Pagination` extension's `loadActiveZone`
-  /// uses this for the client-side sort path.
   func fetchApplications(for zone: WatchZone) async throws -> [PlanningApplication] {
     if let offlineRepository {
       return try await offlineRepository.fetchApplications(for: zone).data

@@ -140,8 +140,6 @@ func eqOtherFields(a, b map[string]any) bool {
 	return bytes.Equal(aBytes, bBytes)
 }
 
-// eqPtr reports whether two optional values are equal (both nil, or both set
-// to the same value).
 func eqPtr[T comparable](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == b
@@ -149,7 +147,6 @@ func eqPtr[T comparable](a, b *T) bool {
 	return *a == *b
 }
 
-// eqTimePtr reports whether two optional date values are equal.
 func eqTimePtr(a, b *time.Time) bool {
 	if a == nil || b == nil {
 		return a == b

@@ -356,7 +356,7 @@ func boundaryRecentActivityZoneQuery(userID, boundaryJSON string, limit int, c *
 // sort's projection scanner and mints a filter-stamped next cursor. c is the
 // validated (sort- and filter-matched) cursor, nil on the first page.
 func (s *PostgresStore) findFilteredBoundaryZonePage(ctx context.Context, q InBoundaryQuery, boundaryJSON string, c *pageCursor) ([]PlanningApplication, string, error) {
-	query, args, err := buildFilteredBoundaryZoneQuery(q, boundaryJSON, c)
+	query, args, err := buildBoundaryZoneQueryOn(q, boundaryJSON, c, "applications")
 	if err != nil {
 		return nil, "", err
 	}
@@ -378,14 +378,6 @@ func (s *PostgresStore) findFilteredBoundaryZonePage(ctx context.Context, q InBo
 		}
 		return s.collectKeysetPage(ctx, q.Sort, q.Latitude, q.Longitude, query, args, q.Limit, cursorOf)
 	}
-}
-
-func buildFilteredBoundaryZoneQuery(q InBoundaryQuery, boundaryJSON string, c *pageCursor) (string, []any, error) {
-	return buildBoundaryZoneQueryOn(q, boundaryJSON, c, "applications")
-}
-
-func buildThinFilteredBoundaryZoneQuery(q InBoundaryQuery, boundaryJSON string, c *pageCursor) (string, []any, error) {
-	return buildBoundaryZoneQueryOn(q, boundaryJSON, c, thinTable)
 }
 
 // buildBoundaryZoneQueryOn mirrors buildZoneQueryOn with ST_Covers against the

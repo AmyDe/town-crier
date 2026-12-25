@@ -4,14 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// Tests for the haversine-distance sort mode on `ApplicationListViewModel`
-/// (tc-mso6). Mirrors the web sibling tc-ge7j so the two clients behave
-/// identically: ordering by ascending haversine distance from the active
-/// watch zone's centre to each application's `location`, with apps that
-/// have no location sorted last.
-///
-/// Spec: tc-1nsa.8 / tc-1nsa.11. Split from `ApplicationListViewModelUnreadTests`
-/// to stay under SwiftLint's `file_length` ceiling.
+/// Distance sort on `ApplicationListViewModel`.
 @Suite("ApplicationListViewModel — distance sort (tc-mso6)")
 @MainActor
 struct ApplicationListViewModelDistanceSortTests {

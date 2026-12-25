@@ -11,10 +11,6 @@ const GEOLOCATION_UNAVAILABLE_MESSAGE = 'Geolocation is not supported by this br
 const GEOLOCATION_DENIED_MESSAGE =
   'Could not get your location. Check your browser permissions and try again.';
 
-/**
- * ViewModel for the inline location picker: a debounced postcode lookup, "use
- * my location" and a map tap each call `onConfirm` as soon as they resolve.
- */
 export function useLocationPicker(
   port: PostcodeLookupPort,
   onConfirm: (location: SearchLocation, label: string) => void,

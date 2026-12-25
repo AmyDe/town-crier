@@ -89,12 +89,6 @@ struct ApplicationListViewModelTests {
     #expect(selectedId == PlanningApplicationId(authority: "CAM", name: "2026/0042"))
   }
 
-  // Status/unread filtering moved server-side in GH#682 slice 4 — the chips and
-  // Unread toggle now drive `?status=`/`?unread=` and the ViewModel renders the
-  // server's returned set verbatim. That behaviour lives in
-  // `ApplicationListViewModelFilterTests`; there is no longer any client-side
-  // `filterApplications` to exercise here.
-
   // MARK: - Zone Resolution
 
   @Test func loadApplications_withWatchZoneRepository_resolvesFirstZoneAndFetches() async throws {
