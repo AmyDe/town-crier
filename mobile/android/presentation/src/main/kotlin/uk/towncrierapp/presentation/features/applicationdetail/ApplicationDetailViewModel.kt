@@ -36,8 +36,7 @@ public class ApplicationDetailViewModel(
         url: String,
         open: (String) -> Boolean,
     ) {
-        open(url)
-        viewModelScope.launch { onPortalOpened() }
+        if (open(url)) viewModelScope.launch { onPortalOpened() }
     }
 
     /** The link for one share, carrying a new code each time; `null` until the authority slug is known. */

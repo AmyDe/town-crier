@@ -1,9 +1,6 @@
 package uk.towncrierapp.presentation.features.applicationdetail
 
-import android.content.Context
 import android.content.res.Configuration
-import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,12 +17,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +44,7 @@ import uk.towncrierapp.presentation.designsystem.components.statusDisplay
 import uk.towncrierapp.presentation.designsystem.contentWidth
 import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.features.OnScreenAppear
+import uk.towncrierapp.presentation.links.rememberWebPageOpener
 import java.time.LocalDate
 
 @Composable
@@ -55,7 +55,8 @@ public fun ApplicationDetailRoute(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val snackbarHost = remember { SnackbarHostState() }
+    val openPage = rememberWebPageOpener(snackbarHost)
 
     OnScreenAppear {
         viewModel.refresh()
@@ -66,14 +67,10 @@ public fun ApplicationDetailRoute(
         state = state,
         onBack = onBack,
         onSaveToggleClick = viewModel::toggleSave,
-        onPortalClick = { url ->
-            viewModel.openPortal(url) {
-                openCouncilPortal(context, it)
-                true
-            }
-        },
+        onPortalClick = { url -> viewModel.openPortal(url, openPage) },
         onShareClick = { viewModel.makeShareLink()?.let(onShare) },
         modifier = modifier,
+        snackbarHost = snackbarHost,
     )
 }
 
@@ -86,9 +83,11 @@ internal fun ApplicationDetailScreen(
     onPortalClick: (String) -> Unit,
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHost: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             ApplicationDetailTopBar(
                 isSaved = state.isSaved,
@@ -186,13 +185,6 @@ private fun ApplicationDetailContent(
             )
         }
     }
-}
-
-private fun openCouncilPortal(
-    context: Context,
-    url: String,
-) {
-    CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(url))
 }
 
 // Previews cannot see :domain's testFixtures from the main source set.

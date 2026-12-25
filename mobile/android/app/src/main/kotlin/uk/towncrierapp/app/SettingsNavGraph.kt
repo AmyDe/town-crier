@@ -3,10 +3,6 @@
 
 package uk.towncrierapp.app
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,6 +17,7 @@ import uk.towncrierapp.presentation.features.settings.SettingsRoute
 import uk.towncrierapp.presentation.features.settings.SettingsSignOutSupport
 import uk.towncrierapp.presentation.features.settings.SettingsViewModel
 import uk.towncrierapp.presentation.features.settings.exportWriter
+import uk.towncrierapp.presentation.links.openExternalLink
 
 /** The Settings screen, opened from the settings icon on every tab. */
 @Serializable
@@ -74,15 +71,6 @@ private fun SettingsContent(shell: Shell) {
         onWebhooksClick = { navController.navigate(WebhooksDestination) },
         onPrivacyPolicyClick = { navController.openLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
         onTermsOfServiceClick = { navController.openLegalDocument(LegalDocumentType.TERMS_OF_SERVICE) },
-        onRateAppClick = { openStoreListing { url -> context.tryView(url) } },
+        onRateAppClick = { openStoreListing { url -> context.openExternalLink(url) } },
     )
 }
-
-@Suppress("SwallowedException") // `false` is the answer: nothing on this device opens the address.
-private fun Context.tryView(url: String): Boolean =
-    try {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        true
-    } catch (e: ActivityNotFoundException) {
-        false
-    }

@@ -16,12 +16,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -37,6 +40,7 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.errors.errorMessageText
+import uk.towncrierapp.presentation.links.rememberLinkReporter
 import java.io.File
 
 /** The Settings screen. Sections come from [SettingsSection], in that order. */
@@ -49,12 +53,14 @@ public fun SettingsRoute(
     onWebhooksClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
-    onRateAppClick: () -> Unit,
+    onRateAppClick: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val export by exportViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val snackbarHost = remember { SnackbarHostState() }
+    val report = rememberLinkReporter(snackbarHost)
 
     LaunchedEffect(Unit) { viewModel.load() }
 
@@ -80,8 +86,9 @@ public fun SettingsRoute(
         onDeleteAccountClick = viewModel::requestAccountDeletion,
         onCancelDeleteAccount = viewModel::cancelAccountDeletion,
         onConfirmDeleteAccount = viewModel::confirmDeleteAccount,
-        onRateAppClick = onRateAppClick,
+        onRateAppClick = { report(onRateAppClick()) },
         modifier = modifier,
+        snackbarHost = snackbarHost,
     )
 }
 
@@ -103,8 +110,9 @@ internal fun SettingsScreen(
     onConfirmDeleteAccount: () -> Unit,
     onRateAppClick: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHost: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    SettingsScaffold(onBack = onBack, modifier = modifier) {
+    SettingsScaffold(onBack = onBack, snackbarHost = snackbarHost, modifier = modifier) {
         SettingsSection.entries.forEach { section ->
             when (section) {
                 SettingsSection.ACCOUNT -> {
@@ -169,11 +177,13 @@ internal fun SettingsScreen(
 @Composable
 private fun SettingsScaffold(
     onBack: () -> Unit,
+    snackbarHost: SnackbarHostState,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },

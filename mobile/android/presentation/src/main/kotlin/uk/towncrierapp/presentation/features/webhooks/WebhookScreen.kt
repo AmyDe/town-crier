@@ -14,12 +14,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -33,6 +36,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
+import uk.towncrierapp.presentation.links.rememberWebPageOpener
 import java.time.Instant
 
 @Composable
@@ -44,6 +48,8 @@ public fun WebhookRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
     val focusManager = LocalFocusManager.current
+    val snackbarHost = remember { SnackbarHostState() }
+    val openPage = rememberWebPageOpener(snackbarHost)
 
     // A rotation rebuilds the screen, and must not lose a secret that is shown only once.
     DisposableEffect(viewModel) {
@@ -67,11 +73,13 @@ public fun WebhookRoute(
                 onSave = act(viewModel::save),
                 onRevealSecret = viewModel.secretControls::reveal,
                 onCopySecret = viewModel.secretControls::copy,
+                onOpenPage = { openPage(it) },
             ),
         onSendTest = act(viewModel::sendTest),
         onRotateSecret = act(viewModel::rotateSecret),
         onRemove = act { viewModel.askToRemove(true) },
         modifier = modifier,
+        snackbarHost = snackbarHost,
     )
 
     if (state.isConfirmingRemove) {
@@ -86,6 +94,7 @@ internal class WebhookFormActions(
     val onSave: () -> Unit = {},
     val onRevealSecret: () -> Unit = {},
     val onCopySecret: () -> Unit = {},
+    val onOpenPage: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,9 +108,11 @@ internal fun WebhookScreen(
     onRotateSecret: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHost: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.webhooks_title)) },
@@ -131,7 +142,7 @@ internal fun WebhookScreen(
                 }
 
                 WebhookContent.Upsell -> {
-                    UpsellSection()
+                    UpsellSection(formActions.onOpenPage)
                 }
 
                 WebhookContent.Empty -> {

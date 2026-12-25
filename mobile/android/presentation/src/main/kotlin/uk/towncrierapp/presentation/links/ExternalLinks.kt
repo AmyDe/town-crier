@@ -1,7 +1,12 @@
 package uk.towncrierapp.presentation.links
 
-/** Hands [url] to [launch]; returns whether something opened it. */
+private val OPENABLE_PREFIXES = listOf("https://", "http://", "market://")
+
+/**
+ * Hands [url] to [launch] only if it is a web or Play Store address. Returns whether something opened it, which
+ * [launch] must answer.
+ */
 public fun openIfAllowed(
     url: String,
     launch: (String) -> Boolean,
-): Boolean = launch(url)
+): Boolean = OPENABLE_PREFIXES.any { url.startsWith(it, ignoreCase = true) } && launch(url)
