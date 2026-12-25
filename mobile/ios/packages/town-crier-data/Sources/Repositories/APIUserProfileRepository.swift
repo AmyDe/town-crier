@@ -144,7 +144,7 @@ struct ServerProfileDTO: Decodable, Sendable {
       emailDigestEnabled: emailDigestEnabled,
       savedDecisionPush: savedDecisionPush,
       savedDecisionEmail: savedDecisionEmail,
-      subscriptionSource: subscriptionSource.flatMap(SubscriptionSource.init(rawValue:)),
+      subscriptionSource: subscriptionSource.map(SubscriptionSource.init(wireValue:)),
       subscriptionAutoRenew: subscriptionAutoRenew,
       subscriptionPeriodEnd: subscriptionPeriodEnd.flatMap(DotNetTimeParser.date(from:)),
       appAccountToken: appAccountToken.flatMap(UUID.init(uuidString:))

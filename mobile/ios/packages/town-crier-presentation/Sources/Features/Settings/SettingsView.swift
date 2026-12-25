@@ -226,8 +226,8 @@ public struct SettingsView: View {
         }
       }
 
-      if viewModel.showsWebPaymentNotice {
-        WebPaymentNotice()
+      if let notice = viewModel.paymentNotice {
+        PaymentNotice(text: notice)
       }
 
       if viewModel.showsManageSubscription {

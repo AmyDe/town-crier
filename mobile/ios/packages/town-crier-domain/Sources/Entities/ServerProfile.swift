@@ -17,7 +17,7 @@ public struct ServerProfile: Equatable, Sendable {
   /// Email notifications for decision updates on saved applications.
   /// Defaults to `true` to match the API's documented opt-out semantics.
   public let savedDecisionEmail: Bool
-  /// Nil on the free tier, against an older API, or for a source this build does not know.
+  /// Nil on the free tier or against an older API.
   public let subscriptionSource: SubscriptionSource?
   public let subscriptionAutoRenew: Bool
   public let subscriptionPeriodEnd: Date?
