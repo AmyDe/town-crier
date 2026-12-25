@@ -33,6 +33,7 @@ class MapViewModelTapRoutingTest {
         watchZoneRepository,
         FakeSavedApplicationRepository(),
         FakeMapPreferencesStore(),
+        framingGraceMillis = 0,
     )
 
     @Test

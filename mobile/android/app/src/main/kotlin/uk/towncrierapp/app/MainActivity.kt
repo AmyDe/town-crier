@@ -1,7 +1,6 @@
 package uk.towncrierapp.app
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,9 +29,9 @@ import kotlinx.coroutines.launch
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.features.forceupdate.ForceUpdateScreen
 import uk.towncrierapp.presentation.features.forceupdate.ForceUpdateViewModel
-import uk.towncrierapp.presentation.features.forceupdate.PLAY_STORE_URL
 import uk.towncrierapp.presentation.features.login.LoginRoute
 import uk.towncrierapp.presentation.features.login.LoginViewModel
+import uk.towncrierapp.presentation.links.openExternalLink
 import uk.towncrierapp.presentation.session.SessionState
 import uk.towncrierapp.presentation.sharing.linkToOpen
 import uk.towncrierapp.presentation.R as PresentationR
@@ -128,7 +127,7 @@ internal fun TownCrierApp(appGraph: AppGraph) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         if (forceUpdateState.requiresUpdate) {
             ForceUpdateScreen(
-                onUpdateClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_URL))) },
+                onUpdateClick = { openStoreListing { context.openExternalLink(it) } },
             )
         } else {
             when (val current = session) {

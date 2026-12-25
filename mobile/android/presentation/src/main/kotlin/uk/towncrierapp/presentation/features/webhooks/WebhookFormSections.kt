@@ -1,8 +1,5 @@
 package uk.towncrierapp.presentation.features.webhooks
 
-import android.content.Context
-import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -79,7 +75,7 @@ internal fun FormSection(
         )
         FormatPicker(selected = state.format, onSelected = actions.onFormatChange)
         SaveButton(enabled = state.canSave, onClick = actions.onSave)
-        DocsLink()
+        DocsLink(actions.onOpenPage)
     }
 }
 
@@ -147,15 +143,13 @@ private fun SaveButton(
 }
 
 @Composable
-internal fun DocsLink(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    TextButton(onClick = { openDocs(context) }, modifier = modifier) {
+internal fun DocsLink(
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TextButton(onClick = { onOpen(DOCS_URL) }, modifier = modifier) {
         Text(stringResource(R.string.webhooks_docs_link))
     }
-}
-
-private fun openDocs(context: Context) {
-    CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(DOCS_URL))
 }
 
 @Composable

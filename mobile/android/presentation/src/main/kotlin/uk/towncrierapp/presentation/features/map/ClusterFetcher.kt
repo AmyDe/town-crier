@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.map.MapViewport
@@ -14,7 +15,9 @@ import uk.towncrierapp.domain.map.area
 import uk.towncrierapp.domain.map.framingKey
 import uk.towncrierapp.domain.map.zoom
 import uk.towncrierapp.domain.watchzones.WatchZone
+import uk.towncrierapp.domain.watchzones.WatchZoneId
 import uk.towncrierapp.presentation.features.SlowLoadTracker
+import kotlin.math.abs
 
 /**
  * Keeps one cluster fetch alive at a time, so the last request always wins the map, never whichever happens to be
@@ -25,8 +28,12 @@ internal class ClusterFetcher(
     private val repository: PlanningApplicationRepository,
     private val state: MutableStateFlow<MapUiState>,
     private val slowLoad: SlowLoadTracker,
+    private val framingGraceMillis: Long,
 ) {
     private var job: Job? = null
+
+    // What is on its way or on screen; `null` once it fails, so that asking again fetches it.
+    private var latest: ClusterRequest? = null
 
     /** The most recently requested area, set before any debounce so that a filter change fetches it. */
     var viewport: MapViewport? = null
@@ -44,6 +51,7 @@ internal class ClusterFetcher(
         job?.cancel()
         this.viewport = viewport
         this.zoom = zoom
+        latest = request(viewport, zoom)
         job =
             scope.launch {
                 if (debounceMillis > 0) delay(debounceMillis)
@@ -51,11 +59,26 @@ internal class ClusterFetcher(
             }
     }
 
+    /** Fetches what the camera now shows, unless that is what was last asked for. */
+    fun fetchVisible(
+        viewport: MapViewport,
+        zoom: Int,
+        debounceMillis: Long,
+    ) {
+        if (latest?.matches(request(viewport, zoom)) != true) fetch(viewport, zoom, debounceMillis)
+    }
+
     fun forget() {
         job?.cancel()
+        latest = null
         viewport = null
         zoom = null
     }
+
+    private fun request(
+        viewport: MapViewport,
+        zoom: Int,
+    ) = ClusterRequest(state.value.selectedZone?.id, viewport, zoom, state.value.selectedStatusFilter)
 
     /**
      * Shows a fresh read of the zones: the area being looked at is fetched again where [selected] still covers the
@@ -77,7 +100,8 @@ internal class ClusterFetcher(
         val lastViewport = viewport.takeIf { isSameArea }
         val lastZoom = zoom.takeIf { isSameArea }
         state.update {
-            val refreshed = it.copy(zones = zones, selectedZone = selected, zonesError = null)
+            // With a zone the map can go up, so that the camera can say what it shows.
+            val refreshed = it.copy(zones = zones, selectedZone = selected, zonesError = null, hasLoaded = true)
             if (previous == null || isSameArea) {
                 refreshed
             } else {
@@ -91,9 +115,17 @@ internal class ClusterFetcher(
         if (lastViewport != null && lastZoom != null) {
             fetch(lastViewport, lastZoom)
         } else {
-            val framing = selected.area.framing
-            fetch(framing, framing.zoom)
+            fetchFraming(selected, framingGraceMillis)
         }
+    }
+
+    /** Stands in for the camera's report of [zone]'s area, which replaces it, in case none comes. */
+    fun fetchFraming(
+        zone: WatchZone,
+        debounceMillis: Long,
+    ) {
+        val framing = zone.area.framing
+        fetch(framing, framing.zoom, debounceMillis)
     }
 
     // A failed refetch keeps the last good pins, with the error beside them.
@@ -110,10 +142,29 @@ internal class ClusterFetcher(
         } catch (e: CancellationException) {
             throw e
         } catch (e: DomainError) {
+            latest = null
             state.update { it.copy(pinsError = e, isLoading = false, hasLoaded = true) }
         }
     }
 }
+
+private const val SAME_EDGE_DEGREES = 0.00001
+
+private data class ClusterRequest(
+    val zoneId: WatchZoneId?,
+    val viewport: MapViewport,
+    val zoom: Int,
+    val status: ApplicationStatus?,
+) {
+    // The camera does not give back an area to the last decimal place.
+    fun matches(other: ClusterRequest): Boolean =
+        zoneId == other.zoneId &&
+            zoom == other.zoom &&
+            status == other.status &&
+            viewport.edges.zip(other.viewport.edges).all { (mine, theirs) -> abs(mine - theirs) < SAME_EDGE_DEGREES }
+}
+
+private val MapViewport.edges: List<Double> get() = listOf(west, south, east, north)
 
 private fun MapUiState.withoutZone(zones: List<WatchZone>): MapUiState =
     copy(

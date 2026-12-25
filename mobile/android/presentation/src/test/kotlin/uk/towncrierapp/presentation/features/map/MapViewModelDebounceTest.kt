@@ -51,6 +51,7 @@ class MapViewModelDebounceTest {
             watchZoneRepository,
             FakeSavedApplicationRepository(),
             FakeMapPreferencesStore(),
+            framingGraceMillis = 0,
         )
     }
 
@@ -108,6 +109,7 @@ class MapViewModelDebounceTest {
                     watchZoneRepository,
                     FakeSavedApplicationRepository(),
                     FakeMapPreferencesStore(),
+                    framingGraceMillis = 0,
                 )
             sut.load()
             runCurrent()
@@ -139,6 +141,7 @@ class MapViewModelDebounceTest {
                     watchZoneRepository,
                     FakeSavedApplicationRepository(),
                     FakeMapPreferencesStore(),
+                    framingGraceMillis = 0,
                 )
             sut.load()
             runCurrent()

@@ -31,9 +31,12 @@ public class ApplicationDetailViewModel(
 
     private var refreshJob: Job? = null
 
-    /** Call when the user follows the link to the council's portal. */
-    public fun portalOpened() {
-        viewModelScope.launch { onPortalOpened() }
+    /** Opens the council's portal through [open], and reports it only if something showed the page. */
+    public fun openPortal(
+        url: String,
+        open: (String) -> Boolean,
+    ) {
+        if (open(url)) viewModelScope.launch { onPortalOpened() }
     }
 
     /** The link for one share, carrying a new code each time; `null` until the authority slug is known. */

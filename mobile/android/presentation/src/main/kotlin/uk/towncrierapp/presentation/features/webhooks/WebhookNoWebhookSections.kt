@@ -41,7 +41,10 @@ internal fun LoadFailedSection(
 }
 
 @Composable
-internal fun UpsellSection(modifier: Modifier = Modifier) {
+internal fun UpsellSection(
+    onOpenPage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md)) {
         Text(
             text = stringResource(R.string.webhooks_upsell_heading),
@@ -51,7 +54,7 @@ internal fun UpsellSection(modifier: Modifier = Modifier) {
         Text(text = stringResource(R.string.webhooks_upsell_body), style = MaterialTheme.typography.bodyLarge)
         ExampleMessageCard()
         Footnote(stringResource(R.string.webhooks_upsell_footnote))
-        DocsLink()
+        DocsLink(onOpenPage)
     }
 }
 

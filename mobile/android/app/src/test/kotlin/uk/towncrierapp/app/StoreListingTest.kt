@@ -2,6 +2,7 @@ package uk.towncrierapp.app
 
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class StoreListingTest {
     private val opened = mutableListOf<String>()
@@ -24,5 +25,10 @@ class StoreListingTest {
         }
 
         assertEquals("https://play.google.com/store/apps/details?id=uk.towncrierapp.mobile", opened.last())
+    }
+
+    @Test
+    fun `a listing that nothing can show is reported as not opened`() {
+        assertFalse(openStoreListing { false })
     }
 }

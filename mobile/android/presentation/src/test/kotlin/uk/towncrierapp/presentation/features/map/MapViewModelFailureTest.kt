@@ -36,6 +36,7 @@ class MapViewModelFailureTest {
             saved,
             FakeMapPreferencesStore(),
             debounceMillis = 0,
+            framingGraceMillis = 0,
         )
     }
     private val offline = DomainError.NetworkUnavailable
@@ -227,14 +228,15 @@ class MapViewModelFailureTest {
         zones.zonesFailWith = offline
         sut.load()
         planning.fetchClustersFailWith = offline
-        sut.onCameraIdle(panned)
+        val moved = panned.copy(east = 1.2)
+        sut.onCameraIdle(moved)
         zones.zonesFailWith = null
         planning.fetchClustersFailWith = null
 
         sut.retry()
 
         val call = planning.fetchClustersCalls.last()
-        assertEquals(panned to ApplicationStatus.Rejected, call.viewport to call.status)
+        assertEquals(moved to ApplicationStatus.Rejected, call.viewport to call.status)
         assertEquals(3, zones.zonesCallCount)
         assertNull(sut.uiState.value.error)
     }

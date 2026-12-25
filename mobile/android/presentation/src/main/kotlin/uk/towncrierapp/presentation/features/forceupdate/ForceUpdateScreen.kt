@@ -1,13 +1,17 @@
 package uk.towncrierapp.presentation.features.forceupdate
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -18,6 +22,7 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
+import uk.towncrierapp.presentation.links.rememberLinkReporter
 
 /** The Play Store listing to deep-link to: the real package id, never the `.dev`-suffixed one. */
 public const val PLAY_STORE_URL: String = "https://play.google.com/store/apps/details?id=uk.towncrierapp.mobile"
@@ -29,9 +34,11 @@ public const val PLAY_STORE_URL: String = "https://play.google.com/store/apps/de
  */
 @Composable
 public fun ForceUpdateScreen(
-    onUpdateClick: () -> Unit,
+    onUpdateClick: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val snackbarHost = remember { SnackbarHostState() }
+    val report = rememberLinkReporter(snackbarHost)
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         FormColumn(
             modifier = Modifier.fillMaxSize().safeDrawingPadding(),
@@ -51,7 +58,13 @@ public fun ForceUpdateScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            PrimaryButton(text = stringResource(R.string.force_update_button), onClick = onUpdateClick)
+            PrimaryButton(
+                text = stringResource(R.string.force_update_button),
+                onClick = { report(onUpdateClick()) },
+            )
+        }
+        Box(modifier = Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
+            SnackbarHost(snackbarHost)
         }
     }
 }
@@ -61,6 +74,6 @@ public fun ForceUpdateScreen(
 @Composable
 private fun ForceUpdateScreenPreview() {
     TownCrierTheme {
-        ForceUpdateScreen(onUpdateClick = {})
+        ForceUpdateScreen(onUpdateClick = { true })
     }
 }

@@ -16,6 +16,9 @@ public class FakeSavedApplicationRepository(
     /** Runs after a call is counted and before [stored] is read, so a test can hold a call in flight. */
     public var beforeSavedApplications: suspend () -> Unit = {}
 
+    /** Runs after a save is recorded and before it succeeds or fails, so a test can hold it in flight. */
+    public var beforeSave: suspend () -> Unit = {}
+
     override suspend fun savedApplications(): List<SavedApplication> {
         savedApplicationsCallCount++
         beforeSavedApplications()
@@ -25,6 +28,7 @@ public class FakeSavedApplicationRepository(
 
     override suspend fun save(id: PlanningApplicationId) {
         saveCalls += id
+        beforeSave()
         saveFailWith?.let { throw it }
     }
 

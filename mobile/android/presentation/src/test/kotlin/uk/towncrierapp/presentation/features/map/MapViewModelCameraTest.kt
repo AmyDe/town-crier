@@ -35,6 +35,7 @@ class MapViewModelCameraTest {
             FakeSavedApplicationRepository(),
             FakeMapPreferencesStore(),
             debounceMillis = 0,
+            framingGraceMillis = 0,
         )
     }
 
