@@ -789,10 +789,11 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 	// could see dev telemetry (dev and prod share this App Insights component). The PlanIt rule
 	// above and the Auth0 rule below are the documented exceptions (PlanIt: only prod polls;
 	// Auth0: an Auth0 outage affects both environments).
+	// ResultCode holds the OTel span status, not the HTTP status.
 	const apiFiveXXQuery = `AppRequests
 | where AppRoleName has "api-go"
 | where tostring(Properties["deployment.environment"]) == "prod"
-| where toint(ResultCode) >= 500`
+| where toint(Properties["http.response.status_code"]) >= 500`
 	if err = createLogAlert(ctx, resourceGroup, logAnalytics.ID(), actionGroup, tags, logAlertSpec{
 		name:        "alert-api-5xx-prod",
 		displayName: "API 5xx errors (prod)",
@@ -809,7 +810,7 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 	const appstoreWebhookFailuresQuery = `AppRequests
 | where Name == "POST /v1/webhooks/appstore"
 | where tostring(Properties["deployment.environment"]) == "prod"
-| where toint(ResultCode) >= 500`
+| where toint(Properties["http.response.status_code"]) >= 500`
 	if err = createLogAlert(ctx, resourceGroup, logAnalytics.ID(), actionGroup, tags, logAlertSpec{
 		name:        "alert-appstore-webhook-failures-prod",
 		displayName: "App Store webhook failures (prod)",
