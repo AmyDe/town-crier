@@ -196,12 +196,68 @@ Creating the key is an owner step (GH#1584, O3); agents must not do it. Create i
 | Key password | `ANDROID_KEY_PASSWORD` | see below |
 
 With none of the four signing inputs the release is unsigned. With some of them it fails
-and names the missing ones. They are for CI, which decodes the `ANDROID_UPLOAD_KEYSTORE`
-secret (base64) to a file. Never commit a keystore.
+and names the missing ones. Never commit a keystore.
 
 `versionName` is set in `app/build.gradle.kts` and bumped by hand. Never take it from a
 git tag. A build that only has to compile the release can pass
 `MAPS_API_KEY=PLACEHOLDER_MAPS_API_KEY_NOT_FOR_PLAY`, which a signed build rejects.
+
+## Play release
+
+[CD Android Play](https://github.com/AmyDe/town-crier/actions/workflows/cd-android-play.yml)
+runs on `v*` tags that change `mobile/android/`, and uploads to the **internal** track
+only. It takes the highest version code on Play plus one. With no secret set, a tag run
+passes and says so. With only some set, it fails and names the missing ones, so add them
+together.
+
+Release notes come from `scripts/android-release-notes.sh`, at most 500 characters:
+`Release-Note:` trailers, then `feat`/`fix` subjects, of commits that touch
+`mobile/android/`. Do not add a trailer to an Android commit yet, because the iOS notes
+read trailers from every commit.
+
+Repository secrets (<https://github.com/AmyDe/town-crier/settings/secrets/actions>):
+
+| Secret | Value | Needed for |
+|---|---|---|
+| `ANDROID_UPLOAD_KEYSTORE` | the keystore file, base64 | every build |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore password | every build |
+| `ANDROID_KEY_ALIAS` | `upload` | every build |
+| `ANDROID_KEY_PASSWORD` | key password | every build |
+| `MAPS_API_KEY` | see "Google Maps API key" | every build |
+| `PLAY_SERVICE_ACCOUNT_JSON` | the service account key file, as it is | tag runs and uploads |
+
+### Upload keystore (owner only, agents never run this)
+
+```bash
+keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+base64 -i upload.jks | gh secret set ANDROID_UPLOAD_KEYSTORE -R AmyDe/town-crier
+```
+
+`keytool` asks for the password. Use it for both password secrets. Keep `upload.jks` and
+the password in a safe place outside the repository.
+
+### First upload
+
+The Play API cannot create the first release, so the owner does it by hand:
+
+1. Set the five build secrets.
+2. [Run the workflow](https://github.com/AmyDe/town-crier/actions/workflows/cd-android-play.yml)
+   from `main` with mode `build-only` and version code `1`.
+3. Download the `android-release-bundle` artifact (kept for 3 days).
+4. Upload the `.aab` to the internal testing track in
+   [Play Console](https://play.google.com/console/developers).
+5. In Play Console under Users and permissions, invite the service account with permission
+   to release to testing tracks. Enable the
+   [Android Publisher API](https://console.cloud.google.com/apis/library/androidpublisher.googleapis.com)
+   in its project.
+6. Set `PLAY_SERVICE_ACCOUNT_JSON`. Later releases upload on their own.
+
+Between steps 1 and 6, a tag run that changes the Android app fails and names
+`PLAY_SERVICE_ACCOUNT_JSON`. A manual run works from `main` or a `v*` tag only, because
+the `production` environment allows no other ref.
+
+While the app is a draft in Play Console, the workflow creates a draft release that you
+roll out by hand.
 
 ## Design system
 
