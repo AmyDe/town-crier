@@ -7,7 +7,8 @@
 # service account and keeps the signed bundle as an artifact, for the first
 # upload by hand.
 #
-# Until the secrets exist, a tag run passes and says what is missing.
+# Until PLAY_SERVICE_ACCOUNT_JSON exists, a tag run passes and says what is
+# missing. Once it exists, a missing build secret fails the run.
 #
 # Requires repo-level secrets (see mobile/android/README.md, "Play release"):
 #   PLAY_SERVICE_ACCOUNT_JSON  — Google Cloud service account key, invited in Play Console

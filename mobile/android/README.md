@@ -206,9 +206,9 @@ git tag. A build that only has to compile the release can pass
 
 [CD Android Play](https://github.com/AmyDe/town-crier/actions/workflows/cd-android-play.yml)
 runs on `v*` tags that change `mobile/android/`, and uploads to the **internal** track
-only. It takes the highest version code on Play plus one. With no secret set, a tag run
-passes and says so. With only some set, it fails and names the missing ones, so add them
-together.
+only. It takes the highest version code on Play plus one. Without
+`PLAY_SERVICE_ACCOUNT_JSON`, a tag run passes and names what is missing. With it, a
+missing build secret fails the run, so set it last.
 
 Release notes come from `scripts/android-release-notes.sh`, at most 500 characters:
 `Release-Note:` trailers, then `feat`/`fix` subjects, of commits that touch
@@ -252,8 +252,7 @@ The Play API cannot create the first release, so the owner does it by hand:
    in its project.
 6. Set `PLAY_SERVICE_ACCOUNT_JSON`. Later releases upload on their own.
 
-Between steps 1 and 6, a tag run that changes the Android app fails and names
-`PLAY_SERVICE_ACCOUNT_JSON`. A manual run works from `main` or a `v*` tag only, because
+A manual run works from `main` or a `v*` tag only, because
 the `production` environment allows no other ref.
 
 While the app is a draft in Play Console, the workflow creates a draft release that you

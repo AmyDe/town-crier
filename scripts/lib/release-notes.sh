@@ -46,9 +46,10 @@ trailer_notes() {
       ' || true
 }
 
-# subject_notes <range> <path> [keep-regex]: cleaned subjects of the commits that
-# touch the path and carry no trailer. A raw subject must match keep-regex. Skipping trailer-carrying commits stops a change
-# from being listed twice without letting one source suppress the other.
+# subject_notes <range> <path> [keep-regex]: cleaned subjects of the commits
+# that touch the path and carry no trailer. A raw subject must match keep-regex.
+# Skipping trailer-carrying commits stops a change from being listed twice
+# without letting one source suppress the other.
 subject_notes() {
   local range="$1" path="$2" keep="${3:-.}" h
   while IFS= read -r h; do

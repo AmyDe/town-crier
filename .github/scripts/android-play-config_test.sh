@@ -31,9 +31,12 @@ expect() {
 
 expect "tag, none" tag "" 0 "publish=false"
 check "tag, none: says what is missing" "$(grep -c '::notice::.*PLAY_SERVICE_ACCOUNT_JSON.*MAPS_API_KEY' "$WORK/log")" 1
-expect "tag, some" tag "$BUILD" 1 ""
-check "tag, some: names only the missing one" "$(grep -c '::error::Missing secrets: PLAY_SERVICE_ACCOUNT_JSON\. ' "$WORK/log")" 1
+expect "tag, only the Maps key" tag "MAPS_API_KEY" 0 "publish=false"
+expect "tag, all but the service account" tag "$BUILD" 0 "publish=false"
+check "tag, no service account: names it" "$(grep -c '::notice::.*Missing secrets: PLAY_SERVICE_ACCOUNT_JSON\. ' "$WORK/log")" 1
 expect "tag, only the service account" tag "PLAY_SERVICE_ACCOUNT_JSON" 1 ""
+check "tag, only the service account: names the build secrets" "$(grep -c "::error::Missing secrets: $BUILD\. " "$WORK/log")" 1
+expect "tag, one build secret missing" tag "${ALL% MAPS_API_KEY}" 1 ""
 expect "tag, all" tag "$ALL" 0 "publish=true"
 expect "upload, none" upload "" 1 ""
 expect "upload, some" upload "$BUILD" 1 ""
