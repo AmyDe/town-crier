@@ -24,6 +24,7 @@ internal class SettingsGraph(
                 preferences,
                 isEnabled = { NotificationManagerCompat.from(core.platform.context.value).areNotificationsEnabled() },
                 canPrompt = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                isChannelBlocked = { isAlertChannelBlocked(core.platform.context.value) },
             )
         }
 

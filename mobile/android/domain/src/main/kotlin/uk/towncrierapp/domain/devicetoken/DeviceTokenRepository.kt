@@ -1,9 +1,10 @@
 package uk.towncrierapp.domain.devicetoken
 
-/**
- * Removes this device's push-notification token registration from the server,
- * if one was ever registered. Callers treat it as best-effort and swallow failures.
- */
+/** The server's record of which devices get the signed-in account's push alerts. */
 public interface DeviceTokenRepository {
-    public suspend fun removeDeviceToken()
+    /** Adds [token] to the account, or refreshes it. */
+    public suspend fun register(token: String)
+
+    /** Removes [token] from the account. Succeeds if it was never registered. */
+    public suspend fun remove(token: String)
 }

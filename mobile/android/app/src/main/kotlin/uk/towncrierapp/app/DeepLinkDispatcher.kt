@@ -12,7 +12,7 @@ import uk.towncrierapp.presentation.sharing.DeepLinkResolution
 import uk.towncrierapp.presentation.sharing.DeepLinkViewModel
 import uk.towncrierapp.presentation.sharing.LinkErrorDialog
 
-/** Resolves the ready App Link and navigates to it, or says why it could not. */
+/** Resolves the ready link and navigates to it, or says why it could not. */
 @Composable
 internal fun DeepLinkDispatcher(shell: Shell) {
     val appGraph = shell.appGraph
@@ -24,6 +24,7 @@ internal fun DeepLinkDispatcher(shell: Shell) {
                         DeepLinkViewModel(
                             appGraph.applications.repository,
                             onOpenedAlert = { appGraph.reviewPrompt.tracker.recordSignal(ReviewSignal.OpenedAlert) },
+                            markRead = { appGraph.applications.notificationStateRepository.markRead(listOf(it)) },
                         )
                     }
                 },

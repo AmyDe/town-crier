@@ -17,6 +17,7 @@ internal class AppPlatform(
     val cacheDir: File,
     val credentialsStore: CredentialsStore,
     val activityProvider: CurrentActivityProvider,
+    val push: PushPlatform,
 ) {
     // One instance, because erase steps registered on a second one would never run.
     val localStorage: LocalStorage = LocalStorage(preferences)

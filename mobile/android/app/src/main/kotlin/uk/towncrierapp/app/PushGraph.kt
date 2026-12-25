@@ -1,12 +1,32 @@
 package uk.towncrierapp.app
 
-import uk.towncrierapp.domain.devicetoken.DeviceTokenRepository
+import kotlinx.coroutines.flow.Flow
+import uk.towncrierapp.data.devicetoken.ApiDeviceTokenRepository
+import uk.towncrierapp.domain.devicetoken.PushRegistration
+import uk.towncrierapp.presentation.session.SessionState
 
-@Suppress("UnusedPrivateProperty")
-// Nothing is built from the core until push registration exists.
 internal class PushGraph(
     core: AppCore,
+    currentSession: () -> Any?,
 ) {
-    // No device token is registered yet, so sign-out and account deletion have none to remove.
-    val deviceTokenRepository: DeviceTokenRepository? = null
+    val isAvailable: Boolean = core.platform.push.isAvailable
+
+    val registration =
+        PushRegistration(core.platform.push.tokens, ApiDeviceTokenRepository(core.apiClient), currentSession)
+
+    init {
+        // The alerts in the shade belong to the account that is leaving.
+        core.storage.accountData.register { core.platform.push.clearNotifications() }
+    }
+
+    /** Registers each session as it starts, and drops the token of one that expired. Never returns for a StateFlow. */
+    suspend fun follow(sessions: Flow<SessionState>) {
+        sessions.collect { state ->
+            when (state) {
+                is SessionState.SignedIn -> registration.register()
+                SessionState.Expired -> registration.discard()
+                SessionState.Restoring, SessionState.SignedOut -> Unit
+            }
+        }
+    }
 }

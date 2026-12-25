@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Only what Android draws before Compose does: the launcher icon background and the splash and window background.
-    The app's own colours come from the generated design tokens. These repeat the background token values.
+    Only what Android draws outside Compose: the launcher icon background, the splash and window background and the
+    notification accent.
+    The app's own colours come from the generated design tokens. These repeat the background and amber token values.
 -->
 <resources>
     <color name="ic_launcher_background">#F5F0E6</color>
     <color name="window_background">#F5F0E6</color>
+    <color name="notification_accent">#9E6709</color>
 </resources>

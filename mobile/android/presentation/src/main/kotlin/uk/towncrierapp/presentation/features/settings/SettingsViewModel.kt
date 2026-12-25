@@ -14,19 +14,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.towncrierapp.domain.auth.AuthenticationService
 import uk.towncrierapp.domain.auth.DomainError
-import uk.towncrierapp.domain.devicetoken.DeviceTokenRepository
+import uk.towncrierapp.domain.devicetoken.PushRegistration
 import uk.towncrierapp.domain.profile.UserProfileRepository
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.appearance.AppearanceCoordinator
 import uk.towncrierapp.presentation.designsystem.Appearance
 
-/**
- * Bundles the sign-out-adjacent dependencies so [SettingsViewModel]'s
- * constructor stays under detekt's parameter threshold. A `null`
- * [deviceTokenRepository] makes every device-token removal a no-op.
- */
+/** The sign-out dependencies of [SettingsViewModel]. A `null` [pushRegistration] leaves push alone. */
 public class SettingsSignOutSupport(
-    public val deviceTokenRepository: DeviceTokenRepository? = null,
+    public val pushRegistration: PushRegistration? = null,
     public val onSigningOut: () -> Unit = {},
     public val onSignOutFailed: () -> Unit = {},
     public val onSignedOut: suspend () -> Unit = {},
@@ -118,8 +114,7 @@ public class SettingsViewModel(
      * UK GDPR Art. 17 ordering (non-negotiable):
      * 1. `DELETE /v1/me` must succeed FIRST — on failure, an inline retryable
      *    error is shown and the user stays signed in.
-     * 2. Only on success: a best-effort device-token removal (never blocks
-     *    on failure).
+     * 2. Only on success: a best-effort push removal (never blocks on failure).
      * 3. Local wipe via [AuthenticationService.deleteAccount], then the browser sign-out.
      * 4. The account always ends signed out, whether or not the browser step worked. The client
      *    never calls Auth0's management API directly; the server cascades it.
@@ -171,6 +166,7 @@ public class SettingsViewModel(
                 throw e
             } catch (e: Exception) {
                 _uiState.update { it.copy(signOutFailed = true) }
+                launch { signOutSupport.pushRegistration?.signOutFailed() }
             } finally {
                 if (!signedOut) signOutSupport.onSignOutFailed()
                 isSigningOut = false
@@ -183,7 +179,7 @@ public class SettingsViewModel(
     // block sign-out or account deletion.
     private suspend fun removeDeviceTokenBestEffort() {
         try {
-            signOutSupport.deviceTokenRepository?.removeDeviceToken()
+            signOutSupport.pushRegistration?.removeForSignOut()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

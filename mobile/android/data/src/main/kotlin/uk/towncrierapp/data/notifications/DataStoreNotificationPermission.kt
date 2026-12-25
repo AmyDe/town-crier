@@ -16,11 +16,17 @@ public class DataStoreNotificationPermission(
     private val dataStore: DataStore<Preferences>,
     private val isEnabled: () -> Boolean,
     private val canPrompt: Boolean,
+    private val isChannelBlocked: () -> Boolean = { false },
 ) : NotificationPermission {
     override suspend fun status(): NotificationPermissionStatus =
         when {
+            // Only settings can turn a channel back on, so no prompt is offered.
+            isChannelBlocked() -> NotificationPermissionStatus.DENIED
+
             isEnabled() -> NotificationPermissionStatus.GRANTED
+
             canPrompt && !wasRequested() -> NotificationPermissionStatus.NOT_DETERMINED
+
             else -> NotificationPermissionStatus.DENIED
         }
 

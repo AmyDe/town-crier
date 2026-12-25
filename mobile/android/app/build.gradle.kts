@@ -12,6 +12,16 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Without this file the app builds with no Firebase project, so it has no push.
+if (file("google-services.json").exists()) {
+    apply(
+        plugin =
+            libs.plugins.google.services
+                .get()
+                .pluginId,
+    )
+}
+
 val signing =
     releaseSigning { name ->
         providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull
@@ -175,6 +185,8 @@ dependencies {
     implementation(libs.maps.compose)
     implementation(libs.play.services.maps)
     implementation(libs.androidx.startup.runtime)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

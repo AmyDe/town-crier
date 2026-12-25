@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_nudge_off">Notifications are off. Turn them on to get the instant alerts you\'re paying for.</string>
+    <string name="push_nudge_denied">Notifications are switched off in Android settings. Tap to turn them back on.</string>
+    <string name="push_nudge_turn_on">Turn on</string>
+    <string name="push_nudge_open_settings">Open Settings</string>
+</resources>
