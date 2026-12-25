@@ -45,9 +45,6 @@ describe('AccountDeletionPage', () => {
       'href',
       'https://apps.apple.com/account/subscriptions',
     );
-    expect(screen.getByRole('main')).toHaveTextContent(
-      'If you pay through this website, deleting your account cancels that subscription straight away',
-    );
   });
 
   it('states how long the things we keep are kept', () => {

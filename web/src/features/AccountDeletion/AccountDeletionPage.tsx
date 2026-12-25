@@ -42,10 +42,6 @@ export function AccountDeletionPage() {
           </a>
           .
         </p>
-        <p>
-          If you pay through this website, deleting your account cancels that subscription straight
-          away, and there&apos;s no automatic refund for the time left.
-        </p>
       </Section>
 
       <Section title="In the app">
