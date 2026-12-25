@@ -226,14 +226,13 @@ func (s *PostgresStore) FindClustersInZone(ctx context.Context, q ClusterQuery) 
 	if len(q.Tags) > 0 {
 		args = append(args, q.Tags)
 	}
-	thin := s.thinMap(ctx)
 	head := clusterQueryHead
 	if q.ExcludeHidden {
 		head += "\n\t\tAND NOT hidden"
 	}
 	query := clusterQueryWith(head, clusterQueryTail, 10, q.Status != "", len(q.Tags) > 0)
 
-	if thin {
+	if s.thinMap(ctx) {
 		query = thinClusterQuery(query)
 	}
 
