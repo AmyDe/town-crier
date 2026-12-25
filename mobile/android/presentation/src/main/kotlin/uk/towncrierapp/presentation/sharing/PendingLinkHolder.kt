@@ -5,10 +5,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Holds an inbound App Link until [onAuthenticationChanged] reports `true`,
- * then surfaces it exactly once via [readyLink] for the caller to dispatch and
- * [consume]. A link tapped while signed out must not trigger a fetch: the app
- * has no signed-out detail view.
+ * Holds an inbound App Link and hands it out exactly once. Signed in, every link is surfaced through [readyLink].
+ * Signed out, a share link is offered through [signedOutLink], because its page is public. Any other link is held
+ * until [onAuthenticationChanged] reports `true`.
  */
 public class PendingLinkHolder {
     private var isAuthenticated = false
@@ -17,12 +16,16 @@ public class PendingLinkHolder {
     private val _readyLink = MutableStateFlow<DeepLink?>(null)
     public val readyLink: StateFlow<DeepLink?> = _readyLink.asStateFlow()
 
+    private val _signedOutLink = MutableStateFlow<DeepLink.ShareApplication?>(null)
+    public val signedOutLink: StateFlow<DeepLink.ShareApplication?> = _signedOutLink.asStateFlow()
+
     /** Called when a new App Link arrives - cold start (`MainActivity.onCreate`) or a running-instance re-delivery (`onNewIntent`). */
     public fun linkReceived(link: DeepLink) {
         if (isAuthenticated) {
             _readyLink.value = link
         } else {
             heldLink = link
+            _signedOutLink.value = link as? DeepLink.ShareApplication
         }
     }
 
@@ -37,6 +40,7 @@ public class PendingLinkHolder {
         }
         isAuthenticated = authenticated
         if (authenticated) {
+            _signedOutLink.value = null
             heldLink?.let {
                 _readyLink.value = it
                 heldLink = null
@@ -47,5 +51,11 @@ public class PendingLinkHolder {
     /** Clears the ready link once the caller has dispatched it - a link is delivered exactly once. */
     public fun consume() {
         _readyLink.value = null
+    }
+
+    /** Clears [signedOutLink] once the caller has opened it, so that signing in does not open it again. */
+    public fun consumeSignedOut() {
+        if (heldLink == _signedOutLink.value) heldLink = null
+        _signedOutLink.value = null
     }
 }

@@ -3,11 +3,14 @@ package uk.towncrierapp.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import uk.towncrierapp.domain.anonymous.AnonymousArea
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.features.onboarding.OnboardingRoute
 import uk.towncrierapp.presentation.features.onboarding.OnboardingViewModel
@@ -19,6 +22,15 @@ internal fun OnboardingGate(
     tier: StateFlow<SubscriptionTier>,
     onOnboardingComplete: () -> Unit,
 ) {
+    // The wizard starts from the area a user saved before signing in, so that is read first.
+    val stored by produceState<StoredPrefill?>(initialValue = null, appGraph) {
+        value =
+            StoredPrefill(
+                appGraph.anonymous.areaRepository.area
+                    .first(),
+            )
+    }
+    val prefill = stored ?: return LoadingScreen()
     val viewModel: OnboardingViewModel =
         viewModel(
             factory =
@@ -29,6 +41,8 @@ internal fun OnboardingGate(
                             appGraph.watchZones.repository,
                             appGraph.onboarding.repository,
                             tier.value,
+                            prefill = prefill.area,
+                            areas = appGraph.anonymous.areaRepository,
                         )
                     }
                 },
@@ -37,3 +51,7 @@ internal fun OnboardingGate(
     LaunchedEffect(viewModel, currentTier) { viewModel.reconcileTierAfterUpgrade(currentTier) }
     OnboardingRoute(viewModel = viewModel, onOnboardingComplete = onOnboardingComplete)
 }
+
+private class StoredPrefill(
+    val area: AnonymousArea?,
+)

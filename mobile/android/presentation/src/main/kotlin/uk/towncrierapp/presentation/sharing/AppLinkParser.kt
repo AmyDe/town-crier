@@ -23,13 +23,14 @@ public object AppLinkParser {
     // A malformed URL is routine input here, so it is treated as an
     // unrecognised path rather than logged.
     public fun parse(url: String): DeepLink? {
-        val path =
+        val uri =
             try {
-                URI(url).path
+                URI(url)
             } catch (e: URISyntaxException) {
                 null
-            } ?: return null
-        return parseShare(path) ?: parseApplications(path)
+            }
+        val path = uri?.path ?: return null
+        return parseShare(path, linkCode(uri.rawQuery)) ?: parseApplications(path)
     }
 
     /**
@@ -38,12 +39,22 @@ public object AppLinkParser {
      * A bare `/a` or `/a/`, or a slug with no ref, returns `null`. The `/a/`
      * separator is required, so `/afoo` does not match.
      */
-    private fun parseShare(path: String): DeepLink? {
+    private fun parseShare(
+        path: String,
+        linkCode: String?,
+    ): DeepLink? {
         if (!path.startsWith(SHARE_PREFIX)) return null
         val parts = path.substring(SHARE_PREFIX.length).split("/", limit = 2)
         if (parts.size != 2 || parts[0].isEmpty() || parts[1].isEmpty()) return null
-        return DeepLink.ShareApplication(authoritySlug = parts[0], ref = parts[1])
+        return DeepLink.ShareApplication(authoritySlug = parts[0], ref = parts[1], linkCode = linkCode)
     }
+
+    private fun linkCode(query: String?): String? =
+        query
+            ?.split("&")
+            ?.firstOrNull { it.substringBefore("=") == "s" }
+            ?.substringAfter("=", "")
+            ?.takeIf(ShareLinkCode::isWellFormed)
 
     private fun parseApplications(path: String): DeepLink? {
         if (!path.startsWith(APPLICATIONS_PATH)) return null

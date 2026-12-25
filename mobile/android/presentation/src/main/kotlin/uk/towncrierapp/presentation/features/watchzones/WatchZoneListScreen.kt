@@ -67,7 +67,7 @@ import uk.towncrierapp.presentation.features.ScreenPhase
 /**
  * The watch-zones tab: list, swipe-to-delete with a confirmation, tap-to-edit, "+" to add (badged
  * when at quota), and the free-tier inline upsell card at cap. [onViewPlans] opens the plans; with none, the
- * upsells only inform.
+ * upsells only inform. [notice] sits under the title, whatever state the list is in.
  */
 @Composable
 public fun WatchZonesRoute(
@@ -77,6 +77,7 @@ public fun WatchZonesRoute(
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     onViewPlans: (() -> Unit)? = null,
+    notice: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     state.pendingDelete?.let { zone ->
@@ -99,6 +100,7 @@ public fun WatchZonesRoute(
         onViewPlansClick = onViewPlans,
         onSettingsClick = onSettingsClick,
         modifier = modifier,
+        notice = notice,
     )
 }
 
@@ -113,6 +115,7 @@ internal fun WatchZoneListScreen(
     onViewPlansClick: (() -> Unit)?,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    notice: @Composable () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -130,7 +133,12 @@ internal fun WatchZoneListScreen(
         ) {
             WatchZoneListBody(
                 state = state,
-                header = { Masthead(title = stringResource(R.string.watch_zones_title)) },
+                header = {
+                    Column {
+                        Masthead(title = stringResource(R.string.watch_zones_title))
+                        notice()
+                    }
+                },
                 onZoneSelected = onZoneSelected,
                 onDeleteZone = onDeleteZone,
                 onRetry = onRetry,

@@ -101,4 +101,20 @@ class AppLinkParserTest {
 
         assertNull(result)
     }
+
+    @Test
+    fun `a share link keeps its six-character link code`() {
+        val result = AppLinkParser.parse("https://share.towncrierapp.uk/a/croydon/23/03456/FUL?utm=x&s=aB3xY9")
+
+        assertEquals(DeepLink.ShareApplication("croydon", "23/03456/FUL", linkCode = "aB3xY9"), result)
+    }
+
+    @Test
+    fun `anything else in place of a link code is dropped`() {
+        for (query in listOf("s=abc12", "s=abc1234", "s=abc-12", "s=abc%2012", "s=", "t=abc123", "s")) {
+            val result = AppLinkParser.parse("https://share.towncrierapp.uk/a/croydon/23?$query")
+
+            assertEquals(DeepLink.ShareApplication("croydon", "23"), result, query)
+        }
+    }
 }

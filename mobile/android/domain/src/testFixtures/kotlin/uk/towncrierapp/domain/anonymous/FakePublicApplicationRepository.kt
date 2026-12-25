@@ -48,6 +48,7 @@ class FakePublicApplicationRepository : PublicApplicationRepository {
     override suspend fun bySlug(
         authoritySlug: String,
         ref: String,
+        linkCode: String?,
     ): PlanningApplication {
         bySlugCalls += authoritySlug to ref
         failWith?.let { throw it }

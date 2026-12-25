@@ -31,5 +31,6 @@ public interface PublicApplicationRepository {
     public suspend fun bySlug(
         authoritySlug: String,
         ref: String,
+        linkCode: String? = null,
     ): PlanningApplication
 }

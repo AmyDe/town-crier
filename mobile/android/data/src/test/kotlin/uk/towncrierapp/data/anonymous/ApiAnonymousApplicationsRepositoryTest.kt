@@ -108,6 +108,18 @@ class ApiAnonymousApplicationsRepositoryTest {
         }
 
     @Test
+    fun `by slug sends the link code it was opened with, and none otherwise`() =
+        runTest {
+            transport.enqueueResponse(200, ROW)
+            transport.enqueueResponse(200, ROW)
+
+            sut.bySlug("croydon", "24/1", linkCode = "aB3xY9")
+            sut.bySlug("croydon", "24/1")
+
+            assertEquals(listOf("aB3xY9", null), transport.requests.map { it.url.queryParameter("s") })
+        }
+
+    @Test
     fun `by slug does not retry, and a 404 is not found`() =
         runTest {
             transport.enqueueResponse(404)

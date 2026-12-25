@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import uk.towncrierapp.domain.anonymous.AnonymousArea
+import uk.towncrierapp.domain.anonymous.AnonymousAreaRepository
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.onboarding.OnboardingRepository
 import uk.towncrierapp.domain.subscriptions.Entitlement
@@ -41,8 +43,10 @@ public class OnboardingViewModel(
     private val watchZoneRepository: WatchZoneRepository,
     private val onboardingRepository: OnboardingRepository,
     tier: SubscriptionTier,
+    prefill: AnonymousArea? = null,
+    private val areas: AnonymousAreaRepository? = null,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(initialState(tier))
+    private val _uiState = MutableStateFlow(initialState(tier).prefilled(prefill))
     public val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
     /** Leaves the welcome step. Every later step has its own action. */
@@ -101,7 +105,7 @@ public class OnboardingViewModel(
         val zone =
             WatchZone(
                 id = WatchZoneId(UUID.randomUUID().toString()),
-                name = state.resolvedPostcode?.value ?: state.postcodeInput.trim(),
+                name = state.zoneName(),
                 centre = coordinate,
                 radiusMetres = limits.clampRadius(state.radiusMetres.toDouble()),
             )
@@ -166,7 +170,7 @@ public class OnboardingViewModel(
                 val zone =
                     WatchZone(
                         id = WatchZoneId(UUID.randomUUID().toString()),
-                        name = state.resolvedPostcode?.value ?: state.postcodeInput.trim(),
+                        name = state.zoneName(),
                         centre = boundary.centroid,
                         radiusMetres = boundary.enclosingRadiusMetres,
                         boundary = boundary,
@@ -190,7 +194,8 @@ public class OnboardingViewModel(
 
     /**
      * Saves the zone, sets the device latch and signals completion, once. A failed save does not hold the user in
-     * the wizard: the Zones tab shows no zone and offers to add one.
+     * the wizard: the Zones tab shows no zone and offers to add one. The stored area the wizard started from is
+     * removed only once a zone at its location exists.
      */
     @Suppress("SwallowedException")
     public fun completeOnboarding() {
@@ -201,6 +206,7 @@ public class OnboardingViewModel(
         viewModelScope.launch {
             try {
                 watchZoneRepository.create(zone)
+                if (state.keptArea != null) areas?.clear()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {

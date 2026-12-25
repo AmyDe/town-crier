@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.features.onboarding
 
+import uk.towncrierapp.domain.anonymous.AnonymousArea
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.Coordinate
@@ -19,6 +20,7 @@ public data class OnboardingUiState(
     val postcodeInput: String = "",
     val isLookingUpPostcode: Boolean = false,
     val resolvedPostcode: Postcode? = null,
+    val prefillArea: AnonymousArea? = null,
     val geocodedCoordinate: Coordinate? = null,
     val postcodeError: DomainError? = null,
     val radiusMetres: Float = DEFAULT_RADIUS_METRES,
@@ -51,3 +53,21 @@ public data class OnboardingUiState(
         public const val DEFAULT_RADIUS_METRES: Float = 1_000f
     }
 }
+
+internal fun OnboardingUiState.prefilled(area: AnonymousArea?): OnboardingUiState {
+    if (area == null) return this
+    return copy(
+        step = OnboardingStep.Radius,
+        postcodeInput = area.postcode.value,
+        resolvedPostcode = area.postcode,
+        geocodedCoordinate = area.centre,
+        radiusMetres = area.radiusMetres.toFloat().coerceAtMost(maxRadiusMetres),
+        prefillArea = area,
+    )
+}
+
+/** The stored area the wizard started from, while the wizard is still at its location. */
+internal val OnboardingUiState.keptArea: AnonymousArea?
+    get() = prefillArea?.takeIf { area -> geocodedCoordinate?.let(area::isCentredAt) == true }
+
+internal fun OnboardingUiState.zoneName(): String = keptArea?.name ?: resolvedPostcode?.value ?: postcodeInput.trim()

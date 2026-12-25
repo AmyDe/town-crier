@@ -1,15 +1,10 @@
 package uk.towncrierapp.presentation.sharing
 
+import uk.towncrierapp.domain.applications.PlanningApplicationId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/**
- * A cold-start App Link must NOT resolve while the user is signed out (no
- * signed-out detail view day-1, GH#782 pre-resolved decision) - it is held
- * until authentication completes, then dispatched exactly once. iOS parity:
- * the by-slug read is anonymous, but the app experience is authed.
- */
 class PendingLinkHolderTest {
     private val link = DeepLink.ShareApplication(authoritySlug = "camden", ref = "24/0001")
 
@@ -98,5 +93,57 @@ class PendingLinkHolderTest {
         holder.onAuthenticationChanged(authenticated = true)
 
         assertEquals(link, holder.readyLink.value)
+    }
+
+    @Test
+    fun `a share link is offered to a signed-out user`() {
+        val holder = PendingLinkHolder()
+
+        holder.linkReceived(link)
+
+        assertEquals(link, holder.signedOutLink.value)
+    }
+
+    @Test
+    fun `a share link opened while signed out does not open again after sign-in`() {
+        val holder = PendingLinkHolder()
+        holder.linkReceived(link)
+
+        holder.consumeSignedOut()
+        holder.onAuthenticationChanged(authenticated = true)
+
+        assertNull(holder.signedOutLink.value)
+        assertNull(holder.readyLink.value)
+    }
+
+    @Test
+    fun `a share link not yet opened when sign-in completes goes to the account`() {
+        val holder = PendingLinkHolder()
+        holder.linkReceived(link)
+
+        holder.onAuthenticationChanged(authenticated = true)
+
+        assertNull(holder.signedOutLink.value)
+        assertEquals(link, holder.readyLink.value)
+    }
+
+    @Test
+    fun `a link that needs an account is never offered signed out`() {
+        val holder = PendingLinkHolder()
+
+        holder.linkReceived(DeepLink.ApplicationDetail(PlanningApplicationId("301", "24/1")))
+        holder.linkReceived(DeepLink.ApplicationsList)
+
+        assertNull(holder.signedOutLink.value)
+    }
+
+    @Test
+    fun `a signed-in user's share link is not offered as signed out`() {
+        val holder = PendingLinkHolder()
+        holder.onAuthenticationChanged(authenticated = true)
+
+        holder.linkReceived(link)
+
+        assertNull(holder.signedOutLink.value)
     }
 }

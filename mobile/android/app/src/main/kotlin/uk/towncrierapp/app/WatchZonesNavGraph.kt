@@ -5,6 +5,8 @@ package uk.towncrierapp.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -21,6 +23,8 @@ import uk.towncrierapp.domain.watchzones.WatchZoneRepository
 import uk.towncrierapp.presentation.features.OnScreenAppear
 import uk.towncrierapp.presentation.features.RouteEntity
 import uk.towncrierapp.presentation.features.RouteEntityViewModel
+import uk.towncrierapp.presentation.features.conversion.AreaConversionRow
+import uk.towncrierapp.presentation.features.conversion.AreaConversionViewModel
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorRoute
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneEditorViewModel
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneListViewModel
@@ -62,6 +66,8 @@ private fun WatchZonesTab(shell: Shell) {
                 },
         )
     OnScreenAppear(listViewModel::load)
+    val conversion = areaConversionViewModel(shell.appGraph, shell.account)
+    ConvertedZones(listViewModel, conversion)
     WatchZonesRoute(
         viewModel = listViewModel,
         onZoneSelected = { zone ->
@@ -70,7 +76,24 @@ private fun WatchZonesTab(shell: Shell) {
         },
         onAddZone = { shell.navController.navigate(WatchZoneEditorDestination()) },
         onSettingsClick = shell::openSettings,
+        notice = { AreaConversionRow(conversion) },
     )
+}
+
+// Keeps the list and the stored area in step: a new zone is read, and an area that is already a zone goes.
+@Composable
+private fun ConvertedZones(
+    listViewModel: WatchZoneListViewModel,
+    conversion: AreaConversionViewModel,
+) {
+    val zones by listViewModel.uiState.collectAsStateWithLifecycle()
+    val added by conversion.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(zones.hasLoaded, zones.zones) {
+        if (zones.hasLoaded) conversion.removeIfAlreadyAZone(zones.zones)
+    }
+    LaunchedEffect(added.addedCount) {
+        if (added.addedCount > 0) listViewModel.load()
+    }
 }
 
 /** Dismiss-on-save is state the ViewModel exposes; see `WatchZoneEditorRoute`. */
