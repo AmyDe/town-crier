@@ -24,21 +24,24 @@ public data class OnboardingUiState(
     val radiusMetres: Float = DEFAULT_RADIUS_METRES,
     val minRadiusMetres: Float = MIN_RADIUS_METRES,
     val maxRadiusMetres: Float = DEFAULT_RADIUS_METRES,
-    val canUnlockLargerRadius: Boolean = false,
     val pendingZone: WatchZone? = null,
     val hasInstantAlertEntitlement: Boolean = false,
     val isCompleting: Boolean = false,
+    val isRequestingPermission: Boolean = false,
     val isComplete: Boolean = false,
     // Must be kept in step with [tier] wherever that field changes.
     val allowsCustomBoundary: Boolean = false,
     val shapeMode: WatchZoneShapeMode = WatchZoneShapeMode.CIRCLE,
     val polygonVertices: List<Coordinate> = emptyList(),
     val boundaryError: DomainError? = null,
-    val navigateToPaywall: Boolean = false,
 ) {
     /** False on the first step, where Back leaves the app. */
     val canGoBack: Boolean
         get() = step != OnboardingStep.Welcome
+
+    /** True while the last step waits for the permission answer or saves. */
+    val isBusy: Boolean
+        get() = isRequestingPermission || isCompleting
 
     val showsLargeZoneWarning: Boolean
         get() = isLargeZone(shapeMode, radiusMetres, polygonVertices)

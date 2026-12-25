@@ -1,12 +1,15 @@
 package uk.towncrierapp.presentation.features.onboarding
 
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.onboarding.FakeOnboardingRepository
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
+import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
+import uk.towncrierapp.domain.watchzones.PostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.aCoordinate
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import kotlin.test.assertEquals
@@ -25,7 +28,7 @@ class OnboardingViewModelPostcodeTest {
     private fun makeViewModel(
         geocoder: FakePostcodeGeocoder = FakePostcodeGeocoder(),
         tier: SubscriptionTier = SubscriptionTier.FREE,
-    ) = OnboardingViewModel(geocoder, FakeWatchZoneRepository(), FakeOnboardingRepository(), tier)
+    ) = OnboardingViewModel(geocoder, FakeWatchZoneRepository(), FakeOnboardingRepository(), tier).also { it.advance() }
 
     @Test
     fun `a garbage postcode is rejected without ever calling the geocoder`() {
@@ -33,7 +36,7 @@ class OnboardingViewModelPostcodeTest {
         val viewModel = makeViewModel(geocoder)
         viewModel.updatePostcode("NOTAPOSTCODE")
 
-        viewModel.lookUpPostcode()
+        viewModel.submitPostcode()
 
         assertTrue(geocoder.geocodeCalls.isEmpty())
         assertIs<DomainError.InvalidPostcode>(viewModel.uiState.value.postcodeError)
@@ -46,7 +49,7 @@ class OnboardingViewModelPostcodeTest {
         val viewModel = makeViewModel(geocoder)
         viewModel.updatePostcode("SW1A1")
 
-        viewModel.lookUpPostcode()
+        viewModel.submitPostcode()
 
         assertTrue(geocoder.geocodeCalls.isEmpty())
         assertIs<DomainError.InvalidPostcode>(viewModel.uiState.value.postcodeError)
@@ -58,7 +61,7 @@ class OnboardingViewModelPostcodeTest {
         val viewModel = makeViewModel(geocoder)
         viewModel.updatePostcode("SW1A1AA")
 
-        viewModel.lookUpPostcode()
+        viewModel.submitPostcode()
 
         assertEquals(listOf("SW1A1AA"), geocoder.geocodeCalls)
         assertEquals(aCoordinate(), viewModel.uiState.value.geocodedCoordinate)
@@ -71,7 +74,7 @@ class OnboardingViewModelPostcodeTest {
         val viewModel = makeViewModel(geocoder)
         viewModel.updatePostcode("SW1A 1AA")
 
-        viewModel.lookUpPostcode()
+        viewModel.submitPostcode()
 
         assertEquals(listOf("SW1A 1AA"), geocoder.geocodeCalls)
         assertEquals(aCoordinate(), viewModel.uiState.value.geocodedCoordinate)
@@ -83,7 +86,7 @@ class OnboardingViewModelPostcodeTest {
         val viewModel = makeViewModel(geocoder)
         viewModel.updatePostcode("sw1a 1aa")
 
-        viewModel.lookUpPostcode()
+        viewModel.submitPostcode()
 
         assertEquals(listOf("SW1A 1AA"), geocoder.geocodeCalls)
     }
@@ -94,7 +97,7 @@ class OnboardingViewModelPostcodeTest {
         val viewModel = makeViewModel(geocoder)
         viewModel.updatePostcode("ZZ99 9ZZ")
 
-        viewModel.lookUpPostcode()
+        viewModel.submitPostcode()
 
         val state = viewModel.uiState.value
         assertEquals(DomainError.NotFound, state.postcodeError)
@@ -107,12 +110,70 @@ class OnboardingViewModelPostcodeTest {
         val geocoder = FakePostcodeGeocoder(Result.failure(DomainError.NotFound))
         val viewModel = makeViewModel(geocoder)
         viewModel.updatePostcode("ZZ99 9ZZ")
-        viewModel.lookUpPostcode()
+        viewModel.submitPostcode()
 
         geocoder.geocodeResult = Result.success(aCoordinate())
-        viewModel.lookUpPostcode()
+        viewModel.submitPostcode()
 
         assertNull(viewModel.uiState.value.postcodeError)
         assertEquals(aCoordinate(), viewModel.uiState.value.geocodedCoordinate)
+    }
+
+    @Test
+    fun `submitting a valid postcode goes straight to the radius step`() {
+        val viewModel = makeViewModel(FakePostcodeGeocoder(Result.success(aCoordinate())))
+        viewModel.updatePostcode("SW1A 1AA")
+
+        viewModel.submitPostcode()
+
+        assertEquals(OnboardingStep.Radius, viewModel.uiState.value.step)
+    }
+
+    @Test
+    fun `a second submit while the lookup runs sends nothing`() {
+        val gate = CompletableDeferred<Unit>()
+        val geocoder = GatedGeocoder(gate)
+        val viewModel =
+            OnboardingViewModel(geocoder, FakeWatchZoneRepository(), FakeOnboardingRepository(), SubscriptionTier.FREE)
+        viewModel.advance()
+        viewModel.updatePostcode("SW1A 1AA")
+
+        viewModel.submitPostcode()
+        viewModel.submitPostcode()
+
+        assertEquals(1, geocoder.calls)
+    }
+
+    @Test
+    fun `a lookup that returns after going back does not move the wizard`() {
+        val gate = CompletableDeferred<Unit>()
+        val viewModel =
+            OnboardingViewModel(
+                GatedGeocoder(gate),
+                FakeWatchZoneRepository(),
+                FakeOnboardingRepository(),
+                SubscriptionTier.FREE,
+            )
+        viewModel.advance()
+        viewModel.updatePostcode("SW1A 1AA")
+        viewModel.submitPostcode()
+
+        viewModel.back()
+        gate.complete(Unit)
+
+        assertEquals(OnboardingStep.Welcome, viewModel.uiState.value.step)
+        assertFalse(viewModel.uiState.value.isLookingUpPostcode)
+    }
+
+    private class GatedGeocoder(
+        private val gate: CompletableDeferred<Unit>,
+    ) : PostcodeGeocoder {
+        var calls = 0
+
+        override suspend fun geocode(postcode: String): Coordinate {
+            calls++
+            gate.await()
+            return aCoordinate()
+        }
     }
 }

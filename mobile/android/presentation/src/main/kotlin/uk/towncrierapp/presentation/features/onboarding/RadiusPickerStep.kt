@@ -8,13 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,37 +27,23 @@ import uk.towncrierapp.presentation.designsystem.components.CustomShapeUpsellGra
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
-import uk.towncrierapp.presentation.designsystem.components.UnlockLargerZonesChip
 import uk.towncrierapp.presentation.features.watchzones.RadiusFormatter
 
 private const val RADIUS_STEP_METRES = 100f
 
-/**
- * Step 3 - a slider from [OnboardingUiState.minRadiusMetres] to the tier's
- * max, defaulting to 1 km. [OnboardingUiState.canUnlockLargerRadius] is
- * false whenever the paywall isn't available yet, which hides the chip
- * entirely rather than routing to a dead tap target.
- *
- * The custom-shape card sits directly below the radius control, ahead of the
- * larger-radius chip, so the polygon capability isn't the last thing a user
- * scrolls past. A tier without [OnboardingUiState.allowsCustomBoundary] sees
- * [CustomShapeUpsellCard]; an already-entitled tier sees [CustomShapeAvailableCard]
- * instead - the re-entry point after backing out of drawing once.
- */
+/** The radius slider and, on a tier that allows it, the way into drawing a custom shape. */
 @Composable
 internal fun RadiusPickerStep(
     state: OnboardingUiState,
     onRadiusChange: (Float) -> Unit,
     onConfirmClick: () -> Unit,
-    onUnlockLargerZonesClick: () -> Unit,
-    onCustomShapeUpsellClick: () -> Unit,
     onDrawCustomShapeClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     FormColumn(
         modifier = modifier,
         actions = {
-            PrimaryButton(text = stringResource(R.string.onboarding_radius_confirm_button), onClick = onConfirmClick)
+            PrimaryButton(text = stringResource(R.string.onboarding_continue_button), onClick = onConfirmClick)
         },
     ) {
         Text(
@@ -103,11 +85,6 @@ internal fun RadiusPickerStep(
         }
         if (state.allowsCustomBoundary) {
             CustomShapeAvailableCard(onClick = onDrawCustomShapeClick)
-        } else {
-            CustomShapeUpsellCard(onUpgradeClick = onCustomShapeUpsellClick)
-        }
-        if (state.canUnlockLargerRadius) {
-            UnlockLargerZonesChip(onClick = onUnlockLargerZonesClick)
         }
         if (state.showsLargeZoneWarning) {
             LargeZoneWarning()
@@ -115,60 +92,30 @@ internal fun RadiusPickerStep(
     }
 }
 
-/**
- * What a Free-tier user sees on the radius step: the upsell graphic plus a
- * CTA to the in-wizard paywall.
- */
-@Composable
-private fun CustomShapeUpsellCard(
-    onUpgradeClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
-        CustomShapeUpsellGraphic()
-        Text(
-            text = stringResource(R.string.onboarding_custom_shape_upsell_body),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(onClick = onUpgradeClick) {
-            Text(stringResource(R.string.watch_zone_upsell_view_plans))
-        }
-    }
-}
-
-/**
- * Re-entry affordance for a user whose tier already allows a custom shape
- * (an already-Personal/Pro user, or one who just upgraded and backed out of
- * drawing once). A direct tap target, never a hidden/disabled toggle.
- */
 @Composable
 private fun CustomShapeAvailableCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier =
             modifier
                 .fillMaxWidth()
                 .heightIn(min = TownCrierSpacing.xxl)
                 .clickable(role = Role.Button, onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs),
     ) {
-        Icon(imageVector = Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
-            Text(
-                text = stringResource(R.string.onboarding_custom_shape_available_title),
-                style = TownCrierTheme.bodyEmphasis,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(R.string.onboarding_custom_shape_available_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        CustomShapeUpsellGraphic()
+        Text(
+            text = stringResource(R.string.onboarding_custom_shape_available_title),
+            style = TownCrierTheme.bodyEmphasis,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = stringResource(R.string.onboarding_custom_shape_available_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -187,14 +134,12 @@ private fun RadiusPickerStepPreview() {
             state = OnboardingUiState(radiusMetres = 1_500f, maxRadiusMetres = 2_000f),
             onRadiusChange = {},
             onConfirmClick = {},
-            onUnlockLargerZonesClick = {},
-            onCustomShapeUpsellClick = {},
             onDrawCustomShapeClick = {},
         )
     }
 }
 
-@Preview(name = "warning + unlock chip")
+@Preview(name = "warning")
 @Composable
 private fun RadiusPickerStepWarningPreview() {
     TownCrierTheme {
@@ -203,12 +148,9 @@ private fun RadiusPickerStepWarningPreview() {
                 OnboardingUiState(
                     radiusMetres = 2_500f,
                     maxRadiusMetres = 5_000f,
-                    canUnlockLargerRadius = true,
                 ),
             onRadiusChange = {},
             onConfirmClick = {},
-            onUnlockLargerZonesClick = {},
-            onCustomShapeUpsellClick = {},
             onDrawCustomShapeClick = {},
         )
     }
@@ -227,8 +169,6 @@ private fun RadiusPickerStepEntitledPreview() {
                 ),
             onRadiusChange = {},
             onConfirmClick = {},
-            onUnlockLargerZonesClick = {},
-            onCustomShapeUpsellClick = {},
             onDrawCustomShapeClick = {},
         )
     }

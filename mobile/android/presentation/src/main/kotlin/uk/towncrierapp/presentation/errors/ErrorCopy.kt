@@ -28,7 +28,9 @@ internal fun DomainError.userCopy(): ErrorCopy =
             ErrorCopy(R.string.error_title_session_expired, R.string.error_message_session_expired)
         }
 
-        is DomainError.AuthenticationFailed -> {
+        DomainError.AuthenticationCancelled,
+        is DomainError.AuthenticationFailed,
+        -> {
             ErrorCopy(R.string.error_title_sign_in_failed, R.string.error_message_sign_in_failed)
         }
 

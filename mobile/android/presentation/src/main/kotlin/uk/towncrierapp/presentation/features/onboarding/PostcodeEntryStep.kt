@@ -3,19 +3,23 @@ package uk.towncrierapp.presentation.features.onboarding
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import uk.towncrierapp.domain.auth.DomainError
-import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
@@ -23,17 +27,12 @@ import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.errors.errorMessageText
 
-/**
- * Step 2 - free-text postcode entry. Shows a "Look up" button while there's
- * no resolved coordinate yet (disabled until [OnboardingUiState.postcodeInput]
- * is non-blank), then swaps to "Continue" once geocoding has succeeded.
- */
+/** One action finds the postcode and moves on; a failure stays on the step, where the same button retries. */
 @Composable
 internal fun PostcodeEntryStep(
     state: OnboardingUiState,
     onPostcodeChange: (String) -> Unit,
-    onLookUpClick: () -> Unit,
-    onContinueClick: () -> Unit,
+    onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     FormColumn(modifier = modifier) {
@@ -47,54 +46,40 @@ internal fun PostcodeEntryStep(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        val fieldLabel = stringResource(R.string.onboarding_postcode_field_description)
         OutlinedTextField(
             value = state.postcodeInput,
             onValueChange = onPostcodeChange,
+            readOnly = state.isLookingUpPostcode,
             placeholder = { Text(stringResource(R.string.onboarding_postcode_placeholder)) },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions =
+                KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Characters,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Go,
+                ),
+            keyboardActions = KeyboardActions(onGo = { onSubmit() }),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = fieldLabel },
         )
         state.postcodeError?.let { error ->
             Text(
                 text = errorMessageText(error),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        PostcodeStepAction(state = state, onLookUpClick = onLookUpClick, onContinueClick = onContinueClick)
-    }
-}
-
-@Composable
-private fun PostcodeStepAction(
-    state: OnboardingUiState,
-    onLookUpClick: () -> Unit,
-    onContinueClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    when {
-        state.isLookingUpPostcode -> {
+        if (state.isLookingUpPostcode) {
             CircularProgressIndicator(
-                modifier = modifier.padding(TownCrierSpacing.sm),
+                modifier = Modifier.padding(TownCrierSpacing.sm),
                 color = MaterialTheme.colorScheme.primary,
             )
-        }
-
-        state.geocodedCoordinate != null -> {
+        } else {
             PrimaryButton(
-                text = stringResource(R.string.onboarding_postcode_continue_button),
-                onClick = onContinueClick,
-                modifier = modifier,
-            )
-        }
-
-        else -> {
-            PrimaryButton(
-                text = stringResource(R.string.onboarding_postcode_lookup_button),
-                onClick = onLookUpClick,
+                text = stringResource(R.string.onboarding_continue_button),
+                onClick = onSubmit,
                 enabled = state.postcodeInput.isNotBlank(),
-                modifier = modifier,
             )
         }
     }
@@ -104,24 +89,7 @@ private fun PostcodeStepAction(
 @Composable
 private fun PostcodeEntryStepEmptyPreview() {
     TownCrierTheme {
-        PostcodeEntryStep(state = OnboardingUiState(), onPostcodeChange = {}, onLookUpClick = {}, onContinueClick = {})
-    }
-}
-
-@Preview(name = "geocoded")
-@Composable
-private fun PostcodeEntryStepGeocodedPreview() {
-    TownCrierTheme {
-        PostcodeEntryStep(
-            state =
-                OnboardingUiState(
-                    postcodeInput = "SW1A 1AA",
-                    geocodedCoordinate = Coordinate(51.5074, -0.1278),
-                ),
-            onPostcodeChange = {},
-            onLookUpClick = {},
-            onContinueClick = {},
-        )
+        PostcodeEntryStep(state = OnboardingUiState(), onPostcodeChange = {}, onSubmit = {})
     }
 }
 
@@ -136,8 +104,7 @@ private fun PostcodeEntryStepErrorPreview() {
                     postcodeError = DomainError.InvalidPostcode("NOTAPOSTCODE"),
                 ),
             onPostcodeChange = {},
-            onLookUpClick = {},
-            onContinueClick = {},
+            onSubmit = {},
         )
     }
 }

@@ -33,8 +33,7 @@ class OnboardingViewModelCompletionTest {
             )
         viewModel.advance() // Welcome -> Postcode
         viewModel.updatePostcode("SW1A 1AA")
-        viewModel.lookUpPostcode()
-        viewModel.advance() // Postcode -> Radius
+        viewModel.submitPostcode() // Postcode -> Radius
         viewModel.confirmRadius() // Radius -> NotificationPermission
         return viewModel
     }

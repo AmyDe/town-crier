@@ -31,34 +31,24 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.features.watchzones.WatchZoneShapeEvent
 
 /**
- * The onboarding wizard: one route hosting every step behind a single
- * [OnboardingViewModel] instance (never re-created per step). The
- * notification-permission request (API 33+) lives here because
- * `rememberLauncherForActivityResult` needs a composable scope; its result is
- * deliberately ignored, so completion proceeds regardless of grant/deny.
+ * The onboarding wizard: one route hosting every step behind a single [OnboardingViewModel]. The notification
+ * permission request lives here, because it needs a composable scope.
  */
 @Composable
 public fun OnboardingRoute(
     viewModel: OnboardingViewModel,
     onOnboardingComplete: () -> Unit,
-    onUpgradeRequired: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            // Result intentionally ignored.
+            viewModel.onNotificationPermissionAnswered()
         }
 
     LaunchedEffect(state.isComplete) {
         if (state.isComplete) onOnboardingComplete()
-    }
-    LaunchedEffect(state.navigateToPaywall) {
-        if (state.navigateToPaywall) {
-            viewModel.consumeNavigateToPaywall()
-            onUpgradeRequired()
-        }
     }
 
     BackHandler(enabled = state.canGoBack) { viewModel.back() }
@@ -68,23 +58,20 @@ public fun OnboardingRoute(
         onGetStartedClick = viewModel::advance,
         onBackClick = viewModel::back,
         onPostcodeChange = viewModel::updatePostcode,
-        onLookUpClick = viewModel::lookUpPostcode,
-        onContinueFromPostcodeClick = viewModel::advance,
+        onSubmitPostcode = viewModel::submitPostcode,
         onRadiusChange = viewModel::updateRadius,
         onConfirmRadiusClick = viewModel::confirmRadius,
-        // Never reached: the chip is hidden while OnboardingUiState.canUnlockLargerRadius is false.
-        onUnlockLargerZonesClick = {},
-        onCustomShapeUpsellClick = viewModel::requestCustomShapeUpgrade,
         onDrawCustomShapeClick = viewModel::selectCustomShape,
         onShapeEvent = viewModel::onShapeEvent,
         onConfirmBoundaryClick = viewModel::confirmBoundary,
         onEnableNotificationsClick = {
+            viewModel.requestNotificationPermission()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.onNotificationPermissionAnswered()
             }
-            viewModel.requestNotificationPermission()
         },
-        onSkipNotificationsClick = viewModel::skipNotifications,
         onFinishClick = viewModel::completeOnboarding,
         modifier = modifier,
     )
@@ -96,17 +83,13 @@ internal fun OnboardingScreen(
     onGetStartedClick: () -> Unit,
     onBackClick: () -> Unit,
     onPostcodeChange: (String) -> Unit,
-    onLookUpClick: () -> Unit,
-    onContinueFromPostcodeClick: () -> Unit,
+    onSubmitPostcode: () -> Unit,
     onRadiusChange: (Float) -> Unit,
     onConfirmRadiusClick: () -> Unit,
-    onUnlockLargerZonesClick: () -> Unit,
-    onCustomShapeUpsellClick: () -> Unit,
     onDrawCustomShapeClick: () -> Unit,
     onShapeEvent: (WatchZoneShapeEvent) -> Unit,
     onConfirmBoundaryClick: () -> Unit,
     onEnableNotificationsClick: () -> Unit,
-    onSkipNotificationsClick: () -> Unit,
     onFinishClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -128,8 +111,7 @@ internal fun OnboardingScreen(
                     PostcodeEntryStep(
                         state = state,
                         onPostcodeChange = onPostcodeChange,
-                        onLookUpClick = onLookUpClick,
-                        onContinueClick = onContinueFromPostcodeClick,
+                        onSubmit = onSubmitPostcode,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -139,8 +121,6 @@ internal fun OnboardingScreen(
                         state = state,
                         onRadiusChange = onRadiusChange,
                         onConfirmClick = onConfirmRadiusClick,
-                        onUnlockLargerZonesClick = onUnlockLargerZonesClick,
-                        onCustomShapeUpsellClick = onCustomShapeUpsellClick,
                         onDrawCustomShapeClick = onDrawCustomShapeClick,
                         modifier = Modifier.weight(1f),
                     )
@@ -159,7 +139,7 @@ internal fun OnboardingScreen(
                     NotificationPermissionStep(
                         state = state,
                         onEnableClick = onEnableNotificationsClick,
-                        onSkipClick = onSkipNotificationsClick,
+                        onSkipClick = onFinishClick,
                         onFinishClick = onFinishClick,
                         modifier = Modifier.weight(1f),
                     )
@@ -214,17 +194,13 @@ private fun OnboardingScreenPostcodePreview() {
             onGetStartedClick = {},
             onBackClick = {},
             onPostcodeChange = {},
-            onLookUpClick = {},
-            onContinueFromPostcodeClick = {},
+            onSubmitPostcode = {},
             onRadiusChange = {},
             onConfirmRadiusClick = {},
-            onUnlockLargerZonesClick = {},
-            onCustomShapeUpsellClick = {},
             onDrawCustomShapeClick = {},
             onShapeEvent = {},
             onConfirmBoundaryClick = {},
             onEnableNotificationsClick = {},
-            onSkipNotificationsClick = {},
             onFinishClick = {},
         )
     }
@@ -239,17 +215,13 @@ private fun OnboardingScreenRadiusPreview() {
             onGetStartedClick = {},
             onBackClick = {},
             onPostcodeChange = {},
-            onLookUpClick = {},
-            onContinueFromPostcodeClick = {},
+            onSubmitPostcode = {},
             onRadiusChange = {},
             onConfirmRadiusClick = {},
-            onUnlockLargerZonesClick = {},
-            onCustomShapeUpsellClick = {},
             onDrawCustomShapeClick = {},
             onShapeEvent = {},
             onConfirmBoundaryClick = {},
             onEnableNotificationsClick = {},
-            onSkipNotificationsClick = {},
             onFinishClick = {},
         )
     }

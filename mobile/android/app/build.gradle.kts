@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import uk.towncrierapp.buildlogic.ReleaseSigning
 import uk.towncrierapp.buildlogic.releaseProblems
 import uk.towncrierapp.buildlogic.releaseSigning
@@ -29,7 +30,6 @@ android {
         versionName = "1.0.0"
 
         manifestPlaceholders["auth0Domain"] = "towncrierapp.uk.auth0.com"
-        manifestPlaceholders["auth0Scheme"] = "https"
 
         // A debug build without a key still works; the map renders no tiles.
         manifestPlaceholders["mapsApiKey"] = mapsApiKey
@@ -95,6 +95,27 @@ android {
     testOptions {
         unitTests.all { it.useJUnitPlatform() }
         unitTests.isIncludeAndroidResources = false
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        // The Auth0 callback scheme is the applicationId, which the code passes to the SDK too.
+        variant.manifestPlaceholders.put("auth0Scheme", variant.applicationId)
+
+        val mergedManifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+        val unitTestTask = "test${variant.name.replaceFirstChar(Char::uppercase)}UnitTest"
+        tasks.withType<Test>().matching { it.name == unitTestTask }.configureEach {
+            inputs
+                .file(mergedManifest)
+                .withPropertyName("mergedManifest")
+                .withPathSensitivity(PathSensitivity.NONE)
+            jvmArgumentProviders.add(
+                CommandLineArgumentProvider {
+                    listOf("-Dmerged.manifest=${mergedManifest.get().asFile.absolutePath}")
+                },
+            )
+        }
     }
 }
 

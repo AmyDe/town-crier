@@ -1,6 +1,5 @@
 package uk.towncrierapp.presentation.features.onboarding
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -14,6 +13,7 @@ import uk.towncrierapp.domain.onboarding.OnboardingRepository
 import uk.towncrierapp.domain.subscriptions.Entitlement
 import uk.towncrierapp.domain.subscriptions.FeatureGate
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
+import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.Postcode
 import uk.towncrierapp.domain.watchzones.PostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.WatchZone
@@ -31,13 +31,8 @@ import java.util.UUID
 private val INSTANT_ALERT_ENTITLEMENT = Entitlement.STATUS_CHANGE_ALERTS
 
 /**
- * Drives the onboarding wizard: postcode geocoding, tier-based radius
- * limits, tier-aware notification-permission copy, and the custom-shape
- * (polygon) drawing step. Deliberately constructed ONCE per wizard
- * presentation, never per step or on a tier change, so
- * [reconcileTierAfterUpgrade]/[reconcileTierAfterCustomShapeUpgrade] can push
- * a later tier into the same state without losing the postcode, coordinate
- * and radius already entered.
+ * Drives the onboarding wizard: postcode, watch zone size or shape, then notifications. One instance serves the
+ * whole wizard, so that a tier that loads or changes mid-flow keeps what the user already entered.
  */
 @Suppress("TooManyFunctions")
 // Each wizard interaction is single-purpose; splitting the class would only dodge the function count.
@@ -46,37 +41,21 @@ public class OnboardingViewModel(
     private val watchZoneRepository: WatchZoneRepository,
     private val onboardingRepository: OnboardingRepository,
     tier: SubscriptionTier,
-    private val paywallAvailable: Boolean = false,
-    private val enableDebugLogging: Boolean = false,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(initialState(tier, paywallAvailable))
+    private val _uiState = MutableStateFlow(initialState(tier))
     public val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
-    /**
-     * Advances Welcome -> Postcode unconditionally, or Postcode -> Radius
-     * once a postcode has been resolved. Radius -> NotificationPermission
-     * goes through [confirmRadius] instead (and [OnboardingStep.BoundaryDrawing]
-     * -> NotificationPermission through [confirmBoundary]), since both
-     * transitions also build the in-memory zone.
-     */
+    /** Leaves the welcome step. Every later step has its own action. */
     public fun advance() {
-        val next = nextStep(_uiState.value) ?: return
-        _uiState.update { it.copy(step = next) }
+        _uiState.update {
+            if (it.step == OnboardingStep.Welcome) it.copy(step = OnboardingStep.Postcode) else it
+        }
     }
 
-    /**
-     * No-op on [OnboardingStep.Welcome] - the wizard is linear going forward
-     * but not one-way. Stepping back out of [OnboardingStep.BoundaryDrawing]
-     * discards [OnboardingUiState.shapeMode]/[OnboardingUiState.polygonVertices]
-     * and returns to [OnboardingStep.Radius] as a plain circle pick, mirroring
-     * the editor's mode toggle; stepping back from
-     * [OnboardingStep.NotificationPermission] routes to whichever of Radius
-     * or BoundaryDrawing the in-progress zone actually came from, using
-     * [OnboardingUiState.shapeMode] as the source of truth (it is only ever
-     * [WatchZoneShapeMode.CUSTOM] after a genuine [confirmBoundary] call).
-     */
+    /** Goes one step back, discarding a drawn shape when it leaves the drawing step. */
     public fun back() {
         val state = _uiState.value
+        if (state.isBusy) return
         val previous = previousStep(state) ?: return
         _uiState.update {
             val withNewStep = it.copy(step = previous)
@@ -85,24 +64,23 @@ public class OnboardingViewModel(
     }
 
     public fun updatePostcode(value: String) {
-        _uiState.update { it.copy(postcodeInput = value) }
+        _uiState.update { if (it.isLookingUpPostcode) it else it.copy(postcodeInput = value) }
     }
 
-    /** Validates the format locally first - a garbage postcode never spends a network call - before calling [postcodeGeocoder]. */
-    public fun lookUpPostcode() {
-        val raw = _uiState.value.postcodeInput
-        val postcode = Postcode.parse(raw)
+    /** Checks the format on the device, then finds the postcode and moves to the radius step. */
+    public fun submitPostcode() {
+        val state = _uiState.value
+        if (state.step != OnboardingStep.Postcode || state.isLookingUpPostcode) return
+        val postcode = Postcode.parse(state.postcodeInput)
         if (postcode == null) {
-            _uiState.update { it.copy(postcodeError = DomainError.InvalidPostcode(raw)) }
+            _uiState.update { it.copy(postcodeError = DomainError.InvalidPostcode(state.postcodeInput)) }
             return
         }
+        _uiState.update { it.copy(isLookingUpPostcode = true, postcodeError = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLookingUpPostcode = true, postcodeError = null) }
             try {
                 val coordinate = postcodeGeocoder.geocode(postcode.value)
-                _uiState.update {
-                    it.copy(isLookingUpPostcode = false, resolvedPostcode = postcode, geocodedCoordinate = coordinate)
-                }
+                _uiState.update { it.withLocation(postcode, coordinate) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
@@ -151,23 +129,9 @@ public class OnboardingViewModel(
         _uiState.update { it.enterBoundaryDrawingIfEligible() }
     }
 
-    public fun requestCustomShapeUpgrade() {
-        _uiState.update { it.copy(navigateToPaywall = true) }
-    }
-
-    /** Resets the one-shot route-to-paywall signal once the Route has acted on it. */
-    public fun consumeNavigateToPaywall() {
-        _uiState.update { it.copy(navigateToPaywall = false) }
-    }
-
     /**
-     * Pushes a tier raised by a purchase from the radius step's custom-shape
-     * upsell into this SAME instance, via [reconcileTierAfterUpgrade], then
-     * swaps [OnboardingStep.Radius]
-     * for [OnboardingStep.BoundaryDrawing] ONLY when the user is actually
-     * still sitting on the radius step and the new tier is now entitled. A
-     * purchase completing after the user has already moved on (or that
-     * somehow didn't unlock custom shapes) leaves the step untouched.
+     * For a purchase made from the radius step: applies [newTier], then opens the drawing step if the user is still
+     * on the radius step and the tier now allows a custom shape.
      */
     public fun reconcileTierAfterCustomShapeUpgrade(newTier: SubscriptionTier) {
         reconcileTierAfterUpgrade(newTier)
@@ -212,77 +176,46 @@ public class OnboardingViewModel(
         }
     }
 
-    /**
-     * Called when the user taps "Enable notifications". The actual OS
-     * permission request is the Route's job (`rememberLauncherForActivityResult`
-     * needs a composable scope) - this function's only job is to complete
-     * the wizard regardless of the eventual grant/deny result, which is
-     * intentionally never observed here.
-     */
+    /** The user asked for notifications. The wizard waits for [onNotificationPermissionAnswered]. */
     public fun requestNotificationPermission() {
-        completeOnboarding()
+        _uiState.update {
+            if (it.pendingZone == null || it.isBusy) it else it.copy(isRequestingPermission = true)
+        }
     }
 
-    /** Free-tier's honest path: no OS permission was ever requested. */
-    public fun skipNotifications() {
+    /** Completes the wizard whatever the answer was, and also when the system has nothing to ask. */
+    public fun onNotificationPermissionAnswered() {
         completeOnboarding()
     }
 
     /**
-     * Persists the in-memory zone best-effort - a failure is logged, not
-     * blocking - sets the device latch, and signals completion. The zones
-     * tab then shows empty and the user can retry from there rather than
-     * being trapped in the wizard.
+     * Saves the zone, sets the device latch and signals completion, once. A failed save does not hold the user in
+     * the wizard: the Zones tab shows no zone and offers to add one.
      */
+    @Suppress("SwallowedException")
     public fun completeOnboarding() {
+        val state = _uiState.value
+        val zone = state.pendingZone ?: return
+        if (state.isCompleting || state.isComplete) return
+        _uiState.update { it.copy(isCompleting = true, isRequestingPermission = false) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isCompleting = true) }
-            _uiState.value.pendingZone?.let { zone ->
-                try {
-                    watchZoneRepository.create(zone)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: DomainError) {
-                    log(enableDebugLogging) { "best-effort watch zone save failed at onboarding completion: $e" }
-                }
+            try {
+                watchZoneRepository.create(zone)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DomainError) {
+                // Deliberately ignored, as above.
             }
             onboardingRepository.setOnboardingComplete(true)
             _uiState.update { it.copy(isCompleting = false, isComplete = true) }
         }
     }
 
-    /**
-     * Pushes a tier raised by a paywall purchase into this
-     * SAME instance - the caller re-resolves the tier after the purchase
-     * flow and calls this rather than recreating the ViewModel, which is
-     * what preserves postcode/coordinate/radius already entered. Also
-     * refreshes [OnboardingUiState.allowsCustomBoundary] - see
-     * [reconcileTierAfterCustomShapeUpgrade] for the mid-flow step swap this
-     * alone does NOT perform.
-     */
+    /** Applies a tier that loaded or changed while the wizard is on screen. */
     public fun reconcileTierAfterUpgrade(newTier: SubscriptionTier) {
-        _uiState.update { state ->
-            val limits = WatchZoneLimits(newTier)
-            val newMax = limits.maxRadiusMetres.toFloat()
-            val clampedRadius = minOf(state.radiusMetres, newMax)
-            state.copy(
-                tier = newTier,
-                maxRadiusMetres = newMax,
-                radiusMetres = clampedRadius,
-                canUnlockLargerRadius = paywallAvailable && newTier < SubscriptionTier.PRO,
-                hasInstantAlertEntitlement = FeatureGate(newTier).hasEntitlement(INSTANT_ALERT_ENTITLEMENT),
-                allowsCustomBoundary = limits.allowsCustomBoundary,
-            )
-        }
+        _uiState.update { it.withTier(newTier) }
     }
 }
-
-private fun nextStep(state: OnboardingUiState): OnboardingStep? =
-    when (state.step) {
-        OnboardingStep.Welcome -> OnboardingStep.Postcode
-        OnboardingStep.Postcode -> if (state.geocodedCoordinate != null) OnboardingStep.Radius else null
-        OnboardingStep.Radius, OnboardingStep.BoundaryDrawing, OnboardingStep.NotificationPermission -> null
-    }
 
 private fun previousStep(state: OnboardingUiState): OnboardingStep? =
     when (state.step) {
@@ -307,15 +240,11 @@ private fun previousStep(state: OnboardingUiState): OnboardingStep? =
         }
     }
 
-private fun initialState(
-    tier: SubscriptionTier,
-    paywallAvailable: Boolean,
-): OnboardingUiState {
+private fun initialState(tier: SubscriptionTier): OnboardingUiState {
     val limits = WatchZoneLimits(tier)
     return OnboardingUiState(
         tier = tier,
         maxRadiusMetres = limits.maxRadiusMetres.toFloat(),
-        canUnlockLargerRadius = paywallAvailable && tier < SubscriptionTier.PRO,
         hasInstantAlertEntitlement = FeatureGate(tier).hasEntitlement(INSTANT_ALERT_ENTITLEMENT),
         allowsCustomBoundary = limits.allowsCustomBoundary,
     )
@@ -344,10 +273,37 @@ private fun OnboardingUiState.enterBoundaryDrawingIfEligible(): OnboardingUiStat
         this
     }
 
-private inline fun log(
-    enableDebugLogging: Boolean,
-    message: () -> String,
-) {
-    // Guarded so plain JVM unit tests never touch android.util.Log.
-    if (enableDebugLogging) Log.w("OnboardingViewModel", message())
+private fun OnboardingUiState.withLocation(
+    postcode: Postcode,
+    coordinate: Coordinate,
+): OnboardingUiState {
+    val done = copy(isLookingUpPostcode = false)
+    // The user can go back while the lookup runs.
+    if (step != OnboardingStep.Postcode) return done
+    return done.copy(resolvedPostcode = postcode, geocodedCoordinate = coordinate, step = OnboardingStep.Radius)
+}
+
+private fun OnboardingUiState.withTier(newTier: SubscriptionTier): OnboardingUiState {
+    val limits = WatchZoneLimits(newTier)
+    val newMax = limits.maxRadiusMetres.toFloat()
+    val updated =
+        copy(
+            tier = newTier,
+            maxRadiusMetres = newMax,
+            radiusMetres = minOf(radiusMetres, newMax),
+            hasInstantAlertEntitlement = FeatureGate(newTier).hasEntitlement(INSTANT_ALERT_ENTITLEMENT),
+            allowsCustomBoundary = limits.allowsCustomBoundary,
+        )
+    if (!limits.allowsCustomBoundary && shapeMode == WatchZoneShapeMode.CUSTOM) return updated.withoutCustomShape()
+    val zone = pendingZone ?: return updated
+    if (zone.boundary != null) return updated
+    return updated.copy(pendingZone = zone.copy(radiusMetres = limits.clampRadius(zone.radiusMetres)))
+}
+
+private fun OnboardingUiState.withoutCustomShape(): OnboardingUiState {
+    val isPastRadius = step == OnboardingStep.BoundaryDrawing || step == OnboardingStep.NotificationPermission
+    return discardCustomShapeDrawing().copy(
+        pendingZone = null,
+        step = if (isPastRadius) OnboardingStep.Radius else step,
+    )
 }

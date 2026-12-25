@@ -77,8 +77,11 @@ public sealed class DomainError : Exception() {
         public val body: String?,
     ) : DomainError()
 
+    /** The user closed the sign-in browser. Nothing went wrong, so nothing is shown. */
+    public object AuthenticationCancelled : DomainError()
+
     /**
-     * Sign-in itself failed (cancelled, provider error, ...). The optional
+     * Sign-in itself failed (provider error, ...). The optional
      * [cause] overload calls [initCause] rather than storing a property, so
      * `cause` stays out of `equals`/`copy` while keeping the original SDK
      * exception in the stack trace.
@@ -125,6 +128,7 @@ public val DomainError.isRetryable: Boolean
             -> true
 
             DomainError.NotFound,
+            DomainError.AuthenticationCancelled,
             // The postcode itself is unknown.
             is DomainError.GeocodingFailed,
             DomainError.BoundaryVertexCount,

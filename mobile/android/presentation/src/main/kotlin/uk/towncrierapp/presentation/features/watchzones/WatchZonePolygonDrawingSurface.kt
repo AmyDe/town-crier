@@ -61,6 +61,7 @@ internal fun PolygonDrawingSection(
     centre: Coordinate,
     onShapeEvent: (WatchZoneShapeEvent) -> Unit,
     modifier: Modifier = Modifier,
+    showsInstructions: Boolean = true,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
         PolygonDrawingMap(
@@ -88,11 +89,13 @@ internal fun PolygonDrawingSection(
                 Text(stringResource(R.string.watch_zone_editor_polygon_undo_button))
             }
         }
-        Text(
-            text = stringResource(R.string.watch_zone_editor_polygon_instructions),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (showsInstructions) {
+            Text(
+                text = stringResource(R.string.watch_zone_editor_polygon_instructions),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

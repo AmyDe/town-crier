@@ -32,8 +32,7 @@ class OnboardingViewModelRadiusTest {
             )
         viewModel.advance() // Welcome -> Postcode
         viewModel.updatePostcode("SW1A 1AA")
-        viewModel.lookUpPostcode()
-        viewModel.advance() // Postcode -> Radius
+        viewModel.submitPostcode() // Postcode -> Radius
         return viewModel
     }
 
@@ -89,8 +88,7 @@ class OnboardingViewModelRadiusTest {
             )
         viewModel.advance()
         viewModel.updatePostcode("SW1A 1AA")
-        viewModel.lookUpPostcode()
-        viewModel.advance()
+        viewModel.submitPostcode()
 
         viewModel.confirmRadius()
 
@@ -139,31 +137,18 @@ class OnboardingViewModelRadiusTest {
     }
 
     @Test
-    fun `canUnlockLargerRadius is always false while paywallAvailable is false, regardless of tier`() {
-        // With no paywall the chip must be hidden entirely, not merely routed
-        // to a dead tap target, so this must be false even below Pro.
-        assertFalse(aViewModelOnRadiusStep(SubscriptionTier.FREE).uiState.value.canUnlockLargerRadius)
-        assertFalse(aViewModelOnRadiusStep(SubscriptionTier.PERSONAL).uiState.value.canUnlockLargerRadius)
-    }
+    fun `a tier that loads lower clamps the zone already built`() {
+        val viewModel = aViewModelOnRadiusStep(SubscriptionTier.PRO)
+        viewModel.updateRadius(8_000f)
+        viewModel.confirmRadius()
 
-    @Test
-    fun `when paywallAvailable is true, reconcileTierAfterUpgrade to Pro hides the unlock-larger-zones chip`() {
-        val viewModel =
-            OnboardingViewModel(
-                FakePostcodeGeocoder(Result.success(aCoordinate())),
-                FakeWatchZoneRepository(),
-                FakeOnboardingRepository(),
-                SubscriptionTier.FREE,
-                paywallAvailable = true,
-            )
-        viewModel.advance()
-        viewModel.updatePostcode("SW1A 1AA")
-        viewModel.lookUpPostcode()
-        viewModel.advance()
-        assertTrue(viewModel.uiState.value.canUnlockLargerRadius)
+        viewModel.reconcileTierAfterUpgrade(SubscriptionTier.FREE)
 
-        viewModel.reconcileTierAfterUpgrade(SubscriptionTier.PRO)
-
-        assertFalse(viewModel.uiState.value.canUnlockLargerRadius)
+        assertEquals(OnboardingStep.NotificationPermission, viewModel.uiState.value.step)
+        assertEquals(
+            2_000.0,
+            viewModel.uiState.value.pendingZone
+                ?.radiusMetres,
+        )
     }
 }
