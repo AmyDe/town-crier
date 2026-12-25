@@ -38,7 +38,6 @@ type hideChecker interface {
 	Hidden(ctx context.Context, authorityCode, address, postcode string) (bool, error)
 }
 
-// handler serves the single-application read endpoints.
 type handler struct {
 	store     appStore
 	refresher snapshotRefresher

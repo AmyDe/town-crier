@@ -159,8 +159,7 @@ func TestHandler_GetByAuthorityAndName_Found(t *testing.T) {
 	if v, ok := got["latestUnreadEvent"]; !ok || v != nil {
 		t.Errorf("latestUnreadEvent must be present and null: %v (present=%v)", v, ok)
 	}
-	// The by-id detail response now carries the additive authoritySlug, computed
-	// round-trip-safe from the resolver (AreaID 471 -> "city-of-london").
+	// AreaID 471 resolves to "city-of-london".
 	if got["authoritySlug"] != "city-of-london" {
 		t.Errorf("authoritySlug: got %v, want city-of-london", got["authoritySlug"])
 	}
@@ -324,8 +323,6 @@ func TestHandler_GetByAuthorityAndName_ResolvedSlug_NoWarn(t *testing.T) {
 		t.Error("resolver knew the area id; fallback warn must not fire")
 	}
 }
-
-// ── GET /v1/applications/by-slug/{authoritySlug}/{ref...} (anonymous) ──────────
 
 func TestHandler_GetBySlug_Found(t *testing.T) {
 	t.Parallel()

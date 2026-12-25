@@ -146,8 +146,6 @@ func TestRoutes_AuthorityByID(t *testing.T) {
 		if c.status != http.StatusNotFound {
 			t.Fatalf("status: got %d, want 404", c.status)
 		}
-		// Iteration 1: bodyless 404 (Results.NotFound). The PascalCase backfill
-		// body is added by middleware in iteration 2.
 		if len(c.body) != 0 {
 			t.Errorf("body: got %q, want empty", c.body)
 		}

@@ -1309,11 +1309,8 @@ func seedNotification(t *testing.T, pool *pgxpool.Pool, id, userID, appUID strin
 }
 
 // backfillReadAt replays migration 0015's two backfill UPDATEs, deriving read_at
-// from the seeded watermark rows. Calling it after a watermark+notification
-// fixture makes read_at IS NULL reproduce the old created_at > last_read_at unread
-// set exactly — the equivalence acceptance criterion (ADR 0035). A notification for
-// a user with NO watermark row is marked read (read_at = created_at), matching the
-// old "no notification_state ⇒ no unread" behaviour for existing users.
+// from the seeded watermark rows. A notification for a user with no watermark
+// row is marked read (read_at = created_at).
 func backfillReadAt(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	ctx := context.Background()

@@ -199,7 +199,6 @@ const (
 // is longitude and $2 latitude (via nearbyPoint), $3 the radius, $4 the limit.
 const dateFromWhere = "SELECT " + dateColumns + " FROM applications WHERE ST_DWithin(location, " + nearbyPoint + ", $3)"
 
-// First-page queries: spatial predicate only, ordered, limited.
 const (
 	newestFirstQuery = dateFromWhere + newestOrderBy
 	oldestFirstQuery = dateFromWhere + oldestOrderBy
@@ -240,8 +239,6 @@ const (
 // directions (state ASC / date DESC) make the keyset predicate per-key.
 const statusOrderBy = " ORDER BY app_state ASC NULLS LAST, start_date DESC NULLS LAST, authority_code, planit_name LIMIT $4"
 
-// statusFirstQuery is the status first page: spatial predicate only, ordered,
-// limited. It reuses dateFromWhere (same projection: appColumns + authority_code).
 const statusFirstQuery = dateFromWhere + statusOrderBy
 
 // Status keyset queries. The "strictly after the cursor" predicate exactly mirrors
@@ -367,8 +364,6 @@ func decodeZoneCursor(token string, sort Sort, status string, unread bool, tags 
 	return &decoded, nil
 }
 
-// findDistanceZonePage serves SortDistance: the KNN nearest-first query
-// with a sort-aware (mode="distance") cursor on (distance, planit_name).
 func (s *PostgresStore) findDistanceZonePage(ctx context.Context, latitude, longitude, radiusMetres float64, limit int, c *pageCursor) ([]PlanningApplication, string, error) {
 	query, args := findNearbyFirstPageQuery, []any{longitude, latitude, radiusMetres, limit}
 	if c != nil {
@@ -411,8 +406,6 @@ func (s *PostgresStore) findDistanceZonePage(ctx context.Context, latitude, long
 	return apps, next, nil
 }
 
-// findDateZonePage serves SortNewest/SortOldest: the start_date-ordered query with
-// a keyset cursor on (start_date, authority_code, planit_name).
 func (s *PostgresStore) findDateZonePage(ctx context.Context, latitude, longitude, radiusMetres float64, sort Sort, limit int, c *pageCursor) ([]PlanningApplication, string, error) {
 	query, args := dateZoneQuery(sort, latitude, longitude, radiusMetres, limit, c)
 	return s.collectKeysetPage(ctx, sort, latitude, longitude, query, args, limit, func(last datePageRow) pageCursor {
@@ -420,10 +413,8 @@ func (s *PostgresStore) findDateZonePage(ctx context.Context, latitude, longitud
 	})
 }
 
-// nearbyAppOf, datePageAppOf and activityAppOf project the hydrated application
-// out of each paged-row type for collectPage. Every row carries the application
-// in its .app field; these adapters exist only because Go generics cannot read a
-// struct field through a type parameter.
+// These adapters exist only because Go generics cannot read a struct field
+// through a type parameter.
 func nearbyAppOf(r nearbyRow) PlanningApplication     { return r.app }
 func datePageAppOf(r datePageRow) PlanningApplication { return r.app }
 func activityAppOf(r activityPageRow) PlanningApplication {
@@ -603,8 +594,6 @@ const activityFromWhere = "SELECT " + dateColumns + ", " + activityExpr + " AS a
 // the unique tiebreak.
 const activityOrderBy = " ORDER BY " + activityExpr + " DESC NULLS LAST, authority_code, planit_name LIMIT $4"
 
-// recentActivityFirstQuery is the recent-activity first page: join + spatial
-// predicate, ordered, limited.
 const recentActivityFirstQuery = activityFromWhere + activityOrderBy
 
 // Keyset queries resuming after a cursor. The predicate exactly mirrors the DESC
