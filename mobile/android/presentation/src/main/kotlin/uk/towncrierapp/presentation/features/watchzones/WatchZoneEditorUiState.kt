@@ -5,14 +5,11 @@ import uk.towncrierapp.domain.subscriptions.Entitlement
 import uk.towncrierapp.domain.subscriptions.FeatureGate
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.Coordinate
+import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 
 /**
- * `WatchZoneEditorScreen` state. [saveCompleted]/[navigateToPaywall] are
- * one-shot signals the Route reconciles (coroutines-and-flow.md "One-shot
- * effects") rather than navigating from the ViewModel: the Route observes
- * them, performs the dismiss/paywall-route side effect, then calls
- * [WatchZoneEditorViewModel.consumeSaveCompleted]/[WatchZoneEditorViewModel.consumeNavigateToPaywall]
- * to reset the flag.
+ * `WatchZoneEditorScreen` state. [saveCompleted] is a one-shot signal: the Route dismisses the editor and calls
+ * [WatchZoneEditorViewModel.consumeSaveCompleted]. [upsell] is the sheet shown over the editor, which stays open.
  */
 public data class WatchZoneEditorUiState(
     val isEditing: Boolean = false,
@@ -31,14 +28,15 @@ public data class WatchZoneEditorUiState(
     val canUnlockLargerRadius: Boolean = false,
     val isSaveEnabled: Boolean = false,
     val saveCompleted: Boolean = false,
-    val navigateToPaywall: Boolean = false,
+    val upsell: EditorUpsell? = null,
     // [polygonVertices] is the open ring as drawn so far (no closing repeat).
     val allowsCustomBoundary: Boolean = false,
     val shapeMode: WatchZoneShapeMode = WatchZoneShapeMode.CIRCLE,
     val polygonVertices: List<Coordinate> = emptyList(),
-    val isPolygonClosed: Boolean = false,
-    val canClosePolygon: Boolean = false,
-    val boundaryError: Boolean = false,
+    val boundaryError: DomainError? = null,
+    val isSaving: Boolean = false,
+    // The shape of the zone being edited, as the server holds it.
+    val storedBoundary: WatchZoneBoundary? = null,
     val workFilter: WorkFilterState = WorkFilterState(),
     // What the editor opened with.
     val savedDraft: EditorDraft = EditorDraft(),
@@ -47,6 +45,13 @@ public data class WatchZoneEditorUiState(
     val hasUnsavedChanges: Boolean
         get() = draft() != savedDraft
 
+    /** The zone has a custom shape that the user's tier can no longer change. */
+    val isShapeLocked: Boolean
+        get() = storedBoundary != null && !allowsCustomBoundary
+
+    val bannerError: DomainError?
+        get() = error ?: boundaryError
+
     val showsLargeZoneWarning: Boolean
         get() = isLargeZone(shapeMode, radiusMetres, polygonVertices)
 
@@ -54,6 +59,13 @@ public data class WatchZoneEditorUiState(
         public const val MIN_RADIUS_METRES: Float = 100f
         public const val DEFAULT_RADIUS_METRES: Float = 1_000f
     }
+}
+
+/** The upgrade prompts that the editor shows over itself. */
+public enum class EditorUpsell {
+    CUSTOM_SHAPE,
+    INSTANT_ALERTS,
+    ZONE_QUOTA,
 }
 
 /** The part of the editor that the user fills in. */

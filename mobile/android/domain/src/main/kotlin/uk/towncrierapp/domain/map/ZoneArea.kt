@@ -7,6 +7,9 @@ import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 private const val POLYGON_MARGIN_FRACTION = 0.3
 private const val MIN_POLYGON_SPAN_DEGREES = 0.006
 
+// The radius whose framing circle spans 1000 m.
+private const val FRESH_DRAWING_RADIUS_METRES = 400.0
+
 /** The single overlay that marks an area on a map. */
 public sealed interface ZoneOutline {
     public data class Circle(
@@ -63,3 +66,9 @@ private fun widened(
     val half = maxOf((max - min) * (1 + POLYGON_MARGIN_FRACTION), MIN_POLYGON_SPAN_DEGREES) / 2
     return middle - half to middle + half
 }
+
+/** What a drawing map opens on: the [vertices] with a margin, or 1000 m around [centre] before the first point. */
+public fun MapViewport.Companion.forDrawing(
+    vertices: List<Coordinate>,
+    centre: Coordinate,
+): MapViewport = fitting(vertices) ?: initial(centre, FRESH_DRAWING_RADIUS_METRES).first

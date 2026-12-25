@@ -73,7 +73,7 @@ private fun WatchZonesTab(shell: Shell) {
     )
 }
 
-/** Save-403 and dismiss-on-save are state the ViewModel exposes; see `WatchZoneEditorRoute`. */
+/** Dismiss-on-save is state the ViewModel exposes; see `WatchZoneEditorRoute`. */
 @Composable
 private fun WatchZoneEditorContent(
     entry: NavBackStackEntry,
@@ -113,6 +113,8 @@ private fun WatchZoneEditor(
                             shell.tier,
                             editingZone,
                             shell.appGraph.watchZones.workTagCatalog,
+                            // Hitting a plan limit is no moment to ask for a review.
+                            onPlanRefusal = shell.appGraph.reviewPrompt.tracker::suppressThisSession,
                         )
                     }
                 },
@@ -122,12 +124,5 @@ private fun WatchZoneEditor(
         leaveGuard = shell.leaveGuard,
         onSaveSuccess = { navController.popBackStack() },
         onDismiss = navController::popBackStack,
-        // No paywall destination yet: dismiss the editor.
-        onUpgradeRequired = {
-            // Hitting a limit is no moment to ask for a review.
-            shell.appGraph.reviewPrompt.tracker
-                .suppressThisSession()
-            navController.popBackStack()
-        },
     )
 }

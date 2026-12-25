@@ -6,9 +6,10 @@
     <string name="large_zone_warning_title">Large zones can be slower to browse</string>
     <string name="large_zone_warning_speed">Your notifications work as normal, but the map and list can take a few seconds to load, especially in cities.</string>
     <string name="large_zone_warning_advice">Just want to keep an eye on your street? Stick to 100-500 m in built-up areas, and under 2 km everywhere else.</string>
+    <string name="large_zone_warning_advice_spoken">Just want to keep an eye on your street? Stick to 100 to 500 metres in built-up areas, and under 2 kilometres everywhere else.</string>
     <string name="large_zone_loading_message">Loading a large zone. This can take a few seconds.</string>
     <string name="unlock_larger_zones_title">Do more with a plan</string>
-    <string name="unlock_larger_zones_body">Bigger watch zones up to 10 km, more than one zone, and instant alerts by push and email. Free gives you a weekly digest.</string>
+    <string name="unlock_larger_zones_body">Bigger watch zones up to 10 km, custom shapes instead of a circle, more than one watch zone, and instant alerts by push and email. Free gives you a weekly digest.</string>
     <string name="application_status_pending">Pending</string>
     <string name="application_status_permitted">Granted</string>
     <string name="application_status_conditions">Granted with conditions</string>
@@ -47,6 +48,7 @@
     <string name="error_message_purchase_pending">Your purchase is waiting for approval. We\'ll unlock it once it\'s approved.</string>
     <string name="error_message_purchase">There was a problem with your purchase. Please try again.</string>
     <string name="error_message_upgrade_required">This feature is on a higher plan. Upgrade to use it.</string>
+    <string name="error_message_custom_shape">Draw a custom shape on Personal or Pro, instead of just a circle.</string>
     <string name="error_message_area_limit">You can save one area on this device. Create a free account to add more.</string>
     <string name="error_message_invalid_postcode">The postcode \'%1$s\' doesn\'t look right. Please enter a valid UK postcode.</string>
     <string name="error_message_postcode_not_found">We couldn\'t find the location for that postcode. Please check and try again.</string>

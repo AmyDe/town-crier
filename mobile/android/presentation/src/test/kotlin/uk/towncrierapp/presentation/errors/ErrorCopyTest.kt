@@ -37,6 +37,8 @@ class ErrorCopyTest {
                 ("Purchase Error" to "There was a problem with your purchase. Please try again."),
             DomainError.InsufficientEntitlement("pro") to
                 ("Upgrade Required" to "This feature is on a higher plan. Upgrade to use it."),
+            DomainError.CustomShapeRequiresPaidPlan to
+                ("Upgrade Required" to "Draw a custom shape on Personal or Pro, instead of just a circle."),
             DomainError.DeviceLocalZoneLimitReached to
                 ("Area Limit Reached" to "You can save one area on this device. Create a free account to add more."),
             DomainError.InvalidPostcode("ZZ1") to

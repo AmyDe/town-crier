@@ -38,12 +38,13 @@ private val UPSELL_EYEBROW_LETTER_SPACING = 0.12.em
  * they hit the one-zone cap; visibility is decided by
  * [WatchZoneListUiState.showsFreeTierUpsell]. Deliberately bordered amber, not
  * the shared [uk.towncrierapp.presentation.designsystem.noticeCard] treatment,
- * so the "View Plans" [PrimaryButton] stays the only filled-amber element.
+ * so the "View Plans" [PrimaryButton] stays the only filled-amber element. The button appears only when
+ * [onViewPlans] leads somewhere.
  */
 @Composable
 public fun WatchZoneInlineUpsellCard(
-    onViewPlans: () -> Unit,
     modifier: Modifier = Modifier,
+    onViewPlans: (() -> Unit)? = null,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -71,6 +72,7 @@ public fun WatchZoneInlineUpsellCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 BenefitRow(icon = Icons.Filled.Add, text = stringResource(R.string.watch_zone_upsell_bigger_zones))
+                BenefitRow(icon = Icons.Filled.Add, text = stringResource(R.string.watch_zone_upsell_custom_shapes))
                 BenefitRow(
                     icon = Icons.Filled.Add,
                     text = stringResource(R.string.watch_zone_upsell_more_than_one_zone),
@@ -85,7 +87,9 @@ public fun WatchZoneInlineUpsellCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            PrimaryButton(text = stringResource(R.string.watch_zone_upsell_view_plans), onClick = onViewPlans)
+            if (onViewPlans != null) {
+                PrimaryButton(text = stringResource(R.string.watch_zone_upsell_view_plans), onClick = onViewPlans)
+            }
         }
     }
 }

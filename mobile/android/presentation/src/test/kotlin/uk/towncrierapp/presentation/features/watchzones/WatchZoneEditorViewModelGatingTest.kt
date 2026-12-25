@@ -67,13 +67,15 @@ class WatchZoneEditorViewModelGatingTest {
     }
 
     @Test
-    fun `requestInstantAlertUpgrade routes to the paywall without setting an inline error`() {
+    fun `a locked alert toggle shows the upsell inside the editor and keeps what was typed`() {
         val viewModel = makeViewModel(SubscriptionTier.FREE)
+        viewModel.updateName("Allotments")
 
         viewModel.requestInstantAlertUpgrade()
 
         val state = viewModel.uiState.value
-        assertTrue(state.navigateToPaywall)
+        assertEquals(EditorUpsell.INSTANT_ALERTS, state.upsell)
+        assertEquals("Allotments", state.name)
         assertNull(state.error)
     }
 

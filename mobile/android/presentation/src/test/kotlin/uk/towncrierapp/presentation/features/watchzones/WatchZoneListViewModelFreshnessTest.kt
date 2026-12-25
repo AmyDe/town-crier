@@ -60,7 +60,8 @@ class WatchZoneListViewModelFreshnessTest {
         sut.load()
         repository.beforeDelete = { CompletableDeferred<Unit>().await() }
 
-        sut.deleteZone(home)
+        sut.requestDelete(home)
+        sut.confirmDelete()
 
         assertEquals(listOf(office), sut.uiState.value.zones)
     }
@@ -71,7 +72,8 @@ class WatchZoneListViewModelFreshnessTest {
         sut.load()
         repository.deleteFailWith = DomainError.NetworkUnavailable
 
-        sut.deleteZone(home)
+        sut.requestDelete(home)
+        sut.confirmDelete()
 
         assertEquals(listOf(home, office), sut.uiState.value.zones)
         assertEquals(DomainError.NetworkUnavailable, sut.uiState.value.error)
@@ -91,7 +93,8 @@ class WatchZoneListViewModelFreshnessTest {
         applicationsScreen.load()
         zonesScreen.load()
 
-        zonesScreen.deleteZone(home)
+        zonesScreen.requestDelete(home)
+        zonesScreen.confirmDelete()
         applicationsScreen.load()
 
         assertEquals(listOf(office), applicationsScreen.uiState.value.zones)

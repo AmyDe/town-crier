@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierRadius
@@ -31,12 +32,12 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 /**
  * In-context upsell affordance beneath the radius slider when the user's
  * tier caps their radius below Pro's 10 km ceiling — a tappable chip rather
- * than a drag-past-the-cap gesture. Sells the whole upgrade, not just a
+ * than a drag-past-the-cap gesture. With no [onClick] it only informs. Sells the whole upgrade, not just a
  * bigger radius (copy shared verbatim with [uk.towncrierapp.presentation.features.watchzones.WatchZoneInlineUpsellCard]).
  */
 @Composable
 public fun UnlockLargerZonesChip(
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -46,8 +47,13 @@ public fun UnlockLargerZonesChip(
                 .heightIn(min = TownCrierSpacing.xxl)
                 .clip(RoundedCornerShape(TownCrierRadius.sm))
                 .background(TownCrierTheme.colors.amberMuted)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
+                .then(
+                    if (onClick == null) {
+                        Modifier.semantics(mergeDescendants = true) {}
+                    } else {
+                        Modifier.clickable(role = Role.Button, onClick = onClick)
+                    },
+                ).padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
         horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -64,11 +70,13 @@ public fun UnlockLargerZonesChip(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (onClick != null) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

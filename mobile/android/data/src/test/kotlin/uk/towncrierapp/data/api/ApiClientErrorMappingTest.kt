@@ -35,7 +35,7 @@ class ApiClientErrorMappingTest {
                     Triple(400, "webhook_format_invalid", DomainError.WebhookFormatInvalid),
                     Triple(403, "webhook_requires_pro", DomainError.WebhookRequiresPro),
                     Triple(403, "work_tags_require_pro", DomainError.InsufficientEntitlement("pro")),
-                    Triple(403, "boundary_requires_paid_tier", DomainError.InsufficientEntitlement("personal")),
+                    Triple(403, "boundary_requires_paid_tier", DomainError.CustomShapeRequiresPaidPlan),
                     Triple(404, "webhook_not_found", DomainError.WebhookNotFound),
                     Triple(409, "zone_name_taken", DomainError.WatchZoneNameTaken),
                     Triple(409, "transaction_already_claimed", DomainError.TransactionAlreadyClaimed),

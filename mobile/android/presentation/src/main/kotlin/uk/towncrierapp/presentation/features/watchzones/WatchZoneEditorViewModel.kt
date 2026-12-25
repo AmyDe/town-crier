@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.Entitlement
-import uk.towncrierapp.domain.subscriptions.FeatureGate
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
+import uk.towncrierapp.domain.watchzones.Postcode
 import uk.towncrierapp.domain.watchzones.PostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
@@ -28,8 +28,7 @@ import java.util.UUID
 
 /**
  * Drives create/edit of a single watch zone: postcode geocoding, tier-based
- * radius limits, the Pro trade filter, and the two instant-alert toggles. Navigation
- * (dismiss-on-save, route-to-paywall) is modelled as state the Route reconciles — see [WatchZoneEditorUiState].
+ * radius limits, custom shapes, the Pro trade filter, and the two instant-alert toggles.
  */
 @Suppress("TooManyFunctions")
 // One function per independent editor interaction.
@@ -39,11 +38,12 @@ public class WatchZoneEditorViewModel(
     private val tier: StateFlow<SubscriptionTier>,
     private val editingZone: WatchZone? = null,
     private val catalogRepository: WorkTagCatalogRepository,
+    private val onPlanRefusal: () -> Unit = {},
 ) : ViewModel() {
     private val limits: WatchZoneLimits
         get() = WatchZoneLimits(tier.value)
 
-    private val _uiState = MutableStateFlow(initialState(tier.value, limits, editingZone))
+    private val _uiState = MutableStateFlow(initialEditorState(tier.value, limits, editingZone))
     public val uiState: StateFlow<WatchZoneEditorUiState> = _uiState.asStateFlow()
 
     private var catalogJob: Job? = null
@@ -75,18 +75,21 @@ public class WatchZoneEditorViewModel(
         _uiState.update { it.copy(emailInstantEnabled = value) }
     }
 
-    /** Surfaces the in-editor subscription upsell when a free-tier user taps a locked instant-alert toggle. */
+    /** Shows the upsell for a locked instant-alert toggle. */
     public fun requestInstantAlertUpgrade() {
-        _uiState.update { it.copy(navigateToPaywall = true) }
+        _uiState.update { it.copy(upsell = EditorUpsell.INSTANT_ALERTS) }
+    }
+
+    public fun dismissUpsell() {
+        _uiState.update { it.copy(upsell = null) }
     }
 
     /**
-     * Single entry point for shape-mode and polygon-drawing interactions; the
-     * rules live in [PolygonDrawingState.applyShapeEvent], shared with
-     * onboarding's custom-shape step.
+     * The single entry point for shape and drawing interactions. A locked shape ignores them all.
      */
     public fun onShapeEvent(event: WatchZoneShapeEvent) {
         _uiState.update { state ->
+            if (state.isShapeLocked) return@update state
             state
                 .withPolygonDrawing(state.toPolygonDrawingState().applyShapeEvent(event, limits.allowsCustomBoundary))
                 .withSaveEnabled()
@@ -154,16 +157,22 @@ public class WatchZoneEditorViewModel(
     }
 
     public fun submitPostcode() {
+        val raw = _uiState.value.postcode
+        val postcode = Postcode.parse(raw)
+        if (postcode == null) {
+            _uiState.update { it.copy(error = DomainError.InvalidPostcode(raw)) }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
-                val coordinate = geocoder.geocode(_uiState.value.postcode)
+                val coordinate = geocoder.geocode(postcode.value)
                 _uiState.update {
                     it
                         .copy(
                             geocodedCoordinate = coordinate,
                             isLoading = false,
-                            name = it.name.ifBlank { it.postcode.trim() },
+                            name = it.name.ifBlank { postcode.value },
                         ).withSaveEnabled()
                 }
             } catch (e: CancellationException) {
@@ -175,64 +184,74 @@ public class WatchZoneEditorViewModel(
     }
 
     /**
-     * Persists the zone. On a quota breach
-     * ([DomainError.InsufficientEntitlement]) routes to the paywall
-     * placeholder and leaves `error` unset — the Route dismisses the editor.
-     * Any other failure sets the inline error and leaves the editor open.
+     * Persists the zone. A zone-quota refusal shows the upsell; any other failure shows in the banner. Both leave
+     * the editor open with its input. A call while a save is in flight, or after one succeeded, does nothing.
      */
-    @Suppress("SwallowedException")
-    // Deliberate degrade path: a quota breach routes to the paywall
-    // placeholder — the UI only needs THAT it happened, not the exception itself.
     public fun save() {
         val state = _uiState.value
-        val coordinate = state.geocodedCoordinate ?: return
-        val boundary =
-            when (val shape = state.resolveShapeForSave()) {
-                ShapeForSave.Circle -> {
-                    null
-                }
-
-                is ShapeForSave.Custom -> {
-                    shape.boundary
-                }
-
-                ShapeForSave.NotReady -> {
-                    return
-                }
-
-                ShapeForSave.Invalid -> {
-                    _uiState.update { it.copy(boundaryError = true) }
-                    return
-                }
-            }
+        if (state.isSaving) return
+        val zone = zoneToSave(state) ?: return
         val workFilter = state.workFilterUpdate()
+        _uiState.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(error = null) }
-            val zone =
-                WatchZone(
-                    id = editingZone?.id ?: WatchZoneId(UUID.randomUUID().toString()),
-                    name = state.name.trim(),
-                    // A drawn shape isn't clamped to the tier's radius cap; the
-                    // server is the source of truth on `boundary_too_large`.
-                    centre = boundary?.centroid ?: coordinate,
-                    radiusMetres = boundary?.enclosingRadiusMetres ?: limits.clampRadius(state.radiusMetres.toDouble()),
-                    authorityId = editingZone?.authorityId ?: 0,
-                    pushEnabled = state.pushEnabled,
-                    emailInstantEnabled = state.emailInstantEnabled,
-                    boundary = boundary,
-                ).withWorkFilter(workFilter, stored = editingZone)
             try {
-                persist(zone, workFilter)
+                persist(zone.withWorkFilter(workFilter, stored = editingZone), workFilter)
                 _uiState.update { it.copy(saveCompleted = true) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: DomainError.InsufficientEntitlement) {
-                _uiState.update { it.copy(navigateToPaywall = true) }
             } catch (e: DomainError.WorkTagsOutOfDate) {
-                _uiState.update { it.copy(error = e) }
+                _uiState.update { it.copy(error = e, isSaving = false) }
                 loadCatalog(bypassCache = true)
+            } catch (e: DomainError.CustomShapeRequiresPaidPlan) {
+                _uiState.update { it.withSaveFailure(e).copy(isSaving = false) }
+                onPlanRefusal()
+            } catch (e: DomainError.InsufficientEntitlement) {
+                _uiState.update { it.withSaveFailure(e).copy(isSaving = false) }
+                onPlanRefusal()
             } catch (e: DomainError) {
-                _uiState.update { it.copy(error = e) }
+                _uiState.update { it.withSaveFailure(e).copy(isSaving = false) }
+            }
+        }
+    }
+
+    // Null when there is nothing to send yet, or when the drawn shape is refused.
+    private fun zoneToSave(state: WatchZoneEditorUiState): WatchZone? {
+        val coordinate = state.geocodedCoordinate ?: return null
+        val base =
+            WatchZone(
+                id = editingZone?.id ?: WatchZoneId(UUID.randomUUID().toString()),
+                name = state.name.trim(),
+                centre = coordinate,
+                radiusMetres = limits.clampRadius(state.radiusMetres.toDouble()),
+                authorityId = editingZone?.authorityId ?: 0,
+                pushEnabled = state.pushEnabled,
+                emailInstantEnabled = state.emailInstantEnabled,
+            )
+        // A locked shape goes back exactly as the server sent it, centre and radius included.
+        if (editingZone != null && state.isShapeLocked) {
+            return base.copy(radiusMetres = editingZone.radiusMetres, boundary = editingZone.boundary)
+        }
+        return when (val shape = state.resolveShapeForSave()) {
+            ShapeForSave.Circle -> {
+                base
+            }
+
+            // A drawn shape isn't clamped to the tier's radius cap: the server decides on `boundary_too_large`.
+            is ShapeForSave.Custom -> {
+                base.copy(
+                    centre = shape.boundary.centroid,
+                    radiusMetres = shape.boundary.enclosingRadiusMetres,
+                    boundary = shape.boundary,
+                )
+            }
+
+            ShapeForSave.NotReady -> {
+                null
+            }
+
+            is ShapeForSave.Invalid -> {
+                _uiState.update { it.copy(boundaryError = shape.error) }
+                null
             }
         }
     }
@@ -247,11 +266,6 @@ public class WatchZoneEditorViewModel(
     /** Resets the one-shot dismiss-editor signal once the Route has acted on it. */
     public fun consumeSaveCompleted() {
         _uiState.update { it.copy(saveCompleted = false) }
-    }
-
-    /** Resets the one-shot route-to-paywall signal once the Route has acted on it. */
-    public fun consumeNavigateToPaywall() {
-        _uiState.update { it.copy(navigateToPaywall = false) }
     }
 }
 
@@ -281,38 +295,35 @@ private fun WatchZone.withWorkFilter(
         }
     }
 
-// Leaves everything the user has entered alone; save() clamps the radius to the tier in force then.
-private fun WatchZoneEditorUiState.withTier(tier: SubscriptionTier): WatchZoneEditorUiState {
-    val limits = WatchZoneLimits(tier)
-    return copy(
-        maxRadiusMetres = limits.maxRadiusMetres.toFloat(),
-        featureGate = FeatureGate(tier),
-        canUnlockLargerRadius = tier < SubscriptionTier.PRO,
-        allowsCustomBoundary = limits.allowsCustomBoundary,
-        workFilter =
-            workFilter.copy(
-                isPro = tier == SubscriptionTier.PRO,
-                isPickerShown = workFilter.isPickerShown && tier == SubscriptionTier.PRO,
-            ),
-    )
-}
+// A plain "personal" refusal is the zone quota. A refusal that needs Pro is about the trade filter.
+private fun WatchZoneEditorUiState.withSaveFailure(error: DomainError): WatchZoneEditorUiState =
+    when {
+        error is DomainError.CustomShapeRequiresPaidPlan -> {
+            copy(upsell = EditorUpsell.CUSTOM_SHAPE)
+        }
+
+        !isEditing && error is DomainError.InsufficientEntitlement && error.required != "pro" -> {
+            copy(upsell = EditorUpsell.ZONE_QUOTA)
+        }
+
+        else -> {
+            copy(error = error)
+        }
+    }
 
 private fun WatchZoneEditorUiState.withSaveEnabled(): WatchZoneEditorUiState =
     copy(isSaveEnabled = geocodedCoordinate != null && name.isNotBlank() && isShapeReady())
 
-/** A circle is always ready to save; a custom shape needs its polygon closed first. */
 private fun WatchZoneEditorUiState.isShapeReady(): Boolean =
     when (shapeMode) {
         WatchZoneShapeMode.CIRCLE -> true
-        WatchZoneShapeMode.CUSTOM -> isPolygonClosed
+        WatchZoneShapeMode.CUSTOM -> polygonVertices.size >= WatchZoneBoundary.MIN_VERTICES
     }
 
 private fun WatchZoneEditorUiState.toPolygonDrawingState(): PolygonDrawingState =
     PolygonDrawingState(
         shapeMode = shapeMode,
         polygonVertices = polygonVertices,
-        isPolygonClosed = isPolygonClosed,
-        canClosePolygon = canClosePolygon,
         boundaryError = boundaryError,
     )
 
@@ -320,49 +331,7 @@ private fun WatchZoneEditorUiState.withPolygonDrawing(drawing: PolygonDrawingSta
     copy(
         shapeMode = drawing.shapeMode,
         polygonVertices = drawing.polygonVertices,
-        isPolygonClosed = drawing.isPolygonClosed,
-        canClosePolygon = drawing.canClosePolygon,
         boundaryError = drawing.boundaryError,
     )
 
 private fun WatchZoneEditorUiState.resolveShapeForSave(): ShapeForSave = toPolygonDrawingState().resolveShapeForSave()
-
-private fun initialState(
-    tier: SubscriptionTier,
-    limits: WatchZoneLimits,
-    editingZone: WatchZone?,
-): WatchZoneEditorUiState {
-    val radius = (editingZone?.radiusMetres?.toFloat() ?: WatchZoneEditorUiState.DEFAULT_RADIUS_METRES)
-    // WatchZoneBoundary.vertices is the closed ring (first vertex repeated
-    // last); the editor's own [WatchZoneEditorUiState.polygonVertices]
-    // mirrors the open, as-tapped ring instead, so the closing repeat is
-    // dropped here and re-added by WatchZoneBoundary.of on save/close.
-    val boundary = editingZone?.boundary
-    val polygonVertices = boundary?.vertices?.dropLast(1).orEmpty()
-    val opened =
-        WatchZoneEditorUiState(
-            isEditing = editingZone != null,
-            name = editingZone?.name.orEmpty(),
-            radiusMetres = radius,
-            maxRadiusMetres = limits.maxRadiusMetres.toFloat(),
-            geocodedCoordinate = editingZone?.centre,
-            pushEnabled = editingZone?.pushEnabled ?: true,
-            emailInstantEnabled = editingZone?.emailInstantEnabled ?: true,
-            featureGate = FeatureGate(tier),
-            instantAlertEntitlement = Entitlement.STATUS_CHANGE_ALERTS,
-            canUnlockLargerRadius = tier < SubscriptionTier.PRO,
-            isSaveEnabled = editingZone != null,
-            allowsCustomBoundary = limits.allowsCustomBoundary,
-            shapeMode = if (boundary != null) WatchZoneShapeMode.CUSTOM else WatchZoneShapeMode.CIRCLE,
-            polygonVertices = polygonVertices,
-            isPolygonClosed = boundary != null,
-            canClosePolygon = polygonVertices.size >= WatchZoneBoundary.MIN_VERTICES,
-            workFilter =
-                WorkFilterState(
-                    selection = WorkTagSelection.of(editingZone),
-                    stored = WorkTagSelection.of(editingZone),
-                    isPro = tier == SubscriptionTier.PRO,
-                ),
-        )
-    return opened.copy(savedDraft = opened.draft())
-}

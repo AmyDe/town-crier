@@ -1,13 +1,14 @@
 package uk.towncrierapp.presentation.features.watchzones
 
 import org.junit.jupiter.api.Test
+import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundaryResult
 import uk.towncrierapp.domain.watchzones.aCoordinate
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -74,19 +75,6 @@ class PolygonDrawingStateTest {
     }
 
     @Test
-    fun `a vertex added after the polygon is closed is ignored`() {
-        var state = closedTriangle()
-
-        state =
-            state.applyShapeEvent(
-                WatchZoneShapeEvent.VertexAdded(aCoordinate(latitude = 51.52)),
-                allowsCustomBoundary = true,
-            )
-
-        assertEquals(triangle, state.polygonVertices)
-    }
-
-    @Test
     fun `a vertex added at the max vertex cap is ignored`() {
         val fullRing = List(WatchZoneBoundary.MAX_VERTICES) { index -> aCoordinate(latitude = 51.0 + index * 0.001) }
         var state = PolygonDrawingState(polygonVertices = fullRing)
@@ -101,47 +89,37 @@ class PolygonDrawingStateTest {
     }
 
     @Test
-    fun `closing is not allowed below 3 vertices`() {
-        var state = PolygonDrawingState()
-        state = state.applyShapeEvent(WatchZoneShapeEvent.VertexAdded(triangle[0]), allowsCustomBoundary = true)
-        state = state.applyShapeEvent(WatchZoneShapeEvent.VertexAdded(triangle[1]), allowsCustomBoundary = true)
-        assertFalse(state.canClosePolygon)
+    fun `tapping the first point below 3 points reports nothing`() {
+        val state = drawn(triangle.take(2)).apply(WatchZoneShapeEvent.FirstVertexTapped)
 
-        state = state.applyShapeEvent(WatchZoneShapeEvent.PolygonClosed, allowsCustomBoundary = true)
-
-        assertFalse(state.isPolygonClosed)
+        assertNull(state.boundaryError)
     }
 
     @Test
-    fun `closing is allowed once 3 vertices are drawn`() {
-        var state = PolygonDrawingState()
-        triangle.forEach {
-            state =
-                state.applyShapeEvent(WatchZoneShapeEvent.VertexAdded(it), allowsCustomBoundary = true)
-        }
-        assertTrue(state.canClosePolygon)
+    fun `tapping the first point of a valid shape reports nothing and keeps the points`() {
+        val state = drawn(triangle).apply(WatchZoneShapeEvent.FirstVertexTapped)
 
-        state = state.applyShapeEvent(WatchZoneShapeEvent.PolygonClosed, allowsCustomBoundary = true)
-
-        assertTrue(state.isPolygonClosed)
-        assertFalse(state.boundaryError)
+        assertNull(state.boundaryError)
+        assertEquals(triangle, state.polygonVertices)
     }
 
     @Test
-    fun `closing a self-intersecting shape surfaces a boundary error and stays open`() {
-        var state = PolygonDrawingState()
-        bowtie.forEach {
-            state =
-                state.applyShapeEvent(
-                    WatchZoneShapeEvent.VertexAdded(it),
-                    allowsCustomBoundary = true,
-                )
-        }
+    fun `tapping the first point of a self-intersecting shape says that it crosses itself`() {
+        val state = drawn(bowtie).apply(WatchZoneShapeEvent.FirstVertexTapped)
 
-        state = state.applyShapeEvent(WatchZoneShapeEvent.PolygonClosed, allowsCustomBoundary = true)
+        assertEquals(DomainError.BoundarySelfIntersecting, state.boundaryError)
+    }
 
-        assertFalse(state.isPolygonClosed)
-        assertTrue(state.boundaryError)
+    @Test
+    fun `a point can still be added after the first point was tapped`() {
+        val extra = aCoordinate(latitude = 51.505, longitude = -0.08)
+
+        val state =
+            drawn(triangle)
+                .apply(WatchZoneShapeEvent.FirstVertexTapped)
+                .apply(WatchZoneShapeEvent.VertexAdded(extra))
+
+        assertEquals(triangle + extra, state.polygonVertices)
     }
 
     @Test
@@ -173,42 +151,11 @@ class PolygonDrawingStateTest {
     }
 
     @Test
-    fun `moving a vertex on a closed polygon that stays valid keeps it closed`() {
-        var state = closedTriangle()
-        val moved = Coordinate(latitude = 51.505, longitude = -0.095)
+    fun `changing the shape clears the last shape error`() {
+        val state = drawn(bowtie).apply(WatchZoneShapeEvent.FirstVertexTapped)
 
-        state = state.applyShapeEvent(WatchZoneShapeEvent.VertexMoved(1, moved), allowsCustomBoundary = true)
-
-        assertTrue(state.isPolygonClosed)
-        assertFalse(state.boundaryError)
-        assertEquals(moved, state.polygonVertices[1])
-    }
-
-    @Test
-    fun `dragging a closed polygon's vertex into a self-intersecting shape reopens it with a boundary error`() {
-        val rectangle =
-            listOf(
-                Coordinate(latitude = 51.50, longitude = -0.10),
-                Coordinate(latitude = 51.50, longitude = -0.09),
-                Coordinate(latitude = 51.51, longitude = -0.09),
-                Coordinate(latitude = 51.51, longitude = -0.10),
-            )
-        var state = PolygonDrawingState()
-        rectangle.forEach {
-            state =
-                state.applyShapeEvent(WatchZoneShapeEvent.VertexAdded(it), allowsCustomBoundary = true)
-        }
-        state = state.applyShapeEvent(WatchZoneShapeEvent.PolygonClosed, allowsCustomBoundary = true)
-        assertTrue(state.isPolygonClosed)
-
-        state =
-            state.applyShapeEvent(
-                WatchZoneShapeEvent.VertexMoved(1, Coordinate(latitude = 51.52, longitude = -0.095)),
-                allowsCustomBoundary = true,
-            )
-
-        assertFalse(state.isPolygonClosed)
-        assertTrue(state.boundaryError)
+        assertNull(state.apply(WatchZoneShapeEvent.UndoRequested).boundaryError)
+        assertNull(state.apply(WatchZoneShapeEvent.VertexMoved(0, aCoordinate())).boundaryError)
     }
 
     @Test
@@ -222,16 +169,6 @@ class PolygonDrawingStateTest {
         state = state.applyShapeEvent(WatchZoneShapeEvent.UndoRequested, allowsCustomBoundary = true)
 
         assertEquals(triangle.dropLast(1), state.polygonVertices)
-    }
-
-    @Test
-    fun `undo on a closed polygon reopens it without removing a vertex`() {
-        var state = closedTriangle()
-
-        state = state.applyShapeEvent(WatchZoneShapeEvent.UndoRequested, allowsCustomBoundary = true)
-
-        assertFalse(state.isPolygonClosed)
-        assertEquals(triangle, state.polygonVertices)
     }
 
     @Test
@@ -253,49 +190,36 @@ class PolygonDrawingStateTest {
     }
 
     @Test
-    fun `resolveShapeForSave returns NotReady for an open CUSTOM polygon`() {
-        val state =
-            PolygonDrawingState(
-                shapeMode = WatchZoneShapeMode.CUSTOM,
-                polygonVertices = triangle,
-                isPolygonClosed = false,
-            )
-
-        assertEquals(ShapeForSave.NotReady, state.resolveShapeForSave())
+    fun `resolveShapeForSave returns NotReady below 3 points`() {
+        assertEquals(ShapeForSave.NotReady, drawn(triangle.take(2)).resolveShapeForSave())
     }
 
     @Test
-    fun `resolveShapeForSave returns the drawn boundary for a closed valid CUSTOM polygon`() {
-        val state = closedTriangle()
-
-        val shape = assertIs<ShapeForSave.Custom>(state.resolveShapeForSave())
+    fun `resolveShapeForSave closes the ring of 3 points that were never closed by hand`() {
+        val shape = assertIs<ShapeForSave.Custom>(drawn(triangle).resolveShapeForSave())
 
         val expected = (WatchZoneBoundary.of(triangle) as WatchZoneBoundaryResult.Valid).boundary
         assertEquals(expected, shape.boundary)
     }
 
     @Test
-    fun `resolveShapeForSave returns Invalid for a closed but self-intersecting CUSTOM state`() {
-        // Not reachable via applyShapeEvent (withPolygonClosed only sets
-        // isPolygonClosed=true once WatchZoneBoundary.of validates) - this
-        // constructs the state directly to prove resolveShapeForSave is
-        // still defensive about it.
-        val state =
-            PolygonDrawingState(shapeMode = WatchZoneShapeMode.CUSTOM, polygonVertices = bowtie, isPolygonClosed = true)
-
-        assertEquals(ShapeForSave.Invalid, state.resolveShapeForSave())
-    }
-
-    private fun closedTriangle(): PolygonDrawingState {
-        var state =
-            PolygonDrawingState().applyShapeEvent(
-                WatchZoneShapeEvent.ModeSelected(WatchZoneShapeMode.CUSTOM),
-                allowsCustomBoundary = true,
+    fun `resolveShapeForSave names what is wrong with the shape`() {
+        val outside = triangle.dropLast(1) + Coordinate(latitude = 48.0, longitude = 2.0)
+        val cases =
+            mapOf(
+                bowtie to DomainError.BoundarySelfIntersecting,
+                triangle + triangle.first() + triangle[1] to DomainError.BoundaryDuplicatePoint,
+                outside to DomainError.BoundaryOutOfBounds,
             )
-        triangle.forEach {
-            state =
-                state.applyShapeEvent(WatchZoneShapeEvent.VertexAdded(it), allowsCustomBoundary = true)
+
+        cases.forEach { (points, error) ->
+            assertEquals(ShapeForSave.Invalid(error), drawn(points).resolveShapeForSave())
         }
-        return state.applyShapeEvent(WatchZoneShapeEvent.PolygonClosed, allowsCustomBoundary = true)
     }
+
+    private fun drawn(points: List<Coordinate>) =
+        PolygonDrawingState(shapeMode = WatchZoneShapeMode.CUSTOM, polygonVertices = points)
+
+    private fun PolygonDrawingState.apply(event: WatchZoneShapeEvent) =
+        applyShapeEvent(event, allowsCustomBoundary = true)
 }

@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.features.watchzones
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -145,7 +146,8 @@ class WatchZoneListViewModelTest {
             WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO), FakeWorkTagCatalogRepository())
         viewModel.load()
 
-        viewModel.deleteZone(zone)
+        viewModel.requestDelete(zone)
+        viewModel.confirmDelete()
 
         assertEquals(emptyList(), viewModel.uiState.value.zones)
         assertEquals(listOf(zone.id), repository.deleteCalls)
@@ -160,7 +162,8 @@ class WatchZoneListViewModelTest {
             WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO), FakeWorkTagCatalogRepository())
         viewModel.load()
 
-        viewModel.deleteZone(zone)
+        viewModel.requestDelete(zone)
+        viewModel.confirmDelete()
 
         assertEquals(listOf(zone), viewModel.uiState.value.zones)
         assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.error)
@@ -183,4 +186,84 @@ class WatchZoneListViewModelTest {
         assertTrue(viewModel.uiState.value.canAddZone)
         assertFalse(viewModel.uiState.value.showsFreeTierUpsell)
     }
+
+    @Test
+    fun `asking to delete sends nothing until it is confirmed`() {
+        val zone = aWatchZone()
+        val repository = FakeWatchZoneRepository(mutableListOf(zone))
+        val viewModel = loadedList(repository)
+
+        viewModel.requestDelete(zone)
+
+        assertEquals(zone, viewModel.uiState.value.pendingDelete)
+        assertEquals(listOf(zone), viewModel.uiState.value.zones)
+        assertTrue(repository.deleteCalls.isEmpty())
+    }
+
+    @Test
+    fun `cancel leaves the zone and sends nothing`() {
+        val zone = aWatchZone()
+        val repository = FakeWatchZoneRepository(mutableListOf(zone))
+        val viewModel = loadedList(repository)
+        viewModel.requestDelete(zone)
+
+        viewModel.cancelDelete()
+        viewModel.confirmDelete()
+
+        assertNull(viewModel.uiState.value.pendingDelete)
+        assertEquals(listOf(zone), viewModel.uiState.value.zones)
+        assertTrue(repository.deleteCalls.isEmpty())
+    }
+
+    @Test
+    fun `one delete request goes out per zone however often the row asks`() {
+        val zone = aWatchZone()
+        val gate = CompletableDeferred<Unit>()
+        val repository = FakeWatchZoneRepository(mutableListOf(zone)).apply { beforeDelete = { gate.await() } }
+        val viewModel = loadedList(repository)
+
+        viewModel.requestDelete(zone)
+        viewModel.requestDelete(zone)
+        viewModel.confirmDelete()
+        viewModel.confirmDelete()
+        // The server still lists the zone while the delete is in flight.
+        viewModel.load()
+        assertTrue(
+            viewModel.uiState.value.zones
+                .isEmpty(),
+        )
+        viewModel.requestDelete(zone)
+        viewModel.confirmDelete()
+        gate.complete(Unit)
+
+        assertEquals(listOf(zone.id), repository.deleteCalls)
+    }
+
+    @Test
+    fun `a refused delete puts the row back where it was`() {
+        val zones = listOf("a", "b", "c").map { aWatchZone(id = WatchZoneId(it), name = it) }
+        val repository =
+            FakeWatchZoneRepository(zones.toMutableList()).apply { deleteFailWith = DomainError.NetworkUnavailable }
+        val viewModel = loadedList(repository)
+
+        viewModel.requestDelete(zones[1])
+        viewModel.confirmDelete()
+
+        assertEquals(zones, viewModel.uiState.value.zones)
+    }
+
+    @Test
+    fun `the upsell sheet opens and closes`() {
+        val viewModel = loadedList(FakeWatchZoneRepository())
+
+        viewModel.showUpsell()
+        assertTrue(viewModel.uiState.value.isUpsellShown)
+
+        viewModel.dismissUpsell()
+        assertFalse(viewModel.uiState.value.isUpsellShown)
+    }
+
+    private fun loadedList(repository: FakeWatchZoneRepository) =
+        WatchZoneListViewModel(repository, MutableStateFlow(SubscriptionTier.PRO), FakeWorkTagCatalogRepository())
+            .also { it.load() }
 }

@@ -13,7 +13,7 @@ public sealed interface WatchZoneShapeEvent {
         public val mode: WatchZoneShapeMode,
     ) : WatchZoneShapeEvent
 
-    /** A map tap landed away from the first vertex — add it as the polygon's next point. */
+    /** A tap on the map away from a point, which adds the next point. */
     public data class VertexAdded(
         public val coordinate: Coordinate,
     ) : WatchZoneShapeEvent
@@ -24,9 +24,9 @@ public sealed interface WatchZoneShapeEvent {
         public val coordinate: Coordinate,
     ) : WatchZoneShapeEvent
 
-    /** The first vertex was tapped with enough vertices down to close the ring. */
-    public data object PolygonClosed : WatchZoneShapeEvent
+    /** The user tapped the first point to finish the shape. */
+    public data object FirstVertexTapped : WatchZoneShapeEvent
 
-    /** The user asked to undo their last drawing action. */
+    /** Removes the last point. */
     public data object UndoRequested : WatchZoneShapeEvent
 }

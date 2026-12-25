@@ -106,6 +106,7 @@ internal data class WatchZoneDto(
     val boundary: GeoJsonPolygonDto? = null,
     val workTags: List<String>? = null,
     val workTagGroups: List<String>? = null,
+    val paused: Boolean = false,
 )
 
 @Serializable
@@ -170,6 +171,7 @@ internal fun WatchZoneDto.toDomain(): WatchZone =
         boundary = boundary?.toDomain(),
         workTags = workTags.orEmpty(),
         workTagGroups = workTagGroups.orEmpty(),
+        paused = paused,
     )
 
 internal fun WatchZone.toCreateRequestDto(): CreateWatchZoneRequestDto {
