@@ -1,30 +1,21 @@
 # Third-party actions pinned to commit SHA for supply-chain safety
 # (tj-actions CVE-2025-30066 rationale — issue #835 slice 4).
 #
-# Three independent, unrelated jobs sharing one file (issue #835 slice 7):
+# Three independent jobs:
 #
-#   drift-check   — daily Pulumi drift detection per stack (shared, dev, prod).
-#                   `pulumi preview --refresh --expect-no-changes` fails loudly
-#                   (non-zero exit) the moment the real Azure state diverges
-#                   from what the Pulumi program declares — e.g. a manual `az`
-#                   change, a portal edit, or drift from an out-of-band script.
-#   cf-ip-check   — weekly check that Cloudflare's published IPv4 origin-pull
-#                   ranges still match the snapshot committed in
-#                   infra/environment.go's cloudflareIPv4Ranges var. No Azure/
-#                   Pulumi/secrets involved — a public unauthenticated GET.
+#   drift-check       — Pulumi drift per stack (shared, dev, prod). Manual only,
+#                       for use after an out-of-band Azure change. It previews the
+#                       checked-out ref, so unreleased infra on main shows as
+#                       drift in prod: check prod from the latest release tag
+#                       (`gh workflow run infra-drift-check.yml --ref <tag>`).
+#   cf-ip-check       — weekly check that Cloudflare's published IPv4 ranges still
+#                       match cloudflareIPv4Ranges in infra/environment.go.
 #   cert-expiry-check — weekly check that every certificate on the shared
-#                   Container Apps environment has a known expiry at least 30
-#                   days away. Read-only `az` query over the same OIDC login.
+#                       Container Apps environment has a known expiry at least 30
+#                       days away.
 #
-# Both jobs also run on workflow_dispatch (in addition to their own cron) so
-# either can be exercised manually. github.event.schedule (the exact cron
-# string that fired) is how each job self-selects on a schedule event; a
-# workflow_dispatch event has no `schedule` value, so the `|| workflow_dispatch`
-# arm covers manual runs of both jobs from a single trigger.
-#
-# Cron times deliberately avoid the other scheduled workflow in this repo
-# (dev-container-app-cleanup.yml: 0 3 * * 1 Monday) — chosen for tidiness (repo is public, Actions minutes are free), not
-# because a collision would break anything.
+# A manual run exercises all three. On a schedule, each weekly job selects itself
+# by the exact cron string that fired.
 #
 # Requires secrets (drift-check and cert-expiry-check jobs; cf-ip-check needs none;
 # cert-expiry-check uses only the three AZURE_* ones):
@@ -50,15 +41,9 @@ name: Infra Drift Check
 
 on:
   schedule:
-    # 15 4 * * * = 04:15 UTC daily. Ahead of the SEO refresh (10:10 UTC) and
-    # clear of the Monday container-app cleanup (03:00 UTC Monday).
-    - cron: '15 4 * * *'
-    # 30 4 * * 1 = 04:30 UTC every Monday. Same low-traffic window as the
-    # daily drift check (15 minutes later, so the two never overlap even on
-    # the Monday both fire) and a different hour from the existing Monday
-    # 03:00 UTC container-app cleanup.
+    # Cloudflare IPv4 ranges.
     - cron: '30 4 * * 1'
-    # 45 4 * * 1 = 04:45 UTC every Monday, 15 minutes after the Cloudflare check.
+    # Certificate expiry.
     - cron: '45 4 * * 1'
   workflow_dispatch:
 
@@ -70,10 +55,9 @@ permissions:
   contents: read
 
 jobs:
-  # ── Daily Pulumi drift check, per stack ──────────────
   drift-check:
     name: "Drift: Pulumi preview (${{ matrix.stack }})"
-    if: github.event.schedule == '15 4 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -130,12 +114,8 @@ jobs:
           stripe-secret-key: ${{ secrets.STRIPE_SECRET_KEY }}
           stripe-webhook-secret: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
 
-      # --expect-no-changes makes this exit non-zero the moment the refreshed
-      # state shows any diff from the program — the drift-detection mechanism
-      # itself, no extra scripting needed. --diff prints property-level detail
-      # (not just "~ resource changed") so a failure is diagnosable straight
-      # from the run log, without a follow-up local `pulumi preview --diff`
-      # (which needs secrets that only exist in this job's ephemeral config).
+      # --diff prints property-level detail, so a failure can be diagnosed from
+      # the log without the secrets that exist only in this job's ephemeral config.
       - name: Pulumi drift check (${{ matrix.stack }})
         working-directory: infra
         env:
