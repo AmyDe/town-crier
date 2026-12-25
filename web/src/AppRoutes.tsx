@@ -6,6 +6,7 @@ import { ConnectedLegalPage } from './features/legal/ConnectedLegalPage';
 import { AuthGuard } from './auth/AuthGuard';
 import { OnboardingGate } from './auth/OnboardingGate';
 import { AppShell } from './components/AppShell/AppShell';
+import { accountDeletionRoute } from './routing/accountDeletionRoute';
 import { webhookDocsRoute } from './routing/webhookDocsRoute';
 
 const ConnectedOnboardingPage = lazy(() =>
@@ -53,6 +54,7 @@ export function AppRoutes() {
       <Route path="/callback" element={<CallbackPage />} />
       <Route path="/legal/:type" element={<ConnectedLegalPage />} />
       <Route path={webhookDocsRoute.path} element={<Suspense fallback={null}><webhookDocsRoute.Component /></Suspense>} />
+      <Route path={accountDeletionRoute.path} element={<Suspense fallback={null}><accountDeletionRoute.Component /></Suspense>} />
 
       {/* Authenticated routes */}
       <Route element={<AuthGuard />}>

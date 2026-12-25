@@ -24,6 +24,10 @@
       "rewrite": "/developers/webhooks.html"
     },
     {
+      "route": "/account-deletion",
+      "rewrite": "/account-deletion.html"
+    },
+    {
       "route": "/assets/*",
       "headers": {
         "Cache-Control": "public, max-age=31536000, immutable"

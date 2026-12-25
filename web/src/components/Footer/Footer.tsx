@@ -40,6 +40,7 @@ export function Footer() {
             <nav aria-label="Legal" className={styles.legal}>
               <a href="/legal/privacy" className={styles.legalLink}>Privacy Policy</a>
               <a href="/legal/terms" className={styles.legalLink}>Terms of Service</a>
+              <a href="/account-deletion" className={styles.legalLink}>Delete your account</a>
             </nav>
           </div>
         </div>
