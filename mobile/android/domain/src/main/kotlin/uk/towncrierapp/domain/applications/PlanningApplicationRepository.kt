@@ -4,10 +4,6 @@ import uk.towncrierapp.domain.map.MapCluster
 import uk.towncrierapp.domain.map.MapViewport
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 
-/**
- * Browses a zone's planning applications and fetches a single application's
- * detail.
- */
 public interface PlanningApplicationRepository {
     /** A page of [zoneId]'s applications under [sort]/[filter]; `cursor == null` requests the first page. */
     public suspend fun applications(
@@ -24,12 +20,8 @@ public interface PlanningApplicationRepository {
     ): PlanningApplication
 
     /**
-     * Anonymous by-slug detail fetch, used to resolve an inbound public share
-     * link (`/a/{authoritySlug}/{ref...}`). The server route itself
-     * requires no auth, but Android only ever calls it once the user is
-     * signed in (see `PendingLinkHolder`).
-     * [authoritySlug] is the API-emitted slug and [ref] is the application's
-     * full area-prefixed PlanIt name, verbatim (slashes preserved).
+     * By-slug detail fetch for an inbound share link (`/a/{authoritySlug}/{ref...}`).
+     * [ref] is the full area-prefixed PlanIt name, slashes preserved.
      */
     public suspend fun detailBySlug(
         authoritySlug: String,
