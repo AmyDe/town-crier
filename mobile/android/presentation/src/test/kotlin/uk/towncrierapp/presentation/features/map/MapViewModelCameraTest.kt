@@ -34,8 +34,7 @@ class MapViewModelCameraTest {
             zones,
             FakeSavedApplicationRepository(),
             FakeMapPreferencesStore(),
-            debounceMillis = 0,
-        )
+            debounceMillis = 0, framingGraceMillis = 0)
     }
 
     @Test

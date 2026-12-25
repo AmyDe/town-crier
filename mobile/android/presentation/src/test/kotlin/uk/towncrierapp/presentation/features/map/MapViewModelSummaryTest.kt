@@ -26,7 +26,7 @@ class MapViewModelSummaryTest {
         FakeSavedApplicationRepository(stored = mutableListOf(aSavedApplication(applicationUid = saved.id)))
     private val planning = FakePlanningApplicationRepository()
     private val sut by lazy {
-        MapViewModel(planning, FakeWatchZoneRepository(), savedRepository, FakeMapPreferencesStore())
+        MapViewModel(planning, FakeWatchZoneRepository(), savedRepository, FakeMapPreferencesStore(), framingGraceMillis = 0)
     }
 
     @Test

@@ -33,6 +33,7 @@ public class MapViewModel(
     private val mapPreferencesStore: MapPreferencesStore,
     private val debounceMillis: Long = DEBOUNCE_MILLIS,
     slowLoadDelayMillis: Long = SLOW_LOAD_DELAY_MILLIS,
+    framingGraceMillis: Long = FRAMING_GRACE_MILLIS,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MapUiState())
     public val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
@@ -154,6 +155,10 @@ public class MapViewModel(
     public fun takeSelectionForDetail(): PlanningApplication? =
         _uiState.value.selectedApplication.also { summary.dismiss() }
 
+    /** Makes the change behind [MapUiState.closedSaveFailure] again. */
+    public fun retryFailedSave() {
+    }
+
     /** Flips the open application's bookmark at once, and flips it back if the server refuses. */
     public fun toggleSaveSelectedApplication() {
         summary.toggleSaved()
@@ -161,6 +166,7 @@ public class MapViewModel(
 
     private companion object {
         const val DEBOUNCE_MILLIS = 250L
+        const val FRAMING_GRACE_MILLIS = 1_000L
     }
 }
 

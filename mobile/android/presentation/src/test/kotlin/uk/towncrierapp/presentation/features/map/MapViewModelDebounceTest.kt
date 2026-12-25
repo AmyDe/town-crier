@@ -50,8 +50,7 @@ class MapViewModelDebounceTest {
             planningRepository,
             watchZoneRepository,
             FakeSavedApplicationRepository(),
-            FakeMapPreferencesStore(),
-        )
+            FakeMapPreferencesStore(), framingGraceMillis = 0)
     }
 
     @Test
@@ -107,8 +106,7 @@ class MapViewModelDebounceTest {
                     planningRepository,
                     watchZoneRepository,
                     FakeSavedApplicationRepository(),
-                    FakeMapPreferencesStore(),
-                )
+                    FakeMapPreferencesStore(), framingGraceMillis = 0)
             sut.load()
             runCurrent()
             val zoneAPanViewport = aMapViewport(west = 5.0, south = 5.0, east = 5.1, north = 5.1)
@@ -138,8 +136,7 @@ class MapViewModelDebounceTest {
                     planningRepository,
                     watchZoneRepository,
                     FakeSavedApplicationRepository(),
-                    FakeMapPreferencesStore(),
-                )
+                    FakeMapPreferencesStore(), framingGraceMillis = 0)
             sut.load()
             runCurrent()
             val callsAfterLoad = planningRepository.fetchClustersCalls.size

@@ -22,6 +22,13 @@ public data class TapFailure(
     val error: DomainError,
 )
 
+/** A bookmark change that failed after its sheet closed. [wasSaved] is what the bookmark went back to. */
+public data class SaveFailure(
+    val applicationId: PlanningApplicationId,
+    val wasSaved: Boolean,
+    val error: DomainError,
+)
+
 /**
  * `MapScreen` state.
  *
@@ -46,6 +53,7 @@ public data class MapUiState(
     val zoomTarget: Coordinate? = null,
     val tapFailure: TapFailure? = null,
     val saveError: DomainError? = null,
+    val closedSaveFailure: SaveFailure? = null,
 ) {
     val error: DomainError? get() = zonesError ?: pinsError
 

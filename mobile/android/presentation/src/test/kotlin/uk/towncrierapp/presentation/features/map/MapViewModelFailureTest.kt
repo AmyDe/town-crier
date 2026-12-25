@@ -35,8 +35,7 @@ class MapViewModelFailureTest {
             zones,
             saved,
             FakeMapPreferencesStore(),
-            debounceMillis = 0,
-        )
+            debounceMillis = 0, framingGraceMillis = 0)
     }
     private val offline = DomainError.NetworkUnavailable
 

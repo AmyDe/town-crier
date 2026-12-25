@@ -32,8 +32,7 @@ class MapViewModelTapRoutingTest {
         planningRepository,
         watchZoneRepository,
         FakeSavedApplicationRepository(),
-        FakeMapPreferencesStore(),
-    )
+        FakeMapPreferencesStore(), framingGraceMillis = 0)
 
     @Test
     fun `tapping a single-member cluster point-reads and opens its summary`() =
