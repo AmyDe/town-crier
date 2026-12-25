@@ -11,7 +11,8 @@
 # ranked (an early "first tier wins" design let a single trailer suppress every
 # sibling commit's note — that is how a multi-PR range silently dropped the
 # onboarding-wizard launch, tc-0557). Per change, in commit order:
-#   1. If the commit carries `Release-Note:` trailer(s), use them verbatim.
+#   1. If the commit carries `Release-Note:` trailer(s), use them verbatim,
+#      unless it changes mobile/android/ and nothing under mobile/ios/.
 #      Authored, plain-English copy — the way to get polished notes:
 #          Release-Note: Saved searches now refresh the moment an application changes.
 #   2. Otherwise, if it is a user-facing mobile/ios/ commit, use its subject with
@@ -43,8 +44,9 @@ RANGE="$(release_range "$PREV" "$CURRENT")"
 
 STOCK="Bug fixes and performance improvements."
 
-# Trailers count from any commit, subjects only from mobile/ios/ commits.
-trailers="$(trailer_notes "$RANGE")"
+# Trailers count from any commit but an Android-only one, subjects only from
+# mobile/ios/ commits.
+trailers="$(trailer_notes_skipping "$(android_only_commits "$RANGE")" "$RANGE")"
 subjects="$(subject_notes "$RANGE" mobile/ios/)"
 notes="$(merge_notes "$trailers" "$subjects")"
 

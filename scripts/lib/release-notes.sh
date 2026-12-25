@@ -18,11 +18,20 @@ release_range() {
 # one line can arrive wrapped across several. Continuation lines are joined until
 # a blank line, another `Key:` trailer or a markdown-ish line.
 trailer_notes() {
-  local range="$1"
-  shift
-  git log --format='%B' "$range" -- "$@" 2>/dev/null \
-    | awk '
+  trailer_notes_skipping "" "$@"
+}
+
+# trailer_notes_skipping <hashes> <range> [path...]: trailer_notes without the
+# trailers of the listed commits (full hashes, one on each line).
+trailer_notes_skipping() {
+  local skip="$1" range="$2"
+  shift 2
+  git log --format='%x01%H%n%B' "$range" -- "$@" 2>/dev/null \
+    | awk -v skip="$(printf '%s' "$skip" | tr '\n' ' ')" '
         function flush() { if (collecting) { print note; collecting = 0 } }
+        BEGIN { n = split(skip, list, " "); for (i = 1; i <= n; i++) skipped["\001" list[i]] = 1 }
+        /^\001/ { flush(); ignore = ($0 in skipped); next }
+        ignore { next }
         {
           if (collecting) {
             if ($0 ~ /^[[:space:]]*$/ \
@@ -44,6 +53,15 @@ trailer_notes() {
         }
         END { flush() }
       ' || true
+}
+
+# android_only_commits <range>: the hashes of the commits that change
+# mobile/android/ and nothing under mobile/ios/. Merge commits are not listed.
+android_only_commits() {
+  local ios
+  ios="$(git log --no-merges --full-history --format='%H' "$1" -- mobile/ios/ 2>/dev/null)"
+  git log --no-merges --full-history --format='%H' "$1" -- mobile/android/ 2>/dev/null \
+    | grep -vxF -e "$ios" || true
 }
 
 # subject_notes <range> <path> [keep-regex]: cleaned subjects of the commits
