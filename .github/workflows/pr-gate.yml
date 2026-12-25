@@ -500,6 +500,9 @@ jobs:
           site-build-key: ${{ secrets.SITE_BUILD_KEY }}
           auth0-m2m-client-id: ${{ secrets.AUTH0_M2M_CLIENT_ID }}
           auth0-m2m-client-secret: ${{ secrets.AUTH0_M2M_CLIENT_SECRET }}
+          # The real values are environment secrets, which PR jobs cannot read.
+          stripe-secret-key: preview-placeholder
+          stripe-webhook-secret: preview-placeholder
 
       - name: Pulumi preview
         if: github.actor != 'dependabot[bot]'

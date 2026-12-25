@@ -242,15 +242,44 @@ func TestAPIContainerAppGetsStripeConfig(t *testing.T) {
 	}
 }
 
-func TestStackFilesKeepStripeOff(t *testing.T) {
+func TestStackFilesSetStripeEnabled(t *testing.T) {
+	t.Parallel()
+	for file, enabled := range map[string]string{"Pulumi.dev.yaml": "true", "Pulumi.prod.yaml": "false"} {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !regexp.MustCompile(`(?m)^\s*town-crier:stripeEnabled: "` + enabled + `"$`).Match(src) {
+			t.Errorf("%s must set town-crier:stripeEnabled: %q", file, enabled)
+		}
+	}
+}
+
+func TestStackFilesWithStripeOnSetEveryPrice(t *testing.T) {
 	t.Parallel()
 	for _, file := range []string{"Pulumi.dev.yaml", "Pulumi.prod.yaml"} {
 		src, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !regexp.MustCompile(`(?m)^\s*town-crier:stripeEnabled: "false"$`).Match(src) {
-			t.Errorf("%s must set town-crier:stripeEnabled: \"false\"", file)
+		if !regexp.MustCompile(`(?m)^\s*town-crier:stripeEnabled: "?true"?`).Match(src) {
+			continue
+		}
+		seen := map[string]string{}
+		for _, key := range stripeConfigKeys {
+			if !strings.HasPrefix(key, "stripePrice") {
+				continue
+			}
+			m := regexp.MustCompile(`(?m)^\s*town-crier:` + key + `: "?(price_[A-Za-z0-9]+)"?$`).FindSubmatch(src)
+			if m == nil {
+				t.Errorf("%s must set town-crier:%s to a Stripe price id", file, key)
+				continue
+			}
+			id := string(m[1])
+			if other, dup := seen[id]; dup {
+				t.Errorf("%s uses %s for both %s and %s", file, id, other, key)
+			}
+			seen[id] = key
 		}
 	}
 }
