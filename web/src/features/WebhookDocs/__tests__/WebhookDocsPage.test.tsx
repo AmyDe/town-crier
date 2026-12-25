@@ -84,13 +84,14 @@ describe('WebhookDocsPage', () => {
     expect(text).not.toMatch(/[–—]/);
   });
 
-  it('offers setup in the iOS app as well as on the web', () => {
+  it('offers setup in the app as well as on the web', () => {
     renderPage();
 
     const section = screen.getByRole('heading', { name: 'Set up a webhook' }).closest('section')!;
-    expect(section.textContent).toContain('In the iOS app, open Settings and tap Webhooks.');
+    expect(section.textContent).toContain('In the app, open Settings and tap Webhooks.');
     expect(section.textContent).toContain('On the web, sign in and open Settings.');
     expect(section.textContent).not.toContain('Sign in on the web');
+    expect(screen.getByRole('main').textContent).not.toMatch(/iphone|\bios\b/i);
   });
 
   it('names Discord in the intro, setup steps and retry rules', () => {

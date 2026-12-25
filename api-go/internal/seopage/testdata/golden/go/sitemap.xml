@@ -63,4 +63,7 @@
   <url>
     <loc>https://towncrierapp.uk/developers/webhooks</loc>
   </url>
+  <url>
+    <loc>https://towncrierapp.uk/account-deletion</loc>
+  </url>
 </urlset>

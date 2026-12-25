@@ -84,10 +84,13 @@
 
 .legal {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--tc-space-md);
 }
 
 .legalLink {
+  white-space: nowrap;
   font-size: var(--tc-text-caption);
   color: var(--tc-text-secondary);
   text-decoration: none;

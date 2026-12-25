@@ -26,8 +26,8 @@ class SpyBootstrap {
 }
 
 describe('renderWhenReady', () => {
-  it.each(['/developers/webhooks', '/developers/webhooks/'])(
-    'waits for the docs chunk before the first render at %s',
+  it.each(['/developers/webhooks', '/developers/webhooks/', '/account-deletion'])(
+    'waits for the page chunk before the first render at %s',
     async (pathname) => {
       const spy = new SpyBootstrap();
 

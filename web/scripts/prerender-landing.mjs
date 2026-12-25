@@ -59,36 +59,55 @@ const page = shell
 
 writeFileSync(indexUrl, page);
 
-const { renderWebhookDocs, applyPageMetadata } = await import('../dist-ssr/webhookDocs.js');
-const webhookDocs = renderWebhookDocs();
-if (!webhookDocs.html.includes('Set up a webhook')) {
-  fail('the webhook docs render does not contain "Set up a webhook"');
+async function writeLazyPage({ name, module, render, expected, file }) {
+  const prerender = await import(`../dist-ssr/${module}.js`);
+  const rendered = prerender[render]();
+  if (!rendered.html.includes(expected)) {
+    fail(`the ${name} render does not contain "${expected}"`);
+  }
+
+  const pageClasses = new Set(
+    [...rendered.html.matchAll(/\sclass="([^"]*)"/g)]
+      .flatMap((match) => match[1].split(/\s+/))
+      .filter(Boolean),
+  );
+  const stylesheets = readdirSync(assets)
+    .filter((asset) => asset.endsWith('.css'))
+    .filter((asset) => {
+      const sheet = readFileSync(new URL(asset, assets), 'utf-8');
+      return [...pageClasses].some((className) => new RegExp(`\\.${className}(?![\\w-])`).test(sheet));
+    })
+    .filter((asset) => !shell.includes(`/assets/${asset}`));
+  if (stylesheets.length === 0) {
+    fail(`no stylesheet in dist/assets defines the ${name} classes`);
+  }
+
+  const links = stylesheets
+    .map((asset) => `<link rel="stylesheet" crossorigin href="/assets/${asset}">`)
+    .join('');
+
+  const lazyPage = prerender
+    .applyPageMetadata(shell, rendered)
+    .replace(MARKER, () => `<div id="root">${rendered.html}</div>`)
+    .replace('</head>', () => `${links}</head>`);
+
+  const output = new URL(file, dist);
+  mkdirSync(new URL('./', output), { recursive: true });
+  writeFileSync(output, lazyPage);
 }
 
-const docsClasses = new Set(
-  [...webhookDocs.html.matchAll(/\sclass="([^"]*)"/g)]
-    .flatMap((match) => match[1].split(/\s+/))
-    .filter(Boolean),
-);
-const docsStylesheets = readdirSync(assets)
-  .filter((file) => file.endsWith('.css'))
-  .filter((file) => {
-    const sheet = readFileSync(new URL(file, assets), 'utf-8');
-    return [...docsClasses].some((className) => new RegExp(`\\.${className}(?![\\w-])`).test(sheet));
-  })
-  .filter((file) => !shell.includes(`/assets/${file}`));
-if (docsStylesheets.length === 0) {
-  fail('no stylesheet in dist/assets defines the webhook docs classes');
-}
-
-const docsLinks = docsStylesheets
-  .map((file) => `<link rel="stylesheet" crossorigin href="/assets/${file}">`)
-  .join('');
-
-// Served at /developers/webhooks via the rewrite in staticwebapp.config.json.
-const docsPage = applyPageMetadata(shell, webhookDocs)
-  .replace(MARKER, () => `<div id="root">${webhookDocs.html}</div>`)
-  .replace('</head>', () => `${docsLinks}</head>`);
-
-mkdirSync(new URL('developers/', dist), { recursive: true });
-writeFileSync(new URL('developers/webhooks.html', dist), docsPage);
+// Each file is served through its rewrite in staticwebapp.config.json.
+await writeLazyPage({
+  name: 'webhook docs',
+  module: 'webhookDocs',
+  render: 'renderWebhookDocs',
+  expected: 'Set up a webhook',
+  file: 'developers/webhooks.html',
+});
+await writeLazyPage({
+  name: 'account deletion',
+  module: 'accountDeletion',
+  render: 'renderAccountDeletion',
+  expected: 'Delete your Town Crier account',
+  file: 'account-deletion.html',
+});

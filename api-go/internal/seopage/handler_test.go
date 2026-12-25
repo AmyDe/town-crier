@@ -168,8 +168,8 @@ func TestRoutes_Sitemap(t *testing.T) {
 	if err := xml.Unmarshal([]byte(resp.Body), &doc); err != nil {
 		t.Fatalf("sitemap is not valid XML: %v", err)
 	}
-	if len(doc.URLs) != len(fs.pages)+1 {
-		t.Fatalf("sitemap has %d urls, want %d catalog pages plus the webhook docs", len(doc.URLs), len(fs.pages))
+	if len(doc.URLs) != len(fs.pages)+2 {
+		t.Fatalf("sitemap has %d urls, want %d catalog pages plus the two static pages", len(doc.URLs), len(fs.pages))
 	}
 	for i, p := range fs.pages {
 		want := "https://towncrierapp.uk/planning"
@@ -188,16 +188,19 @@ func TestRoutes_Sitemap(t *testing.T) {
 	}
 }
 
-func TestRoutes_SitemapListsWebhookDocs(t *testing.T) {
+func TestRoutes_SitemapListsStaticPages(t *testing.T) {
 	t.Parallel()
 	resp := get(t, newTestMux(t, loadFixture(t)), "/sitemap.xml", true)
 	var doc sitemapDoc
 	if err := xml.Unmarshal([]byte(resp.Body), &doc); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	last := doc.URLs[len(doc.URLs)-1]
-	if last.Loc != "https://towncrierapp.uk/developers/webhooks" || last.Lastmod != "" {
-		t.Errorf("last url = %+v, want the webhook docs page without a lastmod", last)
+	static := doc.URLs[len(doc.URLs)-2:]
+	want := []string{"https://towncrierapp.uk/developers/webhooks", "https://towncrierapp.uk/account-deletion"}
+	for i, u := range static {
+		if u.Loc != want[i] || u.Lastmod != "" {
+			t.Errorf("static url %d = %+v, want %q without a lastmod", i, u, want[i])
+		}
 	}
 }
 
