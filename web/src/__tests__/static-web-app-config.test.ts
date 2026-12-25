@@ -15,6 +15,7 @@ interface RouteRule {
   route: string;
   redirect?: string;
   statusCode?: number;
+  rewrite?: string;
 }
 
 interface StaticWebAppConfig {
@@ -35,6 +36,14 @@ describe('staticwebapp.config.json', () => {
       const rule = loadConfig().routes.find((r) => r.route === '/search');
 
       expect(rule).toEqual({ route: '/search', redirect: '/planning/', statusCode: 302 });
+    });
+  });
+
+  describe('prerendered pages', () => {
+    it.each(['/developers/webhooks', '/account-deletion'])('rewrites %s to its own HTML file', (route) => {
+      const rule = loadConfig().routes.find((r) => r.route === route);
+
+      expect(rule).toEqual({ route, rewrite: `${route}.html` });
     });
   });
 

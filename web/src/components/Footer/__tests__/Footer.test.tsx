@@ -65,6 +65,12 @@ describe('Footer', () => {
     expect(link).toHaveAttribute('href', '/legal/terms');
   });
 
+  it('renders an account deletion link', () => {
+    render(<Footer />);
+
+    expect(screen.getByRole('link', { name: 'Delete your account' })).toHaveAttribute('href', '/account-deletion');
+  });
+
   it('renders legal links inside a nav element for accessibility', () => {
     render(<Footer />);
 
@@ -72,7 +78,7 @@ describe('Footer', () => {
     expect(nav).toBeInTheDocument();
 
     const links = within(nav).getAllByRole('link');
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(3);
   });
 
   it('renders small-caps section labels for Explore and Legal', () => {
