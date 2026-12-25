@@ -125,7 +125,7 @@ internal class AppGraph(
     val legal = LegalGraph(core)
     val reviewPrompt = ReviewPromptGraph(core)
     val forceUpdate = ForceUpdateGraph(core)
-    val push = PushGraph(core)
+    val push = PushGraph(core, sessionController::currentSessionToken)
     val webhooks = WebhooksGraph(core)
 
     /** One per signed-in account. */

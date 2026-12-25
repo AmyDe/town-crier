@@ -32,6 +32,9 @@ internal data class ApiEndpoint(
             body: String,
         ) = ApiEndpoint(method = "PATCH", path = path, body = body)
 
-        fun delete(path: String) = ApiEndpoint(method = "DELETE", path = path)
+        fun delete(
+            path: String,
+            body: String? = null,
+        ) = ApiEndpoint(method = "DELETE", path = path, body = body)
     }
 }

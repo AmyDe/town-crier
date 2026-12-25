@@ -34,6 +34,7 @@ import uk.towncrierapp.presentation.features.login.LoginViewModel
 import uk.towncrierapp.presentation.links.openExternalLink
 import uk.towncrierapp.presentation.session.SessionState
 import uk.towncrierapp.presentation.sharing.linkToOpen
+import uk.towncrierapp.presentation.sharing.tapToOpen
 import uk.towncrierapp.presentation.R as PresentationR
 
 /**
@@ -52,7 +53,7 @@ public class MainActivity : ComponentActivity() {
         lifecycleScope.launch { appearanceCoordinator.load() }
         appGraph.activityHosts.attach(this)
         appGraph.signInRelay.register(this)
-        openAppLink(appGraph, intent, isRecreation = savedInstanceState != null)
+        openLink(appGraph, intent, isRecreation = savedInstanceState != null)
         setContent {
             val appearance by appearanceCoordinator.appearance.collectAsStateWithLifecycle()
             SystemBars(this, appearance)
@@ -65,7 +66,7 @@ public class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openAppLink((application as TownCrierApplication).appGraph, intent, isRecreation = false)
+        openLink((application as TownCrierApplication).appGraph, intent, isRecreation = false)
     }
 
     override fun onDestroy() {
@@ -74,16 +75,17 @@ public class MainActivity : ComponentActivity() {
     }
 }
 
-private fun openAppLink(
+/** Opens whichever an intent carries: an App Link, or the application of a tapped push. */
+private fun openLink(
     appGraph: AppGraph,
     intent: Intent,
     isRecreation: Boolean,
 ) {
-    linkToOpen(
-        data = intent.dataString,
-        isRecreation = isRecreation,
-        isFromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0,
-    )?.let(appGraph.pendingLinkHolder::linkReceived)
+    val isFromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+    val link =
+        linkToOpen(intent.dataString, isRecreation, isFromRecents)
+            ?: tapToOpen(alertExtras(intent), isRecreation, isFromRecents)
+    link?.let(appGraph.pendingLinkHolder::linkReceived)
 }
 
 private val tabs =

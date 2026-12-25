@@ -64,6 +64,7 @@ public fun ApplicationListRoute(
     onAddZoneClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    banner: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ApplicationListScreen(
@@ -83,6 +84,7 @@ public fun ApplicationListRoute(
         onAddZoneClick = onAddZoneClick,
         onSettingsClick = onSettingsClick,
         modifier = modifier,
+        banner = banner,
     )
 }
 
@@ -102,6 +104,7 @@ internal fun ApplicationListScreen(
     onAddZoneClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    banner: @Composable () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -128,7 +131,10 @@ internal fun ApplicationListScreen(
             ApplicationListBody(
                 state = state,
                 header = {
-                    ApplicationListHeader(state, zoneChips, filterChips, onZoneSelected, onFilterSelected)
+                    Column {
+                        banner()
+                        ApplicationListHeader(state, zoneChips, filterChips, onZoneSelected, onFilterSelected)
+                    }
                 },
                 onItemVisible = onItemVisible,
                 onApplicationClick = onApplicationClick,

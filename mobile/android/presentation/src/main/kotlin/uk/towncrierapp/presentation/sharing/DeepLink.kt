@@ -2,9 +2,14 @@ package uk.towncrierapp.presentation.sharing
 
 import uk.towncrierapp.domain.applications.PlanningApplicationId
 
-/** Navigation targets reachable via App Links or (future, #777) notification taps. Port of iOS `DeepLink`. */
+/** Navigation targets reachable through App Links or notification taps. */
 public sealed interface DeepLink {
     public data class ApplicationDetail(
+        val id: PlanningApplicationId,
+    ) : DeepLink
+
+    /** A tapped push about one application, which also marks it read. */
+    public data class Alert(
         val id: PlanningApplicationId,
     ) : DeepLink
 

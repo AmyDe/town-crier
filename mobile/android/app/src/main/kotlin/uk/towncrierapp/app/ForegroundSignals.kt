@@ -8,9 +8,10 @@ import kotlinx.coroutines.launch
 import uk.towncrierapp.presentation.reviewprompt.ForegroundState
 import uk.towncrierapp.presentation.reviewprompt.ReviewPromptTracker
 
-/** Reports each time the app comes to the front to the review prompt. */
+/** Reports each time the app comes to the front to the review prompt and to [onForeground]. */
 internal class ForegroundSignals(
     private val tracker: ReviewPromptTracker,
+    private val onForeground: suspend () -> Unit,
 ) : Application.ActivityLifecycleCallbacks {
     private val state = ForegroundState()
 
@@ -21,6 +22,7 @@ internal class ForegroundSignals(
         if (activity !is MainActivity) return
         val isReactivation = state.resumed() ?: return
         scope.launch { tracker.recordAppForegrounded(isReactivation) }
+        scope.launch { onForeground() }
     }
 
     override fun onActivityStopped(activity: Activity) {

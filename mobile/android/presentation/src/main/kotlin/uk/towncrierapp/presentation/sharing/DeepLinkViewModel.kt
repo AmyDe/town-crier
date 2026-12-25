@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import uk.towncrierapp.domain.applications.PlanningApplicationId
 import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
 
@@ -19,11 +20,12 @@ import uk.towncrierapp.domain.auth.DomainError
  * [onOpenedAlert] fires the review-prompt `openedAlert` signal only for the
  * by-id path (push taps and `/applications/{uid}` App Links). A public share
  * link deliberately omits it: arriving from a shared web link is not the
- * instant-alert payoff.
+ * instant-alert payoff. [markRead] is for push taps only.
  */
 public class DeepLinkViewModel(
     private val repository: PlanningApplicationRepository,
     private val onOpenedAlert: suspend () -> Unit = {},
+    private val markRead: suspend (PlanningApplicationId) -> Unit = {},
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DeepLinkUiState())
     public val uiState: StateFlow<DeepLinkUiState> = _uiState.asStateFlow()
@@ -44,7 +46,12 @@ public class DeepLinkViewModel(
                     }
 
                     is DeepLink.ApplicationDetail -> {
-                        resolveApplicationDetail(deepLink)
+                        resolveApplicationDetail(deepLink.id)
+                    }
+
+                    is DeepLink.Alert -> {
+                        resolveApplicationDetail(deepLink.id)
+                        markAlertRead(deepLink.id)
                     }
 
                     is DeepLink.ShareApplication -> {
@@ -54,9 +61,23 @@ public class DeepLinkViewModel(
             }
     }
 
-    private suspend fun resolveApplicationDetail(deepLink: DeepLink.ApplicationDetail) {
+    // Its own job, so that a newer link does not cancel it.
+    @Suppress("SwallowedException") // Best-effort: the row stays unread.
+    private fun markAlertRead(id: PlanningApplicationId) {
+        viewModelScope.launch {
+            try {
+                markRead(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DomainError) {
+                // See above.
+            }
+        }
+    }
+
+    private suspend fun resolveApplicationDetail(id: PlanningApplicationId) {
         try {
-            val application = repository.detail(deepLink.id.authority, deepLink.id.name)
+            val application = repository.detail(id.authority, id.name)
             _uiState.update {
                 it.copy(isResolving = false, resolution = DeepLinkResolution.ShowApplication(application))
             }

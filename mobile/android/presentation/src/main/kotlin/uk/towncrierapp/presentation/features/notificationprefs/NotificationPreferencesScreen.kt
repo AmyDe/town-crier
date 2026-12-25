@@ -1,10 +1,7 @@
 package uk.towncrierapp.presentation.features.notificationprefs
 
 import android.Manifest
-import android.content.Context
-import android.content.Intent
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -57,6 +54,7 @@ import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 import uk.towncrierapp.presentation.designsystem.components.ToggleRow
 import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.features.ScreenPhase
+import uk.towncrierapp.presentation.notifications.openNotificationSettings
 
 private const val DISABLED_ALPHA = 0.4f
 
@@ -98,12 +96,6 @@ public fun NotificationPreferencesRoute(
         onDigestDayChange = viewModel::setDigestDay,
         onRetry = viewModel::load,
         modifier = modifier,
-    )
-}
-
-private fun openNotificationSettings(context: Context) {
-    context.startActivity(
-        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
     )
 }
 

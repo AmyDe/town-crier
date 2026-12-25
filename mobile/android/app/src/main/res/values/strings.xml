@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Town Crier</string>
+    <string name="notification_channel_alerts_name">Planning alerts</string>
+    <string name="notification_channel_alerts_description">New applications and decisions near you, decisions on applications you\'ve saved, and the weekly digest.</string>
 </resources>

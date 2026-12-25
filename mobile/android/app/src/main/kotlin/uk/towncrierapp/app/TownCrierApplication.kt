@@ -9,6 +9,9 @@ import com.auth0.android.Auth0
 import com.auth0.android.authentication.AuthenticationAPIClient
 import com.auth0.android.authentication.storage.SecureCredentialsManager
 import com.auth0.android.authentication.storage.SharedPreferencesStorage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import uk.towncrierapp.data.api.townCrierCallFactory
 import uk.towncrierapp.data.auth.SecureCredentialsManagerStore
 import uk.towncrierapp.mobile.BuildConfig
@@ -26,6 +29,9 @@ private val Context.preferences: DataStore<Preferences> by preferencesDataStore(
 public class TownCrierApplication : Application() {
     internal lateinit var appGraph: AppGraph
         private set
+
+    // Lives as long as the process, as push work outlives any screen.
+    internal val mainScope: CoroutineScope = MainScope()
 
     override fun onCreate() {
         super.onCreate()
@@ -52,12 +58,16 @@ public class TownCrierApplication : Application() {
                         cacheDir = cacheDir,
                         credentialsStore = SecureCredentialsManagerStore(credentialsManager),
                         activityProvider = activityTracker,
+                        push = pushPlatform(this),
                     ),
                 build = AppBuild(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                 options = AppGraphOptions(enableDebugLogging = BuildConfig.DEBUG, callFactory = apiCalls),
             )
 
         // Registered after the tracker of the current activity, which a prompt needs.
-        registerActivityLifecycleCallbacks(ForegroundSignals(appGraph.reviewPrompt.tracker))
+        registerActivityLifecycleCallbacks(
+            ForegroundSignals(appGraph.reviewPrompt.tracker, appGraph.push.registration::retryIfFailed),
+        )
+        mainScope.launch { appGraph.push.follow(appGraph.sessionController.state) }
     }
 }

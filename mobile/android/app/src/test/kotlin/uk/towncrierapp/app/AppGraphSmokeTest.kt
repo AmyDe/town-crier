@@ -48,14 +48,6 @@ class AppGraphSmokeTest {
     }
 
     @Test
-    fun `no device token repository is wired yet`() {
-        val graph =
-            testAppGraph(directory)
-
-        assertEquals(null, graph.push.deviceTokenRepository)
-    }
-
-    @Test
     fun `the version check sends no Authorization header, reads no session and cannot expire one`() =
         runTest {
             val authorization = mutableListOf<String?>()

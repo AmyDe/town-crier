@@ -139,4 +139,79 @@ class DeepLinkViewModelTest {
 
             assertNull(viewModel.uiState.value.error)
         }
+
+    private val alert = DeepLink.Alert(PlanningApplicationId(authority = "9001", name = "24/0001"))
+
+    @Test
+    fun `a tapped alert opens the detail, records openedAlert, then marks it read`() =
+        runTest {
+            val events = mutableListOf<String>()
+            val repository = FakePlanningApplicationRepository()
+            val viewModel =
+                DeepLinkViewModel(
+                    repository,
+                    onOpenedAlert = { events += "openedAlert" },
+                    markRead = { events += "markRead ${it.authority}/${it.name}" },
+                )
+
+            viewModel.resolve(alert)
+
+            assertEquals(listOf("9001" to "24/0001"), repository.detailCalls)
+            assertIs<DeepLinkResolution.ShowApplication>(viewModel.uiState.value.resolution)
+            assertEquals(listOf("openedAlert", "markRead 9001/24/0001"), events)
+        }
+
+    @Test
+    fun `an App Link to an application marks nothing read`() =
+        runTest {
+            val marked = mutableListOf<PlanningApplicationId>()
+            val viewModel = DeepLinkViewModel(FakePlanningApplicationRepository(), markRead = { marked += it })
+
+            viewModel.resolve(DeepLink.ApplicationDetail(alert.id))
+
+            assertTrue(marked.isEmpty())
+        }
+
+    @Test
+    fun `a tapped alert whose detail does not load is still marked read`() =
+        runTest {
+            val marked = mutableListOf<PlanningApplicationId>()
+            var openedAlertCalls = 0
+            val repository =
+                FakePlanningApplicationRepository().apply {
+                    detailFailWith = DomainError.NetworkUnavailable
+                }
+            val viewModel =
+                DeepLinkViewModel(repository, onOpenedAlert = { openedAlertCalls++ }, markRead = { marked += it })
+
+            viewModel.resolve(alert)
+
+            assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.error)
+            assertEquals(listOf(alert.id), marked)
+            assertEquals(0, openedAlertCalls)
+        }
+
+    @Test
+    fun `a failed mark-read changes nothing on screen`() =
+        runTest {
+            val viewModel =
+                DeepLinkViewModel(
+                    FakePlanningApplicationRepository(),
+                    markRead = { throw DomainError.NetworkUnavailable },
+                )
+
+            viewModel.resolve(alert)
+
+            assertNull(viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `a tap opens the alert once, and never from a recreated or Recents launch`() {
+        val extras = mapOf("applicationRef" to "24/0001", "authorityId" to "9001")
+
+        assertEquals(alert, tapToOpen(extras, isRecreation = false, isFromRecents = false))
+        assertNull(tapToOpen(extras, isRecreation = true, isFromRecents = false))
+        assertNull(tapToOpen(extras, isRecreation = false, isFromRecents = true))
+        assertNull(tapToOpen(mapOf("kind" to "digest"), isRecreation = false, isFromRecents = false))
+    }
 }

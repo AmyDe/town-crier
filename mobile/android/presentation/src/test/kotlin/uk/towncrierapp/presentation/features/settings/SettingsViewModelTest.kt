@@ -10,6 +10,8 @@ import uk.towncrierapp.domain.auth.FakeAuthenticationService
 import uk.towncrierapp.domain.auth.UserProfile
 import uk.towncrierapp.domain.auth.anAuthSession
 import uk.towncrierapp.domain.devicetoken.FakeDeviceTokenRepository
+import uk.towncrierapp.domain.devicetoken.FakePushTokenSource
+import uk.towncrierapp.domain.devicetoken.PushRegistration
 import uk.towncrierapp.domain.profile.FakeUserProfileRepository
 import uk.towncrierapp.domain.profile.SubscriptionSource
 import uk.towncrierapp.domain.profile.aServerProfile
@@ -41,7 +43,10 @@ class SettingsViewModelTest {
         appVersion = "1.2.3",
         signOutSupport =
             SettingsSignOutSupport(
-                deviceTokenRepository = deviceTokenRepository,
+                pushRegistration =
+                    deviceTokenRepository?.let { repository ->
+                        PushRegistration(FakePushTokenSource(), repository) { authService }
+                    },
                 onSigningOut = { sessionEvents += "signingOut" },
                 onSignOutFailed = { sessionEvents += "signOutFailed" },
                 onSignedOut = {
@@ -166,7 +171,7 @@ class SettingsViewModelTest {
 
         viewModel.confirmDeleteAccount()
 
-        assertEquals(1, deviceTokenRepository.removeDeviceTokenCalls.size)
+        assertEquals(1, deviceTokenRepository.removeCalls.size)
         assertEquals(1, authService.deleteAccountCalls.size)
         assertEquals(1, signedOutCallCount)
         assertNull(viewModel.uiState.value.deletionError)
@@ -176,7 +181,7 @@ class SettingsViewModelTest {
     fun `deletion succeeds even when the device-token removal fails (best-effort)`() {
         val authService = FakeAuthenticationService()
         val deviceTokenRepository =
-            FakeDeviceTokenRepository(removeDeviceTokenResult = Result.failure(DomainError.NetworkUnavailable))
+            FakeDeviceTokenRepository(removeResult = Result.failure(DomainError.NetworkUnavailable))
         var signedOutCallCount = 0
         val viewModel =
             makeSut(authService = authService, deviceTokenRepository = deviceTokenRepository, onSignedOut = {
@@ -190,7 +195,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `deletion succeeds when no device-token repository has been wired yet (777 not landed)`() {
+    fun `deletion succeeds when there is no push registration`() {
         val authService = FakeAuthenticationService()
         var signedOutCallCount = 0
         val viewModel =
@@ -234,9 +239,25 @@ class SettingsViewModelTest {
 
         viewModel.signOut()
 
-        assertEquals(1, deviceTokenRepository.removeDeviceTokenCalls.size)
+        assertEquals(1, deviceTokenRepository.removeCalls.size)
         assertEquals(1, authService.logoutCalls.size)
         assertEquals(1, signedOutCallCount)
+    }
+
+    @Test
+    fun `a sign-out that fails registers the device for push again`() {
+        val authService =
+            FakeAuthenticationService().apply {
+                logoutResult =
+                    Result.failure(DomainError.NetworkUnavailable)
+            }
+        val deviceTokenRepository = FakeDeviceTokenRepository()
+        val viewModel = makeSut(authService = authService, deviceTokenRepository = deviceTokenRepository)
+
+        viewModel.signOut()
+
+        assertEquals(1, deviceTokenRepository.removeCalls.size)
+        assertEquals(listOf("token-1"), deviceTokenRepository.registerCalls)
     }
 
     // endregion

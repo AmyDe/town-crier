@@ -45,7 +45,7 @@ private fun SettingsContent(shell: Shell) {
                             appVersion = graph.displayVersion,
                             signOutSupport =
                                 SettingsSignOutSupport(
-                                    deviceTokenRepository = graph.push.deviceTokenRepository,
+                                    pushRegistration = graph.push.registration,
                                     onSigningOut = { graph.sessionController.signingOut(shell.account) },
                                     onSignOutFailed = { graph.sessionController.signOutFailed(shell.account) },
                                     onSignedOut = { graph.sessionController.signedOut(shell.account) },

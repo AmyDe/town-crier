@@ -24,6 +24,8 @@ import uk.towncrierapp.presentation.features.applicationdetail.ApplicationDetail
 import uk.towncrierapp.presentation.features.applicationdetail.ApplicationDetailViewModel
 import uk.towncrierapp.presentation.features.applicationlist.ApplicationListRoute
 import uk.towncrierapp.presentation.features.applicationlist.ApplicationListViewModel
+import uk.towncrierapp.presentation.features.pushnudge.PushNudgeRoute
+import uk.towncrierapp.presentation.features.pushnudge.PushNudgeViewModel
 import uk.towncrierapp.presentation.session.AccountEntities
 
 @Serializable
@@ -65,6 +67,15 @@ private fun ApplicationsTab(shell: Shell) {
                     }
                 },
         )
+    val nudgeViewModel: PushNudgeViewModel =
+        viewModel(
+            factory =
+                viewModelFactory {
+                    initializer {
+                        PushNudgeViewModel(graph.settings.notificationPermission, shell.tier, graph.push.isAvailable)
+                    }
+                },
+        )
     OnScreenAppear(listViewModel::load)
     ApplicationListRoute(
         viewModel = listViewModel,
@@ -73,6 +84,7 @@ private fun ApplicationsTab(shell: Shell) {
         },
         onAddZoneClick = { shell.navController.navigate(WatchZoneEditorDestination()) },
         onSettingsClick = shell::openSettings,
+        banner = { PushNudgeRoute(nudgeViewModel) },
     )
 }
 

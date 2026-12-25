@@ -13,12 +13,14 @@ class DataStoreNotificationPermissionTest {
     lateinit var directory: File
 
     private var enabled = false
+    private var channelBlocked = false
 
     private fun kotlinx.coroutines.test.TestScope.makeSut(canPrompt: Boolean = true) =
         DataStoreNotificationPermission(
             PreferenceDataStoreFactory.create(scope = backgroundScope) { File(directory, "p.preferences_pb") },
             isEnabled = { enabled },
             canPrompt = canPrompt,
+            isChannelBlocked = { channelBlocked },
         )
 
     @Test
@@ -44,5 +46,14 @@ class DataStoreNotificationPermissionTest {
     fun `off where Android cannot prompt reads as denied`() =
         runTest {
             assertEquals(NotificationPermissionStatus.DENIED, makeSut(canPrompt = false).status())
+        }
+
+    @Test
+    fun `a blocked alerts channel reads as denied even while notifications are on`() =
+        runTest {
+            enabled = true
+            channelBlocked = true
+
+            assertEquals(NotificationPermissionStatus.DENIED, makeSut().status())
         }
 }
