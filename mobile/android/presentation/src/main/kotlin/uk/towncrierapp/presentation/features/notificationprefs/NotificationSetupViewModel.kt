@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.notificationprefs
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,21 +29,24 @@ public class NotificationSetupViewModel(
     private val _uiState = MutableStateFlow(NotificationSetupUiState())
     public val uiState: StateFlow<NotificationSetupUiState> = _uiState.asStateFlow()
 
-    @Suppress("SwallowedException")
-    // The row then shows no number.
+    private var countJob: Job? = null
+
+    @Suppress("SwallowedException") // The row then shows no number.
     public fun load() {
         refreshPermission()
-        viewModelScope.launch {
-            val count =
-                try {
-                    watchZoneRepository.zones().size
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: DomainError) {
-                    null
-                }
-            _uiState.update { it.copy(zoneCount = count, isCountingZones = false) }
-        }
+        if (countJob?.isActive == true) return
+        countJob =
+            viewModelScope.launch {
+                val count =
+                    try {
+                        watchZoneRepository.zones().size
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: DomainError) {
+                        null
+                    }
+                _uiState.update { it.copy(zoneCount = count, isCountingZones = false) }
+            }
     }
 
     /** For a return from system settings, where the permission may have changed. */
