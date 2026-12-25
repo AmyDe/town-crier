@@ -321,6 +321,21 @@ class NotificationPreferencesViewModelTest {
     }
 
     @Test
+    fun `the message of a failed save goes as soon as the next change is made`() {
+        val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(saved))
+        repository.updatePreferencesResult = Result.failure(DomainError.NetworkUnavailable)
+        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        viewModel.load()
+        viewModel.setSavedDecisionPush(true)
+        val gate = CompletableDeferred<Unit>()
+        repository.beforeUpdatePreferences = { gate.await() }
+
+        viewModel.setSavedDecisionPush(true)
+
+        assertNull(viewModel.uiState.value.saveError)
+    }
+
+    @Test
     fun `a failed PATCH leaves the other three fields untouched`() {
         val initial =
             aProfile(digestDay = DigestDay.THURSDAY, emailDigestEnabled = false, savedDecisionEmail = false)

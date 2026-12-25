@@ -3,7 +3,6 @@ package uk.towncrierapp.presentation.features.notificationprefs
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,7 +42,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,13 +50,13 @@ import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
-import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.ErrorState
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 import uk.towncrierapp.presentation.designsystem.components.ToggleRow
 import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.features.ScreenPhase
+import uk.towncrierapp.presentation.features.watchzones.ErrorBanner
 
 private const val DISABLED_ALPHA = 0.4f
 
@@ -141,35 +139,36 @@ internal fun NotificationPreferencesScreen(
             )
         },
     ) { contentPadding ->
-        FormColumn(
-            modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).fillMaxSize(),
-            contentPadding = PaddingValues(TownCrierSpacing.md),
-            spacing = TownCrierSpacing.lg,
-        ) {
-            PermissionSection(permission = setup.permission, onTurnOnClick = onTurnOnClick)
-            PreferencesBody(
-                state = state,
-                onSavedDecisionPushChange = onSavedDecisionPushChange,
-                onSavedDecisionEmailChange = onSavedDecisionEmailChange,
-                onEmailDigestEnabledChange = onEmailDigestEnabledChange,
-                onDigestDayChange = onDigestDayChange,
-                onRetry = onRetry,
-            )
-            WatchZonesSection(
-                zoneCount = setup.zoneCount,
-                isCounting = setup.isCountingZones,
-                onClick = onZonesClick,
-            )
-            // Android has no per-app notification page worth opening before the user has been asked.
-            if (setup.permission != NotificationPermissionStatus.NOT_DETERMINED) {
-                SystemSettingsSection(onClick = onSystemSettingsClick)
-            }
+        Column(modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).fillMaxSize()) {
             state.saveError?.let { error ->
-                Text(
-                    text = errorMessageText(error),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+                ErrorBanner(
+                    message = errorMessageText(error),
+                    modifier = Modifier.padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
                 )
+            }
+            FormColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(TownCrierSpacing.md),
+                spacing = TownCrierSpacing.lg,
+            ) {
+                PermissionSection(permission = setup.permission, onTurnOnClick = onTurnOnClick)
+                PreferencesBody(
+                    state = state,
+                    onSavedDecisionPushChange = onSavedDecisionPushChange,
+                    onSavedDecisionEmailChange = onSavedDecisionEmailChange,
+                    onEmailDigestEnabledChange = onEmailDigestEnabledChange,
+                    onDigestDayChange = onDigestDayChange,
+                    onRetry = onRetry,
+                )
+                WatchZonesSection(
+                    zoneCount = setup.zoneCount,
+                    isCounting = setup.isCountingZones,
+                    onClick = onZonesClick,
+                )
+                // Android has no per-app notification page worth opening before the user has been asked.
+                if (setup.permission != NotificationPermissionStatus.NOT_DETERMINED) {
+                    SystemSettingsSection(onClick = onSystemSettingsClick)
+                }
             }
         }
     }
@@ -305,50 +304,5 @@ private fun DigestDayPicker(
                 )
             }
         }
-    }
-}
-
-private val aPreviewPreferences =
-    UserPreferences(
-        pushEnabled = true,
-        digestDay = DigestDay.MONDAY,
-        emailDigestEnabled = true,
-        savedDecisionPush = true,
-        savedDecisionEmail = true,
-    )
-
-@Preview(name = "light")
-@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun NotificationPreferencesScreenPreview() {
-    NotificationPreferencesPreview(NotificationPermissionStatus.GRANTED)
-}
-
-@Preview(name = "not asked yet")
-@Composable
-private fun NotificationPreferencesScreenNotAskedPreview() {
-    NotificationPreferencesPreview(NotificationPermissionStatus.NOT_DETERMINED)
-}
-
-@Composable
-private fun NotificationPreferencesPreview(permission: NotificationPermissionStatus) {
-    TownCrierTheme {
-        NotificationPreferencesScreen(
-            state =
-                NotificationPreferencesUiState(
-                    preferences = aPreviewPreferences,
-                    isLoading = false,
-                ),
-            setup = NotificationSetupUiState(permission = permission, zoneCount = 2, isCountingZones = false),
-            onBack = {},
-            onTurnOnClick = {},
-            onSystemSettingsClick = {},
-            onZonesClick = {},
-            onSavedDecisionPushChange = {},
-            onSavedDecisionEmailChange = {},
-            onEmailDigestEnabledChange = {},
-            onDigestDayChange = {},
-            onRetry = {},
-        )
     }
 }
