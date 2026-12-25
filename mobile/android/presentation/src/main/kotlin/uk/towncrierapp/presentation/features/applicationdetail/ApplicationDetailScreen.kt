@@ -67,8 +67,10 @@ public fun ApplicationDetailRoute(
         onBack = onBack,
         onSaveToggleClick = viewModel::toggleSave,
         onPortalClick = { url ->
-            viewModel.portalOpened()
-            openCouncilPortal(context, url)
+            viewModel.openPortal(url) {
+                openCouncilPortal(context, it)
+                true
+            }
         },
         onShareClick = { viewModel.makeShareLink()?.let(onShare) },
         modifier = modifier,
