@@ -14,6 +14,7 @@ import uk.towncrierapp.domain.auth.AuthSession
 import uk.towncrierapp.domain.auth.AuthenticationService
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.auth.SessionExpiryReporter
+import uk.towncrierapp.domain.auth.SessionKeyStore
 import uk.towncrierapp.presentation.sharing.PendingLinkHolder
 import java.util.UUID
 
@@ -28,6 +29,7 @@ public class SessionController(
     private val authService: AuthenticationService,
     private val pendingLinkHolder: PendingLinkHolder,
     private val accountData: AccountData,
+    private val sessionKeys: SessionKeyStore,
 ) : SessionExpiryReporter {
     private val transitions = Mutex()
     private val _state = MutableStateFlow<SessionState>(SessionState.Restoring)
@@ -63,7 +65,8 @@ public class SessionController(
                 end(SessionState.SignedOut)
             } else {
                 accountData.eraseIfPending()
-                enter(AccountScope(accountId, key = accountId))
+                // A session signed in before keys were stored saved its UI state under the account id.
+                enter(AccountScope(accountId, key = sessionKeys.readOrNull() ?: accountId))
             }
         }
     }
@@ -74,7 +77,10 @@ public class SessionController(
             // Again, in case the last erasure failed or the process died part-way through it.
             accountData.eraseIfPending()
             accountData.erase()
-            enter(AccountScope(session.userProfile.userId, key = UUID.randomUUID().toString()))
+            val key = UUID.randomUUID().toString()
+            // After the erasures, which remove the last session's key.
+            sessionKeys.writeIfPossible(key)
+            enter(AccountScope(session.userProfile.userId, key))
         }
     }
 
@@ -164,3 +170,25 @@ public class SessionController(
         }
     }
 }
+
+@Suppress("SwallowedException", "TooGenericExceptionCaught")
+// The cost of a lost key is the open screen after process death, which must not fail a sign-in.
+private suspend fun SessionKeyStore.writeIfPossible(key: String): Boolean =
+    try {
+        write(key)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
+
+@Suppress("SwallowedException", "TooGenericExceptionCaught")
+private suspend fun SessionKeyStore.readOrNull(): String? =
+    try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }

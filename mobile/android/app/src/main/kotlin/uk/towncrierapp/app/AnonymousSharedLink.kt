@@ -75,7 +75,7 @@ internal fun SharedApplicationScreen(
         viewModel(
             factory =
                 viewModelFactory {
-                    initializer { ApplicationDetailViewModel.anonymous(repository, application) }
+                    initializer { ApplicationDetailViewModel.anonymous(repository, application, isCurrent = true) }
                 },
         )
     val context = LocalContext.current

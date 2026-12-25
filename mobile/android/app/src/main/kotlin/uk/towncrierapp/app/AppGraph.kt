@@ -13,10 +13,12 @@ import uk.towncrierapp.data.auth.Auth0AuthenticationService
 import uk.towncrierapp.data.auth.Auth0Config
 import uk.towncrierapp.data.auth.Auth0SignInRelay
 import uk.towncrierapp.data.auth.CurrentActivityProvider
+import uk.towncrierapp.data.auth.DataStoreSessionKeyStore
 import uk.towncrierapp.data.auth.SessionCache
 import uk.towncrierapp.data.profile.ApiUserProfileRepository
 import uk.towncrierapp.data.subscriptions.DataStoreSubscriptionTierCache
 import uk.towncrierapp.domain.auth.AuthenticationService
+import uk.towncrierapp.domain.auth.SessionKeyStore
 import uk.towncrierapp.domain.profile.UserProfileRepository
 import uk.towncrierapp.domain.subscriptions.SubscriptionTierCache
 import uk.towncrierapp.presentation.auth.AuthCoordinator
@@ -89,8 +91,11 @@ internal class AppGraph(
     private val tierCache: SubscriptionTierCache =
         storage.accountStore(::DataStoreSubscriptionTierCache) { clear() }
 
+    private val sessionKeys: SessionKeyStore =
+        storage.accountStore(::DataStoreSessionKeyStore) { clear() }
+
     val sessionController: SessionController =
-        SessionController(authenticationService, pendingLinkHolder, storage.accountData)
+        SessionController(authenticationService, pendingLinkHolder, storage.accountData, sessionKeys)
 
     val activityHosts: ActivityHosts = ActivityHosts(sessionController::releaseViewModels)
 

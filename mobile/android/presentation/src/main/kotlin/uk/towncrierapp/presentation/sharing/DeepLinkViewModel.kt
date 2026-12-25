@@ -79,7 +79,10 @@ public class DeepLinkViewModel(
         try {
             val application = repository.detail(id.authority, id.name)
             _uiState.update {
-                it.copy(isResolving = false, resolution = DeepLinkResolution.ShowApplication(application))
+                it.copy(
+                    isResolving = false,
+                    resolution = DeepLinkResolution.ShowApplication(application, isCurrent = true),
+                )
             }
             onOpenedAlert()
         } catch (e: CancellationException) {
@@ -92,6 +95,7 @@ public class DeepLinkViewModel(
     private suspend fun resolveShareApplication(deepLink: DeepLink.ShareApplication) {
         try {
             val application = repository.detailBySlug(deepLink.authoritySlug, deepLink.ref)
+            // Not current: only the detail's by-id read updates the user's saved snapshot on the server.
             _uiState.update {
                 it.copy(isResolving = false, resolution = DeepLinkResolution.ShowApplication(application))
             }

@@ -45,8 +45,9 @@ internal fun NavGraphBuilder.applicationsNavGraph(shell: Shell) {
 internal fun NavHostController.openApplication(
     entities: AccountEntities,
     application: PlanningApplication,
+    justRead: Boolean = false,
 ) {
-    entities.remember(application)
+    entities.remember(application, justRead)
     navigate(ApplicationDetailDestination(authority = application.id.authority, name = application.id.name))
 }
 
@@ -112,6 +113,7 @@ private fun ApplicationDetail(
                                 graph.applications.repository,
                                 graph.saved.repository,
                                 application,
+                                isCurrent = shell.entities.takeJustRead(application.id),
                                 onSaved = {
                                     graph.reviewPrompt.tracker.recordSignal(ReviewSignal.SavedApplication)
                                 },
