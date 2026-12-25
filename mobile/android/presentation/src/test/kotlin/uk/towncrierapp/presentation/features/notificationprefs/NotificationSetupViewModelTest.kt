@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.features.notificationprefs
 
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
@@ -63,5 +64,18 @@ class NotificationSetupViewModelTest {
         sut.refreshPermission()
 
         assertEquals(NotificationPermissionStatus.GRANTED, sut.uiState.value.permission)
+    }
+
+    @Test
+    fun `a second load while the zones are still being counted reads them only once`() {
+        val gate = CompletableDeferred<Unit>()
+        zones.beforeZones = { gate.await() }
+        val sut = makeSut()
+
+        sut.load()
+        sut.load()
+        gate.complete(Unit)
+
+        assertEquals(1, zones.zonesCallCount)
     }
 }
