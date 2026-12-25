@@ -32,6 +32,12 @@ func (m *recordingMocks) NewResource(args pulumi.MockResourceArgs) (string, reso
 	if args.TypeToken == "azure-native:cognitiveservices:Account" {
 		id = "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.CognitiveServices/accounts/" + args.Name
 	}
+	if args.TypeToken == "azure-native:containerregistry:Registry" {
+		id = "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.ContainerRegistry/registries/" + args.Name
+	}
+	if args.TypeToken == "azure-native:applicationinsights:Component" {
+		id = "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Insights/components/" + args.Name
+	}
 	return id, outputs, nil
 }
 
@@ -51,10 +57,10 @@ func (m *recordingMocks) byType(typ string) []recordedResource {
 	return out
 }
 
-func runWithMocks(t *testing.T, fn func(ctx *pulumi.Context) error) *recordingMocks {
+func runWithMocks(t *testing.T, fn func(ctx *pulumi.Context) error, opts ...pulumi.RunOption) *recordingMocks {
 	t.Helper()
 	mocks := &recordingMocks{}
-	if err := pulumi.RunErr(fn, pulumi.WithMocks("town-crier", "test", mocks)); err != nil {
+	if err := pulumi.RunErr(fn, append(opts, pulumi.WithMocks("town-crier", "test", mocks))...); err != nil {
 		t.Fatal(err)
 	}
 	return mocks

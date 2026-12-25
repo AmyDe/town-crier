@@ -3,6 +3,9 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+	"github.com/pulumi/pulumi/sdk/v3/go/pulumi/config"
 )
 
 func TestMonitorTableCondition_AllowlistsOnlyPersonalDataFreeTables(t *testing.T) {
@@ -15,6 +18,42 @@ func TestMonitorTableCondition_AllowlistsOnlyPersonalDataFreeTables(t *testing.T
 	for _, table := range []string{"ContainerAppHTTPLogs", "AppTraces", "ContainerAppConsoleLogs", "ACSEmailStatusUpdateOperational"} {
 		if strings.Contains(monitorTableCondition, "'"+table+"'") {
 			t.Errorf("%s holds personal data and must not be allowlisted", table)
+		}
+	}
+}
+
+func TestSharedStackLogAlerts_DoNotReadResultCodeAsHTTPStatus(t *testing.T) {
+	t.Setenv("ARM_SUBSCRIPTION_ID", "sub-1")
+
+	stackConfig := func(info *pulumi.RunInfo) {
+		info.Config = map[string]string{
+			"town-crier:ciServicePrincipalId":          "ci-sp",
+			"town-crier:monitorServicePrincipalId":     "monitor-sp",
+			"town-crier:postgresAadAdminObjectId":      "admin-id",
+			"town-crier:postgresAadAdminPrincipalName": "admin-name",
+			"town-crier:alertEmail":                    "alerts@example.com",
+		}
+	}
+	mocks := runWithMocks(t, func(ctx *pulumi.Context) error {
+		return runSharedStack(ctx, config.New(ctx, "town-crier"), pulumi.StringMap{})
+	}, stackConfig)
+
+	queries := map[string]string{}
+	for _, rule := range mocks.byType("azure-native:monitor:ScheduledQueryRule") {
+		criteria := prop(t, rule.inputs, "criteria").ObjectValue()
+		for _, condition := range prop(t, criteria, "allOf").ArrayValue() {
+			queries[rule.name] += prop(t, condition.ObjectValue(), "query").StringValue()
+		}
+	}
+
+	for _, name := range []string{"alert-api-5xx-prod", "alert-appstore-webhook-failures-prod"} {
+		if queries[name] == "" {
+			t.Errorf("no query rendered for %s", name)
+		}
+	}
+	for name, query := range queries {
+		if strings.Contains(strings.ToLower(query), "resultcode") {
+			t.Errorf(`%s reads ResultCode, which holds the OTel span status, not the HTTP status: use Properties["http.response.status_code"]`, name)
 		}
 	}
 }
