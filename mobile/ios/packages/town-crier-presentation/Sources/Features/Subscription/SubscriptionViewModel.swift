@@ -59,8 +59,8 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
     currentEntitlement?.isLifetime != true && profile?.subscriptionSource != .stripeLifetime
   }
 
-  public var showsWebPaymentNotice: Bool {
-    profile?.subscriptionSource == .stripe
+  public var paymentNotice: String? {
+    profile?.subscriptionSource == .stripe ? PaymentNotice.website : nil
   }
 
   // A web subscriber is offered only what sits above the plan they already pay for.

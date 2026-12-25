@@ -24,8 +24,8 @@ public struct SubscriptionView: View {
         } else if let error = viewModel.error {
           errorSection(error)
         } else {
-          if viewModel.showsWebPaymentNotice {
-            WebPaymentNotice()
+          if let notice = viewModel.paymentNotice {
+            PaymentNotice(text: notice)
           }
           if let message = viewModel.purchasePendingMessage {
             pendingPurchaseBanner(message)

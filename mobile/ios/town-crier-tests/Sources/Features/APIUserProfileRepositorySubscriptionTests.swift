@@ -28,10 +28,14 @@ struct APIUserProfileRepositorySubscriptionTests {
 
   @Test(arguments: [
     ("apple_lifetime", SubscriptionSource.appleLifetime),
+    ("google", .google),
+    ("google_lifetime", .googleLifetime),
     ("stripe", .stripe),
     ("stripe_lifetime", .stripeLifetime),
     ("offer_code", .offerCode),
     ("admin", .admin),
+    ("play_store", .elsewhere),
+    ("", .elsewhere),
   ])
   func decodesEachSource(wire: String, expected: SubscriptionSource) throws {
     let sut = try profile(extra: #","subscriptionSource":"\#(wire)""#)
@@ -43,7 +47,7 @@ struct APIUserProfileRepositorySubscriptionTests {
     "",
     #","subscriptionSource":null,"subscriptionAutoRenew":null,"#
       + #""subscriptionPeriodEnd":null,"appAccountToken":null"#,
-    #","subscriptionSource":"play_store","subscriptionPeriodEnd":"soon","#
+    #","subscriptionPeriodEnd":"soon","#
       + #""appAccountToken":"not-a-uuid""#,
   ])
   func toleratesAbsentNullAndUnknownValues(extra: String) throws {

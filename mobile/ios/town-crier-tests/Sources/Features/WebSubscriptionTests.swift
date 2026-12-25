@@ -42,7 +42,7 @@ struct SubscriptionViewModelWebSourceTests {
     #expect(sut.personalProducts.isEmpty)
     #expect(sut.proOptions == [.pro, .proAnnual, .proLifetime])
     #expect(sut.showsPurchaseButtons)
-    #expect(sut.showsWebPaymentNotice)
+    #expect(sut.paymentNotice == PaymentNotice.website)
   }
 
   @Test func stripePro_offersOnlyLifetime() async {
@@ -52,7 +52,7 @@ struct SubscriptionViewModelWebSourceTests {
     #expect(sut.proOptions == [.proLifetime])
     #expect(sut.selectedProProduct == .proLifetime)
     #expect(sut.showsPurchaseButtons)
-    #expect(sut.showsWebPaymentNotice)
+    #expect(sut.paymentNotice == PaymentNotice.website)
   }
 
   @Test func stripeLifetime_offersNothingToBuy() async {
@@ -60,7 +60,7 @@ struct SubscriptionViewModelWebSourceTests {
 
     #expect(!sut.showsPurchaseButtons)
     #expect(sut.selectedProPeriod == .lifetime)
-    #expect(!sut.showsWebPaymentNotice)
+    #expect(sut.paymentNotice == nil)
   }
 
   @Test(arguments: [nil, .apple, .appleLifetime, .offerCode, .admin] as [SubscriptionSource?])
@@ -70,11 +70,11 @@ struct SubscriptionViewModelWebSourceTests {
     #expect(sut.personalProducts == [.personal])
     #expect(sut.proOptions == [.pro, .proAnnual, .proLifetime])
     #expect(sut.showsPurchaseButtons)
-    #expect(!sut.showsWebPaymentNotice)
+    #expect(sut.paymentNotice == nil)
   }
 
   @Test func webPaymentNotice_hasNoLinkOrCallToAction() {
-    #expect(WebPaymentNotice.text == "You pay through towncrierapp.uk.")
+    #expect(PaymentNotice.website == "You pay through towncrierapp.uk.")
   }
 }
 
@@ -108,7 +108,7 @@ struct SettingsViewModelWebSourceTests {
     let sut = await makeSUT(.pro, .stripe)
 
     #expect(!sut.showsManageSubscription)
-    #expect(sut.showsWebPaymentNotice)
+    #expect(sut.paymentNotice == PaymentNotice.website)
     #expect(!sut.isLifetime)
   }
 
@@ -116,7 +116,7 @@ struct SettingsViewModelWebSourceTests {
     let sut = await makeSUT(.pro, .stripe, entitlement: .proMonthlyActive)
 
     #expect(sut.showsManageSubscription)
-    #expect(sut.showsWebPaymentNotice)
+    #expect(sut.paymentNotice == PaymentNotice.website)
   }
 
   @Test func stripe_keepsManageSubscription_forARenewingSubscriptionBehindLifetime() async {
@@ -130,7 +130,7 @@ struct SettingsViewModelWebSourceTests {
 
     #expect(sut.isLifetime)
     #expect(!SettingsView(viewModel: sut).showsViewPlansRow)
-    #expect(!sut.showsWebPaymentNotice)
+    #expect(sut.paymentNotice == nil)
   }
 
   @Test(arguments: [nil, .apple, .appleLifetime, .offerCode, .admin] as [SubscriptionSource?])
@@ -138,7 +138,7 @@ struct SettingsViewModelWebSourceTests {
     let sut = await makeSUT(.pro, source)
 
     #expect(sut.showsManageSubscription)
-    #expect(!sut.showsWebPaymentNotice)
+    #expect(sut.paymentNotice == nil)
     #expect(!sut.isLifetime)
   }
 
@@ -147,7 +147,7 @@ struct SettingsViewModelWebSourceTests {
 
     await sut.logout()
 
-    #expect(!sut.showsWebPaymentNotice)
+    #expect(sut.paymentNotice == nil)
     #expect(sut.showsManageSubscription)
   }
 }

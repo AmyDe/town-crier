@@ -96,8 +96,8 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
     set { appearanceStore.appearanceMode = newValue }
   }
 
-  public var showsWebPaymentNotice: Bool {
-    subscriptionSource == .stripe
+  public var paymentNotice: String? {
+    subscriptionSource == .stripe ? PaymentNotice.website : nil
   }
 
   /// Hidden for a web subscriber, unless the Apple ID also holds a live subscription.
