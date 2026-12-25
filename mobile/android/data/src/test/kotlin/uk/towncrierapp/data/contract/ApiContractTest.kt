@@ -8,6 +8,7 @@ import okio.Buffer
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
+import uk.towncrierapp.data.api.AnonymousApiClient
 import uk.towncrierapp.data.api.ApiClient
 import uk.towncrierapp.data.api.FakeHttpTransport
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
@@ -19,7 +20,8 @@ import kotlin.test.assertTrue
 /** Holds Android to the API contract goldens shared with the Go and iOS tests. */
 class ApiContractTest {
     private val cases =
-        profileContractCases + watchZoneContractCases + applicationContractCases + webhookContractCases
+        profileContractCases + watchZoneContractCases + applicationContractCases + webhookContractCases +
+            anonymousContractCases + deviceTokenContractCases
 
     @Test
     fun `every android contract in routes json has a case and no case is stale`() {
@@ -56,13 +58,19 @@ class ApiContractTest {
         val transport = FakeHttpTransport()
         transport.enqueueResponse(200, responseGolden.orEmpty())
 
-        case.exercise(ApiClient("https://api-dev.towncrierapp.uk", transport, FakeAuthenticationService()))
+        val anonymous = case.exerciseAnonymous
+        if (anonymous != null) {
+            anonymous(AnonymousApiClient("https://api-dev.towncrierapp.uk", transport))
+        } else {
+            case.exercise(ApiClient("https://api-dev.towncrierapp.uk", transport, FakeAuthenticationService()))
+        }
 
         val request = transport.requests.single()
         assertEquals(route.method, request.method)
         assertEquals(case.path, request.url.encodedPath)
         assertTrue(route.matches(request.url.encodedPath), "${request.url.encodedPath} does not match ${route.path}")
         assertBody(requestGolden, request)
+        if (anonymous != null) assertNull(request.header("Authorization"))
         if (responseGolden != null) {
             assertEquals(
                 case.ignoredKeys,

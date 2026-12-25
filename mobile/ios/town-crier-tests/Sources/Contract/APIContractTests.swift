@@ -28,15 +28,22 @@ enum IOSContract: String, CaseIterable {
   case webhookDelete = "webhook-delete"
   case webhookSecret = "webhook-secret"
   case webhookTest = "webhook-test"
+  case publicNearPoint = "public-near-point"
+  case publicClusters = "public-clusters"
+  case publicApplicationBySlug = "public-application-by-slug"
+  case deviceTokenRegister = "device-token-register-ios"
+  case deviceTokenRemove = "device-token-remove"
 
   /// The golden files the test reads. A golden added to or removed from a
   /// contract must be reflected here and in its test.
   var goldens: (request: Bool, response: Bool) {
     switch self {
     case .meGet, .meGetFree, .zonePreferencesGet, .zoneList, .zoneApplicationList,
-      .savedApplicationList, .webhookGet:
+      .savedApplicationList, .webhookGet, .publicNearPoint, .publicClusters,
+      .publicApplicationBySlug:
       (request: false, response: true)
-    case .zoneCreateAlertsOff, .savedApplicationSaveLegacy, .webhookDelete:
+    case .zoneCreateAlertsOff, .savedApplicationSaveLegacy, .webhookDelete, .deviceTokenRegister,
+      .deviceTokenRemove:
       (request: true, response: false)
     case .meUpdate, .meUpdateOff, .zonePreferencesSave, .zonePreferencesSaveMixed, .zoneCreate,
       .zoneCreateShape, .zoneCreateWorkTags, .zoneUpdate, .zoneUpdateShape,
@@ -68,6 +75,18 @@ enum IOSContract: String, CaseIterable {
     case .webhookGet, .webhookCreate, .webhookReplace, .webhookDelete, .webhookSecret,
       .webhookTest:
       try await verifyWebhook(harness)
+    case .publicNearPoint, .publicClusters, .publicApplicationBySlug, .deviceTokenRegister,
+      .deviceTokenRemove:
+      try await verifyPublicOrDeviceToken(harness)
+    }
+  }
+
+  private func verifyPublicOrDeviceToken(_ harness: ContractHarness) async throws {
+    switch self {
+    case .deviceTokenRegister, .deviceTokenRemove:
+      try await verifyDeviceToken(harness)
+    default:
+      try await verifyPublic(harness)
     }
   }
 }

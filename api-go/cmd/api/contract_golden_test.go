@@ -23,6 +23,7 @@ import (
 
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
+	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/metrics"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -38,6 +39,8 @@ const (
 	contractShapeID = "00000000-0000-4000-8000-0000000000a2"
 	contractAppName = "24/00123/FUL"
 	contractAppUID  = "9001/" + contractAppName
+	// Croydon, a real area id, so that the authority slug resolves both ways.
+	contractPublicArea = 301
 )
 
 type contractZoneStore struct {
@@ -78,9 +81,41 @@ func (f *contractSavedStore) GetByUserID(context.Context, string) ([]savedapplic
 	return f.rows, nil
 }
 
+type contractDeviceStore struct {
+	devicetokens.Store
+	fakeDeviceCounts
+	rows    []devicetokens.DeviceRegistration
+	removed string
+}
+
+func (f *contractDeviceStore) GetByToken(context.Context, string, string) (*devicetokens.DeviceRegistration, error) {
+	return nil, nil
+}
+
+func (f *contractDeviceStore) Save(_ context.Context, r devicetokens.DeviceRegistration) error {
+	f.rows = append(f.rows, r)
+	return nil
+}
+
+func (f *contractDeviceStore) Delete(_ context.Context, userID, token string) error {
+	if userID == contractUser {
+		f.removed = token
+	}
+	return nil
+}
+
 type contractAppStore struct {
 	fakeAppStore
-	apps []applications.PlanningApplication
+	apps     []applications.PlanningApplication
+	clusters []applications.Cluster
+}
+
+func (f contractAppStore) RecentNearPoint(context.Context, float64, float64, float64, int) ([]applications.PlanningApplication, error) {
+	return f.apps, nil
+}
+
+func (f contractAppStore) FindClustersInZone(context.Context, applications.ClusterQuery) ([]applications.Cluster, error) {
+	return f.clusters, nil
 }
 
 func (f contractAppStore) GetByAuthorityAndName(_ context.Context, authorityCode, name string) (applications.PlanningApplication, bool, error) {
@@ -116,14 +151,15 @@ type contractWorld struct {
 	saved    *contractSavedStore
 	apps     contractAppStore
 	hooks    webhookDeps
+	devices  *contractDeviceStore
 }
 
 func (w *contractWorld) router() http.Handler {
 	validator := staticValidator{claims: auth.Claims{Subject: contractUser}}
 	return newRouter(validator, nil, w.profiles, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{},
-		nil, nil, contractUnread{}, w.zones, w.apps, w.saved,
+		w.devices, nil, contractUnread{}, w.zones, w.apps, w.saved,
 		nil, nil, nil, nil, "", "", nil, nil, "", nil, metrics.New(noop.NewMeterProvider().Meter("contract")), nil, 60, 60,
-		pollingAdminDeps{}, nil, nil, nil, nil, w.hooks, nil, slog.New(slog.DiscardHandler))
+		pollingAdminDeps{}, nil, nil, nil, nil, w.hooks, fakeHideStore{}, slog.New(slog.DiscardHandler))
 }
 
 func (w *contractWorld) profile() *profiles.UserProfile { return w.profiles.byID[contractUser] }
@@ -166,6 +202,28 @@ func sparseApplication() applications.PlanningApplication {
 	}
 }
 
+// publicApplications are one application in a known authority and one in an
+// area that the authorities data does not hold.
+func publicApplications() []applications.PlanningApplication {
+	known := fullApplication()
+	known.AreaID, known.AreaName = contractPublicArea, "Croydon"
+	return []applications.PlanningApplication{known, sparseApplication()}
+}
+
+// publicClusters holds a pin, a splittable bubble, a stacked cell and a pin
+// whose area has no authority slug.
+func publicClusters() []applications.Cluster {
+	id := func(area, name string) applications.PlanningApplicationID {
+		return applications.PlanningApplicationID{Authority: area, Name: name}
+	}
+	return []applications.Cluster{
+		{Latitude: 52.206, Longitude: 0.122, Count: 1, StatusCounts: map[string]int{"Permitted": 1}, Member: ptr(id("301", contractAppName))},
+		{Latitude: 52.207, Longitude: 0.124, Count: 5, StatusCounts: map[string]int{"Undecided": 3, "Rejected": 2}},
+		{Latitude: 52.208, Longitude: 0.125, Count: 2, StatusCounts: map[string]int{"Undecided": 2}, Members: []applications.PlanningApplicationID{id("301", "24/00789/HSE"), id("301", contractAppName)}},
+		{Latitude: 52.204, Longitude: 0.119, Count: 1, StatusCounts: map[string]int{"Conditions": 1}, Member: ptr(id("9001", "24/00456/LBC"))},
+	}
+}
+
 func contractBoundary() watchzones.Boundary {
 	return watchzones.Boundary{
 		{Longitude: 0.118, Latitude: 52.204},
@@ -200,6 +258,7 @@ func newContractWorld(tier profiles.SubscriptionTier) *contractWorld {
 		profiles: store,
 		zones:    &contractZoneStore{},
 		saved:    &contractSavedStore{},
+		devices:  &contractDeviceStore{},
 		apps:     contractAppStore{apps: []applications.PlanningApplication{fullApplication(), sparseApplication()}},
 	}
 }
@@ -374,6 +433,35 @@ func orDefault(v, fallback any) any {
 	return v
 }
 
+func registerDeviceCase(name, platform string) contractCase {
+	return contractCase{
+		name: name, route: "PUT /v1/me/device-token", path: "/v1/me/device-token",
+		status:  http.StatusNoContent,
+		setup:   func() *contractWorld { return newContractWorld(profiles.TierFree) },
+		request: true,
+		stored: func(w *contractWorld) map[string]any {
+			if len(w.devices.rows) != 1 || w.devices.rows[0].UserID != contractUser {
+				return nil
+			}
+			row := w.devices.rows[0]
+			return map[string]any{"token": row.Token, "platform": row.Platform.String()}
+		},
+		expect: func(_ *testing.T, golden map[string]any) { golden["platform"] = platform },
+	}
+}
+
+func removeDeviceCase(name string) contractCase {
+	return contractCase{
+		name: name, route: "DELETE /v1/me/device-token", path: "/v1/me/device-token",
+		status:  http.StatusNoContent,
+		setup:   func() *contractWorld { return newContractWorld(profiles.TierFree) },
+		request: true,
+		stored: func(w *contractWorld) map[string]any {
+			return map[string]any{"token": w.devices.removed}
+		},
+	}
+}
+
 func getCase(name, route, path string, setup func() *contractWorld) contractCase {
 	return contractCase{name: name, route: route, path: path, status: http.StatusOK, setup: setup, response: true}
 }
@@ -385,6 +473,12 @@ func contractCases() []contractCase {
 		w.profile().Preferences = profiles.NotificationPreferences{
 			PushEnabled: true, DigestDay: time.Wednesday, SavedDecisionEmail: true,
 		}
+		return w
+	}
+
+	anonymous := func() *contractWorld {
+		w := newContractWorld(profiles.TierFree)
+		w.apps = contractAppStore{apps: publicApplications(), clusters: publicClusters()}
 		return w
 	}
 
@@ -429,6 +523,9 @@ func contractCases() []contractCase {
 	return append(webhookContractCases(), []contractCase{
 		saveCase("saved-application-save"),
 		saveCase("saved-application-save-legacy"),
+		registerDeviceCase("device-token-register-ios", "Ios"),
+		registerDeviceCase("device-token-register-android", "Android"),
+		removeDeviceCase("device-token-remove"),
 		getCase("saved-application-list", "GET /v1/me/saved-applications", "/v1/me/saved-applications", func() *contractWorld {
 			w := free()
 			for _, a := range w.apps.apps {
@@ -465,6 +562,13 @@ func contractCases() []contractCase {
 			w.profile().Preferences = profiles.NotificationPreferences{DigestDay: time.Friday, EmailDigestEnabled: true, SavedDecisionPush: true}
 			return w
 		}),
+		getCase("public-near-point", "GET /v1/applications/near-point",
+			"/v1/applications/near-point?lat=52.2053&lng=0.1218&radius=1500&limit=200&sort=recent", anonymous),
+		getCase("public-clusters", "GET /v1/applications/clusters",
+			"/v1/applications/clusters?lat=52.2053&lng=0.1218&radius=1500&bbox=0.1,52.19,0.14,52.22&zoom=14", anonymous),
+		getCase("public-application-by-slug", "GET /v1/applications/by-slug/{authoritySlug}/{ref...}",
+			"/v1/applications/by-slug/croydon/"+contractAppName, anonymous),
+
 		meCase("me-update", allOff),
 		meCase("me-update-off", allOn),
 	}...)

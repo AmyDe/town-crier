@@ -1,0 +1,58 @@
+[
+  {
+    "latitude": 52.206,
+    "longitude": 0.122,
+    "count": 1,
+    "statusCounts": {
+      "Permitted": 1
+    },
+    "applicationId": {
+      "authority": "301",
+      "name": "24/00123/FUL",
+      "authoritySlug": "croydon"
+    }
+  },
+  {
+    "latitude": 52.207,
+    "longitude": 0.124,
+    "count": 5,
+    "statusCounts": {
+      "Rejected": 2,
+      "Undecided": 3
+    },
+    "applicationId": null
+  },
+  {
+    "latitude": 52.208,
+    "longitude": 0.125,
+    "count": 2,
+    "statusCounts": {
+      "Undecided": 2
+    },
+    "applicationId": null,
+    "applicationIds": [
+      {
+        "authority": "301",
+        "name": "24/00789/HSE",
+        "authoritySlug": "croydon"
+      },
+      {
+        "authority": "301",
+        "name": "24/00123/FUL",
+        "authoritySlug": "croydon"
+      }
+    ]
+  },
+  {
+    "latitude": 52.204,
+    "longitude": 0.119,
+    "count": 1,
+    "statusCounts": {
+      "Conditions": 1
+    },
+    "applicationId": {
+      "authority": "9001",
+      "name": "24/00456/LBC"
+    }
+  }
+]
