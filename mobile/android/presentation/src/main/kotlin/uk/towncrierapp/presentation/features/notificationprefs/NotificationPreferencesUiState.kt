@@ -14,6 +14,8 @@ public data class NotificationPreferencesUiState(
     val isLoading: Boolean = true,
     val loadError: DomainError? = null,
     val saveError: DomainError? = null,
+    // Differs for each failure, so that a repeat of the same error is still announced.
+    val failureCount: Int = 0,
 ) {
     public val phase: ScreenPhase get() = screenPhase(preferences != null, isLoading, loadError)
 }

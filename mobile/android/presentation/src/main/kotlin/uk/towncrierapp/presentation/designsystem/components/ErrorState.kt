@@ -80,6 +80,7 @@ internal fun ErrorNotice(
             text = errorMessageText(error),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.politeLiveRegion(),
         )
         if (error.isRetryable) {
             TextButton(onClick = onRetry) { Text(stringResource(R.string.error_try_again)) }

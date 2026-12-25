@@ -34,6 +34,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.ChromeTextScale
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.ErrorBanner
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 import uk.towncrierapp.presentation.errors.errorMessageText
@@ -195,6 +196,7 @@ internal fun WatchZoneEditorScreen(
             state.bannerError?.let { error ->
                 ErrorBanner(
                     message = errorMessageText(error),
+                    failureCount = state.failureCount,
                     modifier = Modifier.padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
                 )
             }

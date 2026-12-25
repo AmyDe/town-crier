@@ -47,4 +47,27 @@ class WatchZoneEditorViewModelPostcodeTest {
         assertEquals(listOf("CB1 2AD"), geocoder.geocodeCalls)
         assertEquals("CB1 2AD", viewModel.uiState.value.name)
     }
+
+    @Test
+    fun `the same refused postcode submitted again counts as a new failure`() {
+        viewModel.updatePostcode("sw1a")
+        viewModel.submitPostcode()
+        val first = viewModel.uiState.value.failureCount
+
+        viewModel.submitPostcode()
+
+        assertEquals(first + 1, viewModel.uiState.value.failureCount)
+    }
+
+    @Test
+    fun `a second lookup that fails the same way counts as a new failure`() {
+        geocoder.geocodeResult = Result.failure(DomainError.NetworkUnavailable)
+        viewModel.updatePostcode("CB1 2AD")
+        viewModel.submitPostcode()
+        val first = viewModel.uiState.value.failureCount
+
+        viewModel.submitPostcode()
+
+        assertEquals(first + 1, viewModel.uiState.value.failureCount)
+    }
 }

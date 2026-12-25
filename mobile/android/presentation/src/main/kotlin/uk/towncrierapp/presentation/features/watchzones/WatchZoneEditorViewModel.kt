@@ -90,9 +90,17 @@ public class WatchZoneEditorViewModel(
     public fun onShapeEvent(event: WatchZoneShapeEvent) {
         _uiState.update { state ->
             if (state.isShapeLocked) return@update state
-            state
-                .withPolygonDrawing(state.toPolygonDrawingState().applyShapeEvent(event, limits.allowsCustomBoundary))
-                .withSaveEnabled()
+            val drawn =
+                state
+                    .withPolygonDrawing(
+                        state.toPolygonDrawingState().applyShapeEvent(event, limits.allowsCustomBoundary),
+                    ).withSaveEnabled()
+            // Only this event judges the shape, and a repeat leaves the same message in place.
+            if (event == WatchZoneShapeEvent.FirstVertexTapped && drawn.boundaryError != null) {
+                drawn.copy(failureCount = drawn.failureCount + 1)
+            } else {
+                drawn
+            }
         }
     }
 
@@ -160,7 +168,7 @@ public class WatchZoneEditorViewModel(
         val raw = _uiState.value.postcode
         val postcode = Postcode.parse(raw)
         if (postcode == null) {
-            _uiState.update { it.copy(error = DomainError.InvalidPostcode(raw)) }
+            _uiState.update { it.failed(DomainError.InvalidPostcode(raw)) }
             return
         }
         viewModelScope.launch {
@@ -178,7 +186,7 @@ public class WatchZoneEditorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
-                _uiState.update { it.copy(isLoading = false, error = e) }
+                _uiState.update { it.failed(e).copy(isLoading = false) }
             }
         }
     }
@@ -200,7 +208,7 @@ public class WatchZoneEditorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError.WorkTagsOutOfDate) {
-                _uiState.update { it.copy(error = e, isSaving = false) }
+                _uiState.update { it.failed(e).copy(isSaving = false) }
                 loadCatalog(bypassCache = true)
             } catch (e: DomainError.CustomShapeRequiresPaidPlan) {
                 _uiState.update { it.withSaveFailure(e).copy(isSaving = false) }
@@ -250,7 +258,7 @@ public class WatchZoneEditorViewModel(
             }
 
             is ShapeForSave.Invalid -> {
-                _uiState.update { it.copy(boundaryError = shape.error) }
+                _uiState.update { it.copy(boundaryError = shape.error, failureCount = it.failureCount + 1) }
                 null
             }
         }
@@ -307,9 +315,12 @@ private fun WatchZoneEditorUiState.withSaveFailure(error: DomainError): WatchZon
         }
 
         else -> {
-            copy(error = error)
+            failed(error)
         }
     }
+
+private fun WatchZoneEditorUiState.failed(error: DomainError): WatchZoneEditorUiState =
+    copy(error = error, failureCount = failureCount + 1)
 
 private fun WatchZoneEditorUiState.withSaveEnabled(): WatchZoneEditorUiState =
     copy(isSaveEnabled = geocodedCoordinate != null && name.isNotBlank() && isShapeReady())

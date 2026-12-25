@@ -111,7 +111,13 @@ public class WebhookViewModel(
                         WebhookProblem(e, WebhookOperation.LOAD).takeIf {
                             e == DomainError.SessionExpired || e == DomainError.NetworkUnavailable
                         }
-                    _uiState.update { it.copy(content = WebhookContent.LoadFailed, problem = problem) }
+                    _uiState.update {
+                        it.copy(
+                            content = WebhookContent.LoadFailed,
+                            problem = problem,
+                            failureCount = it.failureCount + 1,
+                        )
+                    }
                 }
             }
     }

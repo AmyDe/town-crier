@@ -19,6 +19,7 @@ import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.components.SectionHeader
+import uk.towncrierapp.presentation.designsystem.components.politeLiveRegion
 import uk.towncrierapp.presentation.errors.errorMessageText
 
 private data class AttributionItem(
@@ -99,6 +100,7 @@ internal fun SignOutSection(
                 text = stringResource(R.string.settings_sign_out_error),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.politeLiveRegion(),
             )
         }
         SettingsRow(
@@ -116,7 +118,7 @@ internal fun SignOutSection(
                     text = stringResource(R.string.settings_delete_error_generic),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).politeLiveRegion(),
                 )
                 TextButton(onClick = onRetryDeleteAccount) {
                     Text(stringResource(R.string.settings_delete_retry_button))
