@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import uk.towncrierapp.data.applications.DataStoreApplicationListPreferencesStore
+import uk.towncrierapp.data.auth.DataStoreSessionKeyStore
 import uk.towncrierapp.data.map.DataStoreMapPreferencesStore
 import uk.towncrierapp.data.onboarding.DataStoreOnboardingRepository
 import uk.towncrierapp.data.subscriptions.DataStoreSubscriptionTierCache
@@ -64,6 +65,7 @@ class AccountErasureTest {
                 DataStoreApplicationListPreferencesStore::class.java,
                 DataStoreMapPreferencesStore::class.java,
                 DataStoreOnboardingRepository::class.java,
+                DataStoreSessionKeyStore::class.java,
             )
         assertEquals(emptyList(), expected - registered.toSet())
     }

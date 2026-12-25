@@ -19,8 +19,10 @@ import uk.towncrierapp.presentation.sharing.ShareUrl
 
 /**
  * Drives the application detail screen: [initial] renders instantly and [refresh] replaces it. Without a saved
- * repository there is no Save, which is how a signed-out user sees it.
+ * repository there is no Save, which is how a signed-out user sees it. With `isCurrent`, [initial] was read for
+ * this open, so the first [refresh] does nothing.
  */
+@Suppress("LongParameterList") // Every parameter is a collaborator, or has a default.
 public class ApplicationDetailViewModel private constructor(
     initial: PlanningApplication,
     private val fetch: suspend (PlanningApplication) -> PlanningApplication?,
@@ -28,7 +30,9 @@ public class ApplicationDetailViewModel private constructor(
     private val onSaved: suspend () -> Unit,
     private val onPortalOpened: suspend () -> Unit,
     private val newLinkCode: () -> String,
+    private var isCurrent: Boolean,
 ) : ViewModel() {
+    @Suppress("LongParameterList")
     public constructor(
         repository: PlanningApplicationRepository,
         savedApplicationRepository: SavedApplicationRepository,
@@ -36,6 +40,7 @@ public class ApplicationDetailViewModel private constructor(
         onSaved: suspend () -> Unit = {},
         onPortalOpened: suspend () -> Unit = {},
         newLinkCode: () -> String = ShareLinkCode::generate,
+        isCurrent: Boolean = false,
     ) : this(
         initial = initial,
         fetch = { repository.detail(it.id.authority, it.id.name) },
@@ -43,6 +48,7 @@ public class ApplicationDetailViewModel private constructor(
         onSaved = onSaved,
         onPortalOpened = onPortalOpened,
         newLinkCode = newLinkCode,
+        isCurrent = isCurrent,
     )
 
     private val _uiState =
@@ -75,6 +81,10 @@ public class ApplicationDetailViewModel private constructor(
     /** Refreshes in the background, keeping what is shown if that fails. A second call while one is already in flight is ignored, not queued or restarted. */
     @Suppress("SwallowedException") // The cached application stays on screen.
     public fun refresh() {
+        if (isCurrent) {
+            isCurrent = false
+            return
+        }
         if (refreshJob?.isActive == true) return
         refreshJob =
             viewModelScope.launch {
@@ -146,6 +156,7 @@ public class ApplicationDetailViewModel private constructor(
             initial: PlanningApplication,
             onPortalOpened: suspend () -> Unit = {},
             newLinkCode: () -> String = ShareLinkCode::generate,
+            isCurrent: Boolean = false,
         ): ApplicationDetailViewModel =
             ApplicationDetailViewModel(
                 initial = initial,
@@ -154,6 +165,7 @@ public class ApplicationDetailViewModel private constructor(
                 onSaved = {},
                 onPortalOpened = onPortalOpened,
                 newLinkCode = newLinkCode,
+                isCurrent = isCurrent,
             )
     }
 }

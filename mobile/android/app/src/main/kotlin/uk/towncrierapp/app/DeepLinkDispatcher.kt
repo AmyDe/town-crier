@@ -44,7 +44,7 @@ internal fun DeepLinkDispatcher(shell: Shell) {
         when (resolution) {
             is DeepLinkResolution.ShowApplication -> {
                 shell.navController.navigateToTab(Applications)
-                shell.navController.openApplication(shell.entities, resolution.application)
+                shell.navController.openApplication(shell.entities, resolution.application, resolution.isCurrent)
             }
 
             DeepLinkResolution.ShowApplicationsList -> {

@@ -4,6 +4,7 @@ import uk.towncrierapp.domain.anonymous.FakeAnonymousAreaRepository
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
 import uk.towncrierapp.domain.auth.FakeAccountErasureMarker
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
+import uk.towncrierapp.domain.auth.FakeSessionKeyStore
 import uk.towncrierapp.domain.map.FakeMapPreferencesStore
 import uk.towncrierapp.domain.onboarding.FakeOnboardingRepository
 import uk.towncrierapp.domain.subscriptions.FakeSubscriptionTierCache
@@ -17,6 +18,7 @@ internal class SessionHarness(
     var otherErasureFailure: Throwable? = null
     var beforeErasure: suspend () -> Unit = {}
     val areas = FakeAnonymousAreaRepository()
+    val sessionKeys = FakeSessionKeyStore()
     val onboarding = FakeOnboardingRepository()
     val listPreferences = FakeApplicationListPreferencesStore()
     val mapPreferences = FakeMapPreferencesStore()
@@ -25,6 +27,7 @@ internal class SessionHarness(
     private val accountData =
         AccountData(erasureMarker).apply {
             registerAtSessionEnd { areas.clear() }
+            register { sessionKeys.clear() }
             register { tierCache.clear() }
             register { onboarding.setOnboardingComplete(false) }
             register { listPreferences.clearLastSelectedZoneId() }
@@ -35,7 +38,10 @@ internal class SessionHarness(
                 otherErasureFailure?.let { throw it }
             }
         }
-    val controller = SessionController(authService, pendingLinks, accountData)
+    val controller = SessionController(authService, pendingLinks, accountData, sessionKeys)
+
+    /** A controller as the next process would build it, over the same stored data. */
+    fun nextProcess() = SessionController(authService, pendingLinks, accountData, sessionKeys)
 
     val account: AccountScope
         get() = (controller.state.value as SessionState.SignedIn).account
