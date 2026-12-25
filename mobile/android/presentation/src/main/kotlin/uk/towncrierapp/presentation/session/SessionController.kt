@@ -19,8 +19,8 @@ import java.util.UUID
 
 /**
  * The single owner of [SessionState], and the account boundary: leaving [SessionState.SignedIn] clears the
- * account's ViewModels, pending link and stored data before another account can sign in. Entering it clears
- * [signedOutViewModels].
+ * account's ViewModels, pending link and stored data, and the state stays [SessionState.Restoring] until that
+ * data is erased. Entering it clears [signedOutViewModels].
  *
  * Call from the main thread, as ending a session clears a ViewModelStore.
  */
@@ -145,12 +145,17 @@ public class SessionController(
     private suspend fun end(next: SessionState) {
         withContext(NonCancellable) {
             val ended = currentAccount
-            _state.value = next
+            // Signed-out screens must not read what the ended account stored.
+            _state.value = if (ended == null) next else SessionState.Restoring
             ended?.viewModelStore?.clear()
             signingOutAccount = null
             pendingLinkHolder.onAuthenticationChanged(authenticated = false)
             if (ended != null) {
-                accountData.eraseAtSessionEnd()
+                try {
+                    accountData.eraseAtSessionEnd()
+                } finally {
+                    _state.value = next
+                }
             } else {
                 // No session ran, so what a signed-out user stored stays.
                 accountData.eraseIfPending()

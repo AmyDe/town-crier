@@ -5,12 +5,16 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import uk.towncrierapp.domain.anonymous.anAnonymousArea
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
 import uk.towncrierapp.domain.auth.aUserProfile
@@ -21,6 +25,7 @@ import uk.towncrierapp.presentation.MainDispatcherExtension
 import uk.towncrierapp.presentation.sharing.DeepLink
 import java.io.IOException
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
@@ -41,6 +46,7 @@ private fun AccountScope.probe(): ProbeViewModel =
 
 private fun aSessionFor(userId: String) = anAuthSession(userProfile = aUserProfile(userId = userId))
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(MainDispatcherExtension::class)
 class SessionControllerTest {
     private val link = DeepLink.ShareApplication(authoritySlug = "camden", ref = "24/0001")
@@ -322,6 +328,63 @@ class SessionControllerTest {
             assertNull(harness.listPreferences.storedZoneId)
             assertNull(harness.mapPreferences.storedZoneId)
             assertTrue(harness.erasureMarker.pending)
+        }
+
+    @Test
+    fun `nothing signed out shows while the area of the ended account is stored`() =
+        runTest {
+            val harness = SessionHarness()
+            val shownWithArea = mutableListOf<SessionState>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                harness.controller.state.collect {
+                    val signedOut = it == SessionState.SignedOut || it == SessionState.Expired
+                    if (signedOut && harness.areas.current != null) shownWithArea += it
+                }
+            }
+
+            harness.controller.signedIn(aSessionFor("auth0|a"))
+            harness.areas.save(anAnonymousArea())
+            harness.controller.signedOut(harness.account)
+            harness.controller.signedIn(aSessionFor("auth0|a"))
+            harness.areas.save(anAnonymousArea())
+            harness.controller.sessionExpired(harness.controller.currentSessionToken())
+
+            assertEquals(emptyList(), shownWithArea)
+            assertEquals(SessionState.Expired, harness.controller.state.value)
+        }
+
+    @Test
+    fun `an erasure that throws still ends the session`() =
+        runTest {
+            val harness = SessionHarness()
+            harness.controller.signedIn(aSessionFor("auth0|a"))
+            harness.otherErasureFailure = NoClassDefFoundError("export")
+
+            assertFailsWith<NoClassDefFoundError> { harness.controller.signedOut(harness.account) }
+
+            assertEquals(SessionState.SignedOut, harness.controller.state.value)
+        }
+
+    @Test
+    fun `a restore that starts during a sign-out changes nothing`() =
+        runTest {
+            val harness = SessionHarness()
+            harness.controller.signedIn(aSessionFor("auth0|a"))
+            val erasure = CompletableDeferred<Unit>()
+            harness.beforeErasure = { erasure.await() }
+            val signOut = launch { harness.controller.signedOut(harness.account) }
+            testScheduler.runCurrent()
+
+            val restore = launch { harness.controller.restore() }
+            testScheduler.runCurrent()
+            val duringErasure = harness.controller.state.value
+            // Released before any assert: the sign-out cannot be cancelled, so a failure would hang the test.
+            erasure.complete(Unit)
+            signOut.join()
+            restore.join()
+
+            assertEquals(SessionState.Restoring, duringErasure)
+            assertEquals(SessionState.SignedOut, harness.controller.state.value)
         }
 
     @Test
