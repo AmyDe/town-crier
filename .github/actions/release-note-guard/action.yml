@@ -3,17 +3,15 @@
 # conventional-commit type, so the store changelog never silently falls
 # back to a generic stock line.
 #
-# A user-facing platform change must surface in the store changelog. For
-# iOS, scripts/ios-release-notes.sh derives the TestFlight changelog from
-# (1) Release-Note: trailers, then (2) cleaned mobile/ios subjects — a PR
-# whose squash subject (the PR title) has no recognised conventional type
-# AND no Release-Note: trailer falls through to the stock line, which is
-# how v0.15.23's onboarding-wizard launch shipped with no real notes
-# (tc-0557). Android has no Play Store changelog generator yet (CD/signing
-# lands in #779), but enforcing the same Release-Note:/conventional-title
-# discipline now means no mobile/android/ PR needs retrofitting once that
-# automation exists — hence the iOS-only "changelog falls back" error line
-# below.
+# A user-facing platform change must surface in the store changelog.
+# scripts/ios-release-notes.sh derives the TestFlight changelog, and
+# scripts/android-release-notes.sh the Google Play release notes, from
+# (1) Release-Note: trailers, then (2) cleaned subjects of commits that touch
+# the platform. A PR with neither a recognised conventional type in its title
+# nor a trailer falls through to the stock line.
+#
+# The Android error text does not offer a trailer: the iOS script reads
+# trailers from every commit, so an Android note would reach iOS testers.
 #
 # Shared by pr-gate.yml's ios-release-note-guard and
 # android-release-note-guard jobs (issue #835 slice 5) — the two were
@@ -77,8 +75,10 @@ runs:
         fi
 
         echo "::error::${DISPLAY_NAME}-touching PR has no Release-Note: trailer and the PR title has no conventional-commit type prefix: '$PR_TITLE'"
+        echo "::error::The ${STORE_NAME} release notes would silently leave this change out."
+        fix="retitle the PR with a type prefix — feat(${PLATFORM}):/fix(${PLATFORM}): for user-facing changes, or chore(${PLATFORM}):/test(${PLATFORM}): etc. to opt out."
         if [ "$PLATFORM" = "ios" ]; then
-          echo "::error::The ${STORE_NAME} / TestFlight changelog would silently fall back to the generic stock line."
+          fix="add a 'Release-Note: <plain-English user-facing change>' git trailer; OR $fix"
         fi
-        echo "::error::Fix one of: add a 'Release-Note: <plain-English user-facing change>' git trailer; OR retitle the PR with a type prefix — feat(${PLATFORM}):/fix(${PLATFORM}): for user-facing changes, or chore(${PLATFORM}):/test(${PLATFORM}): etc. to opt out."
+        echo "::error::Fix: $fix"
         exit 1
