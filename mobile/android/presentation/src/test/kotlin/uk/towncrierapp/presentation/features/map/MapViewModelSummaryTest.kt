@@ -77,4 +77,16 @@ class MapViewModelSummaryTest {
 
         assertEquals(unsaved, sut.uiState.value.selectedApplication)
     }
+
+    @Test
+    fun `a slow point read does not open its summary once the sheet is closed`() {
+        val slow = CompletableDeferred<Unit>()
+        planning.beforeDetail = { slow.await() }
+        sut.onClusterTapped(aSingleMemberMapCluster())
+
+        sut.dismissSheet()
+        slow.complete(Unit)
+
+        assertNull(sut.uiState.value.selectedApplication)
+    }
 }

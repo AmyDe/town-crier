@@ -72,6 +72,10 @@ public class MapViewModel(
             }
     }
 
+    public fun retry() {
+        applyStatusFilter(_uiState.value.selectedStatusFilter)
+    }
+
     /** A settled camera: refetches what is visible, coalescing a flurry of moves into one fetch. */
     public fun onCameraIdle(viewport: MapViewport) {
         clusters.fetch(viewport, viewport.zoom, debounceMillis)

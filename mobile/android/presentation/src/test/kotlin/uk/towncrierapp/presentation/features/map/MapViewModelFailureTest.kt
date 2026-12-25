@@ -28,10 +28,11 @@ class MapViewModelFailureTest {
     private val planning =
         FakePlanningApplicationRepository().apply { fetchClustersResult = listOf(aSingleMemberMapCluster()) }
     private val saved = FakeSavedApplicationRepository()
+    private val zones = FakeWatchZoneRepository(mutableListOf(aWatchZone()))
     private val sut by lazy {
         MapViewModel(
             planning,
-            FakeWatchZoneRepository(mutableListOf(aWatchZone())),
+            zones,
             saved,
             FakeMapPreferencesStore(),
             debounceMillis = 0,
@@ -132,7 +133,7 @@ class MapViewModelFailureTest {
         sut.applyStatusFilter(ApplicationStatus.Rejected)
         planning.fetchClustersFailWith = null
 
-        sut.applyStatusFilter(sut.uiState.value.selectedStatusFilter)
+        sut.retry()
 
         val call = planning.fetchClustersCalls.last()
         assertEquals(panned to ApplicationStatus.Rejected, call.viewport to call.status)
@@ -163,5 +164,92 @@ class MapViewModelFailureTest {
         sut.onCameraIdle(aMapViewport())
 
         assertNull(sut.uiState.value.error)
+    }
+
+    @Test
+    fun `retrying a failed reload of the zones reads them again and clears the message`() {
+        sut.load()
+        zones.zonesFailWith = offline
+        sut.load()
+        zones.zonesFailWith = null
+
+        sut.retry()
+
+        assertEquals(3, zones.zonesCallCount)
+        assertNull(sut.uiState.value.error)
+    }
+
+    @Test
+    fun `a retry that fails again keeps the message`() {
+        sut.load()
+        zones.zonesFailWith = offline
+        sut.load()
+
+        sut.retry()
+
+        assertEquals(3, zones.zonesCallCount)
+        assertEquals(offline, sut.uiState.value.error)
+    }
+
+    @Test
+    fun `pins that arrive do not clear the message of a failed zone read`() {
+        sut.load()
+        zones.zonesFailWith = offline
+        sut.load()
+
+        sut.onCameraIdle(aMapViewport())
+
+        assertEquals(offline, sut.uiState.value.error)
+    }
+
+    @Test
+    fun `retrying the pins does not read the zones or move the camera`() {
+        sut.load()
+        val framing = sut.uiState.value.framingKey
+        planning.fetchClustersFailWith = offline
+        sut.onCameraIdle(aMapViewport())
+        planning.fetchClustersFailWith = null
+
+        sut.retry()
+
+        assertEquals(1, zones.zonesCallCount)
+        assertEquals(framing, sut.uiState.value.framingKey)
+        assertNull(sut.uiState.value.zoomTarget)
+        assertNull(sut.uiState.value.error)
+    }
+
+    @Test
+    fun `one retry recovers from a failed zone read and failed pins together`() {
+        sut.load()
+        val panned = aMapViewport(west = 1.0, south = 51.0, east = 1.1, north = 51.1)
+        sut.onCameraIdle(panned)
+        sut.applyStatusFilter(ApplicationStatus.Rejected)
+        zones.zonesFailWith = offline
+        sut.load()
+        planning.fetchClustersFailWith = offline
+        sut.onCameraIdle(panned)
+        zones.zonesFailWith = null
+        planning.fetchClustersFailWith = null
+
+        sut.retry()
+
+        val call = planning.fetchClustersCalls.last()
+        assertEquals(panned to ApplicationStatus.Rejected, call.viewport to call.status)
+        assertEquals(3, zones.zonesCallCount)
+        assertNull(sut.uiState.value.error)
+    }
+
+    @Test
+    fun `a failed zone read can be retried while pins are still on their way`() {
+        sut.load()
+        zones.zonesFailWith = offline
+        sut.load()
+        planning.beforeFetchClusters = { CompletableDeferred<Unit>().await() }
+        sut.onCameraIdle(aMapViewport())
+        zones.zonesFailWith = null
+
+        sut.retry()
+
+        assertEquals(3, zones.zonesCallCount)
     }
 }
