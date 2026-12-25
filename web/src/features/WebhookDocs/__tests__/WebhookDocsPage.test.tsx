@@ -188,4 +188,11 @@ describe('WebhookDocsPage', () => {
     expect(verify(SECRET, headers, BODY, (TIMESTAMP + 301) * 1000)).toBe(false);
     expect(verify(SECRET, {}, BODY, now)).toBe(false);
   });
+
+  it('gives the setup steps for the app without naming a phone platform', () => {
+    renderPage();
+
+    expect(screen.getByRole('main')).toHaveTextContent('In the app, open Settings and tap Webhooks.');
+    expect(screen.getByRole('main').textContent).not.toMatch(/iphone|ios/i);
+  });
 });
