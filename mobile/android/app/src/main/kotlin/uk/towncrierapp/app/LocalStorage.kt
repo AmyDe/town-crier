@@ -18,14 +18,22 @@ internal class LocalStorage(
     /** Every store built with [accountStore]. */
     val accountStores: List<Any> get() = registeredAccountStores
 
-    /** A store holding data about the signed-in account. [erase] runs at every account boundary. */
+    /**
+     * A store holding data about the signed-in account. [erase] runs at every account boundary, or only when a
+     * session ends if [keptAtSignIn].
+     */
     fun <S : Any> accountStore(
         create: (DataStore<Preferences>) -> S,
+        keptAtSignIn: Boolean = false,
         erase: suspend S.() -> Unit,
     ): S {
         val store = create(preferences)
         registeredAccountStores += store
-        accountData.register { store.erase() }
+        if (keptAtSignIn) {
+            accountData.registerAtSessionEnd { store.erase() }
+        } else {
+            accountData.register { store.erase() }
+        }
         return store
     }
 

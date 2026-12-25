@@ -251,6 +251,29 @@ class ApiClientThreadingTest {
         }
 
     @Test
+    fun `a public body is decoded on the IO dispatcher, with or without the retry`() =
+        runTest {
+            val decodeThreads = mutableListOf<String>()
+            val serializer =
+                object : KSerializer<String> by String.serializer() {
+                    override fun deserialize(decoder: Decoder): String {
+                        decodeThreads += Thread.currentThread().name
+                        return decoder.decodeString()
+                    }
+                }
+            val sut = AnonymousApiClient("https://api-dev.towncrierapp.uk", transport(200, "\"hello\""), io = io)
+
+            withContext(caller) {
+                assertEquals("hello", sut.request(ApiEndpoint.get("/v1/things"), serializer))
+                assertEquals("hello", sut.request(ApiEndpoint.get("/v1/things"), serializer, retriesOnce = true))
+                assertTrue(Thread.currentThread().name.startsWith("test-caller"))
+            }
+
+            assertEquals(2, decodeThreads.size)
+            assertAllOn("test-io", decodeThreads)
+        }
+
+    @Test
     fun `a version config body that fails to arrive is a network failure`() =
         runTest {
             val failing =

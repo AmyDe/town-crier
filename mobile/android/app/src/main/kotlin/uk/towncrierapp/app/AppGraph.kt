@@ -110,11 +110,13 @@ internal class AppGraph(
                     sessionExpiry = sessionController,
                 ),
             anonymousApiClient = AnonymousApiClient(baseUrl, transport, options.enableDebugLogging),
+            transport = transport,
             options = options,
         )
 
     val userProfileRepository: UserProfileRepository = ApiUserProfileRepository(core.apiClient)
 
+    val anonymous = AnonymousGraph(core)
     val applications = ApplicationsGraph(core)
     val saved = SavedGraph(core)
     val sharing = SharingGraph(core)

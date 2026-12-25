@@ -53,6 +53,7 @@ public fun ApplicationDetailRoute(
     onBack: () -> Unit,
     onShare: (String) -> Unit,
     modifier: Modifier = Modifier,
+    footer: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHost = remember { SnackbarHostState() }
@@ -71,6 +72,7 @@ public fun ApplicationDetailRoute(
         onShareClick = { viewModel.makeShareLink()?.let(onShare) },
         modifier = modifier,
         snackbarHost = snackbarHost,
+        footer = footer,
     )
 }
 
@@ -84,6 +86,7 @@ internal fun ApplicationDetailScreen(
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHost: SnackbarHostState = remember { SnackbarHostState() },
+    footer: @Composable () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -91,6 +94,7 @@ internal fun ApplicationDetailScreen(
         topBar = {
             ApplicationDetailTopBar(
                 isSaved = state.isSaved,
+                canSave = state.canSave,
                 canShare = state.canShare,
                 onBack = onBack,
                 onSaveToggleClick = onSaveToggleClick,
@@ -102,6 +106,7 @@ internal fun ApplicationDetailScreen(
             state = state,
             onPortalClick = onPortalClick,
             modifier = Modifier.padding(contentPadding).fillMaxSize().contentWidth(),
+            footer = footer,
         )
     }
 }
@@ -110,6 +115,7 @@ internal fun ApplicationDetailScreen(
 @Composable
 private fun ApplicationDetailTopBar(
     isSaved: Boolean,
+    canSave: Boolean,
     canShare: Boolean,
     onBack: () -> Unit,
     onSaveToggleClick: () -> Unit,
@@ -126,18 +132,20 @@ private fun ApplicationDetailTopBar(
             }
         },
         actions = {
-            IconButton(onClick = onSaveToggleClick) {
-                Icon(
-                    imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                    contentDescription =
-                        stringResource(
-                            if (isSaved) {
-                                R.string.application_detail_unsave_content_description
-                            } else {
-                                R.string.application_detail_save_content_description
-                            },
-                        ),
-                )
+            if (canSave) {
+                IconButton(onClick = onSaveToggleClick) {
+                    Icon(
+                        imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                        contentDescription =
+                            stringResource(
+                                if (isSaved) {
+                                    R.string.application_detail_unsave_content_description
+                                } else {
+                                    R.string.application_detail_save_content_description
+                                },
+                            ),
+                    )
+                }
             }
             // Hidden, never disabled, until the by-id refresh supplies a slug.
             if (canShare) {
@@ -157,6 +165,7 @@ private fun ApplicationDetailContent(
     state: ApplicationDetailUiState,
     onPortalClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    footer: @Composable () -> Unit = {},
 ) {
     val application = state.application
     Column(
@@ -184,6 +193,7 @@ private fun ApplicationDetailContent(
                 color = MaterialTheme.colorScheme.error,
             )
         }
+        footer()
     }
 }
 

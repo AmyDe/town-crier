@@ -41,8 +41,8 @@
   {"method": "DELETE", "path": "/v1/me/saved-applications/{applicationUid...}", "clients": ["ios", "android", "web"]},
   {"method": "GET", "path": "/v1/applications/{authorityCode}/{name...}", "clients": ["ios", "android", "web"]},
   {"method": "GET", "path": "/v1/applications/by-slug/{authoritySlug}/{ref...}", "clients": ["ios", "android"]},
-  {"method": "GET", "path": "/v1/applications/near-point", "clients": ["ios"]},
-  {"method": "GET", "path": "/v1/applications/clusters", "clients": ["ios"]},
+  {"method": "GET", "path": "/v1/applications/near-point", "clients": ["ios", "android"]},
+  {"method": "GET", "path": "/v1/applications/clusters", "clients": ["ios", "android"]},
   {"method": "POST", "path": "/v1/share-events", "clients": ["ios", "android"]},
   {"method": "POST", "path": "/v1/subscriptions/verify", "clients": ["ios"]},
   {"method": "POST", "path": "/v1/offer-codes/redeem", "clients": ["web"]}

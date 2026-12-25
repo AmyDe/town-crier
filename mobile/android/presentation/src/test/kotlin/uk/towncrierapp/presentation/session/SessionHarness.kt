@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.session
 
+import uk.towncrierapp.domain.anonymous.FakeAnonymousAreaRepository
 import uk.towncrierapp.domain.applications.FakeApplicationListPreferencesStore
 import uk.towncrierapp.domain.auth.FakeAccountErasureMarker
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
@@ -13,7 +14,9 @@ internal class SessionHarness(
 ) {
     val tierCache = FakeSubscriptionTierCache()
     val erasureMarker = FakeAccountErasureMarker()
-    var otherErasureFailure: Exception? = null
+    var otherErasureFailure: Throwable? = null
+    var beforeErasure: suspend () -> Unit = {}
+    val areas = FakeAnonymousAreaRepository()
     val onboarding = FakeOnboardingRepository()
     val listPreferences = FakeApplicationListPreferencesStore()
     val mapPreferences = FakeMapPreferencesStore()
@@ -21,11 +24,13 @@ internal class SessionHarness(
     val pendingLinks = PendingLinkHolder()
     private val accountData =
         AccountData(erasureMarker).apply {
+            registerAtSessionEnd { areas.clear() }
             register { tierCache.clear() }
             register { onboarding.setOnboardingComplete(false) }
             register { listPreferences.clearLastSelectedZoneId() }
             register { mapPreferences.clearLastSelectedZoneId() }
             register {
+                beforeErasure()
                 otherErasures++
                 otherErasureFailure?.let { throw it }
             }
