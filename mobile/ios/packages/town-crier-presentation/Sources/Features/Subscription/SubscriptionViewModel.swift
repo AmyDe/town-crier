@@ -60,7 +60,7 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
   }
 
   public var paymentNotice: String? {
-    PaymentNotice.text(for: profile?.subscriptionSource)
+    PaymentNoticeCopy.text(for: profile?.subscriptionSource)
   }
 
   private var hasExternalLifetime: Bool {

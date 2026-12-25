@@ -97,7 +97,7 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
   }
 
   public var paymentNotice: String? {
-    PaymentNotice.text(for: subscriptionSource)
+    PaymentNoticeCopy.text(for: subscriptionSource)
   }
 
   /// Hidden for someone who pays elsewhere, unless the Apple ID also holds a live subscription.
