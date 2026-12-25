@@ -44,6 +44,12 @@ runs:
         tenant-id: ${{ inputs.tenant-id }}
         subscription-id: ${{ inputs.subscription-id }}
 
+    # GitHub places some hosted runners outside Azure, where the server firewall drops them.
+    - name: Open Postgres firewall for this runner
+      id: firewall
+      shell: bash
+      run: bash .github/scripts/pg-runner-firewall.sh open
+
     - name: Apply migrations
       shell: bash
       working-directory: api-go
@@ -57,3 +63,10 @@ runs:
           -admin-user town-crier-github-actions \
           -db ${{ inputs.database-name }} \
           -timeout 1800s
+
+    - name: Close Postgres firewall
+      if: always()
+      shell: bash
+      env:
+        RULE: ${{ steps.firewall.outputs.rule }}
+      run: bash .github/scripts/pg-runner-firewall.sh close
