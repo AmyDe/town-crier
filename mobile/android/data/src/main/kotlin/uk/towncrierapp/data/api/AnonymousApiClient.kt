@@ -27,37 +27,50 @@ public class AnonymousApiClient(
         endpoint: ApiEndpoint,
         serializer: KSerializer<T>,
         retriesOnce: Boolean = false,
-    ): T = decode(send(endpoint, retriesOnce), serializer)
+    ): T = exchange(endpoint, retriesOnce) { decode(it, serializer) }
 
     /**
      * Returns the body of a successful response, which may be empty. [retriesOnce] sends once more, half a second
      * later, after a 503, a 504 or a timeout.
      */
-    @Suppress("SwallowedException") // Offline is one case to callers, whatever the socket said.
     internal suspend fun send(
         endpoint: ApiEndpoint,
         retriesOnce: Boolean = false,
-    ): String =
+    ): String = exchange(endpoint, retriesOnce) { it }
+
+    /** [read] runs on [io], straight after the body arrives. */
+    @Suppress("SwallowedException") // Offline is one case to callers, whatever the socket said.
+    private suspend fun <T> exchange(
+        endpoint: ApiEndpoint,
+        retriesOnce: Boolean,
+        read: (String) -> T,
+    ): T =
         try {
-            if (retriesOnce) attemptTwice(endpoint) else attempt(endpoint)
+            if (retriesOnce) attemptTwice(endpoint, read) else attempt(endpoint, read)
         } catch (e: IOException) {
             throw DomainError.NetworkUnavailable
         }
 
     @Suppress("SwallowedException") // A timeout is retried, and the second attempt reports for itself.
-    private suspend fun attemptTwice(endpoint: ApiEndpoint): String {
+    private suspend fun <T> attemptTwice(
+        endpoint: ApiEndpoint,
+        read: (String) -> T,
+    ): T {
         try {
-            return attempt(endpoint)
+            return attempt(endpoint, read)
         } catch (e: InterruptedIOException) {
             delay(RETRY_DELAY_MILLIS)
         } catch (e: DomainError.ServerError) {
             if (e.status !in TRANSIENT_STATUSES) throw e
             delay(RETRY_DELAY_MILLIS)
         }
-        return attempt(endpoint)
+        return attempt(endpoint, read)
     }
 
-    private suspend fun attempt(endpoint: ApiEndpoint): String =
+    private suspend fun <T> attempt(
+        endpoint: ApiEndpoint,
+        read: (String) -> T,
+    ): T =
         transport.exchange(
             requestBuilder(baseUrl, endpoint).build(),
             io,
@@ -66,6 +79,6 @@ public class AnonymousApiClient(
         ) { response ->
             val bodyText = response.bodyText()
             if (response.code >= 400) throw apiError(response.code, bodyText)
-            bodyText
+            read(bodyText)
         }
 }

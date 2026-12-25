@@ -8,7 +8,7 @@ import uk.towncrierapp.domain.watchzones.WatchZoneId
 
 /**
  * What one screen has handed the next, found again by the id in its route. Belongs in the account's ViewModel store,
- * so it ends with the account; it is empty after process death.
+ * or the signed-out one, so it ends with that; it is empty after process death.
  */
 public class AccountEntities : ViewModel() {
     private val applications = mutableMapOf<PlanningApplicationId, PlanningApplication>()

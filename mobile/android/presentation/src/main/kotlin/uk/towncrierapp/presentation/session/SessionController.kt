@@ -1,5 +1,7 @@
 package uk.towncrierapp.presentation.session
 
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +19,8 @@ import java.util.UUID
 
 /**
  * The single owner of [SessionState], and the account boundary: leaving [SessionState.SignedIn] clears the
- * account's ViewModels, pending link and stored data before another account can sign in.
+ * account's ViewModels, pending link and stored data before another account can sign in. Entering it clears
+ * [signedOutViewModels].
  *
  * Call from the main thread, as ending a session clears a ViewModelStore.
  */
@@ -29,6 +32,12 @@ public class SessionController(
     private val transitions = Mutex()
     private val _state = MutableStateFlow<SessionState>(SessionState.Restoring)
     public val state: StateFlow<SessionState> = _state.asStateFlow()
+
+    /** Owns the signed-out screens' ViewModels. Emptied at each sign-in, so no signed-out work outlives it. */
+    public val signedOutViewModels: ViewModelStoreOwner =
+        object : ViewModelStoreOwner {
+            override val viewModelStore: ViewModelStore = ViewModelStore()
+        }
 
     private var signingOutAccount: AccountScope? = null
 
@@ -98,8 +107,9 @@ public class SessionController(
         }
     }
 
-    /** Drops the account's ViewModels without ending its session, for when no Activity is left. */
+    /** Drops the screens' ViewModels without ending a session, for when no Activity is left. */
     public fun releaseViewModels() {
+        signedOutViewModels.viewModelStore.clear()
         currentAccount?.viewModelStore?.clear()
     }
 
@@ -118,6 +128,7 @@ public class SessionController(
     private val enter: (AccountScope) -> Unit = { account ->
         pendingLinkHolder.onAuthenticationChanged(authenticated = true)
         _state.value = SessionState.SignedIn(account)
+        signedOutViewModels.viewModelStore.clear()
     }
 
     private val currentAccount: AccountScope?

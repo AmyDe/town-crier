@@ -98,6 +98,16 @@ class AnonymousApiClientRetryTest {
         }
 
     @Test
+    fun `a body that cannot be decoded is not retried`() =
+        runTest {
+            transport.enqueueResponse(200, "<html>")
+            enqueueSuccess()
+
+            assertFailsWith<DomainError.Unexpected> { get() }
+            assertEquals(1, transport.requests.size)
+        }
+
+    @Test
     fun `nothing is retried unless the call asks for it`() =
         runTest {
             transport.enqueueResponse(503)

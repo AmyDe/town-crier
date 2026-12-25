@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -83,7 +85,10 @@ private val anonymousTabs =
 
 private enum class StoredArea { Reading, Absent, Present }
 
-/** Everything a signed-out user sees: the tabs around the stored area, or else the way to choose one. */
+/**
+ * Everything a signed-out user sees: the tabs around the stored area, or else the way to choose one. Its
+ * ViewModels live until sign-in.
+ */
 @Composable
 internal fun AnonymousContent(
     appGraph: AppGraph,
@@ -94,10 +99,12 @@ internal fun AnonymousContent(
     val storedArea =
         remember(areas) { areas.area.map { if (it == null) StoredArea.Absent else StoredArea.Present } }
     val area by storedArea.collectAsStateWithLifecycle(initialValue = StoredArea.Reading)
-    when (area) {
-        StoredArea.Reading -> LoadingScreen()
-        StoredArea.Absent -> EntryScreens(appGraph, login, onSignInRequested)
-        StoredArea.Present -> AnonymousShell(appGraph, login, onSignInRequested)
+    CompositionLocalProvider(LocalViewModelStoreOwner provides appGraph.sessionController.signedOutViewModels) {
+        when (area) {
+            StoredArea.Reading -> LoadingScreen()
+            StoredArea.Absent -> EntryScreens(appGraph, login, onSignInRequested)
+            StoredArea.Present -> AnonymousShell(appGraph, login, onSignInRequested)
+        }
     }
 }
 
@@ -149,7 +156,7 @@ private fun AnonymousShell(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val entities: AccountEntities =
-        viewModel(key = "anonymous", factory = viewModelFactory { initializer { AccountEntities() } })
+        viewModel(factory = viewModelFactory { initializer { AccountEntities() } })
     val leaveGuard = remember { LeaveGuard() }
     val openApplication = { application: PlanningApplication ->
         navController.open(entities, application)
