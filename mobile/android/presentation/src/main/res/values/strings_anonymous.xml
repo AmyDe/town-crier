@@ -17,4 +17,19 @@
     <string name="anonymous_sign_in_button">Sign in</string>
     <string name="anonymous_empty_title">No Applications Nearby</string>
     <string name="anonymous_empty_message">No planning applications found within your chosen area yet.</string>
+    <string name="anonymous_add_area_chip">+ Add area</string>
+    <string name="anonymous_add_area_description">Add area</string>
+    <string name="anonymous_alerts_locked_description">Alerts require a free account</string>
+    <string name="anonymous_free_account_eyebrow">Free Account</string>
+    <string name="anonymous_pitch_title">Want more areas or alerts?</string>
+    <string name="anonymous_pitch_message">Create a free account to save more areas and get notified when things change.</string>
+    <string name="anonymous_sheet_title">Create a free account</string>
+    <string name="anonymous_sheet_message">Get notified when things change in your areas, and keep them saved beyond this device.</string>
+    <string name="anonymous_sheet_not_now">Not now</string>
+    <string name="anonymous_editor_title">Edit Area</string>
+    <string name="anonymous_editor_name_label">Area Name</string>
+    <string name="anonymous_editor_name_placeholder">e.g. Home, Allotment</string>
+    <string name="anonymous_editor_name_footer">A friendly name to identify this area.</string>
+    <string name="anonymous_editor_postcode_footer">Enter a UK postcode to centre this area.</string>
+    <string name="anonymous_settings_account_footer">Create a free account to save applications, set up alerts, and manage watch zones.</string>
 </resources>

@@ -10,6 +10,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uk.towncrierapp.domain.anonymous.AnonymousArea
@@ -46,7 +47,7 @@ public data class AnonymousMapUiState(
 @Suppress("TooManyFunctions") // One per screen event.
 public class AnonymousMapViewModel(
     private val repository: PublicApplicationRepository,
-    areas: AnonymousAreaRepository,
+    private val areas: AnonymousAreaRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AnonymousMapUiState())
     public val uiState: StateFlow<AnonymousMapUiState> = _uiState.asStateFlow()
@@ -58,15 +59,15 @@ public class AnonymousMapViewModel(
     private var readJob: Job? = null
     private var viewport: MapViewport? = null
 
-    init {
-        viewModelScope.launch {
-            areas.area.collect { area -> if (area != null) show(area) }
-        }
-    }
-
-    /** Fetches again what was last looked at, unless a fetch is already on its way. */
+    /**
+     * The screen calls this as it appears, so nothing is fetched while it is away. A changed area is framed and
+     * read; otherwise what was last looked at is fetched again, unless a fetch is already on its way.
+     */
     public fun load() {
-        if (!requests.isFetching) retry()
+        viewModelScope.launch {
+            val area = areas.area.first() ?: return@launch
+            if (!adopt(area) && !requests.isFetching) retry()
+        }
     }
 
     public fun retry() {
@@ -105,15 +106,16 @@ public class AnonymousMapViewModel(
     public fun takeSelectionForDetail(): PlanningApplication? =
         _uiState.value.selectedApplication.also { dismissSheet() }
 
-    private fun show(area: AnonymousArea) {
+    private fun adopt(area: AnonymousArea): Boolean {
         val shown = _uiState.value.area
         val next = ZoneArea(area.centre, area.radiusMetres)
-        if (shown == next) return
+        if (shown == next) return false
         if (shown != null) dismissSheet()
         // Pins of the old area would be wrong ones, and would hide a failure to read the new one.
         _uiState.update { it.copy(area = next, clusters = emptyList(), isLoading = true, error = null) }
         // Stands in for the camera's report of the new framing, which replaces it, in case none comes.
         fetch(next.framing, FRAMING_GRACE_MILLIS)
+        return true
     }
 
     private fun fetch(

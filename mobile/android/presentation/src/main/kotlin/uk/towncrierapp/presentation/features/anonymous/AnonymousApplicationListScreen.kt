@@ -3,12 +3,15 @@ package uk.towncrierapp.presentation.features.anonymous
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -19,6 +22,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -52,6 +58,7 @@ public fun AnonymousApplicationListRoute(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var isSignUpSheetShown by rememberSaveable { mutableStateOf(false) }
     WithAccountBanner(
         login = login,
         onCreateAccountClick = { onSignInRequested(AuthScreen.SignUp) },
@@ -65,7 +72,11 @@ public fun AnonymousApplicationListRoute(
             onRefresh = viewModel::refresh,
             onRetry = viewModel::load,
             onApplicationClick = onApplicationSelected,
+            onAddAreaClick = { isSignUpSheetShown = true },
         )
+    }
+    if (isSignUpSheetShown) {
+        SignUpSheet(login, onSignInRequested, onDismiss = { isSignUpSheetShown = false })
     }
 }
 
@@ -78,6 +89,7 @@ internal fun AnonymousApplicationListScreen(
     onApplicationClick: (PlanningApplication) -> Unit,
     modifier: Modifier = Modifier,
     isHeaderCompact: Boolean = false,
+    onAddAreaClick: () -> Unit = {},
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         PullToRefreshBox(
@@ -87,7 +99,7 @@ internal fun AnonymousApplicationListScreen(
             contentAlignment = Alignment.TopCenter,
         ) {
             val body = Modifier.contentWidth().fillMaxHeight()
-            val header: @Composable () -> Unit = { ListHeader(state.areaName, isHeaderCompact) }
+            val header: @Composable () -> Unit = { ListHeader(state.areaName, isHeaderCompact, onAddAreaClick) }
             when (val phase = state.phase) {
                 ScreenPhase.Loading -> {
                     ListSkeleton(modifier = body, header = header)
@@ -128,32 +140,44 @@ internal fun AnonymousApplicationListScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ListHeader(
     areaName: String?,
     isCompact: Boolean,
+    onAddAreaClick: () -> Unit,
 ) {
+    val title = stringResource(R.string.applications_title)
     if (isCompact) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Masthead(title = stringResource(R.string.applications_title), modifier = Modifier.weight(1f))
-            AreaChip(areaName)
+        // The chips follow the title on its line, and wrap under it where they do not fit.
+        FlowRow(verticalArrangement = Arrangement.Center) {
+            Masthead(title = title, modifier = Modifier.width(IntrinsicSize.Max))
+            if (areaName != null) AreaChips(areaName, onAddAreaClick)
         }
     } else {
         Column {
-            Masthead(title = stringResource(R.string.applications_title))
-            AreaChip(areaName)
+            Masthead(title = title)
+            if (areaName != null) AreaChips(areaName, onAddAreaClick)
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AreaChip(areaName: String?) {
-    if (areaName != null) {
+private fun AreaChips(
+    areaName: String,
+    onAddAreaClick: () -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
+    ) {
+        CapsuleChip(label = areaName, selected = true, onClick = {})
         CapsuleChip(
-            label = areaName,
-            selected = true,
-            onClick = {},
-            modifier = Modifier.padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
+            label = stringResource(R.string.anonymous_add_area_chip),
+            spokenLabel = stringResource(R.string.anonymous_add_area_description),
+            selected = false,
+            onClick = onAddAreaClick,
         )
     }
 }

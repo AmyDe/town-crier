@@ -65,20 +65,22 @@ internal fun AttributionSection(modifier: Modifier = Modifier) {
 internal fun LegalSection(
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
-    isExporting: Boolean,
-    onExportDataClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isExporting: Boolean = false,
+    onExportDataClick: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
         SectionHeader(stringResource(R.string.settings_legal_header))
         SettingsRow(label = stringResource(R.string.settings_legal_privacy_row), onClick = onPrivacyPolicyClick)
         SettingsRow(label = stringResource(R.string.settings_legal_terms_row), onClick = onTermsOfServiceClick)
-        SettingsRow(
-            label = stringResource(R.string.settings_export_row),
-            onClick = onExportDataClick,
-            enabled = !isExporting,
-            trailing = { if (isExporting) CircularProgressIndicator(modifier = Modifier.heightIn(max = 20.dp)) },
-        )
+        if (onExportDataClick != null) {
+            SettingsRow(
+                label = stringResource(R.string.settings_export_row),
+                onClick = onExportDataClick,
+                enabled = !isExporting,
+                trailing = { if (isExporting) CircularProgressIndicator(modifier = Modifier.heightIn(max = 20.dp)) },
+            )
+        }
     }
 }
 
