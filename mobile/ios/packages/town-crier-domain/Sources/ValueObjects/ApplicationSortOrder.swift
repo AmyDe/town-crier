@@ -1,8 +1,7 @@
 /// The server-supported sort orders for the paged watch-zone applications
 /// endpoint. Raw values are the `?sort=` query vocabulary the API accepts.
 public enum ApplicationSortOrder: String, Sendable, CaseIterable {
-  /// Nearest-first via the KNN `<->` operator. The server default and cheapest
-  /// plan; matches the param-less legacy behaviour.
+  /// Nearest-first via the KNN `<->` operator; the server default.
   case distance
   /// `start_date` descending, NULLS LAST, with a stable unique tiebreak.
   case newest

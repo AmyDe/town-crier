@@ -204,8 +204,6 @@ public struct ApplicationListView: View {
             viewModel.selectApplication(application.id)
           }
           .onAppear {
-            // Infinite scroll: nearing the end pulls the next server page when
-            // the active sort is server-driven. A no-op otherwise.
             Task { await viewModel.onRowAppear(application) }
           }
       }

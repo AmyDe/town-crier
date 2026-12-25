@@ -46,8 +46,7 @@ extension ApplicationListViewModel {
 
   /// Called by the list as each row appears. Kicks off the next-page fetch when
   /// more pages remain (a cursor is held) and the appearing row is within
-  /// ``prefetchThreshold`` of the end of the loaded set. Every sort is
-  /// server-driven now, so this drives infinite scroll for all of them.
+  /// ``prefetchThreshold`` of the end of the loaded set.
   public func onRowAppear(_ application: PlanningApplication) async {
     guard sort.isServerSorted, nextCursor != nil, !isPageLoadInFlight else { return }
     guard let index = applications.firstIndex(where: { $0.id == application.id }) else { return }
@@ -55,11 +54,7 @@ extension ApplicationListViewModel {
     await loadNextPage()
   }
 
-  /// Reacts to a sort change from the toolbar. Every sort is server-driven now,
-  /// so any change to a different sort reloads from page 1 with
-  /// a fresh cursor and re-pages in the new order; the cursor and `loadedSort`
-  /// reset happen inside the reload. The `!newIsServer && !oldWasServer` branch
-  /// is dormant defensive plumbing for a hypothetical future client-only sort.
+  /// Reloads from page 1 when the sort changes.
   public func handleSortChanged() async {
     guard sort != loadedSort else { return }
     let newIsServer = sort.isServerSorted
@@ -71,11 +66,7 @@ extension ApplicationListViewModel {
     await loadApplications()
   }
 
-  /// Reacts to a filter change from the chip group (status chip or Unread
-  /// toggle). The selected filter drives the server query now,
-  /// not a client-side post-filter, so a change reloads from page 1 with a fresh
-  /// cursor and re-pages under the new filter — the same mechanism as a sort
-  /// change. A no-op when the active filter has not actually changed.
+  /// Reloads from page 1 when the active filter changes.
   public func handleFilterChanged() async {
     guard activeFilter != loadedFilter else { return }
     await loadApplications()

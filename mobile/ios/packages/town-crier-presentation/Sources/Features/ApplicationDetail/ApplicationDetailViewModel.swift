@@ -28,9 +28,7 @@ public struct SharePresentation: Identifiable {
 /// the only path that keeps saved-row snapshots fresh on the server.
 @MainActor
 public final class ApplicationDetailViewModel: ObservableObject {
-  /// The current planning application payload. Display-ready properties are
-  /// computed over this value so a successful ``refresh()`` updates the UI in
-  /// place. Marked `@Published` so SwiftUI re-renders when the payload changes.
+  /// The payload on display; replaced by a successful ``refresh()``.
   @Published public private(set) var application: PlanningApplication
 
   public var description: String { application.description }
@@ -122,10 +120,8 @@ public final class ApplicationDetailViewModel: ObservableObject {
 
   private let savedApplicationRepository: SavedApplicationRepository?
   private let planningApplicationRepository: PlanningApplicationRepository?
-  /// The anonymous (no-session) by-slug refresh path.
-  /// Mutually driving with `planningApplicationRepository` in ``refresh()``:
-  /// when present, it takes precedence — a view model is only ever built for
-  /// one path or the other by the coordinator's factory.
+  /// The anonymous (no-session) by-slug refresh path; takes precedence over
+  /// `planningApplicationRepository` in ``refresh()``.
   private let anonymousApplicationDetailRepository: AnonymousApplicationDetailRepository?
   private let shareEventReporter: ShareEventReporter?
 

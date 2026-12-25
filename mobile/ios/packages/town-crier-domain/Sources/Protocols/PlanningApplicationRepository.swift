@@ -5,9 +5,8 @@ public protocol PlanningApplicationRepository: Sendable {
 
   /// Fetches a single application by its public share identity — the API-emitted
   /// authority slug plus the full area-prefixed PlanIt ref (slashes preserved).
-  /// Backs inbound Universal Link resolution for `/a/{authoritySlug}/{ref...}`
-  /// via the anonymous by-slug read. The slug comes from the
-  /// URL/API; iOS never computes it.
+  /// Backs inbound Universal Link resolution for `/a/{authoritySlug}/{ref...}`.
+  /// The slug comes from the URL/API; iOS never computes it.
   func fetchApplication(bySlug authoritySlug: String, ref: String) async throws
     -> PlanningApplication
 

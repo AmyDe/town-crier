@@ -32,7 +32,7 @@ public enum ApplicationsSort: String, CaseIterable, Sendable {
   }
 
   /// Whether the server owns the ordering (and therefore drives the paged
-  /// infinite-scroll path) for this sort. True for every sort since slice 3.
+  /// infinite-scroll path) for this sort.
   public var isServerSorted: Bool {
     serverOrder != nil
   }

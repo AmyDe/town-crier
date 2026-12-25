@@ -64,10 +64,8 @@ public struct ApplicationDetailView: View {
     #endif
     .task {
       await viewModel.loadSavedState()
-      // Stale-while-revalidate: the sheet was presented synchronously from
-      // the cached row payload, so refresh now to pick up any newer
-      // server-side state and to fire `TryRefreshSavedSnapshotAsync` on the
-      // backend.
+      // The sheet shows the cached row payload; refresh to pick up newer
+      // server-side state and refresh the saved-row snapshot.
       await viewModel.refresh()
     }
     .toolbar {
@@ -152,8 +150,6 @@ public struct ApplicationDetailView: View {
 
   private var portalButton: some View {
     PrimaryButton {
-      // Notify the view model so the coordinator can record the portal-tap
-      // review signal; the in-app Safari sheet still presents below.
       viewModel.openPortal()
       showingSafari = true
     } label: {
