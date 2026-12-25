@@ -212,8 +212,7 @@ missing build secret fails the run, so set it last.
 
 Release notes come from `scripts/android-release-notes.sh`, at most 500 characters:
 `Release-Note:` trailers, then `feat`/`fix` subjects, of commits that touch
-`mobile/android/`. Do not add a trailer to an Android commit yet, because the iOS notes
-read trailers from every commit.
+`mobile/android/`. The trailer rule is in the root `CLAUDE.md`.
 
 Repository secrets (<https://github.com/AmyDe/town-crier/settings/secrets/actions>):
 

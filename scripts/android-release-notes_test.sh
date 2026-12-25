@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Tests android-release-notes.sh and ios-release-notes.sh against a scratch repo.
+# Tests android-release-notes.sh against a scratch repo.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ANDROID="$HERE/android-release-notes.sh"
-IOS="$HERE/ios-release-notes.sh"
 STOCK="Bug fixes and performance improvements."
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -42,8 +41,6 @@ commit mobile/ios $'feat: b\n\nRelease-Note: The iPhone widget is back.'
 commit api-go $'feat: c\n\nRelease-Note: An API only note.'
 check "android: only trailers from commits that touch mobile/android" \
   "$(android)" "- Saved applications now sync."
-check "ios: trailers from any commit, as before" \
-  "$(bash "$IOS" base HEAD | sort)" $'- An API only note.\n- Saved applications now sync.\n- The iPhone widget is back.'
 
 start
 commit mobile/android $'feat: wrapped\n\nRelease-Note: A long note that the squash merge\nwrapped onto two lines.\n\nCo-Authored-By: someone'

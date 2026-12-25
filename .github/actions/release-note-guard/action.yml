@@ -10,9 +10,6 @@
 # the platform. A PR with neither a recognised conventional type in its title
 # nor a trailer falls through to the stock line.
 #
-# The Android error text does not offer a trailer: the iOS script reads
-# trailers from every commit, so an Android note would reach iOS testers.
-#
 # Shared by pr-gate.yml's ios-release-note-guard and
 # android-release-note-guard jobs (issue #835 slice 5) — the two were
 # byte-identical apart from platform-specific wording. The category gating
@@ -77,8 +74,5 @@ runs:
         echo "::error::${DISPLAY_NAME}-touching PR has no Release-Note: trailer and the PR title has no conventional-commit type prefix: '$PR_TITLE'"
         echo "::error::The ${STORE_NAME} release notes would silently leave this change out."
         fix="retitle the PR with a type prefix — feat(${PLATFORM}):/fix(${PLATFORM}): for user-facing changes, or chore(${PLATFORM}):/test(${PLATFORM}): etc. to opt out."
-        if [ "$PLATFORM" = "ios" ]; then
-          fix="add a 'Release-Note: <plain-English user-facing change>' git trailer; OR $fix"
-        fi
-        echo "::error::Fix: $fix"
+        echo "::error::Fix: add a 'Release-Note: <plain-English user-facing change>' git trailer; OR $fix"
         exit 1

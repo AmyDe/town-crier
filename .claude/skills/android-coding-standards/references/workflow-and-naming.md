@@ -25,7 +25,7 @@ The pre-commit gate for any Android bead: `ktlintFormat`, then `test ktlintCheck
 
 **JUnit 5 in Android modules.** AGP does not run Jupiter tests by default. Every Android module with tests needs `testOptions { unitTests.all { it.useJUnitPlatform() } }` (`:domain` calls `useJUnitPlatform()` on its test task). Without it the build is green and zero tests run.
 
-Android commits carry no `Release-Note:` trailer until Android has its own release lane: `scripts/ios-release-notes.sh` reads trailers from every commit, so an Android note would reach iOS testers. The PR gate's `android-release-note-guard` accepts a conventional-commit PR title.
+For `Release-Note:` trailers, follow the rule in the root `CLAUDE.md`. The PR gate's `android-release-note-guard` accepts a trailer or a conventional-commit PR title.
 
 ## Lint configs are skill assets
 
