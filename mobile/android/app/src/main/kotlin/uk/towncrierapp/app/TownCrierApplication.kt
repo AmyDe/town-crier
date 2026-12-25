@@ -9,6 +9,7 @@ import com.auth0.android.Auth0
 import com.auth0.android.authentication.AuthenticationAPIClient
 import com.auth0.android.authentication.storage.SecureCredentialsManager
 import com.auth0.android.authentication.storage.SharedPreferencesStorage
+import uk.towncrierapp.data.api.townCrierCallFactory
 import uk.towncrierapp.data.auth.SecureCredentialsManagerStore
 import uk.towncrierapp.mobile.BuildConfig
 
@@ -33,6 +34,9 @@ public class TownCrierApplication : Application() {
         val credentialsManager =
             SecureCredentialsManager(AuthenticationAPIClient(auth0), this, SharedPreferencesStorage(this))
 
+        val apiCalls = townCrierCallFactory()
+        watchDefaultNetwork(apiCalls)
+
         appGraph =
             AppGraph(
                 baseUrl = BuildConfig.API_BASE_URL,
@@ -47,7 +51,7 @@ public class TownCrierApplication : Application() {
                         activityProvider = activityTracker,
                     ),
                 build = AppBuild(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-                options = AppGraphOptions(enableDebugLogging = BuildConfig.DEBUG),
+                options = AppGraphOptions(enableDebugLogging = BuildConfig.DEBUG, callFactory = apiCalls),
             )
 
         // Registered after the tracker of the current activity, which a prompt needs.

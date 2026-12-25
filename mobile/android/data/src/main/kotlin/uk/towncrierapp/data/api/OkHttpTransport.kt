@@ -11,8 +11,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** An OkHttp client with the API's timeouts. */
-public fun townCrierCallFactory(): OkHttpClient =
+/** The API's HTTP client. It must be told about default network changes. */
+public fun townCrierCallFactory(): NetworkAwareCallFactory = NetworkAwareCallFactory(townCrierClient())
+
+internal fun townCrierClient(): OkHttpClient =
     OkHttpClient
         .Builder()
         .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
