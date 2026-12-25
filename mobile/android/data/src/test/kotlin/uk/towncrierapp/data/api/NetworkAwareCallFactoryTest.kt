@@ -2,7 +2,8 @@ package uk.towncrierapp.data.api
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.Call
 import okhttp3.OkHttpClient
@@ -17,6 +18,7 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 /** Real sockets and real time: the behaviour lives in OkHttp's connection pool. */
 class NetworkAwareCallFactoryTest {
@@ -66,7 +68,7 @@ class NetworkAwareCallFactoryTest {
 
     @Test
     fun `a request in flight when the network is lost fails at once, and the next one still works`() =
-        runBlocking {
+        runTest {
             val calls = NetworkAwareCallFactory(client.newBuilder().readTimeout(30, TimeUnit.SECONDS).build())
             val transport = OkHttpTransport(calls, "test")
             server.enqueue(MockResponse().setBody("first"))
@@ -77,15 +79,16 @@ class NetworkAwareCallFactoryTest {
 
             calls.onDefaultNetworkLost()
 
-            val failure = withTimeout(PROMPT_MILLIS) { inFlight.await() }.exceptionOrNull()
-            assertEquals(true, failure is IOException, "was $failure")
+            // Real time: the test clock would expire at once.
+            val failure = withContext(Dispatchers.Default) { withTimeout(PROMPT_MILLIS) { inFlight.await() } }
+            assertIs<IOException>(failure.exceptionOrNull())
             server.enqueue(MockResponse().setBody("second"))
             assertEquals("second", calls.get())
         }
 
     @Test
     fun `a change of network leaves a slow request running and gives later ones a new connection`() =
-        runBlocking {
+        runTest {
             val calls = NetworkAwareCallFactory(client.newBuilder().readTimeout(30, TimeUnit.SECONDS).build())
             server.enqueue(MockResponse().setBody("slow").setHeadersDelay(500, TimeUnit.MILLISECONDS))
             val inFlight = async(Dispatchers.IO) { calls.get() }
