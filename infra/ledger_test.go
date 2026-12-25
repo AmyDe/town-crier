@@ -46,7 +46,7 @@ func TestAPIContainerAppGetsLedgerModeFromConfig(t *testing.T) {
 
 func TestStackFilesSetSubscriptionLedgerMode(t *testing.T) {
 	t.Parallel()
-	for file, mode := range map[string]string{"Pulumi.dev.yaml": "shadow", "Pulumi.prod.yaml": "shadow"} {
+	for file, mode := range map[string]string{"Pulumi.dev.yaml": "primary", "Pulumi.prod.yaml": "shadow"} {
 		src, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
