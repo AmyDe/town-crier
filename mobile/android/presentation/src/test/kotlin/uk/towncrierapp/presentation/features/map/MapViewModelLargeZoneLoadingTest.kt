@@ -87,7 +87,7 @@ class MapViewModelLargeZoneLoadingTest {
         }
 
     @Test
-    fun `a slow switch to a large zone shows the message in place of the empty state`() =
+    fun `a slow switch to a large zone shows the message while the pins are on their way`() =
         runTest {
             val sut = makeSut(smallZone, largeZone)
             sut.load()
@@ -98,7 +98,6 @@ class MapViewModelLargeZoneLoadingTest {
             advancePast(3_000)
 
             assertTrue(sut.uiState.value.showsLargeZoneLoadingMessage)
-            assertFalse(sut.uiState.value.isEmpty)
         }
 
     @Test
@@ -111,7 +110,7 @@ class MapViewModelLargeZoneLoadingTest {
             sut.selectZone(largeZone)
             advancePast(1_000)
 
-            sut.onCameraIdle(aMapViewport(), rawZoom = 12.0)
+            sut.onCameraIdle(aMapViewport())
             advancePast(2_000)
             assertTrue(sut.uiState.value.showsLargeZoneLoadingMessage)
 
@@ -161,7 +160,7 @@ class MapViewModelLargeZoneLoadingTest {
             runCurrent()
             holdFetches()
 
-            sut.onCameraIdle(aMapViewport(), rawZoom = 12.0)
+            sut.onCameraIdle(aMapViewport())
             advancePast(10_000)
 
             assertFalse(sut.uiState.value.showsLargeZoneLoadingMessage)

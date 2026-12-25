@@ -17,7 +17,6 @@ import uk.towncrierapp.domain.watchzones.aWatchZone
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -114,28 +113,6 @@ class MapViewModelTest {
         }
 
     @Test
-    fun `selectZone sets a pending camera target seeded from the zone's whole-zone viewport`() =
-        runTest {
-            val zone = aWatchZone()
-            val sut = makeSut()
-
-            sut.selectZone(zone)
-
-            assertNotNull(sut.uiState.value.pendingCameraTarget)
-        }
-
-    @Test
-    fun `consumeCameraTarget clears the one-shot camera effect`() =
-        runTest {
-            val sut = makeSut()
-            sut.selectZone(aWatchZone())
-
-            sut.consumeCameraTarget()
-
-            assertNull(sut.uiState.value.pendingCameraTarget)
-        }
-
-    @Test
     fun `applyStatusFilter sends the raw status and refetches the last viewport`() =
         runTest {
             val zone = aWatchZone()
@@ -168,7 +145,7 @@ class MapViewModelTest {
         }
 
     @Test
-    fun `a refetch failure keeps the last good clusters and does not surface an error`() =
+    fun `a refetch failure keeps the last good clusters and reports the error`() =
         runTest {
             val zone = aWatchZone()
             val watchZoneRepository = FakeWatchZoneRepository(mutableListOf(zone))
@@ -184,7 +161,7 @@ class MapViewModelTest {
             sut.applyStatusFilter(ApplicationStatus.Permitted)
 
             assertEquals(1, sut.uiState.value.clusters.size)
-            assertNull(sut.uiState.value.error)
+            assertEquals(DomainError.NetworkUnavailable, sut.uiState.value.error)
         }
 
     @Test
@@ -222,7 +199,7 @@ class MapViewModelTest {
             val sut = makeSut()
             sut.selectFromStack(application)
 
-            sut.clearSelection()
+            sut.dismissSheet()
 
             assertNull(sut.uiState.value.selectedApplication)
         }

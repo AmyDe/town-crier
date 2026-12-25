@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -18,15 +20,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.LocalAuthority
 import uk.towncrierapp.domain.applications.PlanningApplication
 import uk.towncrierapp.domain.applications.PlanningApplicationId
+import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.DateDisplayFormatter
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.ErrorNotice
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.StatusBadge
 import uk.towncrierapp.presentation.designsystem.components.statusDisplay
@@ -39,12 +46,23 @@ internal fun ApplicationSummarySheetContent(
     onSaveToggleClick: () -> Unit,
     onViewFullDetailsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    saveError: DomainError? = null,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(TownCrierSpacing.md),
+        modifier =
+            modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(TownCrierSpacing.md),
         verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md),
     ) {
         SummaryHeader(application = application, isSaved = isSaved, onSaveToggleClick = onSaveToggleClick)
+
+        if (saveError != null) {
+            // Trying again is tapping the bookmark again, which went back when the save failed.
+            ErrorNotice(
+                error = saveError,
+                onRetry = onSaveToggleClick,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
 
         Text(text = application.description, style = MaterialTheme.typography.titleMedium)
 
@@ -52,6 +70,7 @@ internal fun ApplicationSummarySheetContent(
             Icon(imageVector = Icons.Filled.Place, contentDescription = null)
             Text(
                 text = application.address,
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

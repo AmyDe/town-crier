@@ -4,9 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,29 +11,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.PlanningApplication
-import uk.towncrierapp.domain.applications.PlanningApplicationId
 import uk.towncrierapp.domain.applications.PlanningApplicationRepository
 import uk.towncrierapp.domain.applications.SavedApplicationRepository
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.map.MapCluster
 import uk.towncrierapp.domain.map.MapPreferencesStore
 import uk.towncrierapp.domain.map.MapViewport
-import uk.towncrierapp.domain.map.zoomedInto
+import uk.towncrierapp.domain.map.area
+import uk.towncrierapp.domain.map.zoom
 import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
 import uk.towncrierapp.presentation.features.SLOW_LOAD_DELAY_MILLIS
 import uk.towncrierapp.presentation.features.SlowLoadTracker
 
-/**
- * Drives the Map tab: server-side cluster rendering for the current
- * viewport, debounced camera-idle refetch, zone/status filtering, and tap
- * routing (single pin -> summary, splittable bubble -> client zoom-in,
- * stacked cell -> disambiguation list).
- */
+/** Drives the Map tab: the clusters in view, the zone and status chips, and what a tap on a pin or bubble does. */
+@Suppress("TooManyFunctions") // One per screen event; the controllers do the work.
 public class MapViewModel(
-    private val repository: PlanningApplicationRepository,
+    repository: PlanningApplicationRepository,
     private val watchZoneRepository: WatchZoneRepository,
-    private val savedApplicationRepository: SavedApplicationRepository,
+    savedApplicationRepository: SavedApplicationRepository,
     private val mapPreferencesStore: MapPreferencesStore,
     private val debounceMillis: Long = DEBOUNCE_MILLIS,
     slowLoadDelayMillis: Long = SLOW_LOAD_DELAY_MILLIS,
@@ -52,12 +45,25 @@ public class MapViewModel(
         }
 
     private val clusters = ClusterFetcher(viewModelScope, repository, _uiState, slowLoad)
+    private val summary = SummaryController(viewModelScope, repository, savedApplicationRepository, _uiState)
 
     /** Re-reads the zones and the pins, keeping the map and the area being looked at where nothing has changed. */
     public fun load() {
-        if (loadJob?.isActive == true || clusters.isFetching) return
+        if (!clusters.isFetching) readZones()
+    }
+
+    private fun readZones() {
+        if (loadJob?.isActive == true) return
         val loadToken = slowLoad.begin()
-        _uiState.update { it.copy(isLoading = it.selectedZone == null, error = null) }
+        // Without a zone this is the first load starting again, and only then is its error cleared.
+        _uiState.update {
+            val hasZone = it.selectedZone != null
+            it.copy(
+                isLoading = !hasZone,
+                zonesError = it.zonesError.takeIf { _ -> hasZone },
+                pinsError = it.pinsError.takeIf { _ -> hasZone },
+            )
+        }
         loadJob =
             viewModelScope.launch {
                 try {
@@ -69,134 +75,88 @@ public class MapViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DomainError) {
-                    _uiState.update {
-                        it.copy(error = e.takeIf { _ -> it.selectedZone == null }, isLoading = false, hasLoaded = true)
-                    }
+                    _uiState.update { it.copy(zonesError = e, isLoading = false, hasLoaded = true) }
                     slowLoad.end(loadToken)
                 }
             }
     }
 
-    /** Camera-idle events drive a ~250ms debounced refetch (coalescing to the latest viewport), never a per-frame fetch. */
-    public fun onCameraIdle(
-        viewport: MapViewport,
-        rawZoom: Double,
-    ) {
-        clusters.fetch(viewport, MapViewport.clampZoom(rawZoom), debounceMillis)
+    /** Reads again what failed: the zones, which brings their pins with them, or else only the pins. */
+    public fun retry() {
+        val state = _uiState.value
+        // Not load(), which stands aside while pins are on their way.
+        if (state.zonesError != null) readZones() else applyStatusFilter(state.selectedStatusFilter)
     }
 
-    /** Switches the active zone: persists the choice, clears the status filter, and refetches immediately — never debounced. */
+    /** A settled camera: refetches what is visible, coalescing a flurry of moves into one fetch. */
+    public fun onCameraIdle(viewport: MapViewport) {
+        clusters.fetch(viewport, viewport.zoom, debounceMillis)
+    }
+
+    /** Switches the active zone: persists the choice, clears the status filter, and refetches immediately. */
     public fun selectZone(zone: WatchZone) {
-        val (viewport, zoom) = MapViewport.initial(zone.centre, zone.radiusMetres)
         _uiState.update {
             it.copy(
                 selectedZone = zone,
                 selectedStatusFilter = null,
                 clusters = emptyList(),
                 isLoading = true,
-                error = null,
-                pendingCameraTarget = viewport,
+                pinsError = null,
+                tapFailure = null,
             )
         }
         // Launched apart from the fetch, so that cancelling a fetch never takes the write down with it.
         viewModelScope.launch { mapPreferencesStore.writeLastSelectedZoneId(zone.id) }
         slowLoad.begin()
-        clusters.fetch(viewport, zoom)
+        val framing = zone.area.framing
+        clusters.fetch(framing, framing.zoom)
     }
 
-    /** Applies a status filter chip by refetching the current viewport's clusters server-side (`status=`) — never by filtering a held set. */
+    /** Refetches the visible area with the chip's status; pins are never filtered on the device. */
     public fun applyStatusFilter(status: ApplicationStatus?) {
         val viewport = clusters.viewport
         val zoom = clusters.zoom
         val canFetch = viewport != null && zoom != null
         _uiState.update {
-            it.copy(selectedStatusFilter = status, isLoading = canFetch && it.clusters.isEmpty(), error = null)
+            it.copy(selectedStatusFilter = status, isLoading = canFetch && it.clusters.isEmpty(), pinsError = null)
         }
         if (viewport != null && zoom != null) clusters.fetch(viewport, zoom)
     }
 
-    /** Clears the one-shot [MapUiState.pendingCameraTarget] once the Screen has moved the camera. */
-    public fun consumeCameraTarget() {
-        _uiState.update { it.copy(pendingCameraTarget = null) }
-    }
-
     /**
-     * Routes a cluster tap: a stacked (unsplittable) cell opens the
-     * disambiguation list (concurrent all-or-nothing point-reads); a
-     * splittable bubble zooms in client-side with no server round-trip
-     * (halves the current viewport's span, floored, matching iOS's exact
-     * zoom-in math); a single-member cell point-reads and opens the summary
-     * sheet.
+     * A stacked cell opens its list and a single pin its summary. Any other bubble sets [MapUiState.zoomTarget].
      */
     public fun onClusterTapped(cluster: MapCluster) {
+        _uiState.update { it.copy(tapFailure = null) }
         when {
-            cluster.isStacked -> {
-                viewModelScope.launch {
-                    pointReadAllOrNull(repository, cluster.members)?.let { applications ->
-                        _uiState.update { it.copy(stackedApplications = applications) }
-                    }
-                }
-            }
-
-            cluster.isSingleMember -> {
-                val member = cluster.member ?: return
-                viewModelScope.launch {
-                    pointReadOrNull(repository, member)?.let { application ->
-                        _uiState.update { it.copy(selectedApplication = application) }
-                        val isSaved = isApplicationSaved(savedApplicationRepository, application.id)
-                        _uiState.update { it.copy(isSelectedApplicationSaved = isSaved) }
-                    }
-                }
-            }
-
-            else -> {
-                val current = clusters.viewport ?: return
-                _uiState.update { it.copy(pendingCameraTarget = current.zoomedInto(cluster.coordinate)) }
-            }
+            cluster.isStacked -> summary.openStack(cluster)
+            cluster.isSingleMember -> summary.open(cluster)
+            else -> _uiState.update { it.copy(zoomTarget = cluster.coordinate) }
         }
+    }
+
+    /** Clears [MapUiState.zoomTarget] once the map has moved. */
+    public fun consumeZoomTarget() {
+        _uiState.update { it.copy(zoomTarget = null) }
     }
 
     /** Handles a disambiguation-list row tap: closes the list and opens that application's summary. */
     public fun selectFromStack(application: PlanningApplication) {
-        _uiState.update { it.copy(selectedApplication = application, stackedApplications = null) }
-        viewModelScope.launch {
-            val isSaved = isApplicationSaved(savedApplicationRepository, application.id)
-            _uiState.update { it.copy(isSelectedApplicationSaved = isSaved) }
-        }
+        summary.select(application)
     }
 
-    /** Dismisses the disambiguation list without selecting a row. */
-    public fun clearStack() {
-        _uiState.update { it.copy(stackedApplications = null) }
+    /** Closes whichever sheet is open: the summary or the list of stacked applications. */
+    public fun dismissSheet() {
+        summary.dismiss()
     }
 
-    /** Dismisses the summary sheet. */
-    public fun clearSelection() {
-        _uiState.update { it.copy(selectedApplication = null) }
-    }
+    /** Closes the summary and returns its application, for the detail screen to open. */
+    public fun takeSelectionForDetail(): PlanningApplication? =
+        _uiState.value.selectedApplication.also { summary.dismiss() }
 
-    /** Optimistically flips the selected application's saved state, reverting on failure — same pattern as `ApplicationDetailViewModel.toggleSave`. */
-    @Suppress("SwallowedException")
-    // Preserve current state on failure — the reverted isSelectedApplicationSaved IS the response to the error.
+    /** Flips the open application's bookmark at once, and flips it back if the server refuses. */
     public fun toggleSaveSelectedApplication() {
-        val application = _uiState.value.selectedApplication ?: return
-        val wasSaved = _uiState.value.isSelectedApplicationSaved
-        _uiState.update { it.copy(isSelectedApplicationSaved = !wasSaved) }
-        viewModelScope.launch {
-            try {
-                if (wasSaved) {
-                    savedApplicationRepository.unsave(
-                        application.id,
-                    )
-                } else {
-                    savedApplicationRepository.save(application.id)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: DomainError) {
-                _uiState.update { it.copy(isSelectedApplicationSaved = wasSaved) }
-            }
-        }
+        summary.toggleSaved()
     }
 
     private companion object {
@@ -211,52 +171,3 @@ private suspend fun resolveInitialZone(
     val savedId = mapPreferencesStore.readLastSelectedZoneId()
     return zones.firstOrNull { it.id == savedId } ?: zones.firstOrNull()
 }
-
-/** A transient point-read failure leaves the map untouched (`null`); the user can tap the pin again. */
-@Suppress("SwallowedException")
-private suspend fun pointReadOrNull(
-    repository: PlanningApplicationRepository,
-    member: PlanningApplicationId,
-): PlanningApplication? =
-    try {
-        repository.detail(member.authority, member.name)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: DomainError) {
-        null
-    }
-
-/**
- * Point-reads every carried member concurrently via [coroutineScope] +
- * [async]/[awaitAll]: structured concurrency means one failure cancels the
- * siblings still in flight and rethrows, which is exactly the all-or-nothing
- * contract this needs — any member failing returns `null` (no partial list
- * is ever published).
- */
-@Suppress("SwallowedException")
-private suspend fun pointReadAllOrNull(
-    repository: PlanningApplicationRepository,
-    members: List<PlanningApplicationId>,
-): List<PlanningApplication>? =
-    try {
-        coroutineScope {
-            members.map { member -> async { repository.detail(member.authority, member.name) } }.awaitAll()
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: DomainError) {
-        null
-    }
-
-@Suppress("SwallowedException")
-private suspend fun isApplicationSaved(
-    savedApplicationRepository: SavedApplicationRepository,
-    applicationId: PlanningApplicationId,
-): Boolean =
-    try {
-        savedApplicationRepository.savedApplications().any { it.applicationUid == applicationId }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: DomainError) {
-        false
-    }

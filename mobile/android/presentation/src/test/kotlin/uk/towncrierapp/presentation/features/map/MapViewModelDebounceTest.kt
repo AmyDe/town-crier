@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.FakePlanningApplicationRepository
 import uk.towncrierapp.domain.applications.FakeSavedApplicationRepository
 import uk.towncrierapp.domain.map.FakeMapPreferencesStore
@@ -65,11 +66,11 @@ class MapViewModelDebounceTest {
             val first = aMapViewport(west = 0.0, south = 0.0, east = 0.1, north = 0.1)
             val second = aMapViewport(west = 1.0, south = 1.0, east = 1.1, north = 1.1)
             val third = aMapViewport(west = 2.0, south = 2.0, east = 2.1, north = 2.1)
-            sut.onCameraIdle(first, rawZoom = 10.0)
+            sut.onCameraIdle(first)
             advanceTimeBy(100)
-            sut.onCameraIdle(second, rawZoom = 10.0)
+            sut.onCameraIdle(second)
             advanceTimeBy(100)
-            sut.onCameraIdle(third, rawZoom = 10.0)
+            sut.onCameraIdle(third)
             advanceTimeBy(300)
             runCurrent()
 
@@ -87,7 +88,7 @@ class MapViewModelDebounceTest {
             runCurrent()
             val callsAfterLoad = planningRepository.fetchClustersCalls.size
 
-            sut.onCameraIdle(aMapViewport(), rawZoom = 10.0)
+            sut.onCameraIdle(aMapViewport())
             advanceTimeBy(100)
             runCurrent()
 
@@ -111,7 +112,7 @@ class MapViewModelDebounceTest {
             sut.load()
             runCurrent()
             val zoneAPanViewport = aMapViewport(west = 5.0, south = 5.0, east = 5.1, north = 5.1)
-            sut.onCameraIdle(zoneAPanViewport, rawZoom = 10.0)
+            sut.onCameraIdle(zoneAPanViewport)
 
             sut.selectZone(zoneB)
             runCurrent()
@@ -158,17 +159,21 @@ class MapViewModelDebounceTest {
         }
 
     @Test
-    fun `a fractional or out-of-range camera zoom is rounded and clamped into 0 to 20 before fetching`() =
+    fun `a status chip tapped right after a pan refetches the panned area, not the old one`() =
         runTest(testDispatcher) {
             val planningRepository = FakePlanningApplicationRepository()
             val sut = makeSut(planningRepository)
             sut.load()
             runCurrent()
+            val panned = aMapViewport(west = 1.0, south = 1.0, east = 1.1, north = 1.1)
 
-            sut.onCameraIdle(aMapViewport(), rawZoom = 24.7)
+            sut.onCameraIdle(panned)
+            advanceTimeBy(100)
+            sut.applyStatusFilter(ApplicationStatus.Permitted)
             advanceTimeBy(300)
             runCurrent()
 
-            assertEquals(20, planningRepository.fetchClustersCalls.last().zoom)
+            val last = planningRepository.fetchClustersCalls.last()
+            assertEquals(panned to ApplicationStatus.Permitted, last.viewport to last.status)
         }
 }

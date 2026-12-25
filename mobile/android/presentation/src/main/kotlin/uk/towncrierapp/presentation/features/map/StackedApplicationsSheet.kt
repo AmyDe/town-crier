@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.features.map
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -20,6 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import uk.towncrierapp.domain.applications.ApplicationStatus
 import uk.towncrierapp.domain.applications.LocalAuthority
@@ -39,7 +46,7 @@ internal fun StackedApplicationsSheetContent(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(TownCrierSpacing.md)) {
+        Column(modifier = Modifier.semantics(mergeDescendants = true) {}.padding(TownCrierSpacing.md)) {
             Text(text = stringResource(R.string.map_stacked_title), style = MaterialTheme.typography.titleLarge)
             Text(
                 text = stringResource(R.string.map_stacked_subtitle, applications.size),
@@ -62,7 +69,28 @@ private fun StackedApplicationRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+    val spoken =
+        stringResource(
+            R.string.map_stacked_row_description,
+            statusDisplay(application.status).label,
+            application.reference,
+            application.address,
+        )
+    val action = stringResource(R.string.map_stacked_row_action)
+    Surface(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = action, role = Role.Button, onClick = onClick)
+                .clearAndSetSemantics {
+                    contentDescription = spoken
+                    role = Role.Button
+                    onClick(label = action) {
+                        onClick()
+                        true
+                    }
+                },
+    ) {
         Row(
             modifier = Modifier.padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
             horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
