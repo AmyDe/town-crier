@@ -7,8 +7,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -41,16 +39,7 @@ public class AnonymousApplicationListViewModel(
     private var loadJob: Job? = null
     private var shownArea: AnonymousArea? = null
 
-    init {
-        viewModelScope.launch {
-            // The first value is the area that the screen's own first load reads.
-            areas.area
-                .distinctUntilChanged()
-                .drop(1)
-                .collect { load() }
-        }
-    }
-
+    /** Reads the area as it is now. The screen calls this as it appears, so nothing is fetched while it is away. */
     public fun load() {
         read(isRefresh = false)
     }

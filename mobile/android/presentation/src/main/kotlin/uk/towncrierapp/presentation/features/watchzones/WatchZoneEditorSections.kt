@@ -15,7 +15,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,14 +24,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import uk.towncrierapp.domain.watchzones.Coordinate
 import uk.towncrierapp.domain.watchzones.WatchZoneBoundary
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
-import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.CapsuleChip
 import uk.towncrierapp.presentation.designsystem.components.GatedToggle
 import uk.towncrierapp.presentation.designsystem.components.SectionHeader
@@ -43,18 +40,21 @@ internal fun NameSection(
     name: String,
     onNameChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.watch_zone_editor_name_label),
+    placeholder: String = stringResource(R.string.watch_zone_editor_name_placeholder),
+    footer: String = stringResource(R.string.watch_zone_editor_name_footer),
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
-        Text(text = stringResource(R.string.watch_zone_editor_name_label), style = MaterialTheme.typography.labelMedium)
+        Text(text = label, style = MaterialTheme.typography.labelMedium)
         OutlinedTextField(
             value = name,
             onValueChange = onNameChange,
-            placeholder = { Text(stringResource(R.string.watch_zone_editor_name_placeholder)) },
+            placeholder = { Text(placeholder) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            text = stringResource(R.string.watch_zone_editor_name_footer),
+            text = footer,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -68,6 +68,7 @@ internal fun PostcodeSection(
     onPostcodeChange: (String) -> Unit,
     onLookUpClick: () -> Unit,
     modifier: Modifier = Modifier,
+    footer: String = stringResource(R.string.watch_zone_editor_postcode_footer),
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
         Text(
@@ -95,7 +96,7 @@ internal fun PostcodeSection(
             }
         }
         Text(
-            text = stringResource(R.string.watch_zone_editor_postcode_footer),
+            text = footer,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -111,45 +112,16 @@ internal fun RadiusSection(
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
         SectionHeader(stringResource(R.string.watch_zone_editor_radius_label))
-        Text(text = RadiusFormatter.format(state.radiusMetres.toDouble()), style = TownCrierTheme.bodyEmphasis)
-        val radiusLabel = stringResource(R.string.radius_content_description)
-        val spokenRadius = RadiusFormatter.spoken(state.radiusMetres.toDouble())
-        Slider(
-            value = state.radiusMetres,
-            onValueChange = onRadiusChange,
-            valueRange = state.minRadiusMetres..state.maxRadiusMetres,
-            steps = radiusSliderSteps(state.minRadiusMetres, state.maxRadiusMetres),
-            modifier =
-                Modifier.semantics {
-                    contentDescription = radiusLabel
-                    stateDescription = spokenRadius
-                },
+        RadiusSlider(
+            radiusMetres = state.radiusMetres,
+            range = state.minRadiusMetres..state.maxRadiusMetres,
+            onRadiusChange = onRadiusChange,
         )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                text = RadiusFormatter.format(state.minRadiusMetres.toDouble()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = RadiusFormatter.format(state.maxRadiusMetres.toDouble()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         if (state.canUnlockLargerRadius) {
             UnlockLargerZonesChip(onClick = onViewPlans)
         }
     }
 }
-
-/** 100 m steps between [min] and [max] (design-language radius slider spec). */
-private fun radiusSliderSteps(
-    min: Float,
-    max: Float,
-): Int = (((max - min) / RADIUS_STEP_METRES).toInt() - 1).coerceAtLeast(0)
-
-private const val RADIUS_STEP_METRES = 100f
 
 /**
  * Circle/Custom-shape segmented toggle. Only rendered by

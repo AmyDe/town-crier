@@ -87,6 +87,21 @@ class AnonymousApplicationListViewModelTest {
         }
 
     @Test
+    fun `an area saved while the list is away is read once, when the list appears`() =
+        runTest {
+            val sut = viewModel()
+            sut.load()
+            repository.nearbyCalls.clear()
+            val moved = anAnonymousArea(centre = Coordinate(51.5, -0.14), radiusMetres = 300.0)
+
+            areas.save(moved)
+            assertEquals(emptyList(), repository.nearbyCalls)
+            sut.load()
+
+            assertEquals(listOf(moved.centre to 300.0), repository.nearbyCalls)
+        }
+
+    @Test
     fun `a change of area during a load shows the new area, not the old answer`() =
         runTest {
             val oldAnswer = CompletableDeferred<List<PlanningApplication>>()
@@ -96,6 +111,7 @@ class AnonymousApplicationListViewModelTest {
             sut.load()
 
             areas.save(moved)
+            sut.load()
             oldAnswer.complete(rows)
 
             assertEquals(rows.take(1), sut.uiState.value.applications)

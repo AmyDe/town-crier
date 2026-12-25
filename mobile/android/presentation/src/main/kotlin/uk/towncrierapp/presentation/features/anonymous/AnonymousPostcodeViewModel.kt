@@ -30,6 +30,8 @@ public data class AnonymousPostcodeUiState(
     val preview: Coordinate? = null,
     val isSubmitting: Boolean = false,
     val error: DomainError? = null,
+    // Differs for each failure, so that a repeat of the same error is still announced.
+    val failureCount: Int = 0,
 ) {
     public val canSubmit: Boolean get() = postcode.isNotEmpty() && !isSubmitting
 }
@@ -73,7 +75,7 @@ public class AnonymousPostcodeViewModel(
         if (!state.canSubmit) return
         val postcode = Postcode.parse(state.postcode)
         if (postcode == null) {
-            _uiState.update { it.copy(error = DomainError.InvalidPostcode(state.postcode)) }
+            _uiState.update { it.failed(DomainError.InvalidPostcode(state.postcode)) }
             return
         }
         _uiState.update { it.copy(isSubmitting = true, error = null) }
@@ -93,7 +95,7 @@ public class AnonymousPostcodeViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
-                _uiState.update { it.copy(isSubmitting = false, error = e) }
+                _uiState.update { it.failed(e).copy(isSubmitting = false) }
             }
         }
     }
@@ -125,3 +127,6 @@ public class AnonymousPostcodeViewModel(
             }
     }
 }
+
+private fun AnonymousPostcodeUiState.failed(error: DomainError): AnonymousPostcodeUiState =
+    copy(error = error, failureCount = failureCount + 1)

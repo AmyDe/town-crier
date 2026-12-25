@@ -41,7 +41,7 @@ class AnonymousMapViewModelTest {
     private val repository = FakePublicApplicationRepository()
     private val viewport = MapViewport(0.0, 52.0, 0.2, 52.4)
 
-    private fun viewModel() = AnonymousMapViewModel(repository, areas)
+    private fun viewModel() = AnonymousMapViewModel(repository, areas).also { it.load() }
 
     @Test
     fun `asks for the area's own framing only if the camera has reported nothing after a second`() =
@@ -123,6 +123,7 @@ class AnonymousMapViewModelTest {
 
             val moved = anAnonymousArea(postcode = "SW1A 1AA", centre = Coordinate(51.5, -0.14), radiusMetres = 800.0)
             areas.save(moved)
+            sut.load()
 
             assertNotEquals(framedBefore, sut.uiState.value.framingKey)
             assertEquals(
@@ -137,6 +138,29 @@ class AnonymousMapViewModelTest {
         }
 
     @Test
+    fun `an area saved while the map is away is read once, when the map appears`() =
+        runTest {
+            val sut = viewModel()
+            sut.onCameraIdle(viewport)
+            testScheduler.advanceUntilIdle()
+            repository.clusterCalls.clear()
+            val moved = anAnonymousArea(centre = Coordinate(51.5, -0.14), radiusMetres = 800.0)
+            val newViewport = MapViewport(-0.2, 51.4, -0.1, 51.6)
+
+            areas.save(moved)
+            testScheduler.advanceUntilIdle()
+            assertEquals(0, repository.clusterCalls.size)
+
+            sut.load()
+            testScheduler.advanceTimeBy(300)
+            sut.onCameraIdle(newViewport)
+            testScheduler.advanceUntilIdle()
+
+            val call = repository.clusterCalls.single()
+            assertEquals(moved.centre to newViewport, call.centre to call.viewport)
+        }
+
+    @Test
     fun `a radius change moves the framing and closes the sheets`() =
         runTest {
             repository.bySlugResults["24/1"] = aPlanningApplication(id = first)
@@ -147,6 +171,7 @@ class AnonymousMapViewModelTest {
             val framedBefore = sut.uiState.value.framingKey
 
             areas.save(area.copy(radiusMetres = 1_200.0))
+            sut.load()
 
             assertNotEquals(framedBefore, sut.uiState.value.framingKey)
             assertNull(sut.uiState.value.selectedApplication)

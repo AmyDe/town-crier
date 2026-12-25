@@ -180,4 +180,15 @@ class AnonymousPostcodeViewModelTest {
             assertEquals(300f, restored.uiState.value.radiusMetres)
             assertEquals(cambridge, restored.uiState.value.preview)
         }
+
+    @Test
+    fun `a repeated refusal counts as a new failure`() =
+        runTest {
+            val sut = viewModel()
+            sut.onPostcodeChange("nope")
+            sut.submit()
+            sut.submit()
+
+            assertEquals(2, sut.uiState.value.failureCount)
+        }
 }

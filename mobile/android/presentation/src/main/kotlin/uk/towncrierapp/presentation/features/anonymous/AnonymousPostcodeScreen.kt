@@ -1,8 +1,6 @@
 package uk.towncrierapp.presentation.features.anonymous
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,7 +12,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,12 +20,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -37,17 +31,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.presentation.R
-import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.ErrorBanner
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.errors.errorMessageText
-import uk.towncrierapp.presentation.features.watchzones.RadiusFormatter
+import uk.towncrierapp.presentation.features.watchzones.RadiusSlider
 import uk.towncrierapp.presentation.features.watchzones.ZonePreview
 
 private const val MIN_RADIUS_METRES = 100f
 private const val MAX_RADIUS_METRES = 2_000f
-private const val RADIUS_STEPS = 18
 
 @Composable
 public fun AnonymousPostcodeRoute(
@@ -88,21 +81,21 @@ internal fun AnonymousPostcodeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             PostcodeField(state, onPostcodeChange, onContinueClick)
-            RadiusControl(state.radiusMetres, onRadiusChange)
+            state.error?.let { error ->
+                ErrorBanner(message = errorMessageText(error), failureCount = state.failureCount)
+            }
+            RadiusSlider(
+                radiusMetres = state.radiusMetres,
+                range = MIN_RADIUS_METRES..MAX_RADIUS_METRES,
+                onRadiusChange = onRadiusChange,
+                label = stringResource(R.string.anonymous_radius_content_description),
+            )
             state.preview?.let { centre ->
                 ZonePreview(
                     centre = centre,
                     radiusMetres = state.radiusMetres.toDouble(),
                     boundary = null,
                     modifier = Modifier.fillMaxWidth().height(200.dp),
-                )
-            }
-            state.error?.let { error ->
-                Text(
-                    text = errorMessageText(error),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
             if (state.isSubmitting) {
@@ -143,41 +136,6 @@ private fun PostcodeField(
             ),
         keyboardActions = KeyboardActions(onGo = { onContinueClick() }),
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-    )
-}
-
-@Composable
-private fun RadiusControl(
-    radiusMetres: Float,
-    onRadiusChange: (Float) -> Unit,
-) {
-    val label = stringResource(R.string.anonymous_radius_content_description)
-    val spoken = RadiusFormatter.spoken(radiusMetres.toDouble())
-    Text(text = RadiusFormatter.format(radiusMetres.toDouble()), style = TownCrierTheme.bodyEmphasis)
-    Slider(
-        value = radiusMetres,
-        onValueChange = onRadiusChange,
-        valueRange = MIN_RADIUS_METRES..MAX_RADIUS_METRES,
-        steps = RADIUS_STEPS,
-        modifier =
-            Modifier.semantics {
-                contentDescription = label
-                stateDescription = spoken
-            },
-    )
-    Row(modifier = Modifier.fillMaxWidth()) {
-        RadiusLimit(MIN_RADIUS_METRES)
-        Spacer(modifier = Modifier.weight(1f).padding(horizontal = TownCrierSpacing.sm))
-        RadiusLimit(MAX_RADIUS_METRES)
-    }
-}
-
-@Composable
-private fun RadiusLimit(metres: Float) {
-    Text(
-        text = RadiusFormatter.format(metres.toDouble()),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
