@@ -283,4 +283,31 @@ class WatchZoneEditorViewModelShapeModeTest {
         assertEquals(WatchZoneShapeMode.CIRCLE, state.shapeMode)
         assertTrue(state.polygonVertices.isEmpty())
     }
+
+    @Test
+    fun `tapping the first point of a refused shape again counts as a new failure`() {
+        val viewModel = geocodedViewModel(SubscriptionTier.PRO)
+        viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
+        bowtie.forEach(viewModel::addPolygonVertex)
+        viewModel.tapFirstPoint()
+        val first = viewModel.uiState.value.failureCount
+
+        viewModel.tapFirstPoint()
+
+        assertEquals(DomainError.BoundarySelfIntersecting, viewModel.uiState.value.bannerError)
+        assertEquals(first + 1, viewModel.uiState.value.failureCount)
+    }
+
+    @Test
+    fun `saving a refused shape again counts as a new failure`() {
+        val viewModel = geocodedViewModel(SubscriptionTier.PRO)
+        viewModel.selectShapeMode(WatchZoneShapeMode.CUSTOM)
+        bowtie.forEach(viewModel::addPolygonVertex)
+        viewModel.save()
+        val first = viewModel.uiState.value.failureCount
+
+        viewModel.save()
+
+        assertEquals(first + 1, viewModel.uiState.value.failureCount)
+    }
 }

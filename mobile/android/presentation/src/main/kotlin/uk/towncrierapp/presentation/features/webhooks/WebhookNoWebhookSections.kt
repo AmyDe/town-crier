@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.politeLiveRegion
 import uk.towncrierapp.presentation.designsystem.noticeCard
 
 @Composable
@@ -35,7 +36,11 @@ internal fun LoadFailedSection(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(text = stringResource(R.string.webhooks_error_load), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = stringResource(R.string.webhooks_error_load),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.politeLiveRegion(),
+        )
         TextButton(onClick = onRetry) { Text(stringResource(R.string.webhooks_try_again)) }
     }
 }

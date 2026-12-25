@@ -480,4 +480,19 @@ class NotificationPreferencesViewModelTest {
 
             assertEquals(1, repository.updatePreferencesCalls.size)
         }
+
+    @Test
+    fun `a second save that fails the same way counts as a new failure`() {
+        val repository = FakeUserProfileRepository(fetchProfileResult = Result.success(saved))
+        repository.updatePreferencesResult = Result.failure(DomainError.NetworkUnavailable)
+        val viewModel = NotificationPreferencesViewModel(repository) { true }
+        viewModel.load()
+        viewModel.setSavedDecisionPush(true)
+        val first = viewModel.uiState.value.failureCount
+
+        viewModel.setSavedDecisionPush(true)
+
+        assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.saveError)
+        assertEquals(first + 1, viewModel.uiState.value.failureCount)
+    }
 }

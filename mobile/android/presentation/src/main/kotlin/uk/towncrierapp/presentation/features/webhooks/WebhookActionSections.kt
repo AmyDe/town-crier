@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import uk.towncrierapp.domain.webhooks.WebhookTestResult
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.politeLiveRegion
 
 @Composable
 internal fun ActionsSection(
@@ -91,13 +93,16 @@ internal fun lineText(line: CopyLine): String =
 internal fun FeedbackSection(
     isBusy: Boolean,
     problem: WebhookProblem?,
+    failureCount: Int,
     modifier: Modifier = Modifier,
 ) {
     if (!isBusy && problem == null) return
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (isBusy) CircularProgressIndicator()
         if (problem != null) {
-            FeedbackRow(text = stringResource(problemMessageRes(problem)), isFailure = true, scrollKey = problem)
+            key(failureCount) {
+                FeedbackRow(text = stringResource(problemMessageRes(problem)), isFailure = true, scrollKey = problem)
+            }
         }
     }
 }
@@ -118,7 +123,7 @@ private fun FeedbackRow(
                 .fillMaxWidth()
                 .bringIntoViewRequester(requester)
                 .padding(vertical = TownCrierSpacing.xs)
-                .semantics(mergeDescendants = true) {},
+                .politeLiveRegion(),
         horizontalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm),
     ) {
         Icon(

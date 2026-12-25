@@ -100,7 +100,7 @@ public class NotificationPreferencesViewModel(
             // A later save sends everything again, so only the latest one's failure matters.
             if (number == saveNumber) {
                 accepted?.let(::show)
-                _uiState.update { it.copy(saveError = e) }
+                _uiState.update { it.copy(saveError = e, failureCount = it.failureCount + 1) }
             }
         }
     }

@@ -50,13 +50,13 @@ import uk.towncrierapp.domain.profile.DigestDay
 import uk.towncrierapp.domain.profile.UserPreferences
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
+import uk.towncrierapp.presentation.designsystem.components.ErrorBanner
 import uk.towncrierapp.presentation.designsystem.components.ErrorState
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 import uk.towncrierapp.presentation.designsystem.components.ToggleRow
 import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.features.ScreenPhase
-import uk.towncrierapp.presentation.features.watchzones.ErrorBanner
 
 private const val DISABLED_ALPHA = 0.4f
 
@@ -143,6 +143,7 @@ internal fun NotificationPreferencesScreen(
             state.saveError?.let { error ->
                 ErrorBanner(
                     message = errorMessageText(error),
+                    failureCount = state.failureCount,
                     modifier = Modifier.padding(horizontal = TownCrierSpacing.md, vertical = TownCrierSpacing.sm),
                 )
             }

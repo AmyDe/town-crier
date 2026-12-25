@@ -43,6 +43,8 @@ public data class WebhookUiState(
     val isSecretExpanded: Boolean = false,
     val testResult: WebhookTestResult? = null,
     val problem: WebhookProblem? = null,
+    // Differs for each failure, so that a repeat of the same error is still announced.
+    val failureCount: Int = 0,
     val isBusy: Boolean = false,
     val isConfirmingRemove: Boolean = false,
 ) {

@@ -142,4 +142,17 @@ class WatchZoneEditorViewModelSaveOutcomeTest {
         assertEquals(1, repository.updateCalls.size)
         assertTrue(repository.createCalls.isEmpty())
     }
+
+    @Test
+    fun `a second save that fails the same way counts as a new failure`() {
+        val repository = FakeWatchZoneRepository().apply { createFailWith = DomainError.NetworkUnavailable }
+        val viewModel = geocodedViewModel(repository)
+        viewModel.save()
+        val first = viewModel.uiState.value.failureCount
+
+        viewModel.save()
+
+        assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.bannerError)
+        assertEquals(first + 1, viewModel.uiState.value.failureCount)
+    }
 }

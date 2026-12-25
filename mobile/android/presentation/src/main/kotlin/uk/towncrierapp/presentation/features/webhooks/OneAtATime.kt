@@ -26,7 +26,9 @@ internal class OneAtATime(
                 block()
             } catch (e: DomainError) {
                 if (e == DomainError.WebhookNotFound) onGone()
-                state.update { it.copy(problem = WebhookProblem(e, operation)) }
+                state.update {
+                    it.copy(problem = WebhookProblem(e, operation), failureCount = it.failureCount + 1)
+                }
             } finally {
                 state.update { it.copy(isBusy = false) }
             }

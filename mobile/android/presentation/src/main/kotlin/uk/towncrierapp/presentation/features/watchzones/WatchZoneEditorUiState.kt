@@ -34,6 +34,8 @@ public data class WatchZoneEditorUiState(
     val shapeMode: WatchZoneShapeMode = WatchZoneShapeMode.CIRCLE,
     val polygonVertices: List<Coordinate> = emptyList(),
     val boundaryError: DomainError? = null,
+    // Differs for each failure, so that a repeat of the same error is still announced.
+    val failureCount: Int = 0,
     val isSaving: Boolean = false,
     // The shape of the zone being edited, as the server holds it.
     val storedBoundary: WatchZoneBoundary? = null,

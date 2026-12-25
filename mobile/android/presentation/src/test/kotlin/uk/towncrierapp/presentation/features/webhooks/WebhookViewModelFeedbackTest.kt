@@ -78,4 +78,29 @@ class WebhookViewModelFeedbackTest {
 
         assertNull(harness.state.problem)
     }
+
+    @Test
+    fun `a second action that fails the same way counts as a new failure`() {
+        val harness = WebhookHarness(stored = aWebhook()).loaded()
+        harness.repository.operationFailure = DomainError.NetworkUnavailable
+        harness.viewModel.sendTest()
+        val first = harness.state.failureCount
+
+        harness.viewModel.sendTest()
+
+        assertEquals(first + 1, harness.state.failureCount)
+    }
+
+    @Test
+    fun `a second load that fails counts as a new failure`() {
+        val harness = WebhookHarness(stored = aWebhook())
+        harness.repository.fetchFailure = DomainError.ServerError(500, null)
+        harness.viewModel.load()
+        val first = harness.state.failureCount
+
+        harness.viewModel.load()
+
+        assertEquals(WebhookContent.LoadFailed, harness.state.content)
+        assertEquals(first + 1, harness.state.failureCount)
+    }
 }

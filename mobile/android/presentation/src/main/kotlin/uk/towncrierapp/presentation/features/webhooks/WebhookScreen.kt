@@ -22,6 +22,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -138,7 +139,7 @@ internal fun WebhookScreen(
                 }
 
                 WebhookContent.LoadFailed -> {
-                    LoadFailedSection(onRetry = onRetry)
+                    key(state.failureCount) { LoadFailedSection(onRetry = onRetry) }
                 }
 
                 WebhookContent.Upsell -> {
@@ -163,7 +164,7 @@ internal fun WebhookScreen(
                     )
                 }
             }
-            FeedbackSection(isBusy = state.isBusy, problem = state.problem)
+            FeedbackSection(isBusy = state.isBusy, problem = state.problem, failureCount = state.failureCount)
         }
     }
 }
