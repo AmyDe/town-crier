@@ -20,7 +20,12 @@ internal fun testAppGraph(
     AppGraph(
         baseUrl = baseUrl,
         authAudience = authAudience,
-        auth0Tenant = Auth0Tenant(clientId = "client-id", domain = "towncrierapp.uk.auth0.com"),
+        auth0Tenant =
+            Auth0Tenant(
+                clientId = "client-id",
+                domain = "towncrierapp.uk.auth0.com",
+                scheme = "uk.towncrierapp.mobile",
+            ),
         platform =
             AppPlatform(
                 context = lazy { error("a plain JVM test has no Context") },

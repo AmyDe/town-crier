@@ -35,7 +35,7 @@ internal fun BoundaryDrawingStep(
         modifier = modifier,
         actions = {
             PrimaryButton(
-                text = stringResource(R.string.onboarding_boundary_drawing_confirm_button),
+                text = stringResource(R.string.onboarding_continue_button),
                 onClick = onConfirmClick,
                 enabled = state.polygonVertices.size >= WatchZoneBoundary.MIN_VERTICES,
             )
@@ -56,6 +56,7 @@ internal fun BoundaryDrawingStep(
                 vertices = state.polygonVertices,
                 centre = coordinate,
                 onShapeEvent = onShapeEvent,
+                showsInstructions = false,
             )
         }
         state.boundaryError?.let { error ->

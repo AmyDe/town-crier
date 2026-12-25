@@ -6,7 +6,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Test
+import uk.towncrierapp.domain.auth.AuthScreen
 import uk.towncrierapp.domain.auth.DomainError
 import java.io.IOException
 import java.time.Clock
@@ -49,10 +51,16 @@ class Auth0AuthenticationServiceTest {
         credentialsStore: FakeCredentialsStore = FakeCredentialsStore(),
         audience: String = DEV_AUDIENCE,
         browserSignOut: BrowserSignOut = BrowserSignOut { },
-        browserSignIn: BrowserSignIn = BrowserSignIn { aCredentials() },
+        browserSignIn: BrowserSignIn = FakeBrowserSignIn(aCredentials()),
         sessionCache: SessionCache = SessionCache(scope = CoroutineScope(UnconfinedTestDispatcher())),
     ) = Auth0AuthenticationService(
-        config = Auth0Config(clientId = "client-id", domain = "towncrierapp.uk.auth0.com", audience = audience),
+        config =
+            Auth0Config(
+                clientId = "client-id",
+                domain = "towncrierapp.uk.auth0.com",
+                audience = audience,
+                scheme = "uk.towncrierapp.mobile.dev",
+            ),
         credentialsStore = credentialsStore,
         activityProvider = CurrentActivityProvider { null },
         // currentSession()/refreshSession() never touch auth0 — only login()/logout() do
@@ -339,5 +347,53 @@ class Auth0AuthenticationServiceTest {
 
             assertIs<DomainError.SessionExpired>(assertFailsWith<DomainError> { sut.refreshSession() })
             assertEquals(1, store.clearCredentialsCalls.size)
+        }
+
+    @Test
+    fun `signing up opens the browser at sign-up`() =
+        runTest {
+            val browser = FakeBrowserSignIn(aCredentials())
+            val sut = makeSut(browserSignIn = browser)
+
+            sut.login(AuthScreen.SignUp)
+
+            assertEquals(listOf(AuthScreen.SignUp), browser.signInCalls)
+        }
+
+    @Test
+    fun `a restored sign-in is saved and returned`() =
+        runTest {
+            val store = FakeCredentialsStore()
+            val browser = FakeBrowserSignIn(aCredentials())
+            browser.restoredResults.trySend(Result.success(aCredentials()))
+            val sut = makeSut(store, browserSignIn = browser)
+
+            val session = withTimeout(1_000) { sut.awaitRestoredSignIn() }
+
+            assertEquals("auth0|1", session.userProfile.userId)
+            assertEquals(1, store.saveCredentialsCalls.size)
+        }
+
+    @Test
+    fun `a restored cancel is skipped and the next restored sign-in is returned`() =
+        runTest {
+            val browser = FakeBrowserSignIn(aCredentials())
+            browser.restoredResults.trySend(Result.failure(DomainError.AuthenticationCancelled))
+            browser.restoredResults.trySend(Result.success(aCredentials()))
+            val sut = makeSut(browserSignIn = browser)
+
+            val session = withTimeout(1_000) { sut.awaitRestoredSignIn() }
+
+            assertEquals("auth0|1", session.userProfile.userId)
+        }
+
+    @Test
+    fun `a restored failure is thrown`() =
+        runTest {
+            val browser = FakeBrowserSignIn(aCredentials())
+            browser.restoredResults.trySend(Result.failure(DomainError.AuthenticationFailed("denied")))
+            val sut = makeSut(browserSignIn = browser)
+
+            assertFailsWith<DomainError.AuthenticationFailed> { withTimeout(1_000) { sut.awaitRestoredSignIn() } }
         }
 }

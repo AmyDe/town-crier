@@ -50,8 +50,7 @@ class OnboardingViewModelCustomShapeTest {
             )
         viewModel.advance() // Welcome -> Postcode
         viewModel.updatePostcode("SW1A 1AA")
-        viewModel.lookUpPostcode()
-        viewModel.advance() // Postcode -> Radius
+        viewModel.submitPostcode() // Postcode -> Radius
         return viewModel
     }
 
@@ -178,8 +177,7 @@ class OnboardingViewModelCustomShapeTest {
             )
         viewModel.advance()
         viewModel.updatePostcode("SW1A 1AA")
-        viewModel.lookUpPostcode()
-        viewModel.advance()
+        viewModel.submitPostcode()
         viewModel.selectCustomShape()
         triangle.take(2).forEach(viewModel::addPolygonVertex)
 
@@ -216,8 +214,7 @@ class OnboardingViewModelCustomShapeTest {
             )
         viewModel.advance()
         viewModel.updatePostcode("SW1A 1AA")
-        viewModel.lookUpPostcode()
-        viewModel.advance()
+        viewModel.submitPostcode()
         viewModel.selectCustomShape()
         triangle.forEach(viewModel::addPolygonVertex)
 
@@ -265,21 +262,27 @@ class OnboardingViewModelCustomShapeTest {
     }
 
     @Test
-    fun `requestCustomShapeUpgrade sets the one-shot paywall signal`() {
-        val viewModel = aViewModelOnRadiusStep(SubscriptionTier.FREE)
+    fun `losing custom shapes while drawing returns to the radius step with a circle`() {
+        val viewModel = aViewModelOnBoundaryDrawingStep()
+        triangle.forEach(viewModel::addPolygonVertex)
 
-        viewModel.requestCustomShapeUpgrade()
+        viewModel.reconcileTierAfterUpgrade(SubscriptionTier.FREE)
 
-        assertTrue(viewModel.uiState.value.navigateToPaywall)
+        val state = viewModel.uiState.value
+        assertEquals(OnboardingStep.Radius, state.step)
+        assertEquals(WatchZoneShapeMode.CIRCLE, state.shapeMode)
+        assertTrue(state.polygonVertices.isEmpty())
     }
 
     @Test
-    fun `consumeNavigateToPaywall resets the one-shot paywall signal`() {
-        val viewModel = aViewModelOnRadiusStep(SubscriptionTier.FREE)
-        viewModel.requestCustomShapeUpgrade()
+    fun `losing custom shapes after drawing drops the drawn zone`() {
+        val viewModel = aViewModelOnBoundaryDrawingStep()
+        triangle.forEach(viewModel::addPolygonVertex)
+        viewModel.confirmBoundary()
 
-        viewModel.consumeNavigateToPaywall()
+        viewModel.reconcileTierAfterUpgrade(SubscriptionTier.FREE)
 
-        assertFalse(viewModel.uiState.value.navigateToPaywall)
+        assertEquals(OnboardingStep.Radius, viewModel.uiState.value.step)
+        assertNull(viewModel.uiState.value.pendingZone)
     }
 }

@@ -52,6 +52,7 @@ public class MainActivity : ComponentActivity() {
         splashScreen.setKeepOnScreenCondition { !appearanceCoordinator.isLoaded.value }
         lifecycleScope.launch { appearanceCoordinator.load() }
         appGraph.activityHosts.attach(this)
+        appGraph.signInRelay.register(this)
         openAppLink(appGraph, intent, isRecreation = savedInstanceState != null)
         setContent {
             val appearance by appearanceCoordinator.appearance.collectAsStateWithLifecycle()

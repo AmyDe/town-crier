@@ -51,31 +51,13 @@ class OnboardingViewModelStepTest {
     }
 
     @Test
-    fun `advance from Postcode is blocked until a postcode has been resolved`() {
+    fun `advance does nothing from Postcode - submitting the postcode is the only way past it`() {
         val viewModel = makeViewModel()
-        viewModel.advance() // Welcome -> Postcode
+        viewModel.advance()
 
         viewModel.advance()
 
         assertEquals(OnboardingStep.Postcode, viewModel.uiState.value.step)
-    }
-
-    @Test
-    fun `advance moves Postcode to Radius once geocoding has succeeded`() {
-        val viewModel =
-            OnboardingViewModel(
-                FakePostcodeGeocoder(Result.success(aCoordinate())),
-                FakeWatchZoneRepository(),
-                FakeOnboardingRepository(),
-                SubscriptionTier.FREE,
-            )
-        viewModel.advance() // Welcome -> Postcode
-        viewModel.updatePostcode("SW1A 1AA")
-        viewModel.lookUpPostcode()
-
-        viewModel.advance()
-
-        assertEquals(OnboardingStep.Radius, viewModel.uiState.value.step)
     }
 
     @Test
@@ -121,8 +103,7 @@ class OnboardingViewModelStepTest {
             )
         viewModel.advance() // Welcome -> Postcode
         viewModel.updatePostcode("SW1A 1AA")
-        viewModel.lookUpPostcode()
-        viewModel.advance() // Postcode -> Radius
+        viewModel.submitPostcode() // Postcode -> Radius
         return viewModel
     }
 }

@@ -1,7 +1,9 @@
 package uk.towncrierapp.presentation.features.onboarding
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +33,7 @@ internal fun NotificationPermissionStep(
         isCentred = true,
         actions = { NotificationActions(state, onEnableClick, onSkipClick, onFinishClick) },
     ) {
+        StepGlyph(if (state.hasInstantAlertEntitlement) Icons.Filled.Notifications else Icons.Filled.Email)
         Text(
             text = stringResource(R.string.onboarding_notifications_title),
             style = MaterialTheme.typography.headlineMedium,
@@ -50,6 +53,14 @@ internal fun NotificationPermissionStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (!state.hasInstantAlertEntitlement) {
+            Text(
+                text = stringResource(R.string.onboarding_notifications_free_plans_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -64,14 +75,16 @@ private fun NotificationActions(
         PrimaryButton(
             text = stringResource(R.string.onboarding_notifications_enable_button),
             onClick = onEnableClick,
+            enabled = !state.isBusy,
         )
-        TextButton(onClick = onSkipClick) {
-            Text(stringResource(R.string.onboarding_notifications_skip_button))
+        TextButton(onClick = onSkipClick, enabled = !state.isBusy) {
+            Text(stringResource(R.string.onboarding_notifications_skip_button), textAlign = TextAlign.Center)
         }
     } else {
         PrimaryButton(
             text = stringResource(R.string.onboarding_notifications_finish_button),
             onClick = onFinishClick,
+            enabled = !state.isBusy,
         )
     }
 }

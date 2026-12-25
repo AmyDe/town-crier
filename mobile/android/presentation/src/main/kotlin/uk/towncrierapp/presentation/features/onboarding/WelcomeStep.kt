@@ -2,6 +2,8 @@ package uk.towncrierapp.presentation.features.onboarding
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ internal fun WelcomeStep(
             PrimaryButton(text = stringResource(R.string.onboarding_welcome_get_started), onClick = onGetStartedClick)
         },
     ) {
+        StepGlyph(Icons.Filled.Notifications)
         Text(
             text = stringResource(R.string.onboarding_welcome_title),
             style = MaterialTheme.typography.headlineLarge,

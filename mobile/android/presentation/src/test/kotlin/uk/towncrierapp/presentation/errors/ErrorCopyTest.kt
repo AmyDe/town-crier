@@ -21,6 +21,7 @@ class ErrorCopyTest {
             DomainError.SessionExpired to
                 ("Session Expired" to "Your session has expired. Please sign in again."),
             DomainError.AuthenticationFailed("secret") to ("Sign In Failed" to "Unable to sign in. Please try again."),
+            DomainError.AuthenticationCancelled to ("Sign In Failed" to "Unable to sign in. Please try again."),
             DomainError.LogoutFailed("secret") to ("Sign Out Failed" to "Unable to sign out. Please try again."),
             DomainError.NotFound to ("Not Found" to "The planning application could not be found."),
             DomainError.NotificationPermissionDenied to

@@ -1,5 +1,8 @@
 package uk.towncrierapp.domain.auth
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+
 /**
  * Hand-written fake for [AuthenticationService], shared (via `:domain`'s
  * `testFixtures` source set) by `:data`'s `ApiClient` tests and
@@ -19,14 +22,23 @@ public class FakeAuthenticationService(
 
     public val deleteAccountCalls: MutableList<Unit> = mutableListOf()
     public val clearLocalSessionCalls: MutableList<Unit> = mutableListOf()
-    public val loginCalls: MutableList<Unit> = mutableListOf()
+    public val loginCalls: MutableList<AuthScreen> = mutableListOf()
+
+    /** When set, [login] waits for it, so that a test can act while the browser is open. */
+    public var loginGate: CompletableDeferred<Unit>? = null
+
+    /** What [awaitRestoredSignIn] returns, one entry each time. */
+    public val restoredSignIns: Channel<Result<AuthSession>> = Channel(Channel.UNLIMITED)
     public val logoutCalls: MutableList<Unit> = mutableListOf()
     public val refreshSessionCalls: MutableList<Unit> = mutableListOf()
 
-    override suspend fun login(): AuthSession {
-        loginCalls += Unit
+    override suspend fun login(screen: AuthScreen): AuthSession {
+        loginCalls += screen
+        loginGate?.await()
         return loginResult.getOrThrow()
     }
+
+    override suspend fun awaitRestoredSignIn(): AuthSession = restoredSignIns.receive().getOrThrow()
 
     override suspend fun logout() {
         logoutCalls += Unit

@@ -8,31 +8,27 @@ import uk.towncrierapp.domain.watchzones.FakePostcodeGeocoder
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
 import uk.towncrierapp.domain.watchzones.aCoordinate
 import uk.towncrierapp.presentation.MainDispatcherExtension
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/**
- * Step 4's tier-aware copy switch. `hasInstantAlertEntitlement` is what the
- * Screen keys its Enable/Skip-vs-Finish rendering on; the actual OS
- * permission request lives in the Route (`rememberLauncherForActivityResult`
- * needs a composable scope), so this ViewModel only needs to prove the flag
- * is right and that both `requestNotificationPermission` and
- * `skipNotifications` complete the wizard the same way.
- */
+/** The last step: the paid variant waits for the permission answer, and the wizard completes exactly once. */
 @ExtendWith(MainDispatcherExtension::class)
 class OnboardingViewModelNotificationTest {
+    private val watchZones = FakeWatchZoneRepository()
+    private val onboarding = FakeOnboardingRepository()
+
     private fun aViewModelReadyToFinish(tier: SubscriptionTier): OnboardingViewModel {
         val viewModel =
             OnboardingViewModel(
                 FakePostcodeGeocoder(Result.success(aCoordinate())),
-                FakeWatchZoneRepository(),
-                FakeOnboardingRepository(),
+                watchZones,
+                onboarding,
                 tier,
             )
         viewModel.advance() // Welcome -> Postcode
         viewModel.updatePostcode("SW1A 1AA")
-        viewModel.lookUpPostcode()
-        viewModel.advance() // Postcode -> Radius
+        viewModel.submitPostcode() // Postcode -> Radius
         viewModel.confirmRadius() // Radius -> NotificationPermission
         return viewModel
     }
@@ -49,19 +45,55 @@ class OnboardingViewModelNotificationTest {
     }
 
     @Test
-    fun `requestNotificationPermission completes the wizard`() {
+    fun `asking for notification permission does not complete before the answer`() {
         val viewModel = aViewModelReadyToFinish(SubscriptionTier.PERSONAL)
 
         viewModel.requestNotificationPermission()
 
-        assertTrue(viewModel.uiState.value.isComplete)
+        assertTrue(viewModel.uiState.value.isRequestingPermission)
+        assertFalse(viewModel.uiState.value.isComplete)
+        assertTrue(watchZones.createCalls.isEmpty())
     }
 
     @Test
-    fun `skipNotifications also completes the wizard`() {
+    fun `the permission answer completes the wizard`() {
+        val viewModel = aViewModelReadyToFinish(SubscriptionTier.PERSONAL)
+        viewModel.requestNotificationPermission()
+
+        viewModel.onNotificationPermissionAnswered()
+
+        assertTrue(viewModel.uiState.value.isComplete)
+        assertEquals(1, watchZones.createCalls.size)
+    }
+
+    @Test
+    fun `two answers complete the wizard once`() {
+        val viewModel = aViewModelReadyToFinish(SubscriptionTier.PERSONAL)
+        viewModel.requestNotificationPermission()
+
+        viewModel.onNotificationPermissionAnswered()
+        viewModel.onNotificationPermissionAnswered()
+        viewModel.completeOnboarding()
+
+        assertEquals(1, watchZones.createCalls.size)
+        assertEquals(listOf(true), onboarding.setOnboardingCompleteCalls)
+    }
+
+    @Test
+    fun `an answer that reaches a wizard with no zone does not complete it`() {
+        val viewModel = OnboardingViewModel(FakePostcodeGeocoder(), watchZones, onboarding, SubscriptionTier.PERSONAL)
+
+        viewModel.onNotificationPermissionAnswered()
+
+        assertFalse(viewModel.uiState.value.isComplete)
+        assertTrue(onboarding.setOnboardingCompleteCalls.isEmpty())
+    }
+
+    @Test
+    fun `skipping completes the wizard`() {
         val viewModel = aViewModelReadyToFinish(SubscriptionTier.PERSONAL)
 
-        viewModel.skipNotifications()
+        viewModel.completeOnboarding()
 
         assertTrue(viewModel.uiState.value.isComplete)
     }

@@ -17,6 +17,9 @@ import uk.towncrierapp.mobile.BuildConfig
 internal const val AUTH0_CLIENT_ID = "2HHUYWnJ3q37a6Elv0cqyFVGbGIbqx34"
 internal const val AUTH0_DOMAIN = "towncrierapp.uk.auth0.com"
 
+// The build sets the manifest's callback scheme from the same applicationId.
+internal const val AUTH0_SCHEME = BuildConfig.APPLICATION_ID
+
 private val Context.preferences: DataStore<Preferences> by preferencesDataStore(name = "town_crier_preferences")
 
 /** Builds the process's [AppGraph] from the leaves that need a real `Context`. */
@@ -41,7 +44,7 @@ public class TownCrierApplication : Application() {
             AppGraph(
                 baseUrl = BuildConfig.API_BASE_URL,
                 authAudience = BuildConfig.AUTH0_AUDIENCE,
-                auth0Tenant = Auth0Tenant(clientId = AUTH0_CLIENT_ID, domain = AUTH0_DOMAIN),
+                auth0Tenant = Auth0Tenant(AUTH0_CLIENT_ID, AUTH0_DOMAIN, AUTH0_SCHEME),
                 platform =
                     AppPlatform(
                         context = lazyOf(this),

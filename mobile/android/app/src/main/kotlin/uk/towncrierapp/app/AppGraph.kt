@@ -11,6 +11,7 @@ import uk.towncrierapp.data.api.OkHttpTransport
 import uk.towncrierapp.data.api.townCrierCallFactory
 import uk.towncrierapp.data.auth.Auth0AuthenticationService
 import uk.towncrierapp.data.auth.Auth0Config
+import uk.towncrierapp.data.auth.Auth0SignInRelay
 import uk.towncrierapp.data.auth.CurrentActivityProvider
 import uk.towncrierapp.data.auth.SessionCache
 import uk.towncrierapp.data.profile.ApiUserProfileRepository
@@ -28,6 +29,7 @@ import java.time.Clock
 internal data class Auth0Tenant(
     val clientId: String,
     val domain: String,
+    val scheme: String,
 )
 
 internal class AppGraphOptions(
@@ -63,14 +65,23 @@ internal class AppGraph(
 
     val storage: LocalStorage = platform.localStorage
 
+    val signInRelay: Auth0SignInRelay = Auth0SignInRelay()
+
     val authenticationService: AuthenticationService =
         Auth0AuthenticationService(
-            config = Auth0Config(clientId = auth0Tenant.clientId, domain = auth0Tenant.domain, audience = authAudience),
+            config =
+                Auth0Config(
+                    clientId = auth0Tenant.clientId,
+                    domain = auth0Tenant.domain,
+                    audience = authAudience,
+                    scheme = auth0Tenant.scheme,
+                ),
             credentialsStore = platform.credentialsStore,
             activityProvider = platform.activityProvider,
             auth0 = lazy { Auth0.getInstance(auth0Tenant.clientId, auth0Tenant.domain) },
             sessionCache = SessionCache(options.scope),
             clock = options.clock,
+            signInRelay = signInRelay,
         )
 
     val pendingLinkHolder: PendingLinkHolder = PendingLinkHolder()
