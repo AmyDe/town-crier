@@ -97,12 +97,12 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
   }
 
   public var paymentNotice: String? {
-    subscriptionSource == .stripe ? PaymentNotice.website : nil
+    PaymentNotice.text(for: subscriptionSource)
   }
 
-  /// Hidden for a web subscriber, unless the Apple ID also holds a live subscription.
+  /// Hidden for someone who pays elsewhere, unless the Apple ID also holds a live subscription.
   public var showsManageSubscription: Bool {
-    subscriptionSource != .stripe || hasLiveAppleSubscription
+    paymentNotice == nil || hasLiveAppleSubscription
   }
 
   public var appVersion: String {
@@ -143,11 +143,11 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
   // A failed read keeps the last known source.
   private func loadSubscriptionSource() async {
     guard let profile = try? await userProfileRepository.fetch() else { return }
-    if profile.subscriptionSource == .stripe {
+    if case .renewingElsewhere = profile.subscriptionSource?.billing {
       hasLiveAppleSubscription = await subscriptionService.hasLiveAppleSubscription()
     }
     subscriptionSource = profile.subscriptionSource
-    if profile.subscriptionSource == .stripeLifetime {
+    if profile.subscriptionSource?.billing == .lifetimeElsewhere {
       isLifetime = true
     }
   }

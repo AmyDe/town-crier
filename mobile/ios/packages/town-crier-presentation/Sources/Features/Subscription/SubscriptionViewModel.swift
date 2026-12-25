@@ -56,20 +56,31 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
 
   /// False once the user holds a lifetime entitlement: there is nothing left to buy.
   public var showsPurchaseButtons: Bool {
-    currentEntitlement?.isLifetime != true && profile?.subscriptionSource != .stripeLifetime
+    currentEntitlement?.isLifetime != true && !hasExternalLifetime
   }
 
   public var paymentNotice: String? {
-    profile?.subscriptionSource == .stripe ? PaymentNotice.website : nil
+    PaymentNotice.text(for: profile?.subscriptionSource)
   }
 
-  // A web subscriber is offered only what sits above the plan they already pay for.
+  private var hasExternalLifetime: Bool {
+    profile?.subscriptionSource?.billing == .lifetimeElsewhere
+  }
+
+  // Someone who already pays elsewhere must not be sold a second renewing plan. A web
+  // subscriber can still move up a tier.
   private var offeredProducts: [SubscriptionProduct] {
-    guard let profile, profile.subscriptionSource == .stripe else { return products }
-    switch profile.tier {
-    case .free: return products
-    case .personal: return products.filter { $0.tier == .pro }
-    case .pro: return products.filter { $0.period == .lifetime }
+    guard let profile, case .renewingElsewhere(let seller) = profile.subscriptionSource?.billing
+    else { return products }
+    switch seller {
+    case .website:
+      switch profile.tier {
+      case .free: return products
+      case .personal: return products.filter { $0.tier == .pro }
+      case .pro: return products.filter { $0.period == .lifetime }
+      }
+    case .other:
+      return products.filter { $0.period == .lifetime }
     }
   }
 
@@ -291,7 +302,7 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
 
   private func initialProPeriod() -> SubscriptionPeriod {
     let preferred: SubscriptionPeriod
-    if profile?.subscriptionSource == .stripeLifetime {
+    if hasExternalLifetime {
       preferred = .lifetime
     } else if let entitlement = currentEntitlement, entitlement.tier == .pro {
       if entitlement.isLifetime {

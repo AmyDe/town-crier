@@ -7,7 +7,7 @@ import TownCrierDomain
 private let kAllProducts: [SubscriptionProduct] = [.personal, .pro, .proAnnual, .proLifetime]
 private let kAllTiers: [SubscriptionTier] = [.free, .personal, .pro]
 private let kNotices: [(SubscriptionSource, String)] = [
-  (.google, "You pay through Google Play. Your plan is managed there."),
+  (.google, "You pay for this plan somewhere else. It is managed there."),
   (.elsewhere, "You pay for this plan somewhere else. It is managed there."),
 ]
 
