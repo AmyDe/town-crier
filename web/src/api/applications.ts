@@ -6,6 +6,7 @@ import type {
   PlanningApplication,
   PlanningApplicationSummary,
 } from '../domain/types';
+import type { ApplicationsPageResult } from '../domain/ports/applications-browse-port';
 
 interface MapClusterDto {
   readonly latitude: number;
@@ -28,12 +29,6 @@ export interface GetByZonePageOptions {
   /** Page size; omitted lets the server apply its default (150, ceiling 500). */
   readonly limit?: number;
   readonly signal?: AbortSignal;
-}
-
-/** One page of list rows plus the cursor for the next page (`null` = last). */
-export interface ZoneApplicationsPage {
-  readonly rows: readonly PlanningApplicationSummary[];
-  readonly nextCursor: string | null;
 }
 
 export interface GetClustersOptions {
@@ -67,7 +62,7 @@ export function applicationsApi(client: ApiClient) {
     getByZonePaged: (
       zoneId: string,
       options: GetByZonePageOptions,
-    ): Promise<ZoneApplicationsPage> => {
+    ): Promise<ApplicationsPageResult> => {
       const params: Record<string, string> = { sort: options.sort };
       if (options.unread) {
         params.unread = 'true';
