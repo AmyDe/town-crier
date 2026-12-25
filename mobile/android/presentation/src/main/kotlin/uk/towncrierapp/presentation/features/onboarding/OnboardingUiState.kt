@@ -20,8 +20,7 @@ public data class OnboardingUiState(
     val postcodeInput: String = "",
     val isLookingUpPostcode: Boolean = false,
     val resolvedPostcode: Postcode? = null,
-    // The name of the stored area the wizard started from, which its zone keeps.
-    val prefillName: String? = null,
+    val prefillArea: AnonymousArea? = null,
     val geocodedCoordinate: Coordinate? = null,
     val postcodeError: DomainError? = null,
     val radiusMetres: Float = DEFAULT_RADIUS_METRES,
@@ -63,8 +62,12 @@ internal fun OnboardingUiState.prefilled(area: AnonymousArea?): OnboardingUiStat
         resolvedPostcode = area.postcode,
         geocodedCoordinate = area.centre,
         radiusMetres = area.radiusMetres.toFloat().coerceAtMost(maxRadiusMetres),
-        prefillName = area.name,
+        prefillArea = area,
     )
 }
 
-internal fun OnboardingUiState.zoneName(): String = prefillName ?: resolvedPostcode?.value ?: postcodeInput.trim()
+/** The stored area the wizard started from, while the wizard is still at its location. */
+internal val OnboardingUiState.keptArea: AnonymousArea?
+    get() = prefillArea?.takeIf { area -> geocodedCoordinate?.let(area::isCentredAt) == true }
+
+internal fun OnboardingUiState.zoneName(): String = keptArea?.name ?: resolvedPostcode?.value ?: postcodeInput.trim()

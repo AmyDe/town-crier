@@ -170,4 +170,18 @@ class AreaConversionViewModelTest {
 
             assertEquals(area, areas.current)
         }
+
+    @Test
+    fun `a radius that lost precision on the way to the server still matches`() =
+        runTest {
+            val precise = anAnonymousArea(radiusMetres = 1_000.1, centre = area.centre)
+            val stored = FakeAnonymousAreaRepository(precise)
+            val sut = AreaConversionViewModel(stored, zones)
+
+            sut.removeIfAlreadyAZone(
+                listOf(aWatchZone(centre = area.centre, radiusMetres = 1_000.1f.toDouble())),
+            )
+
+            assertNull(stored.current)
+        }
 }

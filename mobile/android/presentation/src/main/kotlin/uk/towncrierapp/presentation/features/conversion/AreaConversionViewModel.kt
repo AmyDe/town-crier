@@ -18,7 +18,7 @@ import uk.towncrierapp.domain.watchzones.WatchZoneRepository
 import java.util.UUID
 import kotlin.math.abs
 
-private const val SAME_CENTRE_DEGREES = 1e-4
+private const val SAME_RADIUS_METRES = 1.0
 
 public data class AreaConversionUiState(
     /** The area saved before signing in, while it is not yet a watch zone. */
@@ -118,7 +118,5 @@ public class AreaConversionViewModel(
     }
 
     private fun WatchZone.covers(area: AnonymousArea): Boolean =
-        radiusMetres == area.radiusMetres &&
-            abs(centre.latitude - area.centre.latitude) <= SAME_CENTRE_DEGREES &&
-            abs(centre.longitude - area.centre.longitude) <= SAME_CENTRE_DEGREES
+        abs(radiusMetres - area.radiusMetres) < SAME_RADIUS_METRES && area.isCentredAt(centre)
 }

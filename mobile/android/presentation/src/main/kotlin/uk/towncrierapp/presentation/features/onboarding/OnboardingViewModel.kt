@@ -195,7 +195,7 @@ public class OnboardingViewModel(
     /**
      * Saves the zone, sets the device latch and signals completion, once. A failed save does not hold the user in
      * the wizard: the Zones tab shows no zone and offers to add one. The stored area the wizard started from is
-     * removed only once the zone exists.
+     * removed only once a zone at its location exists.
      */
     @Suppress("SwallowedException")
     public fun completeOnboarding() {
@@ -206,7 +206,7 @@ public class OnboardingViewModel(
         viewModelScope.launch {
             try {
                 watchZoneRepository.create(zone)
-                if (state.prefillName != null) areas?.clear()
+                if (state.keptArea != null) areas?.clear()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
