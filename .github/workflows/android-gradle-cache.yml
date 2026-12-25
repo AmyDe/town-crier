@@ -1,0 +1,48 @@
+# Saves the Gradle cache on main for the Android jobs of PR Gate.
+# No secrets required.
+
+name: Android Gradle cache
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/android/**'
+      - '.github/workflows/android-gradle-cache.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-gradle-cache-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Keep this id equal to a PR Gate job id: setup-gradle restores another
+  # workflow's entry by runner OS and job id, and PR Gate's other Android jobs
+  # fall back to the newest entry for the OS.
+  android-build-test:
+    name: "Android: Save Gradle cache"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - run: ./gradlew ktlintCheck detekt
+        working-directory: mobile/android
+      - run: ./gradlew test :app:assembleDevDebug
+        working-directory: mobile/android
+      - run: ./gradlew :app:bundleProdRelease :app:lintProdRelease --continue
+        working-directory: mobile/android
+        env:
+          ORG_GRADLE_PROJECT_MAPS_API_KEY: PLACEHOLDER_MAPS_API_KEY_NOT_FOR_PLAY
