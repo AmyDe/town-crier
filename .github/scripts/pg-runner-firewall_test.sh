@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests pg-runner-firewall.sh with stubbed `az`, `curl`, `timeout` and `sleep`.
+# Tests pg-runner-firewall.sh with stubbed `az`, `curl`, `python3` and `sleep`.
 set -uo pipefail
 
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pg-runner-firewall.sh"
@@ -21,12 +21,12 @@ esac
 exit 0
 STUB
 
-cat > "$WORK/bin/timeout" <<'STUB'
+cat > "$WORK/bin/python3" <<'STUB'
 #!/usr/bin/env bash
 case "$FAKE_REACHABLE" in
   always) exit 0 ;;
   after-rule) [ -e "$WORK/rule-added" ] ;;
-  never) exit 124 ;;
+  never) exit 1 ;;
 esac
 STUB
 
@@ -75,13 +75,13 @@ check "server busy once: exit" "$rc" 0
 check "server busy once: retries" "$(calls put)" 2
 
 run open FAKE_FAIL=put; rc=$?
-check "rule rejected: exit" "$rc" 1
-check "rule rejected: error" "$(said '::error::Could not add firewall rule')" 1
+check "rule rejected: leaves the verdict to the migration" "$rc" 0
+check "rule rejected: warns" "$(said '::warning::Could not add firewall rule')" 1
 check "rule rejected: output still names the rule" "$(grep -c '^rule=gha-migrate-' "$WORK/output")" 1
 
 run open FAKE_REACHABLE=never; rc=$?
-check "never reachable: exit" "$rc" 1
-check "never reachable: error" "$(said '::error::.*still not reachable')" 1
+check "never reachable: leaves the verdict to the migration" "$rc" 0
+check "never reachable: warns" "$(said '::warning::.*still not reachable')" 1
 check "never reachable: output still names the rule" "$(grep -c '^rule=gha-migrate-' "$WORK/output")" 1
 
 run open FAKE_IP1= FAKE_IP2=198.51.100.9; rc=$?
@@ -90,7 +90,8 @@ check "address fallback: uses the second service" "$(grep -c '198.51.100.9' "$WO
 
 for bad in "" "<html>" 0.0.0.0 "2001:db8::1"; do
   run open FAKE_IP1="$bad" FAKE_IP2=; rc=$?
-  check "address '$bad': exit" "$rc" 1
+  check "address '$bad': exit" "$rc" 0
+  check "address '$bad': warns" "$(said '::warning::.*address could not be found')" 1
   check "address '$bad': adds no rule" "$(calls put)" 0
 done
 
@@ -119,6 +120,6 @@ check "close fails: does not fail the deploy" "$rc" 0
 check "close fails: warns" "$(said '::warning::Could not remove')" 1
 
 run nonsense; rc=$?
-check "unknown mode: exit" "$rc" 1
+check "unknown mode: exit" "$rc" 2
 
 exit "$fail"
