@@ -21,11 +21,6 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 import uk.towncrierapp.presentation.errors.errorMessageText
 
-// The second half of SettingsScreen's row/section composables (data
-// attribution through about), split from SettingsSections.kt to keep both
-// files under detekt's per-file function-count budget (same pattern as
-// WatchZoneEditorScreen.kt / WatchZoneEditorSections.kt).
-
 private data class AttributionItem(
     val nameRes: Int,
     val detailRes: Int,
@@ -42,7 +37,6 @@ private val ATTRIBUTION_ITEMS =
             R.string.settings_attribution_ordnance_survey_name,
             R.string.settings_attribution_ordnance_survey_detail,
         ),
-        // Google Maps, not Apple Maps — Android attribution set (Maps SDK legal requirement).
         AttributionItem(
             R.string.settings_attribution_google_maps_name,
             R.string.settings_attribution_google_maps_detail,
@@ -70,40 +64,25 @@ internal fun AttributionSection(modifier: Modifier = Modifier) {
 internal fun LegalSection(
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
+    isExporting: Boolean,
+    onExportDataClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
         SectionHeader(stringResource(R.string.settings_legal_header))
         SettingsRow(label = stringResource(R.string.settings_legal_privacy_row), onClick = onPrivacyPolicyClick)
         SettingsRow(label = stringResource(R.string.settings_legal_terms_row), onClick = onTermsOfServiceClick)
-    }
-}
-
-@Composable
-internal fun ExportDataRow(
-    isExporting: Boolean,
-    error: DomainError?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
         SettingsRow(
             label = stringResource(R.string.settings_export_row),
-            onClick = onClick,
+            onClick = onExportDataClick,
+            enabled = !isExporting,
             trailing = { if (isExporting) CircularProgressIndicator(modifier = Modifier.heightIn(max = 20.dp)) },
         )
-        if (error != null) {
-            Text(
-                text = errorMessageText(error),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
     }
 }
 
 @Composable
-internal fun DangerZoneSection(
+internal fun SignOutSection(
     isDeletingAccount: Boolean,
     deletionError: DomainError?,
     signOutFailed: Boolean,
@@ -113,7 +92,7 @@ internal fun DangerZoneSection(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
-        SectionHeader(stringResource(R.string.settings_danger_header))
+        SectionHeader(stringResource(R.string.settings_account_header))
         SettingsRow(label = stringResource(R.string.settings_sign_out_row), onClick = onSignOutClick)
         if (signOutFailed) {
             Text(
@@ -158,7 +137,7 @@ internal fun AboutSection(
         SettingsRow(label = stringResource(R.string.settings_rate_app_row), onClick = onRateAppClick)
         Text(
             text = stringResource(R.string.settings_version_row, appVersion),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

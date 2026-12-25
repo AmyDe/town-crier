@@ -49,5 +49,8 @@ public class TownCrierApplication : Application() {
                 build = AppBuild(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                 options = AppGraphOptions(enableDebugLogging = BuildConfig.DEBUG),
             )
+
+        // Registered after the tracker of the current activity, which a prompt needs.
+        registerActivityLifecycleCallbacks(ForegroundSignals(appGraph.reviewPrompt.tracker))
     }
 }

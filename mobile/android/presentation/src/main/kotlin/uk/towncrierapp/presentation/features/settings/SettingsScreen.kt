@@ -3,6 +3,7 @@ package uk.towncrierapp.presentation.features.settings
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,9 +22,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -31,23 +29,21 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.auth.AuthMethod
+import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.Appearance
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
+import uk.towncrierapp.presentation.errors.errorMessageText
 import java.io.File
 
-/**
- * The Settings screen: account display, appearance picker, notification
- * preferences entry, subscription, data attribution, legal documents,
- * GDPR export, sign-out, account deletion, and about.
- * Row order is the epic's fixed inventory — do not reorder.
- */
+/** The Settings screen. Sections come from [SettingsSection], in that order. */
 @Composable
 public fun SettingsRoute(
     viewModel: SettingsViewModel,
+    exportViewModel: DataExportViewModel,
     onBack: () -> Unit,
     onNotificationPreferencesClick: () -> Unit,
     onWebhooksClick: () -> Unit,
@@ -57,26 +53,29 @@ public fun SettingsRoute(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val export by exportViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LaunchedEffect(Unit) { viewModel.load() }
 
-    LaunchedEffect(state.exportedData) {
-        state.exportedData?.let { exported ->
-            shareExportedData(context, exported.bytes)
-            viewModel.dismissExportShare()
+    LaunchedEffect(export.file) {
+        export.file?.let { file ->
+            shareExport(context, file)
+            exportViewModel.shareShown()
         }
     }
 
     SettingsScreen(
         state = state,
+        export = export,
         onBack = onBack,
         onAppearanceSelected = viewModel::setAppearance,
         onNotificationPreferencesClick = onNotificationPreferencesClick,
         onWebhooksClick = onWebhooksClick,
         onPrivacyPolicyClick = onPrivacyPolicyClick,
         onTermsOfServiceClick = onTermsOfServiceClick,
-        onExportDataClick = viewModel::exportData,
+        onExportDataClick = exportViewModel::export,
+        onExportErrorDismiss = exportViewModel::dismissError,
         onSignOutClick = viewModel::signOut,
         onDeleteAccountClick = viewModel::requestAccountDeletion,
         onCancelDeleteAccount = viewModel::cancelAccountDeletion,
@@ -86,10 +85,10 @@ public fun SettingsRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(
     state: SettingsUiState,
+    export: DataExportUiState,
     onBack: () -> Unit,
     onAppearanceSelected: (Appearance) -> Unit,
     onNotificationPreferencesClick: () -> Unit,
@@ -97,6 +96,7 @@ internal fun SettingsScreen(
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
     onExportDataClick: () -> Unit,
+    onExportErrorDismiss: () -> Unit,
     onSignOutClick: () -> Unit,
     onDeleteAccountClick: () -> Unit,
     onCancelDeleteAccount: () -> Unit,
@@ -104,8 +104,74 @@ internal fun SettingsScreen(
     onRateAppClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var isShowingManageSubscriptionInfo by remember { mutableStateOf(false) }
+    SettingsScaffold(onBack = onBack, modifier = modifier) {
+        SettingsSection.entries.forEach { section ->
+            when (section) {
+                SettingsSection.ACCOUNT -> {
+                    AccountSection(email = state.email, name = state.name, authMethod = state.authMethod)
+                }
 
+                SettingsSection.APPEARANCE -> {
+                    AppearanceSection(selected = state.appearance, onSelected = onAppearanceSelected)
+                }
+
+                SettingsSection.NOTIFICATIONS -> {
+                    NotificationsSection(onPreferencesClick = onNotificationPreferencesClick)
+                }
+
+                SettingsSection.WEBHOOKS -> {
+                    WebhooksSection(onClick = onWebhooksClick)
+                }
+
+                SettingsSection.SUBSCRIPTION -> {
+                    SubscriptionSection(state)
+                }
+
+                SettingsSection.ATTRIBUTION -> {
+                    AttributionSection()
+                }
+
+                SettingsSection.LEGAL -> {
+                    LegalSection(
+                        onPrivacyPolicyClick = onPrivacyPolicyClick,
+                        onTermsOfServiceClick = onTermsOfServiceClick,
+                        isExporting = export.isExporting,
+                        onExportDataClick = onExportDataClick,
+                    )
+                }
+
+                SettingsSection.SIGN_OUT -> {
+                    SignOutSection(
+                        isDeletingAccount = state.isDeletingAccount,
+                        deletionError = state.deletionError,
+                        signOutFailed = state.signOutFailed,
+                        onSignOutClick = onSignOutClick,
+                        onDeleteAccountClick = onDeleteAccountClick,
+                        onRetryDeleteAccount = onConfirmDeleteAccount,
+                    )
+                }
+
+                SettingsSection.ABOUT -> {
+                    AboutSection(appVersion = state.appVersion, onRateAppClick = onRateAppClick)
+                }
+            }
+        }
+    }
+
+    export.error?.let { error -> ExportFailedDialog(error = error, onDismiss = onExportErrorDismiss) }
+
+    if (state.isShowingDeleteConfirmation) {
+        DeleteAccountConfirmationDialog(onConfirm = onConfirmDeleteAccount, onDismiss = onCancelDeleteAccount)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsScaffold(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -126,53 +192,30 @@ internal fun SettingsScreen(
             modifier = Modifier.padding(contentPadding).consumeWindowInsets(contentPadding).fillMaxSize(),
             contentPadding = PaddingValues(TownCrierSpacing.md),
             spacing = TownCrierSpacing.lg,
-        ) {
-            AccountSection(email = state.email, authMethod = state.authMethod)
-            AppearanceSection(selected = state.appearance, onSelected = onAppearanceSelected)
-            NotificationPreferencesRow(onClick = onNotificationPreferencesClick)
-            WebhooksSection(onClick = onWebhooksClick)
-            SubscriptionSection(
-                tier = state.subscriptionTier,
-                onManageSubscriptionClick = { isShowingManageSubscriptionInfo = true },
-            )
-            AttributionSection()
-            LegalSection(onPrivacyPolicyClick = onPrivacyPolicyClick, onTermsOfServiceClick = onTermsOfServiceClick)
-            ExportDataRow(
-                isExporting = state.isExporting,
-                error = state.exportError,
-                onClick = onExportDataClick,
-            )
-            DangerZoneSection(
-                isDeletingAccount = state.isDeletingAccount,
-                deletionError = state.deletionError,
-                signOutFailed = state.signOutFailed,
-                onSignOutClick = onSignOutClick,
-                onDeleteAccountClick = onDeleteAccountClick,
-                onRetryDeleteAccount = onConfirmDeleteAccount,
-            )
-            AboutSection(appVersion = state.appVersion, onRateAppClick = onRateAppClick)
-        }
-    }
-
-    if (isShowingManageSubscriptionInfo) {
-        ManageSubscriptionComingSoonDialog(onDismiss = { isShowingManageSubscriptionInfo = false })
-    }
-
-    if (state.isShowingDeleteConfirmation) {
-        DeleteAccountConfirmationDialog(onConfirm = onConfirmDeleteAccount, onDismiss = onCancelDeleteAccount)
+            content = content,
+        )
     }
 }
 
 @Composable
-private fun ManageSubscriptionComingSoonDialog(onDismiss: () -> Unit) {
+private fun ExportFailedDialog(
+    error: DomainError,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_subscription_manage_coming_soon_title)) },
-        text = { Text(stringResource(R.string.settings_subscription_manage_coming_soon_message)) },
+        title = { Text(stringResource(R.string.settings_export_failed_title)) },
+        text = {
+            Text(
+                if (error is DomainError.Unexpected) {
+                    stringResource(R.string.settings_export_failed_message)
+                } else {
+                    errorMessageText(error)
+                },
+            )
+        },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.settings_subscription_manage_coming_soon_dismiss))
-            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_ok_button)) }
         },
     )
 }
@@ -197,14 +240,10 @@ private fun DeleteAccountConfirmationDialog(
     )
 }
 
-/** Writes [bytes] verbatim to a cache-dir export file and launches the share sheet via [FileProvider]. */
-private fun shareExportedData(
+private fun shareExport(
     context: Context,
-    bytes: ByteArray,
+    file: File,
 ) {
-    val exportsDir = exportDirectory(context.cacheDir).apply { mkdirs() }
-    val file = File(exportsDir, "towncrier-data-export.json")
-    file.writeBytes(bytes)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val sendIntent =
         Intent(Intent.ACTION_SEND).apply {
@@ -230,6 +269,7 @@ private fun SettingsScreenPreview() {
                     subscriptionTier = SubscriptionTier.PERSONAL,
                     appVersion = "1.0.0",
                 ),
+            export = DataExportUiState(),
             onBack = {},
             onAppearanceSelected = {},
             onNotificationPreferencesClick = {},
@@ -237,6 +277,7 @@ private fun SettingsScreenPreview() {
             onPrivacyPolicyClick = {},
             onTermsOfServiceClick = {},
             onExportDataClick = {},
+            onExportErrorDismiss = {},
             onSignOutClick = {},
             onDeleteAccountClick = {},
             onCancelDeleteAccount = {},
@@ -258,6 +299,7 @@ private fun SettingsScreenSiwaPreview() {
                     authMethod = AuthMethod.APPLE,
                     appVersion = "1.0.0",
                 ),
+            export = DataExportUiState(),
             onBack = {},
             onAppearanceSelected = {},
             onNotificationPreferencesClick = {},
@@ -265,6 +307,7 @@ private fun SettingsScreenSiwaPreview() {
             onPrivacyPolicyClick = {},
             onTermsOfServiceClick = {},
             onExportDataClick = {},
+            onExportErrorDismiss = {},
             onSignOutClick = {},
             onDeleteAccountClick = {},
             onCancelDeleteAccount = {},

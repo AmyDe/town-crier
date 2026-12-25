@@ -1,12 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="notification_prefs_title">Notification Preferences</string>
-    <string name="notification_prefs_permission_banner_title">Notifications are off</string>
-    <string name="notification_prefs_permission_banner_body">Turn on notifications in system settings to receive push alerts.</string>
-    <string name="notification_prefs_saved_applications_header">Saved Applications</string>
-    <string name="notification_prefs_saved_decision_push_label">Push when a decision is made</string>
-    <string name="notification_prefs_saved_decision_email_label">Email when a decision is made</string>
-    <string name="notification_prefs_digest_header">Weekly Digest</string>
-    <string name="notification_prefs_email_digest_label">Email digest</string>
-    <string name="notification_prefs_digest_day_label">Digest day</string>
+    <string name="notification_prefs_title">Notifications</string>
+    <string name="notification_prefs_permission_ask">Town Crier needs permission to send you notifications.</string>
+    <string name="notification_prefs_turn_on_button">Turn on notifications</string>
+    <string name="notification_prefs_permission_denied">Notifications are turned off for Town Crier. Turn them on in your phone\'s settings to receive alerts.</string>
+    <string name="notification_prefs_saved_applications_header">Saved applications</string>
+    <string name="notification_prefs_saved_decision_push_label">Push</string>
+    <string name="notification_prefs_saved_decision_email_label">Email</string>
+    <string name="notification_prefs_saved_footer">Get notified when there\'s a decision on an application you\'ve saved.</string>
+    <string name="notification_prefs_digest_header">Email digest</string>
+    <string name="notification_prefs_email_digest_label">Weekly digest</string>
+    <string name="notification_prefs_digest_day_label">Send on</string>
+    <string name="notification_prefs_digest_footer">A weekly summary of new applications in your watched zones.</string>
+    <string name="notification_prefs_zones_label">Watch zones</string>
+    <string name="notification_prefs_no_zones">No zones yet</string>
+    <plurals name="notification_prefs_zone_count">
+        <item quantity="one">%1$d zone</item>
+        <item quantity="other">%1$d zones</item>
+    </plurals>
+    <string name="notification_prefs_zones_footer">Per-zone notification preferences are managed in the Zones tab.</string>
+    <string name="notification_prefs_system_settings_button">Open notification settings</string>
+    <string name="notification_prefs_system_settings_footer">Android looks after banner style, sounds and badges.</string>
 </resources>

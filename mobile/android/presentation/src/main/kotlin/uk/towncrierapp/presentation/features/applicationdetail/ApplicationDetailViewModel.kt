@@ -22,6 +22,7 @@ public class ApplicationDetailViewModel(
     private val savedApplicationRepository: SavedApplicationRepository,
     initial: PlanningApplication,
     private val onSaved: suspend () -> Unit = {},
+    private val onPortalOpened: suspend () -> Unit = {},
     private val newLinkCode: () -> String = ShareLinkCode::generate,
 ) : ViewModel() {
     private val _uiState =
@@ -29,6 +30,11 @@ public class ApplicationDetailViewModel(
     public val uiState: StateFlow<ApplicationDetailUiState> = _uiState.asStateFlow()
 
     private var refreshJob: Job? = null
+
+    /** Call when the user follows the link to the council's portal. */
+    public fun portalOpened() {
+        viewModelScope.launch { onPortalOpened() }
+    }
 
     /** The link for one share, carrying a new code each time; `null` until the authority slug is known. */
     public fun makeShareLink(): String? {

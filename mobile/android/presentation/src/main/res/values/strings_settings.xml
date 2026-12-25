@@ -2,10 +2,10 @@
 <resources>
     <string name="settings_title">Settings</string>
     <string name="settings_account_header">Account</string>
-    <string name="settings_signin_method_email_password">Signed in with email</string>
-    <string name="settings_signin_method_google">Signed in with Google</string>
-    <string name="settings_signin_method_apple">Signed in with Apple</string>
-    <string name="settings_signin_method_unknown">Signed in</string>
+    <string name="settings_signin_method_email_password">Email &amp; Password</string>
+    <string name="settings_signin_method_google">Google</string>
+    <string name="settings_signin_method_apple">Apple</string>
+    <string name="settings_signin_method_unknown">Unknown</string>
     <string name="settings_appearance_header">Appearance</string>
     <string name="settings_appearance_system">System</string>
     <string name="settings_appearance_light">Light</string>
@@ -16,10 +16,6 @@
     <string name="settings_subscription_tier_free">Free</string>
     <string name="settings_subscription_tier_personal">Personal</string>
     <string name="settings_subscription_tier_pro">Pro</string>
-    <string name="settings_subscription_manage_row">Manage Subscription</string>
-    <string name="settings_subscription_manage_coming_soon_title">Coming soon</string>
-    <string name="settings_subscription_manage_coming_soon_message">Managing your subscription from within the app is coming soon. For now, manage it from the Play Store.</string>
-    <string name="settings_subscription_manage_coming_soon_dismiss">OK</string>
     <string name="settings_attribution_header">Data Attribution</string>
     <string name="settings_attribution_planit_name">PlanIt</string>
     <string name="settings_attribution_planit_detail">Planning application data</string>
@@ -28,16 +24,15 @@
     <string name="settings_attribution_ordnance_survey_name">Ordnance Survey</string>
     <string name="settings_attribution_ordnance_survey_detail">Mapping data</string>
     <string name="settings_attribution_google_maps_name">Google Maps</string>
-    <string name="settings_attribution_google_maps_detail">Map rendering and geocoding</string>
+    <string name="settings_attribution_google_maps_detail">Map rendering</string>
     <string name="settings_legal_header">Legal</string>
     <string name="settings_legal_privacy_row">Privacy Policy</string>
     <string name="settings_legal_terms_row">Terms of Service</string>
     <string name="settings_export_row">Export your data</string>
-    <string name="settings_danger_header">Danger Zone</string>
     <string name="settings_sign_out_row">Sign Out</string>
     <string name="settings_sign_out_error">Unable to sign out. Please try again.</string>
     <string name="settings_delete_account_row">Delete Account</string>
-    <string name="settings_delete_confirm_title">Delete account?</string>
+    <string name="settings_delete_confirm_title">Delete Account</string>
     <string name="settings_delete_confirm_message">This will permanently delete your account and all associated data. This action cannot be undone.</string>
     <string name="settings_delete_confirm_button">Delete</string>
     <string name="settings_delete_cancel_button">Cancel</string>
@@ -46,4 +41,15 @@
     <string name="settings_about_header">About</string>
     <string name="settings_rate_app_row">Rate the App</string>
     <string name="settings_version_row">Version %1$s</string>
+    <string name="settings_email_label">Email</string>
+    <string name="settings_name_label">Name</string>
+    <string name="settings_signin_method_label">Sign-in Method</string>
+    <string name="settings_notifications_header">Notifications</string>
+    <string name="settings_current_plan_label">Current Plan</string>
+    <string name="settings_lifetime_badge">Lifetime</string>
+    <string name="settings_payment_notice_website">You pay through towncrierapp.uk.</string>
+    <string name="settings_payment_notice_app_store">You pay through the App Store. To change plan, open Town Crier on your iPhone. To cancel, use your iPhone\'s subscription settings.</string>
+    <string name="settings_export_failed_title">Export Failed</string>
+    <string name="settings_export_failed_message">We couldn\'t export your data. Please try again.</string>
+    <string name="settings_ok_button">OK</string>
 </resources>

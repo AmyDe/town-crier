@@ -123,6 +123,11 @@ private fun WatchZoneEditor(
         onSaveSuccess = { navController.popBackStack() },
         onDismiss = navController::popBackStack,
         // No paywall destination yet: dismiss the editor.
-        onUpgradeRequired = { navController.popBackStack() },
+        onUpgradeRequired = {
+            // Hitting a limit is no moment to ask for a review.
+            shell.appGraph.reviewPrompt.tracker
+                .suppressThisSession()
+            navController.popBackStack()
+        },
     )
 }

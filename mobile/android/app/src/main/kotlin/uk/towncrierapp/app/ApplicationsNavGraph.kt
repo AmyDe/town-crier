@@ -103,6 +103,9 @@ private fun ApplicationDetail(
                                 onSaved = {
                                     graph.reviewPrompt.tracker.recordSignal(ReviewSignal.SavedApplication)
                                 },
+                                onPortalOpened = {
+                                    graph.reviewPrompt.tracker.recordSignal(ReviewSignal.TappedPortal)
+                                },
                             )
                         }
                     },

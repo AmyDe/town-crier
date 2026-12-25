@@ -3,6 +3,8 @@ package uk.towncrierapp.presentation.features.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,8 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import uk.towncrierapp.domain.auth.AuthMethod
-import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.Appearance
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
@@ -28,6 +30,7 @@ internal fun SettingsRow(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -35,7 +38,7 @@ internal fun SettingsRow(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = TownCrierSpacing.xxl)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(vertical = TownCrierSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -45,24 +48,61 @@ internal fun SettingsRow(
     }
 }
 
+/** A label and its value, which drops to its own line when the two do not fit side by side. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ValueRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    value: @Composable () -> Unit,
+) {
+    FlowRow(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {}
+                .padding(vertical = TownCrierSpacing.xs),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(end = TownCrierSpacing.md),
+        )
+        value()
+    }
+}
+
+@Composable
+private fun TextValueRow(
+    label: String,
+    value: String,
+) {
+    ValueRow(label = label) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Composable
 internal fun AccountSection(
     email: String?,
+    name: String?,
     authMethod: AuthMethod?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
         SectionHeader(stringResource(R.string.settings_account_header))
-        // email may legitimately be blank (Sign in with Apple grants no email
-        // scope) — render gracefully by simply omitting the row rather than
-        // showing an empty line.
-        if (!email.isNullOrBlank()) {
-            Text(text = email, style = MaterialTheme.typography.bodyLarge)
-        }
-        Text(
-            text = stringResource(authMethodLabelRes(authMethod)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Apple sign-in can give no email, so each row shows only if it has something to say.
+        if (!email.isNullOrBlank()) TextValueRow(stringResource(R.string.settings_email_label), email)
+        if (!name.isNullOrBlank()) TextValueRow(stringResource(R.string.settings_name_label), name)
+        TextValueRow(
+            label = stringResource(R.string.settings_signin_method_label),
+            value = stringResource(authMethodLabelRes(authMethod)),
         )
     }
 }
@@ -115,15 +155,17 @@ private fun AppearanceOptionRow(
 }
 
 @Composable
-internal fun NotificationPreferencesRow(
-    onClick: () -> Unit,
+internal fun NotificationsSection(
+    onPreferencesClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SettingsRow(
-        label = stringResource(R.string.settings_notification_preferences_row),
-        onClick = onClick,
-        modifier = modifier,
-    )
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
+        SectionHeader(stringResource(R.string.settings_notifications_header))
+        SettingsRow(
+            label = stringResource(R.string.settings_notification_preferences_row),
+            onClick = onPreferencesClick,
+        )
+    }
 }
 
 @Composable
@@ -136,26 +178,3 @@ internal fun WebhooksSection(
         SettingsRow(label = stringResource(R.string.webhooks_title), onClick = onClick)
     }
 }
-
-@Composable
-internal fun SubscriptionSection(
-    tier: SubscriptionTier,
-    onManageSubscriptionClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
-        SectionHeader(stringResource(R.string.settings_subscription_header))
-        Text(text = stringResource(tierLabelRes(tier)), style = MaterialTheme.typography.bodyLarge)
-        SettingsRow(
-            label = stringResource(R.string.settings_subscription_manage_row),
-            onClick = onManageSubscriptionClick,
-        )
-    }
-}
-
-private fun tierLabelRes(tier: SubscriptionTier): Int =
-    when (tier) {
-        SubscriptionTier.FREE -> R.string.settings_subscription_tier_free
-        SubscriptionTier.PERSONAL -> R.string.settings_subscription_tier_personal
-        SubscriptionTier.PRO -> R.string.settings_subscription_tier_pro
-    }

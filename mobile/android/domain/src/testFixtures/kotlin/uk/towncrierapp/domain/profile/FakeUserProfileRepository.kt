@@ -11,6 +11,7 @@ public fun aServerProfile(
     emailDigestEnabled: Boolean = true,
     savedDecisionPush: Boolean = true,
     savedDecisionEmail: Boolean = true,
+    subscriptionSource: SubscriptionSource? = null,
 ): ServerProfile =
     ServerProfile(
         userId = userId,
@@ -20,6 +21,7 @@ public fun aServerProfile(
         emailDigestEnabled = emailDigestEnabled,
         savedDecisionPush = savedDecisionPush,
         savedDecisionEmail = savedDecisionEmail,
+        subscriptionSource = subscriptionSource,
     )
 
 /** Fixture factory for [UserPreferences]. */
