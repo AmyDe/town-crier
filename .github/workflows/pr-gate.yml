@@ -604,6 +604,7 @@ jobs:
       - run: bash scripts/ios-release-notes_test.sh
       - run: bash .github/scripts/android-play-config_test.sh
       - run: bash .github/scripts/play-api_test.sh
+      - run: bash .github/scripts/prune-acr-manifests_test.sh
 
   # ── Go vulnerability scan ────────────────────────────
 
