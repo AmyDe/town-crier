@@ -125,6 +125,8 @@ export type CheckoutOutcome = "pending" | "active" | "rejected_non_uk_card";
 export interface BillingStatus {
   readonly available: boolean;
   readonly lastCheckoutOutcome: CheckoutOutcome | null;
+  /** False once the user has had their one free trial, from any seller. */
+  readonly trialAvailable: boolean;
 }
 
 export interface ZoneNotificationPreferences {

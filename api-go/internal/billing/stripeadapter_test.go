@@ -87,7 +87,7 @@ func TestStripeClient_CreateCheckoutSession(t *testing.T) {
 		"POST /v1/checkout/sessions": {body: `{"id":"cs_1","url":"https://checkout.example/cs_1"}`},
 	})
 	params := SessionParams{CustomerID: "cus_1", UserID: "u1", Plan: PlanProMonthly, PriceID: "price_pm",
-		TrialDays: 7, SuccessURL: "https://web/s", CancelURL: "https://web/c"}
+		TrialDays: 7, SuccessURL: "https://web/s", CancelURL: "https://web/c", TermsURL: "https://web/legal/terms"}
 
 	id, u, err := client.CreateCheckoutSession(context.Background(), params, "key-1")
 
@@ -112,7 +112,7 @@ func TestStripeClient_CreateCheckoutSession(t *testing.T) {
 		"line_items[0][price]":                              "price_pm",
 		"line_items[0][quantity]":                           "1",
 		"consent_collection[terms_of_service]":              "required",
-		"custom_text[terms_of_service_acceptance][message]": consentText,
+		"custom_text[terms_of_service_acceptance][message]": "I agree to the [Terms](https://web/legal/terms). I want access to start now, and I understand that I lose my 14-day right to cancel once it starts.",
 		"success_url":                                       "https://web/s",
 		"cancel_url":                                        "https://web/c",
 		"allow_promotion_codes":                             "",

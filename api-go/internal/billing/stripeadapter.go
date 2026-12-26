@@ -22,7 +22,7 @@ const APIVersion = "2026-12-16.endive"
 
 const (
 	stripeTimeout = 10 * time.Second
-	consentText   = "I want access to start now. I understand that I lose my 14-day right to cancel once it starts."
+	consentFormat = "I agree to the [Terms](%s). I want access to start now, and I understand that I lose my 14-day right to cancel once it starts."
 )
 
 // NewHTTPClient returns the timed, otel-instrumented client for Stripe calls.
@@ -120,7 +120,7 @@ func (c *StripeClient) CreateCheckoutSession(ctx context.Context, p SessionParam
 		ConsentCollection: &stripe.CheckoutSessionCreateConsentCollectionParams{TermsOfService: stripe.String("required")},
 		CustomText: &stripe.CheckoutSessionCreateCustomTextParams{
 			TermsOfServiceAcceptance: &stripe.CheckoutSessionCreateCustomTextTermsOfServiceAcceptanceParams{
-				Message: stripe.String(consentText),
+				Message: stripe.String(fmt.Sprintf(consentFormat, p.TermsURL)),
 			},
 		},
 		SuccessURL: stripe.String(p.SuccessURL),

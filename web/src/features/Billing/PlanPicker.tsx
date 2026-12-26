@@ -6,23 +6,24 @@ interface Plan {
   readonly tier: Exclude<SubscriptionTier, 'Free'>;
   readonly name: string;
   readonly price: string;
-  readonly hasTrial: boolean;
+  readonly oneOff?: boolean;
 }
 
 const PLANS: readonly Plan[] = [
-  { key: 'personal_monthly', tier: 'Personal', name: 'Personal, monthly', price: '£1.99 a month', hasTrial: true },
-  { key: 'pro_monthly', tier: 'Pro', name: 'Pro, monthly', price: '£4.99 a month', hasTrial: true },
-  { key: 'pro_annual', tier: 'Pro', name: 'Pro, yearly', price: '£29.99 a year', hasTrial: true },
-  { key: 'pro_lifetime', tier: 'Pro', name: 'Pro for life', price: '£69.99 once', hasTrial: false },
+  { key: 'personal_monthly', tier: 'Personal', name: 'Personal, monthly', price: '£1.99 a month' },
+  { key: 'pro_monthly', tier: 'Pro', name: 'Pro, monthly', price: '£4.99 a month' },
+  { key: 'pro_annual', tier: 'Pro', name: 'Pro, yearly', price: '£29.99 a year' },
+  { key: 'pro_lifetime', tier: 'Pro', name: 'Pro for life', price: '£69.99 once', oneOff: true },
 ];
 
 interface Props {
   proOnly: boolean;
+  trialAvailable: boolean;
   disabled: boolean;
   onSubscribe: (plan: BillingPlan) => void;
 }
 
-export function PlanPicker({ proOnly, disabled, onSubscribe }: Props) {
+export function PlanPicker({ proOnly, trialAvailable, disabled, onSubscribe }: Props) {
   return (
     <>
       <ul className={styles.plans}>
@@ -31,16 +32,16 @@ export function PlanPicker({ proOnly, disabled, onSubscribe }: Props) {
             <div>
               <h3 className={styles.planName}>{plan.name}</h3>
               <p className={styles.text}>{plan.price}</p>
-              {plan.hasTrial && <p className={styles.note}>New subscribers get 7 days free.</p>}
+              {trialAvailable && !plan.oneOff && <p className={styles.note}>New subscribers get 7 days free.</p>}
             </div>
             <button
               type="button"
               className={styles.primaryButton}
-              aria-label={`Subscribe to ${plan.name}`}
+              aria-label={plan.oneOff ? `Buy ${plan.name}` : `Subscribe to ${plan.name}`}
               disabled={disabled}
               onClick={() => onSubscribe(plan.key)}
             >
-              Subscribe
+              {plan.oneOff ? 'Buy' : 'Subscribe'}
             </button>
           </li>
         ))}

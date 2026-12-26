@@ -203,9 +203,10 @@ func TestWebhook_CheckoutCompleted(t *testing.T) {
 		session CheckoutSession
 		key     string
 		source  entitlements.Source
+		trial   string
 	}{
-		"subscription": {checkoutSession(modeSubscription, PlanProMonthly, "GB"), "sub_1", entitlements.SourceStripe},
-		"lifetime":     {checkoutSession(modePayment, PlanProLifetime, "GB"), "pi_life", entitlements.SourceStripeLifetime},
+		"subscription": {checkoutSession(modeSubscription, PlanProMonthly, "GB"), "sub_1", entitlements.SourceStripe, "false"},
+		"lifetime":     {checkoutSession(modePayment, PlanProLifetime, "GB"), "pi_life", entitlements.SourceStripeLifetime, "true"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -222,7 +223,7 @@ func TestWebhook_CheckoutCompleted(t *testing.T) {
 			if g.Source != tc.source || g.Status != entitlements.StatusActive || g.Tier != entitlements.TierPro || g.PurchasedAt == nil {
 				t.Errorf("grant = %+v", g)
 			}
-			if got := f.lastOutcome(t); got != `{"available":true,"lastCheckoutOutcome":"active"}` {
+			if got := f.lastOutcome(t); got != `{"available":true,"lastCheckoutOutcome":"active","trialAvailable":`+tc.trial+`}` {
 				t.Errorf("outcome = %s", got)
 			}
 			if len(f.stripe.did("refund")) != 0 || len(f.stripe.did("cancel")) != 0 {
@@ -282,7 +283,7 @@ func TestWebhook_NonUKCardIsRefundedAndStaysRevoked(t *testing.T) {
 			if g.Status != entitlements.StatusRevoked || g.RevokeReason != entitlements.RevokeNonUKCard {
 				t.Errorf("grant = %+v", g)
 			}
-			if got := f.lastOutcome(t); got != `{"available":true,"lastCheckoutOutcome":"rejected_non_uk_card"}` {
+			if got := f.lastOutcome(t); got != `{"available":true,"lastCheckoutOutcome":"rejected_non_uk_card","trialAvailable":true}` {
 				t.Errorf("outcome = %s", got)
 			}
 			if !slices.Contains(f.notify.alerts, subscriptionevents.AlertNonUKRefund) || f.auth0.tiers[0] != "Free" {

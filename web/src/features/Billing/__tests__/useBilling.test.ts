@@ -155,7 +155,7 @@ describe('useBilling actions', () => {
 
 describe('useBilling checkout return', () => {
   it('does not poll when billing is unavailable', async () => {
-    repository.getStatusResult = { available: false, lastCheckoutOutcome: null };
+    repository.getStatusResult = { available: false, lastCheckoutOutcome: null, trialAvailable: true };
     const { result } = render(true);
     await advance(40000);
 
@@ -165,7 +165,7 @@ describe('useBilling checkout return', () => {
   });
 
   it('polls every 2 seconds until the tier is paid', async () => {
-    repository.getStatusResult = { available: true, lastCheckoutOutcome: 'active' };
+    repository.getStatusResult = { available: true, lastCheckoutOutcome: 'active', trialAvailable: true };
     profiles = [freeUserProfile(), freeUserProfile(), proUserProfile()];
     const { result } = render(true);
     await advance(0);
@@ -183,13 +183,13 @@ describe('useBilling checkout return', () => {
   });
 
   it('does not report success for a paid tier before the checkout is active', async () => {
-    repository.getStatusResult = { available: true, lastCheckoutOutcome: 'pending' };
+    repository.getStatusResult = { available: true, lastCheckoutOutcome: 'pending', trialAvailable: true };
     profiles = [freeUserProfile({ tier: 'Personal' })];
     const { result } = render(true);
     await advance(4000);
     expect(result.current.checkout).toEqual({ kind: 'checking' });
 
-    repository.getStatusResult = { available: true, lastCheckoutOutcome: 'active' };
+    repository.getStatusResult = { available: true, lastCheckoutOutcome: 'active', trialAvailable: true };
     profiles = [proUserProfile()];
     await advance(2000);
 
@@ -218,7 +218,7 @@ describe('useBilling checkout return', () => {
   });
 
   it('reports a refunded non-UK card', async () => {
-    repository.getStatusResult = { available: true, lastCheckoutOutcome: 'rejected_non_uk_card' };
+    repository.getStatusResult = { available: true, lastCheckoutOutcome: 'rejected_non_uk_card', trialAvailable: true };
     const { result } = render(true);
     await advance(0);
 
@@ -233,7 +233,7 @@ describe('useBilling checkout return', () => {
     repository.getStatusError = new Error('offline');
     await advance(2000);
     repository.getStatusError = null;
-    repository.getStatusResult = { available: true, lastCheckoutOutcome: 'active' };
+    repository.getStatusResult = { available: true, lastCheckoutOutcome: 'active', trialAvailable: true };
     await advance(2000);
 
     expect(result.current.checkout).toEqual({ kind: 'success', tier: 'Pro' });

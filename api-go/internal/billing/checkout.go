@@ -79,6 +79,7 @@ func (s *Service) checkout(ctx context.Context, userID, planKey string) (string,
 		Lifetime:   pl.lifetime(),
 		SuccessURL: s.cfg.WebBaseURL + "/settings?checkout=success",
 		CancelURL:  s.cfg.WebBaseURL + "/settings?checkout=cancelled",
+		TermsURL:   s.cfg.WebBaseURL + "/legal/terms",
 	}
 	if !pl.lifetime() && !hadTrial(grants) {
 		params.TrialDays = trialDays
@@ -113,9 +114,11 @@ func (s *Service) checkout(ctx context.Context, userID, planKey string) (string,
 	return url, nil
 }
 
+// hadTrial reports whether the user has had their one free trial. A trial that
+// was refused for a non-UK card gave no access, so it does not count.
 func hadTrial(grants []entitlements.Grant) bool {
 	for _, g := range grants {
-		if g.HadTrial {
+		if g.HadTrial && g.RevokeReason != entitlements.RevokeNonUKCard {
 			return true
 		}
 	}
