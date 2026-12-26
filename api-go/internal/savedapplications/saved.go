@@ -9,9 +9,8 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
 )
 
-// SavedApplication is a user's bookmark of a planning application. Identity is
-// (UserID, ApplicationUID, AuthorityID): PlanIt uids are only unique within a
-// council. The embedded Application snapshot is nil only for legacy rows
+// SavedApplication is a user's bookmark of a planning application, unique per
+// (UserID, ApplicationUID). The embedded Application snapshot is nil only for legacy rows
 // persisted before the snapshot column existed.
 type SavedApplication struct {
 	UserID         string

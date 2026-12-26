@@ -163,7 +163,7 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 		}
 
 		canonical := hydrated
-		if isLegacyKeyed(hydrated) {
+		if hydrated.ApplicationUID != hydrated.Application.CanonicalUID() {
 			canonical, err = h.reKeyToCanonical(r.Context(), hydrated)
 			if err != nil {
 				h.serverError(w, r, "re-key saved application", err)
@@ -182,10 +182,6 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	h.writeJSON(w, r, entries)
-}
-
-func isLegacyKeyed(record SavedApplication) bool {
-	return record.Application != nil && record.ApplicationUID != record.Application.CanonicalUID()
 }
 
 // hydrate backfills the embedded snapshot for rows persisted without one and

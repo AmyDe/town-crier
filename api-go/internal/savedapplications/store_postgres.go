@@ -89,8 +89,8 @@ const pgDeleteSavedAppQuery = "DELETE FROM saved_applications WHERE user_id = $1
 const pgDeleteCollapsedSavedAppQuery = "DELETE FROM saved_applications WHERE user_id = $1 AND application_uid LIKE '%//%'" +
 	" AND regexp_replace(application_uid, '/{2,}', '/', 'g') = $2"
 
-// Delete removes the saved application. A missing row is not an error: the DELETE
-// endpoint is idempotent (always returns 204).
+// Delete removes the saved application. A missing row is not an error, so the
+// DELETE endpoint is idempotent.
 //
 // The edge merges runs of slashes in request paths, so a stored uid containing
 // "//" arrives collapsed. When the exact delete removes nothing and the uid
@@ -183,7 +183,7 @@ func (s *PostgresStore) UserIDsForApplication(ctx context.Context, applicationUI
 }
 
 // count(*) needs no DISTINCT because (user_id, application_uid) is the primary
-// key. Users with no rows produce no row; the caller defaults them to 0.
+// key.
 const pgSavedCountsByUsersQuery = "SELECT user_id, count(*) FROM saved_applications " +
 	"WHERE user_id = ANY($1) GROUP BY user_id"
 

@@ -25,7 +25,6 @@ type fakeSavedStore struct {
 
 func (f *fakeSavedStore) Save(_ context.Context, sa SavedApplication) error {
 	f.saved = append(f.saved, sa)
-	f.rows = append(f.rows, sa)
 	return nil
 }
 func (f *fakeSavedStore) Exists(_ context.Context, _, _ string) (bool, error) { return f.exists, nil }
