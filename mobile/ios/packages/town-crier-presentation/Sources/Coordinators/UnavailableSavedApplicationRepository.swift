@@ -1,8 +1,7 @@
 import Foundation
 import TownCrierDomain
 
-/// Defensive stand-in returning an empty list when the Saved tab is built
-/// without a real `SavedApplicationRepository` (tests and previews).
+/// Stand-in used when no `SavedApplicationRepository` is injected: loads nothing and ignores writes.
 struct UnavailableSavedApplicationRepository: SavedApplicationRepository {
   func save(application: PlanningApplication) async throws {}
   func remove(applicationUid: String) async throws {}

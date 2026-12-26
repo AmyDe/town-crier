@@ -42,7 +42,6 @@ struct APISavedApplicationRepositoryTests {
     let (sut, _, transport) = makeSUT(responses: [
       (Data(), httpResponse(statusCode: 204))
     ])
-    // id.value = "123/2026/0042" (authority/name), used in path and body uid field
     let app = PlanningApplication(
       id: PlanningApplicationId(authority: "123", name: "2026/0042"),
       reference: ApplicationReference("2026/0042"),
