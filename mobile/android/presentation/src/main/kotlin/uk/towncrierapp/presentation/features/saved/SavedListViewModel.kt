@@ -27,7 +27,7 @@ public class SavedListViewModel(
         fetch()
     }
 
-    /** The reader's own request for fresh data: supersedes any load in flight. */
+    /** Supersedes any [load] in flight; ignored while a refresh is already running. */
     public fun refresh() {
         if (_uiState.value.isRefreshing) return
         loadJob?.cancel()

@@ -11,8 +11,8 @@ import uk.towncrierapp.domain.applications.SavedApplicationRepository
 
 /**
  * `SavedApplicationRepository` over the Town Crier API. Save/unsave send
- * [PlanningApplicationId.value] with every `/` percent-encoded so the id stays
- * a single path segment.
+ * [PlanningApplicationId.value] with every `%` and `/` percent-encoded so the
+ * id stays a single path segment.
  */
 public class ApiSavedApplicationRepository(
     private val apiClient: ApiClient,

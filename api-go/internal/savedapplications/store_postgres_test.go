@@ -15,9 +15,9 @@ type fakeSavedQuerier struct {
 	execErr   error
 	queryErr  error
 	rowErr    error
-	queryRows pgx.Rows // returned from Query() when non-nil (else emptySavedRows)
-	countRow  pgx.Row  // returned from QueryRow() when non-nil (else errSavedRow)
-	queries   int      // number of Query calls issued
+	queryRows pgx.Rows
+	countRow  pgx.Row
+	queries   int
 }
 
 func (f *fakeSavedQuerier) Exec(_ context.Context, _ string, _ ...any) (pgconn.CommandTag, error) {
@@ -32,7 +32,7 @@ func (f *fakeSavedQuerier) Query(_ context.Context, _ string, _ ...any) (pgx.Row
 	if f.queryRows != nil {
 		return f.queryRows, nil
 	}
-	return &emptySavedRows{}, nil
+	return &countSavedRows{}, nil
 }
 
 func (f *fakeSavedQuerier) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
@@ -75,19 +75,6 @@ func (r *intSavedRow) Scan(dest ...any) error {
 	*dest[0].(*int) = r.n
 	return nil
 }
-
-type emptySavedRows struct{}
-
-func (r *emptySavedRows) Close()                                       {}
-func (r *emptySavedRows) Err() error                                   { return nil }
-func (r *emptySavedRows) CommandTag() pgconn.CommandTag                { return pgconn.CommandTag{} }
-func (r *emptySavedRows) FieldDescriptions() []pgconn.FieldDescription { return nil }
-func (r *emptySavedRows) Next() bool                                   { return false }
-func (r *emptySavedRows) Scan(_ ...any) error                          { return errors.New("no rows") }
-func (r *emptySavedRows) Values() ([]any, error)                       { return nil, nil }
-func (r *emptySavedRows) RawValues() [][]byte                          { return nil }
-func (r *emptySavedRows) Conn() *pgx.Conn                              { return nil }
-func (r *emptySavedRows) TypeMap() *pgtype.Map                         { return nil }
 
 type errSavedRow struct{ err error }
 

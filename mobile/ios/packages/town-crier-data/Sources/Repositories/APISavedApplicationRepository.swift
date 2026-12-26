@@ -2,8 +2,8 @@ import Foundation
 import TownCrierDomain
 
 /// Saved applications via `PUT`/`DELETE /v1/me/saved-applications/{uid}` and
-/// `GET /v1/me/saved-applications`. PlanIt UIDs contain slashes and are passed
-/// as-is in the path; the API matches `{uid}` greedily.
+/// `GET /v1/me/saved-applications`. `{uid}` is `{areaId}/{name}`; its slashes go
+/// unencoded into the path, which the API captures whole.
 public final class APISavedApplicationRepository: SavedApplicationRepository, Sendable {
   private let apiClient: URLSessionAPIClient
 
@@ -51,7 +51,7 @@ public final class APISavedApplicationRepository: SavedApplicationRepository, Se
   }
 }
 
-/// Body of `PUT /v1/me/saved-applications/{uid}`; field names are the wire names.
+/// Body of `PUT /v1/me/saved-applications/{uid}`; the server reads only `name`, `uid` and `areaId`.
 struct SaveApplicationRequestDTO: Encodable, Sendable {
   let name: String
   let uid: String
@@ -92,8 +92,6 @@ struct SaveApplicationRequestDTO: Encodable, Sendable {
     self.latitude = application.location?.latitude
     self.url = application.portalUrl?.absoluteString
     self.link = nil
-    // PlanIt's `lastDifferent` is not retained on iOS; `now` is sent and is
-    // overwritten on the next poll that sees a fresher PlanIt entry.
     self.lastDifferent = Self.iso8601Formatter.string(from: Date())
   }
 

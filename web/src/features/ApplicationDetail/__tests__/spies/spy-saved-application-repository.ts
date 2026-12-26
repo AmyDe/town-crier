@@ -13,7 +13,6 @@ export class SpySavedApplicationRepository implements SavedApplicationRepository
   saveError: Error | null = null;
 
   removeCalls: ApplicationUid[] = [];
-  removeError: Error | null = null;
 
   async listSaved(): Promise<readonly SavedApplication[]> {
     if (this.listSavedError) {
@@ -31,8 +30,5 @@ export class SpySavedApplicationRepository implements SavedApplicationRepository
 
   async remove(uid: ApplicationUid): Promise<void> {
     this.removeCalls.push(uid);
-    if (this.removeError) {
-      throw this.removeError;
-    }
   }
 }

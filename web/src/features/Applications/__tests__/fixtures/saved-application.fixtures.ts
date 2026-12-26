@@ -26,7 +26,7 @@ export function savedUndecidedApplication(
   return {
     applicationUid: uid,
     savedAt: '2026-03-01T10:00:00Z',
-    application: summaryForUid(uid, overrides?.application),
+    application: summaryForUid(uid),
     ...overrides,
   };
 }
@@ -47,7 +47,6 @@ export function savedPermittedApplication(
       appState: 'Permitted',
       startDate: '2026-02-20',
       url: null,
-      ...overrides?.application,
     }),
     ...overrides,
   };
