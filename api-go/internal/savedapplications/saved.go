@@ -10,8 +10,8 @@ import (
 )
 
 // SavedApplication is a user's bookmark of a planning application, unique per
-// (UserID, ApplicationUID). The embedded Application snapshot is nil only for legacy rows
-// persisted before the snapshot column existed.
+// (UserID, ApplicationUID). The embedded Application snapshot is nil only for
+// legacy rows persisted before the snapshot column existed.
 type SavedApplication struct {
 	UserID         string
 	ApplicationUID string
