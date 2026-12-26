@@ -58,6 +58,7 @@ internal data class ServerProfileDto(
     val savedDecisionPush: Boolean = true,
     val savedDecisionEmail: Boolean = true,
     val subscriptionSource: String? = null,
+    val subscriptionAutoRenew: Boolean = false,
 )
 
 internal fun ServerProfileDto.toDomain(): ServerProfile =
@@ -72,6 +73,7 @@ internal fun ServerProfileDto.toDomain(): ServerProfile =
         savedDecisionPush = savedDecisionPush,
         savedDecisionEmail = savedDecisionEmail,
         subscriptionSource = subscriptionSource?.let(SubscriptionSource::fromWireValue),
+        subscriptionAutoRenew = subscriptionAutoRenew,
     )
 
 /** The `PATCH /v1/me` body — always all five fields, never a partial update. */

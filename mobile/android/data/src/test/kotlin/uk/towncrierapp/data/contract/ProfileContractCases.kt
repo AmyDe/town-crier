@@ -13,7 +13,7 @@ private const val ME_PATH = "/v1/me"
 private const val USER_ID = "auth0|contract-user"
 
 private val unreadProfileKeys =
-    setOf("subscriptionAutoRenew", "subscriptionPeriodEnd", "appAccountToken")
+    setOf("subscriptionPeriodEnd", "appAccountToken")
 
 private fun getCase(expected: ServerProfile) =
     ContractCase(
@@ -48,6 +48,7 @@ internal val profileContractCases: Map<String, ContractCase> =
                     savedDecisionPush = false,
                     savedDecisionEmail = true,
                     subscriptionSource = SubscriptionSource.APPLE,
+                    subscriptionAutoRenew = true,
                 ),
             ),
         "me-get-free" to
@@ -80,6 +81,7 @@ internal val profileContractCases: Map<String, ContractCase> =
                     savedDecisionPush = true,
                     savedDecisionEmail = true,
                     subscriptionSource = SubscriptionSource.APPLE,
+                    subscriptionAutoRenew = true,
                 ),
             ),
         "me-update-off" to
@@ -100,6 +102,7 @@ internal val profileContractCases: Map<String, ContractCase> =
                     savedDecisionPush = false,
                     savedDecisionEmail = false,
                     subscriptionSource = SubscriptionSource.APPLE,
+                    subscriptionAutoRenew = true,
                 ),
             ),
     )

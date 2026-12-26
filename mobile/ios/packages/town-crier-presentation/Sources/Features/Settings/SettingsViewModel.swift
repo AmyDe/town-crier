@@ -13,6 +13,7 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
   @Published public private(set) var isLifetime = false
   @Published public private(set) var isLoading = false
   @Published private var subscriptionSource: SubscriptionSource?
+  @Published private var subscriptionAutoRenews = false
   @Published private var hasLiveAppleSubscription = false
   @Published public internal(set) var error: DomainError?
   @Published public var isShowingDeleteConfirmation = false
@@ -105,6 +106,14 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
     paymentNotice == nil || hasLiveAppleSubscription
   }
 
+  public var deletionMessage: String {
+    DeletionWarningCopy.message(
+      for: subscriptionSource,
+      autoRenews: subscriptionAutoRenews,
+      hasLiveAppleSubscription: hasLiveAppleSubscription
+    )
+  }
+
   public var appVersion: String {
     "\(appVersionProvider.version) (\(appVersionProvider.buildNumber))"
   }
@@ -147,6 +156,7 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
       hasLiveAppleSubscription = await subscriptionService.hasLiveAppleSubscription()
     }
     subscriptionSource = profile.subscriptionSource
+    subscriptionAutoRenews = profile.subscriptionAutoRenew
     if profile.subscriptionSource?.billing == .lifetimeElsewhere {
       isLifetime = true
     }
@@ -241,6 +251,7 @@ public final class SettingsViewModel: ObservableObject, ErrorHandlingViewModel {
     isTrialPeriod = false
     isLifetime = false
     subscriptionSource = nil
+    subscriptionAutoRenews = false
     hasLiveAppleSubscription = false
   }
 }

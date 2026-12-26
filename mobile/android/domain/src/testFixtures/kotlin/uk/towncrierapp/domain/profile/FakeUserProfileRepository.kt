@@ -12,6 +12,7 @@ public fun aServerProfile(
     savedDecisionPush: Boolean = true,
     savedDecisionEmail: Boolean = true,
     subscriptionSource: SubscriptionSource? = null,
+    subscriptionAutoRenew: Boolean = false,
 ): ServerProfile =
     ServerProfile(
         userId = userId,
@@ -22,6 +23,7 @@ public fun aServerProfile(
         savedDecisionPush = savedDecisionPush,
         savedDecisionEmail = savedDecisionEmail,
         subscriptionSource = subscriptionSource,
+        subscriptionAutoRenew = subscriptionAutoRenew,
     )
 
 /** Fixture factory for [UserPreferences]. */

@@ -20,6 +20,7 @@ public data class SettingsUiState(
     val signOutFailed: Boolean = false,
     val appVersion: String = "",
     val subscriptionSource: SubscriptionSource? = null,
+    val subscriptionAutoRenew: Boolean = false,
 ) {
     private val paidSource: SubscriptionSource?
         get() = subscriptionSource.takeIf { subscriptionTier != SubscriptionTier.FREE }
@@ -40,10 +41,42 @@ public data class SettingsUiState(
                 null,
                 -> null
             }
+
+    /** What deleting the account does to the plan the user pays for, or `null` for nothing to warn about. */
+    public val deletionWarning: DeletionWarning?
+        get() =
+            when (paidSource) {
+                SubscriptionSource.STRIPE -> {
+                    DeletionWarning.WEBSITE_SUBSCRIPTION
+                }
+
+                SubscriptionSource.STRIPE_LIFETIME -> {
+                    DeletionWarning.WEBSITE_LIFETIME
+                }
+
+                SubscriptionSource.APPLE -> {
+                    DeletionWarning.APP_STORE_SUBSCRIPTION.takeIf { subscriptionAutoRenew }
+                }
+
+                SubscriptionSource.APPLE_LIFETIME,
+                SubscriptionSource.OFFER_CODE,
+                SubscriptionSource.ADMIN,
+                null,
+                -> {
+                    null
+                }
+            }
 }
 
 /** Says where a plan bought elsewhere is paid for. It never links anywhere. */
 public enum class PaymentNotice {
     WEBSITE,
     APP_STORE,
+}
+
+/** An extra paragraph for the delete-account confirmation. */
+public enum class DeletionWarning {
+    WEBSITE_SUBSCRIPTION,
+    WEBSITE_LIFETIME,
+    APP_STORE_SUBSCRIPTION,
 }

@@ -113,9 +113,7 @@ public struct SettingsView: View {
         viewModel.cancelDeletion()
       }
     } message: {
-      Text(
-        "This will permanently delete your account and all associated data. This action cannot be undone."
-      )
+      Text(viewModel.deletionMessage)
     }
   }
 

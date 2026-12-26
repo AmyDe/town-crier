@@ -3,6 +3,9 @@ package uk.towncrierapp.presentation.features.settings
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -169,7 +172,11 @@ internal fun SettingsScreen(
     export.error?.let { error -> ExportFailedDialog(error = error, onDismiss = onExportErrorDismiss) }
 
     if (state.isShowingDeleteConfirmation) {
-        DeleteAccountConfirmationDialog(onConfirm = onConfirmDeleteAccount, onDismiss = onCancelDeleteAccount)
+        DeleteAccountConfirmationDialog(
+            warning = state.deletionWarning,
+            onConfirm = onConfirmDeleteAccount,
+            onDismiss = onCancelDeleteAccount,
+        )
     }
 }
 
@@ -232,13 +239,19 @@ private fun ExportFailedDialog(
 
 @Composable
 private fun DeleteAccountConfirmationDialog(
+    warning: DeletionWarning?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_delete_confirm_title)) },
-        text = { Text(stringResource(R.string.settings_delete_confirm_message)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
+                Text(stringResource(R.string.settings_delete_confirm_message))
+                warning?.let { Text(stringResource(it.textRes)) }
+            }
+        },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(stringResource(R.string.settings_delete_confirm_button), color = MaterialTheme.colorScheme.error)
@@ -249,6 +262,15 @@ private fun DeleteAccountConfirmationDialog(
         },
     )
 }
+
+private val DeletionWarning.textRes: Int
+    @StringRes
+    get() =
+        when (this) {
+            DeletionWarning.WEBSITE_SUBSCRIPTION -> R.string.settings_delete_warning_website
+            DeletionWarning.WEBSITE_LIFETIME -> R.string.settings_delete_warning_website_lifetime
+            DeletionWarning.APP_STORE_SUBSCRIPTION -> R.string.settings_delete_warning_app_store
+        }
 
 private fun shareExport(
     context: Context,
