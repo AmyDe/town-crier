@@ -17,6 +17,7 @@ const (
 	eventSubscriptionUpdated = "customer.subscription.updated"
 	eventSubscriptionDeleted = "customer.subscription.deleted"
 	eventDisputeCreated      = "charge.dispute.created"
+	eventChargeRefunded      = "charge.refunded"
 )
 
 // Types of the checkout audit events that status reads. Each carries the
@@ -51,6 +52,8 @@ func (s *Service) handleEvent(ctx context.Context, evt webhookEvent) error {
 		applied, err = s.ApplySubscription(ctx, evt.ObjectID, Origin{entitlements.EventSourceStripe, evt.Type})
 	case eventDisputeCreated:
 		applied, err = s.dispute(ctx, evt.ObjectID)
+	case eventChargeRefunded:
+		applied, err = s.refunded(ctx, evt.ObjectID)
 	default:
 		applied = Applied{Outcome: entitlements.OutcomeIgnored}
 	}
@@ -326,6 +329,62 @@ func (s *Service) dispute(ctx context.Context, disputeID string) (Applied, error
 	applied, err := s.applied(ctx, profile, res, err)
 	if err == nil {
 		s.alert(ctx, subscriptionevents.AlertDispute)
+	}
+	return applied, err
+}
+
+// refunded revokes the lifetime grant bought with a fully refunded charge. Our
+// own refunds arrive here too, so a revoked grant keeps its reason.
+func (s *Service) refunded(ctx context.Context, chargeID string) (Applied, error) {
+	paymentIntentID, inFull, err := s.stripe.ChargeRefund(ctx, chargeID)
+	if errors.Is(err, ErrMissing) {
+		s.alert(ctx, subscriptionevents.AlertRejected)
+		return Applied{Outcome: entitlements.OutcomeRejected}, nil
+	}
+	if err != nil {
+		return Applied{}, err
+	}
+	ignored := Applied{Outcome: entitlements.OutcomeIgnored}
+	if !inFull || paymentIntentID == "" {
+		return ignored, nil
+	}
+	userID, err := s.ledger.Owner(ctx, paymentIntentID, entitlements.SourceStripeLifetime)
+	if errors.Is(err, entitlements.ErrGrantNotFound) {
+		return ignored, nil
+	}
+	if err != nil {
+		return Applied{}, fmt.Errorf("find refunded purchase: %w", err)
+	}
+	profile, err := s.profile(ctx, userID)
+	if err != nil || profile == nil {
+		return ignored, err
+	}
+	// Writes even with nothing to revoke, so that a retry still syncs Auth0.
+	res, err := s.write(ctx, profile, func(_ entitlements.Cache, grants []entitlements.Grant) ([]entitlements.Change, error) {
+		for _, g := range grants {
+			if g.Source != entitlements.SourceStripeLifetime || g.ExternalID != paymentIntentID || g.Status != entitlements.StatusActive {
+				continue
+			}
+			at := s.now()
+			if g.LastEventAt.After(at) {
+				at = g.LastEventAt
+			}
+			return []entitlements.Change{{
+				Source:     g.Source,
+				ExternalID: g.ExternalID,
+				EventAt:    at,
+				Mutate: func(existing *entitlements.Grant) *entitlements.Grant {
+					revokeGrant(existing, entitlements.RevokeRefund)
+					return existing
+				},
+				Event: entitlements.Event{Source: entitlements.EventSourceStripe, EventType: eventChargeRefunded},
+			}}, nil
+		}
+		return nil, nil
+	})
+	applied, err := s.applied(ctx, profile, res, err)
+	if err == nil && len(res.Outcomes) == 0 {
+		applied.Outcome = entitlements.OutcomeIgnored
 	}
 	return applied, err
 }

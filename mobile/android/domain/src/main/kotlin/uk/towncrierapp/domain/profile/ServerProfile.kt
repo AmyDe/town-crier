@@ -18,4 +18,5 @@ public data class ServerProfile(
     val savedDecisionPush: Boolean = true,
     val savedDecisionEmail: Boolean = true,
     val subscriptionSource: SubscriptionSource? = null,
+    val subscriptionAutoRenew: Boolean = false,
 )

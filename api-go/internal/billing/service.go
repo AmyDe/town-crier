@@ -18,6 +18,7 @@ type ledger interface {
 	Note(ctx context.Context, userID string, e entitlements.Event) (entitlements.Outcome, error)
 	Seen(ctx context.Context, source entitlements.EventSource, externalEventID string) (bool, error)
 	Grants(ctx context.Context, userID string) ([]entitlements.Grant, error)
+	Owner(ctx context.Context, externalID string, sources ...entitlements.Source) (string, error)
 	Events(ctx context.Context, userID string) ([]entitlements.Event, error)
 	StripeDueForReconcile(ctx context.Context, window time.Duration) ([]entitlements.Grant, error)
 	StripeOverlapCandidates(ctx context.Context) ([]string, error)

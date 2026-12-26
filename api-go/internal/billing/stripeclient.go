@@ -83,4 +83,5 @@ type stripeAPI interface {
 	RefundedPence(ctx context.Context, paymentIntentID string) (int64, error)
 	Refund(ctx context.Context, paymentIntentID string, amountPence int64, idempotencyKey string) error
 	DisputeCustomer(ctx context.Context, disputeID string) (string, error)
+	ChargeRefund(ctx context.Context, chargeID string) (paymentIntentID string, refundedInFull bool, err error)
 }

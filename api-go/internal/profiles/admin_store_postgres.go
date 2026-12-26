@@ -136,15 +136,24 @@ func (s *PostgresAdminStore) MarkWeeklyDigestSent(ctx context.Context, userID st
 	return nil
 }
 
-// Dormant returns every profile last active strictly before cutoff. The filter
-// runs server-side on last_active_at_epoch (the numeric Unix-millisecond
-// mirror) which sorts unambiguously — the Go-side LastActiveAt.Before(cutoff)
-// check below is the final authority (it guards against any residual clock
-// drift or NULL epoch).
-func (s *PostgresAdminStore) Dormant(ctx context.Context, cutoff time.Time) ([]*UserProfile, error) {
-	rows, err := s.db.Query(ctx,
-		pgAdminSelectCols+"WHERE last_active_at_epoch < $1",
-		cutoff.UnixMilli())
+// A grant ends at the later of period_end and grace_until, or at last_event_at
+// when revoked. An expired grant takes the latest of all three: the ledger
+// backfill and sweep expire grants without moving last_event_at.
+const pgDormantQuery = pgAdminSelectCols + `u WHERE last_active_at_epoch < $1 AND NOT EXISTS (
+	SELECT 1 FROM subscription_grants g WHERE g.user_id = u.user_id AND CASE g.status
+		WHEN 'revoked' THEN g.last_event_at
+		WHEN 'expired' THEN GREATEST(g.last_event_at, g.period_end, g.grace_until)
+		ELSE GREATEST(g.period_end, g.grace_until)
+	END > $2)`
+
+// Dormant returns every profile last active strictly before cutoff that holds
+// no subscription grant ending after planEndedAfter. The filter runs
+// server-side on last_active_at_epoch (the numeric Unix-millisecond mirror)
+// which sorts unambiguously — the Go-side LastActiveAt.Before(cutoff) check
+// below is the final authority (it guards against any residual clock drift or
+// NULL epoch).
+func (s *PostgresAdminStore) Dormant(ctx context.Context, cutoff, planEndedAfter time.Time) ([]*UserProfile, error) {
+	rows, err := s.db.Query(ctx, pgDormantQuery, cutoff.UnixMilli(), planEndedAfter)
 	if err != nil {
 		return nil, fmt.Errorf("query dormant profiles: %w", err)
 	}

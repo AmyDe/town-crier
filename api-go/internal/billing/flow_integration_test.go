@@ -85,3 +85,54 @@ func TestBillingFlow_AgainstTheRealLedger(t *testing.T) {
 		t.Errorf("grant = %s %s, tier = %s", status, reason, tier())
 	}
 }
+
+func TestBillingFlow_FullRefundOfALifetimeEndsAccess(t *testing.T) {
+	pool := pgtest.New(t)
+	pgtest.Truncate(t, pool, "users", "subscription_grants", "subscription_events")
+	ctx := context.Background()
+	users := profiles.NewPostgresStore(pool)
+	p, err := profiles.NewProfile(userID, "a@example.com", testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := users.Save(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	logger := slog.New(slog.DiscardHandler)
+	now := func() time.Time { return testNow }
+	f := newFixture(t)
+	f.svc = NewService(f.stripe, entitlements.NewService(pool, logger, now), users, f.auth0, f.notify,
+		f.svc.cfg, now, logger)
+	f.mux = http.NewServeMux()
+	Routes(f.mux, f.svc, logger)
+	f.stripe.session = checkoutSession(modePayment, PlanProLifetime, "GB")
+	f.stripe.charges = map[string]fakeCharge{"ch_1": {"pi_life", false}}
+	grant := func() (status, reason, tier string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT status, COALESCE(revoke_reason, '') FROM subscription_grants WHERE external_id = 'pi_life'`).Scan(&status, &reason); err != nil {
+			t.Fatal(err)
+		}
+		got, err := users.Get(ctx, userID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return status, reason, got.EffectiveTier(testNow).String()
+	}
+
+	if code := f.deliver(t, "evt_1", eventCheckoutCompleted, "cs_1"); code != 200 {
+		t.Fatalf("completed = %d", code)
+	}
+	if code := f.deliver(t, "evt_2", eventChargeRefunded, "ch_1"); code != 200 {
+		t.Fatalf("partial = %d", code)
+	}
+	if status, _, tier := grant(); status != "active" || tier != "Pro" {
+		t.Fatalf("after a partial refund: %s, %s", status, tier)
+	}
+	f.stripe.charges["ch_1"] = fakeCharge{"pi_life", true}
+	if code := f.deliver(t, "evt_3", eventChargeRefunded, "ch_1"); code != 200 {
+		t.Fatalf("full = %d", code)
+	}
+	if status, reason, tier := grant(); status != "revoked" || reason != "refund" || tier != "Free" {
+		t.Errorf("after a full refund: %s %s, %s", status, reason, tier)
+	}
+}

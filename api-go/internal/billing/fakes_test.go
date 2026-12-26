@@ -1,6 +1,7 @@
 package billing
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -36,6 +37,7 @@ type fakeStripe struct {
 	subs            map[string]Subscription
 	payments        map[string][]string
 	disputeCustomer string
+	charges         map[string]fakeCharge
 	missingCustomer string
 	invoices        map[string]Invoice
 	refunded        map[string]int64
@@ -160,6 +162,20 @@ func (f *fakeStripe) DisputeCustomer(_ context.Context, id string) (string, erro
 	return f.disputeCustomer, f.err
 }
 
+type fakeCharge struct {
+	paymentIntentID string
+	refundedInFull  bool
+}
+
+func (f *fakeStripe) ChargeRefund(_ context.Context, id string) (string, bool, error) {
+	f.log("fetch charge %s", id)
+	c, ok := f.charges[id]
+	if !ok {
+		return "", false, ErrMissing
+	}
+	return c.paymentIntentID, c.refundedInFull, f.err
+}
+
 func (f *fakeStripe) did(prefix string) []string {
 	var out []string
 	for _, c := range f.calls {
@@ -259,6 +275,15 @@ func (f *fakeLedger) Seen(_ context.Context, source entitlements.EventSource, id
 	return slices.ContainsFunc(f.events, func(e entitlements.Event) bool {
 		return e.Source == source && e.ExternalEventID == id
 	}), f.err
+}
+
+func (f *fakeLedger) Owner(_ context.Context, externalID string, sources ...entitlements.Source) (string, error) {
+	for _, g := range f.grants {
+		if g.ExternalID == externalID && slices.Contains(sources, g.Source) {
+			return g.UserID, f.err
+		}
+	}
+	return "", cmp.Or(f.err, entitlements.ErrGrantNotFound)
 }
 
 func (f *fakeLedger) Grants(context.Context, string) ([]entitlements.Grant, error) {

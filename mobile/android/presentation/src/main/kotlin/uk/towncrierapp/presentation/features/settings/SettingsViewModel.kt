@@ -88,7 +88,12 @@ public class SettingsViewModel(
         viewModelScope.launch {
             try {
                 val profile = userProfileRepository.fetchProfile() ?: return@launch
-                _uiState.update { it.copy(subscriptionSource = profile.subscriptionSource) }
+                _uiState.update {
+                    it.copy(
+                        subscriptionSource = profile.subscriptionSource,
+                        subscriptionAutoRenew = profile.subscriptionAutoRenew,
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {

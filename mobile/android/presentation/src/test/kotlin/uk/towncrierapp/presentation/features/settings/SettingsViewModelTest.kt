@@ -369,10 +369,14 @@ class SettingsViewModelTest {
     private fun planState(
         source: SubscriptionSource?,
         tier: SubscriptionTier = SubscriptionTier.PRO,
+        autoRenews: Boolean = true,
     ): SettingsUiState {
         val repository =
             FakeUserProfileRepository(
-                fetchProfileResult = Result.success(aServerProfile(subscriptionSource = source)),
+                fetchProfileResult =
+                    Result.success(
+                        aServerProfile(subscriptionSource = source, subscriptionAutoRenew = autoRenews),
+                    ),
             )
         val viewModel = makeSut(userProfileRepository = repository, tier = tier)
         viewModel.load()
@@ -420,6 +424,53 @@ class SettingsViewModelTest {
         viewModel.load()
 
         assertEquals(PaymentNotice.WEBSITE, viewModel.uiState.value.paymentNotice)
+    }
+
+    // endregion
+
+    // region Delete account warning
+
+    @Test
+    fun `a website subscriber is warned that it ends without a refund, renewing or not`() {
+        listOf(true, false).forEach { autoRenews ->
+            assertEquals(
+                DeletionWarning.WEBSITE_SUBSCRIPTION,
+                planState(SubscriptionSource.STRIPE, autoRenews = autoRenews).deletionWarning,
+            )
+        }
+    }
+
+    @Test
+    fun `a website lifetime owner is warned that Pro for life is lost`() {
+        assertEquals(
+            DeletionWarning.WEBSITE_LIFETIME,
+            planState(SubscriptionSource.STRIPE_LIFETIME, autoRenews = false).deletionWarning,
+        )
+    }
+
+    @Test
+    fun `a renewing App Store subscriber is told to cancel with Apple`() {
+        assertEquals(
+            DeletionWarning.APP_STORE_SUBSCRIPTION,
+            planState(SubscriptionSource.APPLE).deletionWarning,
+        )
+    }
+
+    @Test
+    fun `nothing extra for a free account, a cancelled store plan, a one-off purchase or a grant`() {
+        assertNull(planState(SubscriptionSource.STRIPE, tier = SubscriptionTier.FREE).deletionWarning)
+        assertNull(planState(SubscriptionSource.APPLE, autoRenews = false).deletionWarning)
+        assertNull(planState(SubscriptionSource.APPLE_LIFETIME).deletionWarning)
+        assertNull(planState(SubscriptionSource.OFFER_CODE).deletionWarning)
+        assertNull(planState(SubscriptionSource.ADMIN).deletionWarning)
+        assertNull(planState(null).deletionWarning)
+    }
+
+    @Test
+    fun `nothing extra before the profile loads`() {
+        val viewModel = makeSut(tier = SubscriptionTier.PRO)
+
+        assertNull(viewModel.uiState.value.deletionWarning)
     }
 
     // endregion
