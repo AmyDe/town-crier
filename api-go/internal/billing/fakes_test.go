@@ -40,6 +40,7 @@ type fakeStripe struct {
 	charges         map[string]fakeCharge
 	missingCustomer string
 	invoices        map[string]Invoice
+	scheduled       map[string]ScheduledPrice
 	refunded        map[string]int64
 	refundKeys      map[string]int64
 	failOn          map[string]error
@@ -85,6 +86,11 @@ func (f *fakeStripe) Subscription(_ context.Context, id string) (Subscription, e
 		return Subscription{}, err
 	}
 	return sub, f.err
+}
+
+func (f *fakeStripe) ScheduledPrice(_ context.Context, id string) (ScheduledPrice, error) {
+	f.log("fetch schedule %s", id)
+	return f.scheduled[id], f.failOn["schedule"]
 }
 
 func (f *fakeStripe) CustomerSubscriptions(_ context.Context, customerID string) ([]Subscription, error) {

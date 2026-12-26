@@ -52,7 +52,7 @@ describe('AccountDeletionPage', () => {
 
     const main = screen.getByRole('main');
     expect(main).toHaveTextContent('ends your subscription straight away, without a refund');
-    expect(main).toHaveTextContent('If you bought Pro for life on this website, you lose it');
+    expect(main).toHaveTextContent('If you bought Pro Lifetime on this website, you lose it');
     expect(main).toHaveTextContent('Stripe keeps the records of your payments');
     expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/legal/terms');
     expect(screen.getByRole('link', { name: 'support@towncrierapp.uk' })).toHaveAttribute(

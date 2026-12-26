@@ -274,3 +274,48 @@ func TestStatus_TrialAvailable(t *testing.T) {
 		})
 	}
 }
+
+func TestStatus_ScheduledChange(t *testing.T) {
+	t.Parallel()
+	end := testNow.AddDate(0, 0, 7)
+	grant := func(mutate func(*entitlements.Grant)) entitlements.Grant {
+		g := entitlements.Grant{UserID: userID, Source: entitlements.SourceStripe, ExternalID: "sub_1", Tier: entitlements.TierPro,
+			BillingInterval: entitlements.IntervalMonth, Status: entitlements.StatusActive, PeriodEnd: &end, AutoRenew: true}
+		mutate(&g)
+		return g
+	}
+	toPersonal := map[string]ScheduledPrice{"sub_1": {PriceID: "price_p", StartsAt: end}}
+	none := `{"available":true,"lastCheckoutOutcome":null,"trialAvailable":true}`
+	for name, tc := range map[string]struct {
+		grant     entitlements.Grant
+		scheduled map[string]ScheduledPrice
+		failOn    map[string]error
+		want      string
+		fetches   int
+	}{
+		"waiting": {grant(func(*entitlements.Grant) {}), toPersonal, nil,
+			`{"available":true,"lastCheckoutOutcome":null,"trialAvailable":true,"scheduledChange":{"plan":"personal_monthly","startsAt":"2026-12-30T12:30:00+00:00"}}`, 1},
+		"none":           {grant(func(*entitlements.Grant) {}), nil, nil, none, 1},
+		"unknown price":  {grant(func(*entitlements.Grant) {}), map[string]ScheduledPrice{"sub_1": {PriceID: "price_x", StartsAt: end}}, nil, none, 1},
+		"stripe is down": {grant(func(*entitlements.Grant) {}), toPersonal, map[string]error{"schedule": errors.New("down")}, none, 1},
+		"cancelled":      {grant(func(g *entitlements.Grant) { g.AutoRenew = false }), toPersonal, nil, none, 0},
+		"ended":          {grant(func(g *entitlements.Grant) { g.Status = entitlements.StatusExpired }), toPersonal, nil, none, 0},
+		"app store":      {grant(func(g *entitlements.Grant) { g.Source = entitlements.SourceApple }), toPersonal, nil, none, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.ledger.grants = []entitlements.Grant{tc.grant}
+			f.stripe.scheduled, f.stripe.failOn = tc.scheduled, tc.failOn
+
+			rec := serve(f.mux, http.MethodGet, "/v1/billing/status", "", nil)
+
+			if rec.Code != 200 || rec.Body.String() != tc.want {
+				t.Errorf("got %d %s, want %s", rec.Code, rec.Body, tc.want)
+			}
+			if got := len(f.stripe.did("fetch schedule")); got != tc.fetches {
+				t.Errorf("schedule fetches = %d, want %d", got, tc.fetches)
+			}
+		})
+	}
+}

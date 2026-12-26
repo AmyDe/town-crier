@@ -180,6 +180,41 @@ func TestStripeClient_Fetches(t *testing.T) {
 	assertForm(t, stub.last(t).form, map[string]string{"invoice": "in_1", "status": "paid"})
 }
 
+func TestStripeClient_ScheduledPrice(t *testing.T) {
+	t.Parallel()
+	body := func(schedule string) stubReply {
+		return stubReply{body: `{"id":"sub_1","items":{"data":[{"price":{"id":"price_m"}}]},"schedule":` + schedule + `}`}
+	}
+	const now = `{"start_date":100,"end_date":200,"items":[{"price":"price_m"}]}`
+	for name, tc := range map[string]struct {
+		schedule string
+		want     ScheduledPrice
+	}{
+		"no schedule": {"null", ScheduledPrice{}},
+		"next phase changes the price": {
+			`{"current_phase":{"start_date":100,"end_date":200},"phases":[` + now + `,{"start_date":200,"end_date":300,"items":[{"price":"price_p"}]}]}`,
+			ScheduledPrice{PriceID: "price_p", StartsAt: unix(200)}},
+		"next phase keeps the price": {
+			`{"current_phase":{"start_date":100,"end_date":200},"phases":[` + now + `,{"start_date":200,"end_date":300,"items":[{"price":"price_m"}]}]}`,
+			ScheduledPrice{}},
+		"a past phase": {
+			`{"current_phase":{"start_date":100,"end_date":200},"phases":[{"start_date":50,"end_date":100,"items":[{"price":"price_a"}]},` + now + `]}`,
+			ScheduledPrice{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			client, stub := newStripeStub(t, map[string]stubReply{"GET /v1/subscriptions/sub_1": body(tc.schedule)})
+
+			got, err := client.ScheduledPrice(context.Background(), "sub_1")
+
+			if err != nil || got != tc.want {
+				t.Errorf("got %+v %v, want %+v", got, err, tc.want)
+			}
+			assertForm(t, stub.last(t).form, map[string]string{"expand[0]": "schedule"})
+		})
+	}
+}
+
 func TestStripeClient_ChargeRefund(t *testing.T) {
 	t.Parallel()
 	client, _ := newStripeStub(t, map[string]stubReply{

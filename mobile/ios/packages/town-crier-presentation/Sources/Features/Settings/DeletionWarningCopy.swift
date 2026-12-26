@@ -6,7 +6,7 @@ enum DeletionWarningCopy {
   private static let website =
     "Your website subscription ends straight away, without a refund. If you're due one, email "
     + "support@towncrierapp.uk before you delete."
-  private static let websiteLifetime = "You'll lose Pro for life, and we won't refund it."
+  private static let websiteLifetime = "You'll lose Pro Lifetime, and we won't refund it."
   private static let appStore =
     "This doesn't cancel your App Store subscription. Cancel it with Apple first, or you'll keep paying."
 

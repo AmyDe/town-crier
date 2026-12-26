@@ -127,6 +127,14 @@ export interface BillingStatus {
   readonly lastCheckoutOutcome: CheckoutOutcome | null;
   /** False once the user has had their one free trial, from any seller. */
   readonly trialAvailable: boolean;
+  /** Present while a plan change waits for the end of the paid period. */
+  readonly scheduledChange?: ScheduledPlanChange;
+}
+
+export interface ScheduledPlanChange {
+  readonly plan: BillingPlan;
+  /** RFC 3339. */
+  readonly startsAt: string;
 }
 
 export interface ZoneNotificationPreferences {

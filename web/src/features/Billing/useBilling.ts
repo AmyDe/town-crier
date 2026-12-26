@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiRequestError } from '../../api/client';
 import type { BillingRepository } from '../../domain/ports/billing-repository';
-import type { BillingPlan, SubscriptionTier, UserProfile } from '../../domain/types';
+import type { BillingPlan, ScheduledPlanChange, SubscriptionTier, UserProfile } from '../../domain/types';
 import { sourceTraits, type Seller } from './sourceTraits';
 
 const POLL_INTERVAL_MS = 2000;
@@ -62,6 +62,7 @@ export function useBilling({
 }: Options) {
   const [available, setAvailable] = useState(false);
   const [trialAvailable, setTrialAvailable] = useState(false);
+  const [scheduledChange, setScheduledChange] = useState<ScheduledPlanChange | null>(null);
   const [result, setResult] = useState<CheckoutResult | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [actionError, setActionError] = useState<BillingActionError | null>(null);
@@ -75,6 +76,7 @@ export function useBilling({
         if (cancelled) return;
         setAvailable(status.available);
         setTrialAvailable(status.trialAvailable);
+        setScheduledChange(status.scheduledChange ?? null);
       },
       () => {},
     );
@@ -181,5 +183,5 @@ export function useBilling({
   const checkout: CheckoutResult | null =
     result ?? (available && returningFromCheckout ? { kind: 'checking' } : null);
 
-  return { available, trialAvailable, checkout, isBusy, actionError, subscribe, manage };
+  return { available, trialAvailable, scheduledChange, checkout, isBusy, actionError, subscribe, manage };
 }

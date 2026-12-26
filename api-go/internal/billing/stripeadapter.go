@@ -218,6 +218,30 @@ func (c *StripeClient) Subscription(ctx context.Context, id string) (Subscriptio
 	return subscriptionFrom(s), nil
 }
 
+// ScheduledPrice returns the first later phase of the subscription's schedule
+// that changes its price.
+func (c *StripeClient) ScheduledPrice(ctx context.Context, subscriptionID string) (ScheduledPrice, error) {
+	params := &stripe.SubscriptionRetrieveParams{}
+	params.AddExpand("schedule")
+	s, err := c.sc.V1Subscriptions.Retrieve(ctx, subscriptionID, params)
+	if err != nil {
+		return ScheduledPrice{}, sanitise("fetch schedule", err)
+	}
+	if s.Schedule == nil || s.Schedule.CurrentPhase == nil {
+		return ScheduledPrice{}, nil
+	}
+	current := subscriptionFrom(s).PriceID
+	for _, phase := range s.Schedule.Phases {
+		if phase.StartDate <= s.Schedule.CurrentPhase.StartDate || len(phase.Items) == 0 || phase.Items[0].Price == nil {
+			continue
+		}
+		if id := phase.Items[0].Price.ID; id != current {
+			return ScheduledPrice{PriceID: id, StartsAt: unix(phase.StartDate)}, nil
+		}
+	}
+	return ScheduledPrice{}, nil
+}
+
 // CustomerSubscriptions returns the customer's subscriptions of every status.
 func (c *StripeClient) CustomerSubscriptions(ctx context.Context, customerID string) ([]Subscription, error) {
 	var out []Subscription

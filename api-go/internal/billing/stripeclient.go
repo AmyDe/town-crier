@@ -47,6 +47,13 @@ type Invoice struct {
 	PeriodStart, PeriodEnd time.Time
 }
 
+// ScheduledPrice is the price a subscription moves to at the end of the paid
+// period. The zero value means that no change is waiting.
+type ScheduledPrice struct {
+	PriceID  string
+	StartsAt time.Time
+}
+
 func (s Subscription) renewing() bool { return !s.CancelAtPeriodEnd && s.CancelAt.IsZero() }
 
 // CheckoutSession is a completed or open Stripe Checkout Session. CardCountry
@@ -74,6 +81,7 @@ type stripeAPI interface {
 	CreatePortalSession(ctx context.Context, customerID, returnURL string) (string, error)
 	CheckoutSession(ctx context.Context, id string) (CheckoutSession, error)
 	Subscription(ctx context.Context, id string) (Subscription, error)
+	ScheduledPrice(ctx context.Context, subscriptionID string) (ScheduledPrice, error)
 	CustomerSubscriptions(ctx context.Context, customerID string) ([]Subscription, error)
 	CancelSubscription(ctx context.Context, id string) error
 	CancelWithComment(ctx context.Context, id, comment string) error

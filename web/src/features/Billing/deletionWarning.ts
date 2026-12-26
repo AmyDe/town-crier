@@ -7,7 +7,7 @@ export function deletionWarning(profile: UserProfile): string | null {
 
   const { seller, lifetime } = sourceTraits(profile.subscriptionSource);
   if (lifetime) {
-    return seller === 'stripe' ? "You'll lose Pro for life, and we won't refund it." : null;
+    return seller === 'stripe' ? "You'll lose Pro Lifetime, and we won't refund it." : null;
   }
 
   switch (seller) {

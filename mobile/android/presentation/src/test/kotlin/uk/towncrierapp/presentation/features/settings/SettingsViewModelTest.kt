@@ -441,7 +441,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `a website lifetime owner is warned that Pro for life is lost`() {
+    fun `a website lifetime owner is warned that Pro Lifetime is lost`() {
         assertEquals(
             DeletionWarning.WEBSITE_LIFETIME,
             planState(SubscriptionSource.STRIPE_LIFETIME, autoRenews = false).deletionWarning,

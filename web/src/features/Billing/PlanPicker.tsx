@@ -13,7 +13,7 @@ const PLANS: readonly Plan[] = [
   { key: 'personal_monthly', tier: 'Personal', name: 'Personal, monthly', price: '£1.99 a month' },
   { key: 'pro_monthly', tier: 'Pro', name: 'Pro, monthly', price: '£4.99 a month' },
   { key: 'pro_annual', tier: 'Pro', name: 'Pro, yearly', price: '£29.99 a year' },
-  { key: 'pro_lifetime', tier: 'Pro', name: 'Pro for life', price: '£69.99 once', oneOff: true },
+  { key: 'pro_lifetime', tier: 'Pro', name: 'Pro Lifetime', price: '£69.99 once', oneOff: true },
 ];
 
 interface Props {
