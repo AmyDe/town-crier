@@ -38,7 +38,7 @@ type AdminProfileStore interface {
 	GetByOriginalTransactionID(ctx context.Context, originalTransactionID string) (*UserProfile, error)
 	ByDigestDay(ctx context.Context, day time.Weekday, notSentSince time.Time) ([]*UserProfile, error)
 	MarkWeeklyDigestSent(ctx context.Context, userID string, at time.Time) error
-	Dormant(ctx context.Context, cutoff time.Time) ([]*UserProfile, error)
+	Dormant(ctx context.Context, cutoff, planEndedAfter time.Time) ([]*UserProfile, error)
 	LapsedPaid(ctx context.Context, now time.Time) ([]*UserProfile, error)
 	Save(ctx context.Context, p *UserProfile) error
 	List(ctx context.Context, emailSearch string, pageSize int, continuationToken string) (Page, error)

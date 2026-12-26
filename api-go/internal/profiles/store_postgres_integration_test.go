@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"sync"
 	"testing"
@@ -636,7 +637,7 @@ func TestPostgresAdminStore_Dormant(t *testing.T) {
 		t.Fatalf("Save active: %v", err)
 	}
 
-	dormant, err := admin.Dormant(ctx, cutoff)
+	dormant, err := admin.Dormant(ctx, cutoff, cutoff)
 	if err != nil {
 		t.Fatalf("Dormant: %v", err)
 	}
@@ -645,6 +646,82 @@ func TestPostgresAdminStore_Dormant(t *testing.T) {
 	}
 	if len(dormant) > 0 && dormant[0].UserID != pDormant.UserID {
 		t.Errorf("Dormant: got userID %q, want %q", dormant[0].UserID, pDormant.UserID)
+	}
+}
+
+func TestPostgresAdminStore_DormantKeepsRecentlyEndedPlans(t *testing.T) {
+	pool := pgtest.New(t)
+	pgtest.Truncate(t, pool, "users", "subscription_grants")
+	store := NewPostgresStore(pool)
+	admin := NewPostgresAdminStore(pool)
+	ctx := context.Background()
+
+	now := time.Date(2026, 6, 14, 0, 0, 0, 0, time.UTC)
+	cutoff, planEndedAfter := now.AddDate(-1, 0, 0), now.AddDate(0, 0, -30)
+	ago := func(days int) *time.Time { at := now.AddDate(0, 0, -days); return &at }
+	type grant struct {
+		status             string
+		periodEnd, graceTo *time.Time
+		lastEvent          *time.Time
+	}
+	epoch := time.Unix(0, 0).UTC()
+
+	cases := []struct {
+		name   string
+		grants []grant
+		erase  bool
+	}{
+		{"no grants", nil, true},
+		{"active ended 29 days ago", []grant{{"active", ago(29), nil, ago(400)}}, false},
+		{"active ended 31 days ago", []grant{{"active", ago(31), nil, ago(400)}}, true},
+		{"active ended exactly 30 days ago", []grant{{"active", ago(30), nil, ago(400)}}, true},
+		{"grace runs past period end", []grant{{"grace", ago(36), ago(29), ago(36)}}, false},
+		{"grace ended 31 days ago", []grant{{"grace", ago(38), ago(31), ago(38)}}, true},
+		{"expired 29 days ago", []grant{{"expired", ago(60), nil, ago(29)}}, false},
+		{"expired 31 days ago", []grant{{"expired", ago(31), nil, ago(31)}}, true},
+		{"expired with an older event than its period end", []grant{{"expired", ago(29), nil, ago(59)}}, false},
+		{"expired by the backfill", []grant{{"expired", ago(29), nil, &epoch}}, false},
+		{"revoked recently", []grant{{"revoked", ago(-300), nil, ago(1)}}, false},
+		{"revoked 31 days ago", []grant{{"revoked", ago(-300), nil, ago(31)}}, true},
+		{"one old and one recent", []grant{{"expired", ago(200), nil, ago(200)}, {"expired", ago(10), nil, ago(10)}}, false},
+	}
+
+	want := map[string]bool{}
+	for i, tc := range cases {
+		userID := fmt.Sprintf("auth0|margin%d", i)
+		p := pgProfile(t, userID, "")
+		p.LastActiveAt = cutoff.Add(-24 * time.Hour)
+		if err := store.Save(ctx, p); err != nil {
+			t.Fatalf("Save: %v", err)
+		}
+		for j, g := range tc.grants {
+			_, err := pool.Exec(ctx, `INSERT INTO subscription_grants
+				(user_id, source, external_id, tier, billing_interval, status, period_end, grace_until, last_event_at, created_at, updated_at)
+				VALUES ($1, 'apple', $2, 'Pro', 'month', $3, $4, $5, $6, $6, $6)`,
+				userID, fmt.Sprintf("%s-%d", userID, j), g.status, g.periodEnd, g.graceTo, g.lastEvent)
+			if err != nil {
+				t.Fatalf("insert grant: %v", err)
+			}
+		}
+		if tc.erase {
+			want[tc.name] = true
+		}
+	}
+
+	dormant, err := admin.Dormant(ctx, cutoff, planEndedAfter)
+	if err != nil {
+		t.Fatalf("Dormant: %v", err)
+	}
+	got := map[string]bool{}
+	for _, p := range dormant {
+		var i int
+		if _, err := fmt.Sscanf(p.UserID, "auth0|margin%d", &i); err != nil {
+			t.Fatalf("user id %q: %v", p.UserID, err)
+		}
+		got[cases[i].name] = true
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("returned for erasure = %v, want %v", got, want)
 	}
 }
 

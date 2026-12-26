@@ -225,7 +225,7 @@ func (fakeAdminStore) ByDigestDay(context.Context, time.Weekday, time.Time) ([]*
 func (fakeAdminStore) MarkWeeklyDigestSent(context.Context, string, time.Time) error {
 	return nil
 }
-func (fakeAdminStore) Dormant(context.Context, time.Time) ([]*profiles.UserProfile, error) {
+func (fakeAdminStore) Dormant(context.Context, time.Time, time.Time) ([]*profiles.UserProfile, error) {
 	return nil, nil
 }
 func (fakeAdminStore) LapsedPaid(context.Context, time.Time) ([]*profiles.UserProfile, error) {

@@ -16,10 +16,12 @@ type fakeFinder struct {
 	dormant   []*profiles.UserProfile
 	err       error
 	gotCutoff time.Time
+
+	gotPlanEndedAfter time.Time
 }
 
-func (f *fakeFinder) Dormant(_ context.Context, cutoff time.Time) ([]*profiles.UserProfile, error) {
-	f.gotCutoff = cutoff
+func (f *fakeFinder) Dormant(_ context.Context, cutoff, planEndedAfter time.Time) ([]*profiles.UserProfile, error) {
+	f.gotCutoff, f.gotPlanEndedAfter = cutoff, planEndedAfter
 	return f.dormant, f.err
 }
 
@@ -116,6 +118,21 @@ func TestHandler_Run_CutoffIs12MonthsBeforeNow(t *testing.T) {
 	want := now.AddDate(0, -12, 0)
 	if !finder.gotCutoff.Equal(want) {
 		t.Errorf("cutoff: got %v, want %v (12 months before now)", finder.gotCutoff, want)
+	}
+}
+
+func TestHandler_Run_KeepsAccountsWhosePlanEndedInTheLast30Days(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 14, 0, 0, 0, 0, time.UTC)
+	finder := &fakeFinder{}
+	h := newHandler(finder, newCascadeRecorder(), &fakeAuth0{}, now)
+
+	if _, err := h.Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := now.AddDate(0, 0, -30)
+	if !finder.gotPlanEndedAfter.Equal(want) {
+		t.Errorf("planEndedAfter: got %v, want %v", finder.gotPlanEndedAfter, want)
 	}
 }
 
