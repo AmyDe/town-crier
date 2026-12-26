@@ -58,6 +58,8 @@ Going from `primary` back to `shadow` or `off` is a config change with no data r
 - Trials: 7 days on Personal and Pro subscriptions, none on lifetime. The web gives one only if no grant of the user, from any source, ever had a trial. The App Store applies its own eligibility rules.
 - Failed payments: the grant is in grace for 7 days from the start of the unpaid period.
 - A dispute revokes every Stripe grant and cancels the subscription, with no refund.
+- A full refund of a lifetime purchase (`charge.refunded`) revokes that grant. A partial refund keeps it. Subscription refunds are paired with a cancel, which the subscription events handle.
+- The webhook endpoint subscribes to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `charge.dispute.created` and `charge.refunded`.
 
 ### Erasure
 
@@ -90,7 +92,7 @@ Harder:
 Known limits:
 
 - The `users` row caches only the winning grant. When it ends while a lower grant still gives access, the user can read as Free until the daily sweep or their next billing event.
-- `charge.refunded` is not handled, so a manual refund of a lifetime purchase in the Stripe dashboard does not revoke it.
+- A lifetime purchase refunded before its `checkout.session.completed` has been applied is still granted.
 - A portal plan change that invoices proration at once leaves a later overlap refund covering only that latest invoice.
 - Erasure does not expire open Checkout sessions. A later payment on one raises a `no_user` alert for the owner to handle.
 - `customer.subscription.created` can arrive before `checkout.session.completed`, so a non-UK card can have access for a short time.

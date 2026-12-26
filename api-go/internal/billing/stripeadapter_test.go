@@ -180,6 +180,27 @@ func TestStripeClient_Fetches(t *testing.T) {
 	assertForm(t, stub.last(t).form, map[string]string{"invoice": "in_1", "status": "paid"})
 }
 
+func TestStripeClient_ChargeRefund(t *testing.T) {
+	t.Parallel()
+	client, _ := newStripeStub(t, map[string]stubReply{
+		"GET /v1/charges/ch_full": {body: `{"id":"ch_full","refunded":true,"payment_intent":"pi_1"}`},
+		"GET /v1/charges/ch_part": {body: `{"id":"ch_part","refunded":false,"amount_refunded":100,"payment_intent":"pi_2"}`},
+		"GET /v1/charges/ch_bare": {body: `{"id":"ch_bare","refunded":true,"payment_intent":null}`},
+	})
+	for id, want := range map[string]struct {
+		pi   string
+		full bool
+	}{"ch_full": {"pi_1", true}, "ch_part": {"pi_2", false}, "ch_bare": {"", true}} {
+		pi, full, err := client.ChargeRefund(context.Background(), id)
+		if err != nil || pi != want.pi || full != want.full {
+			t.Errorf("%s = %q %t %v", id, pi, full, err)
+		}
+	}
+	if _, _, err := client.ChargeRefund(context.Background(), "ch_gone"); !errors.Is(err, ErrMissing) {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestStripeClient_CancelAndRefundAreRepeatable(t *testing.T) {
 	t.Parallel()
 	invalid := `{"error":{"type":"invalid_request_error","message":"sub_1 is canceled"}}`

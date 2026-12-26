@@ -325,6 +325,185 @@ func TestWebhook_Dispute(t *testing.T) {
 	}
 }
 
+func lifetimeGrantFor(paymentIntentID string, id int64) entitlements.Grant {
+	g := paidGrant(entitlements.SourceStripeLifetime, false)
+	g.ExternalID, g.ID = paymentIntentID, id
+	return g
+}
+
+func refundFixture(t *testing.T, charge fakeCharge, grants ...entitlements.Grant) *fixture {
+	t.Helper()
+	f := newFixture(t)
+	f.stripe.charges = map[string]fakeCharge{"ch_1": charge}
+	f.ledger.grants = grants
+	f.ledger.cache = entitlements.Project(f.ledger.cache, grants, testNow)
+	f.users.profile.ApplyLedger(f.ledger.cache)
+	return f
+}
+
+func (f *fixture) lastEvent() entitlements.Event { return f.ledger.events[len(f.ledger.events)-1] }
+
+func TestWebhook_FullRefundRevokesLifetime(t *testing.T) {
+	t.Parallel()
+	f := refundFixture(t, fakeCharge{"pi_life", true}, lifetimeGrantFor("pi_life", 1))
+
+	for range 2 {
+		if code := f.deliver(t, "evt_1", eventChargeRefunded, "ch_1"); code != 200 {
+			t.Fatalf("status = %d", code)
+		}
+	}
+
+	g := f.ledger.grant("pi_life")
+	if g.Status != entitlements.StatusRevoked || g.RevokeReason != entitlements.RevokeRefund {
+		t.Errorf("grant = %+v", g)
+	}
+	if !slices.Equal(f.auth0.tiers, []string{"Free"}) || len(f.notify.changes) != 1 || len(f.notify.alerts) != 0 {
+		t.Errorf("auth0 = %v, changes = %v, alerts = %v", f.auth0.tiers, f.notify.changes, f.notify.alerts)
+	}
+	if got := f.stripe.did("fetch charge"); len(got) != 1 || f.lastEvent().Outcome != entitlements.OutcomeApplied {
+		t.Errorf("fetches = %v, event = %+v", got, f.lastEvent())
+	}
+}
+
+func TestWebhook_FullRefundKeepsAccessPaidForAnotherWay(t *testing.T) {
+	t.Parallel()
+	apple := paidGrant(entitlements.SourceApple, true)
+	apple.ExternalID, apple.ID = "otid", 2
+	f := refundFixture(t, fakeCharge{"pi_life", true}, lifetimeGrantFor("pi_life", 1), apple)
+
+	if code := f.deliver(t, "evt_1", eventChargeRefunded, "ch_1"); code != 200 {
+		t.Fatalf("status = %d", code)
+	}
+
+	if f.ledger.grant("pi_life").Status != entitlements.StatusRevoked || f.ledger.grant("otid").Status != entitlements.StatusActive ||
+		!slices.Equal(f.auth0.tiers, []string{"Personal"}) {
+		t.Errorf("grants = %+v, auth0 = %v", f.ledger.grants, f.auth0.tiers)
+	}
+}
+
+func TestWebhook_RefundsThatChangeNoGrant(t *testing.T) {
+	t.Parallel()
+	for name, charge := range map[string]fakeCharge{
+		"partial refund":      {"pi_life", false},
+		"no payment intent":   {"", true},
+		"no grant":            {"pi_other", true},
+		"subscription charge": {"pi_sub", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			stripeSub := paidGrant(entitlements.SourceStripe, true)
+			stripeSub.ExternalID, stripeSub.ID = "sub_1", 2
+			f := refundFixture(t, charge, lifetimeGrantFor("pi_life", 1), stripeSub)
+
+			if code := f.deliver(t, "evt_1", eventChargeRefunded, "ch_1"); code != 200 {
+				t.Fatalf("status = %d", code)
+			}
+
+			if f.ledger.grant("pi_life").Status != entitlements.StatusActive || f.ledger.grant("sub_1").Status != entitlements.StatusActive {
+				t.Errorf("grants = %+v", f.ledger.grants)
+			}
+			if f.lastEvent().Outcome != entitlements.OutcomeIgnored || len(f.notify.alerts) != 0 || len(f.notify.changes) != 0 {
+				t.Errorf("event = %+v, alerts = %v", f.lastEvent(), f.notify.alerts)
+			}
+		})
+	}
+}
+
+func TestWebhook_RefundOfARevokedGrantKeepsItsReason(t *testing.T) {
+	t.Parallel()
+	revoked := lifetimeGrantFor("pi_life", 1)
+	revoked.Status, revoked.RevokeReason = entitlements.StatusRevoked, entitlements.RevokeNonUKCard
+	f := refundFixture(t, fakeCharge{"pi_life", true}, revoked)
+
+	if code := f.deliver(t, "evt_1", eventChargeRefunded, "ch_1"); code != 200 {
+		t.Fatalf("status = %d", code)
+	}
+
+	if g := f.ledger.grant("pi_life"); g.RevokeReason != entitlements.RevokeNonUKCard {
+		t.Errorf("grant = %+v", g)
+	}
+	if f.lastEvent().Outcome != entitlements.OutcomeIgnored || len(f.notify.changes) != 0 {
+		t.Errorf("event = %+v, changes = %v", f.lastEvent(), f.notify.changes)
+	}
+}
+
+func TestWebhook_RetriedRefundStillSyncsAuth0(t *testing.T) {
+	t.Parallel()
+	f := refundFixture(t, fakeCharge{"pi_life", true}, lifetimeGrantFor("pi_life", 1))
+	f.auth0.err = errors.New("down")
+	if code := f.deliver(t, "evt_1", eventChargeRefunded, "ch_1"); code != 500 {
+		t.Fatalf("status = %d", code)
+	}
+	f.auth0.err, f.auth0.tiers = nil, nil
+
+	if code := f.deliver(t, "evt_1", eventChargeRefunded, "ch_1"); code != 200 {
+		t.Fatalf("retry = %d", code)
+	}
+
+	if !slices.Equal(f.auth0.tiers, []string{"Free"}) {
+		t.Errorf("auth0 = %v", f.auth0.tiers)
+	}
+}
+
+func TestWebhook_RefundOfAMissingChargeIsRejected(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+
+	if code := f.deliver(t, "evt_1", eventChargeRefunded, "ch_gone"); code != 200 {
+		t.Fatalf("status = %d", code)
+	}
+
+	if f.lastEvent().Outcome != entitlements.OutcomeRejected || !slices.Equal(f.notify.alerts, []subscriptionevents.AlertKind{"rejected"}) {
+		t.Errorf("event = %+v, alerts = %v", f.lastEvent(), f.notify.alerts)
+	}
+}
+
+func TestWebhook_DuplicateLifetimeRefundEventInEitherOrder(t *testing.T) {
+	t.Parallel()
+	checkout := func(t *testing.T, f *fixture) {
+		t.Helper()
+		if code := f.deliver(t, "evt_checkout", eventCheckoutCompleted, "cs_1"); code != 200 {
+			t.Fatalf("checkout = %d", code)
+		}
+	}
+	refund := func(t *testing.T, f *fixture) {
+		t.Helper()
+		if code := f.deliver(t, "evt_refund", eventChargeRefunded, "ch_1"); code != 200 {
+			t.Fatalf("refund = %d", code)
+		}
+	}
+	for name, tc := range map[string]struct {
+		grants []entitlements.Grant
+		order  []func(*testing.T, *fixture)
+	}{
+		"after our revoke": {
+			[]entitlements.Grant{lifetimeGrantFor("pi_first", 1)},
+			[]func(*testing.T, *fixture){checkout, refund},
+		},
+		// Our refund was made, but the revoke had not yet committed.
+		"before our revoke": {
+			[]entitlements.Grant{lifetimeGrantFor("pi_first", 1), lifetimeGrantFor("pi_life", 2)},
+			[]func(*testing.T, *fixture){refund, checkout},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := refundFixture(t, fakeCharge{"pi_life", true}, tc.grants...)
+			f.stripe.session = checkoutSession(modePayment, PlanProLifetime, "GB")
+
+			for _, step := range tc.order {
+				step(t, f)
+			}
+
+			g := f.ledger.grant("pi_life")
+			if g.Status != entitlements.StatusRevoked || g.RevokeReason != entitlements.RevokeRefund ||
+				f.ledger.grant("pi_first").Status != entitlements.StatusActive {
+				t.Errorf("grants = %+v", f.ledger.grants)
+			}
+		})
+	}
+}
+
 func TestWebhook_SecondRenewingSubscriptionIsRefunded(t *testing.T) {
 	t.Parallel()
 	first, second := sub("sub_1", "price_m", "active"), sub("sub_2", "price_a", "active")

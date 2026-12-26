@@ -362,6 +362,20 @@ func (c *StripeClient) DisputeCustomer(ctx context.Context, disputeID string) (s
 	return d.Charge.Customer.ID, nil
 }
 
+// ChargeRefund returns the charge's PaymentIntent, empty when it has none, and
+// whether the whole charge has been refunded.
+func (c *StripeClient) ChargeRefund(ctx context.Context, chargeID string) (string, bool, error) {
+	ch, err := c.sc.V1Charges.Retrieve(ctx, chargeID, nil)
+	if err != nil {
+		return "", false, sanitise("fetch charge", err)
+	}
+	var paymentIntentID string
+	if ch.PaymentIntent != nil {
+		paymentIntentID = ch.PaymentIntent.ID
+	}
+	return paymentIntentID, ch.Refunded, nil
+}
+
 func subscriptionFrom(s *stripe.Subscription) Subscription {
 	out := Subscription{
 		ID:                s.ID,
