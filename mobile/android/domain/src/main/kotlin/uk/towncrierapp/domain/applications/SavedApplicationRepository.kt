@@ -1,7 +1,7 @@
 package uk.towncrierapp.domain.applications
 
 public interface SavedApplicationRepository {
-    /** Every saved row, in wire order; callers sort by `savedAt` DESC themselves. */
+    /** Every saved row, in wire order, not sorted for display. */
     public suspend fun savedApplications(): List<SavedApplication>
 
     public suspend fun save(id: PlanningApplicationId)
