@@ -853,11 +853,11 @@ func pollSettings(env string) map[string]string {
 		"NOTIFY_QUIET_START":                  "22:00",
 		"NOTIFY_QUIET_END":                    "07:00",
 		"NOTIFY_EVENT_SURGE_THRESHOLD":        "10000",
+		"NOTIFY_PUSH_RECOVERY_ENABLED":        "true",
 	}
 	if env == "dev" {
 		vars["POLLING_AREA_ID"] = devPollingAreaID
 		vars["POLLING_ORACLE_ENABLED"] = "true"
-		vars["NOTIFY_PUSH_RECOVERY_ENABLED"] = "true"
 	}
 	return vars
 }
