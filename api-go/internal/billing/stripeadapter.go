@@ -22,7 +22,10 @@ const APIVersion = "2026-12-16.endive"
 
 const (
 	stripeTimeout = 10 * time.Second
-	consentFormat = "I agree to the [Terms](%s). I want access to start now, and I understand that I lose my 14-day right to cancel once it starts."
+
+	// These must match the refund rules in internal/legal/resources/terms.json.
+	subscriptionConsentFormat = "I agree to the [Terms](%s), which explain how to cancel and get a refund. I want access to start now."
+	lifetimeConsentFormat     = "I agree to the [Terms](%s). I want access to start now, and I understand that I lose my 14-day right to cancel once it starts."
 )
 
 // NewHTTPClient returns the timed, otel-instrumented client for Stripe calls.
@@ -107,6 +110,10 @@ func (c *StripeClient) CreateCustomer(ctx context.Context, userID, email, idempo
 // consent to immediate supply.
 func (c *StripeClient) CreateCheckoutSession(ctx context.Context, p SessionParams, idempotencyKey string) (string, string, error) {
 	metadata := map[string]string{"user_id": p.UserID, "plan": p.Plan}
+	consentFormat := subscriptionConsentFormat
+	if p.Lifetime {
+		consentFormat = lifetimeConsentFormat
+	}
 	params := &stripe.CheckoutSessionCreateParams{
 		Customer:          stripe.String(p.CustomerID),
 		ClientReferenceID: stripe.String(p.UserID),
