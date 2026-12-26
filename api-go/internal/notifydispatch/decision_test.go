@@ -49,15 +49,24 @@ func (f *fakeZones) GetByUserID(_ context.Context, userID string) ([]watchzones.
 	return owned, nil
 }
 
-// fakeSaved serves the cross-partition saved-bookmark lookup.
+// decisionAppSavedUID is the key the saved-applications store holds for
+// decisionApp: {areaId}/{name}, not the raw PlanIt uid.
+const (
+	decisionAppAreaID   = 99
+	decisionAppSavedUID = "99/24/0001"
+)
+
 type fakeSaved struct {
 	userIDs  []string
 	queryErr error
 }
 
-func (f *fakeSaved) UserIDsForApplication(_ context.Context, _ string, _ int) ([]string, error) {
+func (f *fakeSaved) UserIDsForApplication(_ context.Context, applicationUID string, authorityID int) ([]string, error) {
 	if f.queryErr != nil {
 		return nil, f.queryErr
+	}
+	if applicationUID != decisionAppSavedUID || authorityID != decisionAppAreaID {
+		return nil, nil
 	}
 	return f.userIDs, nil
 }
@@ -69,7 +78,7 @@ func decisionApp(t *testing.T, decision string, lat, lng *float64) applications.
 		Name:          "24/0001",
 		UID:           "24/0001",
 		AreaName:      "Kingston",
-		AreaID:        99,
+		AreaID:        decisionAppAreaID,
 		Address:       "10 High St",
 		Description:   "Loft conversion",
 		AppState:      &d,

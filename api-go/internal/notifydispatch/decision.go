@@ -18,7 +18,8 @@ type zoneMatcher interface {
 	FindZonesContaining(ctx context.Context, latitude, longitude float64) ([]watchzones.WatchZone, error)
 }
 
-// savedMatcher runs the cross-partition saved-bookmark lookup.
+// savedMatcher runs the cross-partition saved-bookmark lookup by canonical
+// {areaId}/{name} uid.
 type savedMatcher interface {
 	UserIDsForApplication(ctx context.Context, applicationUID string, authorityID int) ([]string, error)
 }
@@ -116,9 +117,9 @@ func (d *DecisionDispatcher) Dispatch(ctx context.Context, app applications.Plan
 		}
 	}
 
-	// Saved bookmarks are scoped to the application's council because PlanIt
-	// uids collide across councils.
-	savedUserIDs, err := d.saved.UserIDsForApplication(ctx, app.UID, app.AreaID)
+	// Saved rows are keyed on the canonical uid, not the raw PlanIt uid that
+	// notifications use.
+	savedUserIDs, err := d.saved.UserIDsForApplication(ctx, app.CanonicalUID(), app.AreaID)
 	if err != nil {
 		return err
 	}
