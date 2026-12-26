@@ -5,6 +5,7 @@ import styles from './AccountDeletionPage.module.css';
 export const ACCOUNT_DELETION_TITLE = 'Delete your account | Town Crier';
 
 const PRIVACY_EMAIL = 'privacy@towncrierapp.uk';
+const SUPPORT_EMAIL = 'support@towncrierapp.uk';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -33,15 +34,21 @@ export function AccountDeletionPage() {
         account yourself, in the app or on this website. You can&apos;t undo it.
       </p>
 
-      <Section title="Cancel your subscription first">
+      <Section title="If you have a subscription">
         <p>
           Deleting your account doesn&apos;t cancel an App Store subscription. It carries on
-          renewing until you cancel it with Apple.{' '}
+          renewing until you cancel it with Apple, so do that first.{' '}
           <a href="https://apps.apple.com/account/subscriptions">
             Manage your App Store subscriptions
           </a>
           .
         </p>
+        <p>
+          If you pay on this website, deleting your account ends your subscription straight away,
+          without a refund. The <Link to="/legal/terms">Terms</Link> say when you&apos;re due one. If
+          you are, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> before you delete.
+        </p>
+        <p>If you bought Pro for life on this website, you lose it and we don&apos;t refund it.</p>
       </Section>
 
       <Section title="In the app">
@@ -83,6 +90,10 @@ export function AccountDeletionPage() {
             days.
           </li>
           <li>Backups are kept for up to 35 days, then deleted automatically.</li>
+          <li>
+            If you paid on this website, Stripe keeps the records of your payments. We need those for
+            tax for 6 years.
+          </li>
           <li>
             If you redeemed an offer code, we keep a record that the code was used, with nothing
             that links it to you.
