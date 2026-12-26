@@ -3,7 +3,7 @@ import type { BillingPlan, BillingStatus } from '../../../../domain/types';
 
 export class SpyBillingRepository implements BillingRepository {
   getStatusCalls = 0;
-  getStatusResult: BillingStatus = { available: true, lastCheckoutOutcome: null };
+  getStatusResult: BillingStatus = { available: true, lastCheckoutOutcome: null, trialAvailable: true };
   getStatusError: Error | null = null;
   getStatusPending = false;
 

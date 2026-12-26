@@ -46,7 +46,7 @@ func TestBillingFlow_AgainstTheRealLedger(t *testing.T) {
 	if status, body, _ := f.checkout(PlanProMonthly); status != 200 {
 		t.Fatalf("checkout = %d %+v", status, body)
 	}
-	if got := f.lastOutcome(t); got != `{"available":true,"lastCheckoutOutcome":"pending"}` {
+	if got := f.lastOutcome(t); got != `{"available":true,"lastCheckoutOutcome":"pending","trialAvailable":true}` {
 		t.Fatalf("status = %s", got)
 	}
 
@@ -59,7 +59,7 @@ func TestBillingFlow_AgainstTheRealLedger(t *testing.T) {
 			t.Fatalf("completed = %d", code)
 		}
 	}
-	if got := f.lastOutcome(t); got != `{"available":true,"lastCheckoutOutcome":"active"}` || tier() != "Pro" {
+	if got := f.lastOutcome(t); got != `{"available":true,"lastCheckoutOutcome":"active","trialAvailable":false}` || tier() != "Pro" {
 		t.Fatalf("status = %s, tier = %s", got, tier())
 	}
 	if status, body, _ := f.checkout(PlanProAnnual); status != 409 || body.Source != "stripe" {

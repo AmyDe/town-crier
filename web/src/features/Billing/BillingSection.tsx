@@ -70,7 +70,7 @@ function checkoutMessage(checkout: CheckoutResult): string {
     case 'success':
       return `You're on ${checkout.tier}.`;
     case 'rejected':
-      return "Town Crier only takes UK cards, so we've refunded you in full.";
+      return "Town Crier only takes UK cards, so we cancelled this purchase. If you were charged, we've refunded you in full.";
     case 'timeout':
       return "Payment received. Your plan will appear in a minute. Refresh this page if it doesn't.";
   }
@@ -97,7 +97,7 @@ interface Props {
 }
 
 export function BillingSection({ profile, billing }: Props) {
-  const { checkout, isBusy, actionError, subscribe, manage } = billing;
+  const { trialAvailable, checkout, isBusy, actionError, subscribe, manage } = billing;
   const statusRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -142,6 +142,7 @@ export function BillingSection({ profile, billing }: Props) {
         {canBuy && (
           <PlanPicker
             proOnly={(source === 'offer_code' || source === 'admin') && profile.tier === 'Pro'}
+            trialAvailable={trialAvailable}
             disabled={isBusy}
             onSubscribe={(plan) => void subscribe(plan)}
           />

@@ -19,9 +19,9 @@ function clientReturning(status: number, body: unknown) {
 
 describe('billingApi', () => {
   it('reads the billing status', async () => {
-    const { api, calls } = clientReturning(200, { available: true, lastCheckoutOutcome: null });
+    const { api, calls } = clientReturning(200, { available: true, lastCheckoutOutcome: null, trialAvailable: true });
 
-    expect(await api.getStatus()).toEqual({ available: true, lastCheckoutOutcome: null });
+    expect(await api.getStatus()).toEqual({ available: true, lastCheckoutOutcome: null, trialAvailable: true });
     expect(calls).toEqual([{ url: 'https://api.test/v1/billing/status', method: 'GET', body: undefined }]);
   });
 

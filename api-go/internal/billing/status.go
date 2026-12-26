@@ -19,6 +19,16 @@ const (
 // Checkout Session.
 const pendingFor = 24 * time.Hour
 
+// trialAvailable reports whether a subscription checkout would start with the
+// free trial.
+func (s *Service) trialAvailable(ctx context.Context, userID string) (bool, error) {
+	grants, err := s.ledger.Grants(ctx, userID)
+	if err != nil {
+		return false, fmt.Errorf("list grants: %w", err)
+	}
+	return !hadTrial(grants), nil
+}
+
 // lastCheckoutOutcome describes only the checkout the user started last:
 // "active" once that session's purchase is in the ledger,
 // "rejected_non_uk_card" once it is refunded, "pending" for 24 hours while

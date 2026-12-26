@@ -51,13 +51,13 @@ async function renderBillingFor(overrides: Partial<UserProfile>) {
 }
 
 const subscribeButtons = () =>
-  screen.queryAllByRole('button', { name: /^subscribe/i }).map((b) => b.getAttribute('aria-label'));
+  screen.queryAllByRole('button', { name: /^(subscribe|buy)/i }).map((b) => b.getAttribute('aria-label'));
 
 const ALL_PLANS = [
   'Subscribe to Personal, monthly',
   'Subscribe to Pro, monthly',
   'Subscribe to Pro, yearly',
-  'Subscribe to Pro for life',
+  'Buy Pro for life',
 ];
 const PRO_PLANS = ALL_PLANS.slice(1);
 
@@ -89,7 +89,7 @@ describe('Settings without billing', () => {
   }
 
   it.each([
-    ['unavailable', () => (billing.getStatusResult = { available: false, lastCheckoutOutcome: null })],
+    ['unavailable', () => (billing.getStatusResult = { available: false, lastCheckoutOutcome: null, trialAvailable: true })],
     ['failing', () => (billing.getStatusError = new Error('boom'))],
     ['loading', () => (billing.getStatusPending = true)],
   ])('renders as before when the status is %s', async (_name, configure) => {
@@ -99,7 +99,7 @@ describe('Settings without billing', () => {
   });
 
   it('ignores the checkout parameter when billing is unavailable', async () => {
-    billing.getStatusResult = { available: false, lastCheckoutOutcome: null };
+    billing.getStatusResult = { available: false, lastCheckoutOutcome: null, trialAvailable: true };
     renderPage({ url: '/settings?checkout=success' });
     await settledPage();
 
@@ -118,6 +118,14 @@ describe('Billing section', () => {
     }
     expect(screen.getAllByText('New subscribers get 7 days free.')).toHaveLength(3);
     expect(screen.getByText('UK cards only.')).toBeInTheDocument();
+  });
+
+  it('does not offer the free days to someone who has had a trial', async () => {
+    billing.getStatusResult = { available: true, lastCheckoutOutcome: null, trialAvailable: false };
+    await renderBillingFor({ tier: 'Free', subscriptionSource: null });
+
+    expect(subscribeButtons()).toEqual(ALL_PLANS);
+    expect(screen.queryByText(/7 days free/i)).not.toBeInTheDocument();
   });
 
   it('shows a renewing web subscription with only Manage billing', async () => {
@@ -411,7 +419,7 @@ describe('Billing section', () => {
 
 describe('Return from checkout', () => {
   it('confirms the plan, clears the parameter and refreshes the token', async () => {
-    billing.getStatusResult = { available: true, lastCheckoutOutcome: 'active' };
+    billing.getStatusResult = { available: true, lastCheckoutOutcome: 'active', trialAvailable: true };
     settings.fetchProfileResult = proUserProfile({
       subscriptionSource: 'stripe',
       subscriptionAutoRenew: true,
@@ -436,12 +444,12 @@ describe('Return from checkout', () => {
   });
 
   it('explains a refunded non-UK card', async () => {
-    billing.getStatusResult = { available: true, lastCheckoutOutcome: 'rejected_non_uk_card' };
+    billing.getStatusResult = { available: true, lastCheckoutOutcome: 'rejected_non_uk_card', trialAvailable: true };
     settings.fetchProfileResult = freeUserProfile({ subscriptionSource: null });
     renderPage({ url: '/settings?checkout=success' });
 
     expect(
-      await screen.findByText("Town Crier only takes UK cards, so we've refunded you in full."),
+      await screen.findByText("Town Crier only takes UK cards, so we cancelled this purchase. If you were charged, we've refunded you in full."),
     ).toBeInTheDocument();
     expect(subscribeButtons()).toEqual(ALL_PLANS);
   });

@@ -65,7 +65,7 @@ type SessionParams struct {
 	CustomerID, UserID, Plan, PriceID string
 	Lifetime                          bool
 	TrialDays                         int64
-	SuccessURL, CancelURL             string
+	SuccessURL, CancelURL, TermsURL   string
 }
 
 type stripeAPI interface {

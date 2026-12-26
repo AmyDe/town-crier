@@ -61,6 +61,7 @@ export function useBilling({
   redirect,
 }: Options) {
   const [available, setAvailable] = useState(false);
+  const [trialAvailable, setTrialAvailable] = useState(false);
   const [result, setResult] = useState<CheckoutResult | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [actionError, setActionError] = useState<BillingActionError | null>(null);
@@ -71,7 +72,9 @@ export function useBilling({
     let cancelled = false;
     repository.getStatus().then(
       (status) => {
-        if (!cancelled) setAvailable(status.available);
+        if (cancelled) return;
+        setAvailable(status.available);
+        setTrialAvailable(status.trialAvailable);
       },
       () => {},
     );
@@ -100,6 +103,7 @@ export function useBilling({
         const [status, profile] = await Promise.all([billing.getStatus(), fetchProfile()]);
         if (done) return;
         onProfile(profile);
+        setTrialAvailable(status.trialAvailable);
         // The tier alone is not proof: the user can have had a paid tier before this purchase.
         if (status.lastCheckoutOutcome === 'rejected_non_uk_card') {
           finish({ kind: 'rejected' });
@@ -177,5 +181,5 @@ export function useBilling({
   const checkout: CheckoutResult | null =
     result ?? (available && returningFromCheckout ? { kind: 'checking' } : null);
 
-  return { available, checkout, isBusy, actionError, subscribe, manage };
+  return { available, trialAvailable, checkout, isBusy, actionError, subscribe, manage };
 }

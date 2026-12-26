@@ -30,7 +30,7 @@ type handler struct {
 //
 //	POST /v1/billing/checkout  {"plan":"pro_monthly"} -> {"url":"https://..."}
 //	POST /v1/billing/portal    -> {"url":"https://..."}
-//	GET  /v1/billing/status    -> {"available":true,"lastCheckoutOutcome":null}
+//	GET  /v1/billing/status    -> {"available":true,"lastCheckoutOutcome":null,"trialAvailable":true}
 //	POST /v1/webhooks/stripe
 //
 // Errors are {"error","code","message"}: 400 invalid_plan, 404
@@ -58,6 +58,7 @@ type urlResponse struct {
 type statusResponse struct {
 	Available           bool    `json:"available"`
 	LastCheckoutOutcome *string `json:"lastCheckoutOutcome"`
+	TrialAvailable      bool    `json:"trialAvailable"`
 }
 
 func (h *handler) available(next http.HandlerFunc) http.HandlerFunc {
@@ -109,7 +110,7 @@ func (h *handler) writeURL(w http.ResponseWriter, r *http.Request, url string, e
 }
 
 // status always answers 200 to a signed-in user: a ledger failure reads as no
-// outcome.
+// outcome and no trial.
 func (h *handler) status(w http.ResponseWriter, r *http.Request) {
 	res := statusResponse{Available: h.svc != nil}
 	if h.svc != nil {
@@ -119,6 +120,9 @@ func (h *handler) status(w http.ResponseWriter, r *http.Request) {
 		}
 		if outcome != "" {
 			res.LastCheckoutOutcome = &outcome
+		}
+		if res.TrialAvailable, err = h.svc.trialAvailable(r.Context(), auth.Subject(r.Context())); err != nil {
+			h.logger.ErrorContext(r.Context(), "read trial availability", "error", err)
 		}
 	}
 	h.writeJSON(w, r, http.StatusOK, res)

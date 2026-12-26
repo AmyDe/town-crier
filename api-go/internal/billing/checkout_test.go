@@ -2,6 +2,7 @@ package billing
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -78,27 +79,32 @@ func TestCheckout_UsersRowBlocksAnApplePurchaseTheLedgerDoesNotHold(t *testing.T
 	}
 }
 
+var (
+	usedTrial    = []entitlements.Grant{{Source: entitlements.SourceApple, Status: entitlements.StatusExpired, HadTrial: true}}
+	refusedTrial = []entitlements.Grant{{Source: entitlements.SourceStripe, Status: entitlements.StatusRevoked,
+		RevokeReason: entitlements.RevokeNonUKCard, HadTrial: true}}
+)
+
 func TestCheckout_SessionParamsAndTrial(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		plan     string
-		hadTrial bool
-		trial    int64
-		price    string
+		plan   string
+		grants []entitlements.Grant
+		trial  int64
+		price  string
 	}{
-		"personal":          {PlanPersonalMonthly, false, 7, "price_p"},
-		"pro monthly":       {PlanProMonthly, false, 7, "price_m"},
-		"pro annual":        {PlanProAnnual, false, 7, "price_a"},
-		"lifetime":          {PlanProLifetime, false, 0, "price_l"},
-		"had a trial":       {PlanPersonalMonthly, true, 0, "price_p"},
-		"had a trial, year": {PlanProAnnual, true, 0, "price_a"},
+		"personal":          {PlanPersonalMonthly, nil, 7, "price_p"},
+		"pro monthly":       {PlanProMonthly, nil, 7, "price_m"},
+		"pro annual":        {PlanProAnnual, nil, 7, "price_a"},
+		"lifetime":          {PlanProLifetime, nil, 0, "price_l"},
+		"had a trial":       {PlanPersonalMonthly, usedTrial, 0, "price_p"},
+		"had a trial, year": {PlanProAnnual, usedTrial, 0, "price_a"},
+		"refused card":      {PlanProMonthly, refusedTrial, 7, "price_m"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
-			if tc.hadTrial {
-				f.ledger.grants = []entitlements.Grant{{Source: entitlements.SourceApple, Status: entitlements.StatusExpired, HadTrial: true}}
-			}
+			f.ledger.grants = tc.grants
 
 			if status, _, _ := f.checkout(tc.plan); status != 200 {
 				t.Fatalf("status = %d", status)
@@ -107,7 +113,8 @@ func TestCheckout_SessionParamsAndTrial(t *testing.T) {
 			want := SessionParams{CustomerID: "cus_new1", UserID: userID, Plan: tc.plan, PriceID: tc.price,
 				Lifetime: tc.plan == PlanProLifetime, TrialDays: tc.trial,
 				SuccessURL: "https://web.example/settings?checkout=success",
-				CancelURL:  "https://web.example/settings?checkout=cancelled"}
+				CancelURL:  "https://web.example/settings?checkout=cancelled",
+				TermsURL:   "https://web.example/legal/terms"}
 			if f.stripe.sessions[0] != want {
 				t.Errorf("params = %+v, want %+v", f.stripe.sessions[0], want)
 			}
@@ -204,7 +211,7 @@ func TestBillingOff(t *testing.T) {
 		}
 	}
 	rec := serve(mux, http.MethodGet, "/v1/billing/status", "", nil)
-	if rec.Code != 200 || rec.Body.String() != `{"available":false,"lastCheckoutOutcome":null}` {
+	if rec.Code != 200 || rec.Body.String() != `{"available":false,"lastCheckoutOutcome":null,"trialAvailable":false}` {
 		t.Errorf("status = %d %s", rec.Code, rec.Body)
 	}
 }
@@ -235,7 +242,33 @@ func TestStatus(t *testing.T) {
 
 			rec := serve(f.mux, http.MethodGet, "/v1/billing/status", "", nil)
 
-			if want := `{"available":true,"lastCheckoutOutcome":` + tc.want + `}`; rec.Code != 200 || rec.Body.String() != want {
+			if want := `{"available":true,"lastCheckoutOutcome":` + tc.want + `,"trialAvailable":true}`; rec.Code != 200 || rec.Body.String() != want {
+				t.Errorf("got %d %s, want %s", rec.Code, rec.Body, want)
+			}
+		})
+	}
+}
+
+func TestStatus_TrialAvailable(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		grants []entitlements.Grant
+		err    error
+		want   string
+	}{
+		"no grants":           {nil, nil, "true"},
+		"trial used":          {usedTrial, nil, "false"},
+		"trial on a bad card": {refusedTrial, nil, "true"},
+		"ledger failure":      {nil, errors.New("down"), "false"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.ledger.grants, f.ledger.err = tc.grants, tc.err
+
+			rec := serve(f.mux, http.MethodGet, "/v1/billing/status", "", nil)
+
+			if want := `{"available":true,"lastCheckoutOutcome":null,"trialAvailable":` + tc.want + `}`; rec.Code != 200 || rec.Body.String() != want {
 				t.Errorf("got %d %s, want %s", rec.Code, rec.Body, want)
 			}
 		})
