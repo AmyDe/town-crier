@@ -151,6 +151,56 @@ func TestHandler_Run_DeletesEachDormantAccountWithFullCascade(t *testing.T) {
 	}
 }
 
+func TestHandler_Run_KeepsAccountsThatStillHaveAPlan(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 14, 0, 0, 0, 0, time.UTC)
+	past, future := now.Add(-time.Hour), now.Add(time.Hour)
+
+	tests := []struct {
+		name  string
+		setup func(*profiles.UserProfile)
+		kept  bool
+	}{
+		{"live subscription", func(p *profiles.UserProfile) { p.ActivateSubscription(profiles.TierPersonal, future) }, true},
+		{"lifetime", func(p *profiles.UserProfile) { p.GrantLifetime(profiles.TierPro, "txn", past) }, true},
+		{"lifetime with an ended subscription", func(p *profiles.UserProfile) {
+			p.ActivateSubscription(profiles.TierPersonal, past)
+			p.LifetimeTier = profiles.TierPro
+		}, true},
+		{"failed payment in its grace period", func(p *profiles.UserProfile) {
+			p.ActivateSubscription(profiles.TierPro, past)
+			p.EnterGracePeriod(future)
+		}, true},
+		{"ended subscription", func(p *profiles.UserProfile) { p.ActivateSubscription(profiles.TierPro, past) }, false},
+		{"free", func(*profiles.UserProfile) {}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := profile(t, "auth0|a")
+			tt.setup(p)
+			cascade := newCascadeRecorder()
+			auth0 := &fakeAuth0{}
+			h := newHandler(&fakeFinder{dormant: []*profiles.UserProfile{p}}, cascade, auth0, now)
+
+			deleted, err := h.Run(context.Background())
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			wantDeleted := 1
+			if tt.kept {
+				wantDeleted = 0
+			}
+			if deleted != wantDeleted || len(auth0.deleted) != wantDeleted {
+				t.Errorf("deleted = %d (auth0 %v), want %d", deleted, auth0.deleted, wantDeleted)
+			}
+			if touched := cascade.childCalls["auth0|a"] > 0 || cascade.profile["auth0|a"]; touched == tt.kept {
+				t.Errorf("erasure touched the account = %t, want %t", touched, !tt.kept)
+			}
+		})
+	}
+}
+
 func TestHandler_Run_NoDormantAccountsDeletesNothing(t *testing.T) {
 	t.Parallel()
 	finder := &fakeFinder{}

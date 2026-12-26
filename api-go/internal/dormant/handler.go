@@ -1,6 +1,7 @@
 // Package dormant implements the dormant-account cleanup worker mode
 // (WORKER_MODE=dormant-cleanup): once a day it finds accounts inactive for the
-// retention window and runs the shared internal/erasure cascade for each.
+// retention window and runs the shared internal/erasure cascade for each one
+// that has no plan.
 package dormant
 
 import (
@@ -37,24 +38,31 @@ func New(finder Finder, deleters erasure.Deleters, logger *slog.Logger, now func
 }
 
 // Run executes one cleanup cycle and returns the number of accounts fully erased.
+// An account whose plan is still live, lifetime included, is kept however long it
+// has been inactive.
 // A scan failure is an error. A failed erasure step leaves the profile intact for
 // the next daily run, is logged and is not counted; a profile already deleted
 // concurrently still counts.
 func (h *Handler) Run(ctx context.Context) (int, error) {
-	cutoff := h.now().AddDate(0, -retentionMonths, 0)
+	now := h.now()
+	cutoff := now.AddDate(0, -retentionMonths, 0)
 	dormant, err := h.finder.Dormant(ctx, cutoff)
 	if err != nil {
 		return 0, fmt.Errorf("find dormant accounts: %w", err)
 	}
 
-	deleted := 0
+	deleted, kept := 0, 0
 	for _, p := range dormant {
+		if p.EffectiveTier(now).IsPaid() {
+			kept++
+			continue
+		}
 		if err := erasure.Cascade(ctx, p.UserID, h.deleters); err != nil {
 			h.logger.ErrorContext(ctx, "dormant account erasure failed; will retry next cycle", "user", p.UserID, "error", err)
 			continue
 		}
 		deleted++
 	}
-	h.logger.InfoContext(ctx, "dormant cleanup cycle complete", "scanned", len(dormant), "deleted", deleted)
+	h.logger.InfoContext(ctx, "dormant cleanup cycle complete", "scanned", len(dormant), "keptWithPlan", kept, "deleted", deleted)
 	return deleted, nil
 }
