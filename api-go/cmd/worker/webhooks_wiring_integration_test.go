@@ -165,16 +165,35 @@ func TestIntegration_WorkerWiring_PurgeRemovesOldDeliveries(t *testing.T) {
 	}
 }
 
-func TestIntegration_WorkerWiring_DormantCleanupErasesWebhook(t *testing.T) {
+func TestIntegration_WorkerWiring_DormantCleanupErasesOnceThePlanHasEnded(t *testing.T) {
 	_, st := newWiringDB(t)
+	ctx := context.Background()
 	seedProWithWebhook(t, st, time.Now().AddDate(-2, 0, 0))
 
-	deleted, err := buildDormant(pollTestConfig(), st, discardLogger()).Run(context.Background())
+	deleted, err := buildDormant(pollTestConfig(), st, discardLogger()).Run(ctx)
+
+	if err != nil || deleted != 0 {
+		t.Fatalf("Run with a live plan = (%d, %v), want the account kept", deleted, err)
+	}
+	if _, err := st.webhook.ByUserID(ctx, wiringUserID); err != nil {
+		t.Fatalf("webhook after cleanup with a live plan: %v", err)
+	}
+
+	profile, err := st.profile.Get(ctx, wiringUserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile.ExpireSubscription()
+	if err := st.profile.Save(ctx, profile); err != nil {
+		t.Fatal(err)
+	}
+
+	deleted, err = buildDormant(pollTestConfig(), st, discardLogger()).Run(ctx)
 
 	if err != nil || deleted != 1 {
 		t.Fatalf("Run = (%d, %v), want 1 account erased", deleted, err)
 	}
-	if _, err := st.webhook.ByUserID(context.Background(), wiringUserID); !errors.Is(err, webhooks.ErrNotFound) {
+	if _, err := st.webhook.ByUserID(ctx, wiringUserID); !errors.Is(err, webhooks.ErrNotFound) {
 		t.Fatalf("webhook after cleanup: err = %v, want ErrNotFound", err)
 	}
 }

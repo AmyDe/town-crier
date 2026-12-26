@@ -5,6 +5,7 @@ interface Props {
   open: boolean;
   title: string;
   message: string;
+  warning?: string | null;
   confirmLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
@@ -14,6 +15,7 @@ export function ConfirmDialog({
   open,
   title,
   message,
+  warning,
   confirmLabel,
   onConfirm,
   onCancel,
@@ -55,6 +57,7 @@ export function ConfirmDialog({
     <dialog ref={dialogRef} className={styles.dialog} aria-modal="true" aria-label={title}>
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.message}>{message}</p>
+      {warning && <p className={styles.warning}>{warning}</p>}
       <div className={styles.actions}>
         <button ref={cancelRef} className={styles.cancelButton} onClick={onCancel}>
           Cancel

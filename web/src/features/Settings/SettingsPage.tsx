@@ -15,6 +15,7 @@ import type { RedeemOfferCodeClient } from '../offerCode/api/redeemOfferCode';
 import type { RedeemResult } from '../offerCode/api/types';
 import type { BillingRepository } from '../../domain/ports/billing-repository';
 import { BillingSection } from '../Billing/BillingSection';
+import { deletionWarning } from '../Billing/deletionWarning';
 import { useBilling } from '../Billing/useBilling';
 import styles from './SettingsPage.module.css';
 
@@ -270,6 +271,7 @@ export function SettingsPage({
         open={showDeleteDialog}
         title="Delete Account"
         message="Are you sure you want to delete your account? This action cannot be undone. All your data will be permanently removed."
+        warning={profile && deletionWarning(profile)}
         confirmLabel="Delete"
         onConfirm={async () => {
           setShowDeleteDialog(false);

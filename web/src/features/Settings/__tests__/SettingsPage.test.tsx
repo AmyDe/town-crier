@@ -94,6 +94,18 @@ describe('SettingsPage', () => {
     expect(screen.getByText(/are you sure/i)).toBeInTheDocument();
   });
 
+  it('warns a website subscriber in the dialog that deletion ends the plan without a refund', async () => {
+    const user = userEvent.setup();
+    spy.fetchProfileResult = proUserProfile({ subscriptionSource: 'stripe', subscriptionAutoRenew: true });
+    renderSettingsPage(spy);
+
+    await user.click(await screen.findByRole('button', { name: /delete.*account/i }));
+
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Your website subscription ends straight away, without a refund.',
+    );
+  });
+
   it('deletes account when confirm dialog is confirmed', async () => {
     const user = userEvent.setup();
     renderSettingsPage(spy);
