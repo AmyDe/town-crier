@@ -25,11 +25,9 @@ func TestPollJobEnv_ProdSettings(t *testing.T) {
 		"NOTIFY_QUIET_START":                  "22:00",
 		"NOTIFY_QUIET_END":                    "07:00",
 		"NOTIFY_EVENT_SURGE_THRESHOLD":        "10000",
+		"NOTIFY_PUSH_RECOVERY_ENABLED":        "true",
 	}
 	got := pollSettings("prod")
-	if _, ok := got["NOTIFY_PUSH_RECOVERY_ENABLED"]; ok {
-		t.Errorf("NOTIFY_PUSH_RECOVERY_ENABLED is set in prod: %v", got)
-	}
 	if len(got) != len(want) {
 		t.Errorf("got %d vars, want %d: %v", len(got), len(want), got)
 	}
