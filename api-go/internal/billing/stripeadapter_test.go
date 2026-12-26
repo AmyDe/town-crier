@@ -112,7 +112,7 @@ func TestStripeClient_CreateCheckoutSession(t *testing.T) {
 		"line_items[0][price]":                              "price_pm",
 		"line_items[0][quantity]":                           "1",
 		"consent_collection[terms_of_service]":              "required",
-		"custom_text[terms_of_service_acceptance][message]": "I agree to the [Terms](https://web/legal/terms). I want access to start now, and I understand that I lose my 14-day right to cancel once it starts.",
+		"custom_text[terms_of_service_acceptance][message]": "I agree to the [Terms](https://web/legal/terms), which explain how to cancel and get a refund. I want access to start now.",
 		"success_url":                                       "https://web/s",
 		"cancel_url":                                        "https://web/c",
 		"allow_promotion_codes":                             "",
@@ -124,9 +124,10 @@ func TestStripeClient_CreateCheckoutSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertForm(t, stub.last(t).form, map[string]string{
-		"mode":                                   "payment",
-		"payment_intent_data[metadata][user_id]": "u1",
-		"subscription_data[metadata][user_id]":   "",
+		"mode":                                              "payment",
+		"payment_intent_data[metadata][user_id]":            "u1",
+		"subscription_data[metadata][user_id]":              "",
+		"custom_text[terms_of_service_acceptance][message]": "I agree to the [Terms](https://web/legal/terms). I want access to start now, and I understand that I lose my 14-day right to cancel once it starts.",
 	})
 }
 
