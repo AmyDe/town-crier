@@ -22,7 +22,6 @@ type apnsAlertContent struct {
 	Body  string `json:"body"`
 }
 
-// digestTitle is the title both the APNs and FCM digest pushes carry.
 const digestTitle = "Town Crier"
 
 // digestBody renders the digest push body copy ("N new application(s) this
@@ -32,10 +31,7 @@ func digestBody(applicationCount int) string {
 	return fmt.Sprintf("%d new application%s this week", applicationCount, pluralSuffix(applicationCount))
 }
 
-// buildDigestPayload renders the APNs digest push body. applicationCount is the
-// number of applications in the digest window (rendered in the body copy);
-// totalUnreadCount is the user's total unread tally surfaced as the app icon
-// badge — the two are deliberately distinct.
+// buildDigestPayload's badge is the total unread count, deliberately distinct from applicationCount.
 func buildDigestPayload(applicationCount, totalUnreadCount int) (json.RawMessage, error) {
 	raw, err := json.Marshal(apnsDigestPayload{
 		Aps: apnsDigestAps{
@@ -74,8 +70,6 @@ type fcmDigestAndroidNotification struct {
 	ChannelID string `json:"channel_id"`
 }
 
-// buildDigestFCMPayload renders the weekly digest FCM push body, carrying the
-// same title/body copy as the APNs digest push.
 func buildDigestFCMPayload(applicationCount int) (json.RawMessage, error) {
 	raw, err := json.Marshal(fcmDigestMessage{
 		Notification: fcmDigestNotification{Title: digestTitle, Body: digestBody(applicationCount)},

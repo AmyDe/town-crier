@@ -37,7 +37,6 @@ type stateReader interface {
 	UnreadCount(ctx context.Context, userID string) (int, error)
 }
 
-// pushSender is the consumer-side push contract.
 type pushSender interface {
 	Send(ctx context.Context, tokens []string, payload json.RawMessage) ([]string, error)
 }
@@ -204,9 +203,6 @@ func (c *PushCoalescer) Flush(ctx context.Context) error {
 	return nil
 }
 
-// flushUser loads the user's devices and badge once, sends one push per bucket
-// per platform, and prunes the union of invalid tokens once at the end. A
-// platform's payload is built only when the user has tokens on it.
 func (c *PushCoalescer) flushUser(ctx context.Context, userID string, buckets []pushBucket) {
 	devices, err := c.devices.ListByUser(ctx, userID)
 	if err != nil {
@@ -301,9 +297,6 @@ func pushCollapseID(ids []string) string {
 	return "s-" + hex.EncodeToString(sum[:])[:40]
 }
 
-// buildBucketPayload renders one bucket's push body: the existing rich
-// single-app payload when exactly one notification queued (keeping its
-// deep-link), otherwise the zone or saved summary.
 func buildBucketPayload(bucketKey string, queued []notifications.DigestNotification, zoneNames map[string]string, badge int) (json.RawMessage, error) {
 	if len(queued) == 1 {
 		return buildAlertPayload(queued[0], badge)
@@ -314,9 +307,7 @@ func buildBucketPayload(bucketKey string, queued []notifications.DigestNotificat
 	return buildZoneSummaryPayload(len(queued), zoneNames[bucketKey], badge, bucketKey)
 }
 
-// unreadBadge computes the app-icon badge: the user's unread notifications
-// (read_at IS NULL, ADR 0035). There is no +1: every record in this cycle is
-// already persisted by the time Flush runs.
+// unreadBadge needs no +1: this cycle's records are already persisted before Flush runs.
 func (c *PushCoalescer) unreadBadge(ctx context.Context, userID string) int {
 	count, err := c.state.UnreadCount(ctx, userID)
 	if err != nil {
@@ -326,9 +317,6 @@ func (c *PushCoalescer) unreadBadge(ctx context.Context, userID string) int {
 	return count
 }
 
-// zoneNames resolves the user's watch zone id -> name map used to title a zone
-// summary push. A lookup failure logs and degrades to an empty map rather than
-// aborting the flush.
 func (c *PushCoalescer) zoneNames(ctx context.Context, userID string) map[string]string {
 	zones, err := c.zones.GetByUserID(ctx, userID)
 	if err != nil {

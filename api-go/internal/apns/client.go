@@ -21,9 +21,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 )
 
-// devicePathPrefix is the APNs URL path segment do() places the raw device
-// token after; redactPushURL uses it to find and redact the token before the
-// URL is recorded into the "APNs push" client span's url.full attribute.
+// devicePathPrefix precedes the raw device token in the URL; redactPushURL uses it to keep the token out of spans.
 const devicePathPrefix = "/3/device/"
 
 // tracerName labels the "APNs delivery" wrapper span this package emits,
@@ -120,9 +118,7 @@ func tracedPushClient(base http.RoundTripper, opts ...otelhttp.Option) *http.Cli
 	return platform.WrapHTTPClient(httpClient, func(string, *http.Request) string { return "APNs push" }, opts...)
 }
 
-// newClientWithBaseURL is the constructor seam shared by NewClient and tests. It
-// takes an explicit base URL and HTTP client so an httptest server (HTTP/1.1)
-// can exercise the request/response logic without a real h2 endpoint.
+// newClientWithBaseURL lets tests target an HTTP/1.1 httptest server.
 func newClientWithBaseURL(opts Options, baseURL string, httpClient *http.Client, logger *slog.Logger, now func() time.Time) (*Client, error) {
 	jwt, err := newJWTProvider([]byte(opts.AuthKey), opts.KeyID, opts.TeamID, now)
 	if err != nil {
@@ -242,7 +238,6 @@ type apnsResponse struct {
 	reason string
 }
 
-// do performs a single APNs request, reading and closing the response body.
 func (c *Client) do(ctx context.Context, token string, payload json.RawMessage, collapseID string) (apnsResponse, error) {
 	jwtToken, err := c.jwt.current()
 	if err != nil {
@@ -280,8 +275,6 @@ func (c *Client) do(ctx context.Context, token string, payload json.RawMessage, 
 	return apnsResponse{status: resp.StatusCode, reason: parseReason(body)}, nil
 }
 
-// parseReason extracts the APNs error reason from a response body, returning the
-// empty string when the body is absent or not the expected shape.
 func parseReason(body []byte) string {
 	if len(body) == 0 {
 		return ""

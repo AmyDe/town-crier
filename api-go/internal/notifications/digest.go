@@ -38,8 +38,7 @@ func (n DigestNotification) HasSavedSource() bool {
 	return false
 }
 
-// MarkEmailSent flips EmailSent so the persisted document is excluded from the
-// next hourly cycle's unsent-emails query.
+// MarkEmailSent sets EmailSent so the notification is excluded from the next hourly cycle.
 func (n *DigestNotification) MarkEmailSent() {
 	n.EmailSent = true
 }

@@ -57,9 +57,6 @@ func (d *PlatformDispatcher) SendCollapsed(
 	return invalid, nil
 }
 
-// deliver sends one platform's payload to its tokens, appending any tokens the
-// sender reports invalid to the running union. An empty token slice or nil
-// payload is a no-op; a send error is logged and swallowed.
 func (d *PlatformDispatcher) deliver(
 	ctx context.Context,
 	platformName string,

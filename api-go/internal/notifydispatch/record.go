@@ -14,7 +14,6 @@ const (
 	sourceSaved = "Saved"
 )
 
-// recordInput is the argument set for newRecord, shared by the enqueuer and decision dispatcher.
 type recordInput struct {
 	id          string
 	userID      string
@@ -25,8 +24,6 @@ type recordInput struct {
 	now         time.Time
 }
 
-// newRecord builds the DigestNotification the digest worker reads. A decision
-// update carries the PlanIt app_state string; a new application leaves Decision nil.
 func newRecord(in recordInput) notifications.DigestNotification {
 	n := notifications.DigestNotification{
 		ID:                     in.id,

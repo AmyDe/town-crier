@@ -33,9 +33,6 @@ type jwtClaims struct {
 	Iat int64  `json:"iat"`
 }
 
-// jwtProvider mints and caches an ES256-signed APNs provider JWT. A single
-// token is held in memory and re-signed under a mutex; the provider is intended
-// to be shared by a single Client across all device requests.
 type jwtProvider struct {
 	key    *ecdsa.PrivateKey
 	keyID  string
@@ -47,9 +44,6 @@ type jwtProvider struct {
 	mintedAt time.Time
 }
 
-// newJWTProvider parses a PKCS8 PEM .p8 auth key and returns a provider that
-// signs JWTs with it. The keyID populates the JWS header (kid) and the teamID
-// the payload (iss). now supplies the clock so tests can pin time.
 func newJWTProvider(pemBytes []byte, keyID, teamID string, now func() time.Time) (*jwtProvider, error) {
 	key, err := parseP8Key(pemBytes)
 	if err != nil {
@@ -58,8 +52,6 @@ func newJWTProvider(pemBytes []byte, keyID, teamID string, now func() time.Time)
 	return &jwtProvider{key: key, keyID: keyID, teamID: teamID, now: now}, nil
 }
 
-// parseP8Key decodes a PEM block and parses the PKCS8-encoded EC private key
-// Apple ships as a .p8 file.
 func parseP8Key(pemBytes []byte) (*ecdsa.PrivateKey, error) {
 	block, _ := pem.Decode(pemBytes)
 	if block == nil {
@@ -76,8 +68,6 @@ func parseP8Key(pemBytes []byte) (*ecdsa.PrivateKey, error) {
 	return key, nil
 }
 
-// current returns the cached JWT, minting a fresh one when none exists or the
-// cached token is older than the refresh interval.
 func (p *jwtProvider) current() (string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -96,17 +86,12 @@ func (p *jwtProvider) current() (string, error) {
 	return token, nil
 }
 
-// invalidate drops the cached token so the next current call re-signs. The
-// Client calls this on a 403 ExpiredProviderToken before retrying once.
 func (p *jwtProvider) invalidate() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.cached = ""
 }
 
-// mint signs a fresh JWS using ES256. crypto/ecdsa emits an ASN.1 DER
-// signature; the JWS form is the fixed-width r||s concatenation, so the (r, s)
-// pair is left-padded to the curve's 32-byte size.
 func (p *jwtProvider) mint(now time.Time) (string, error) {
 	headerJSON, err := json.Marshal(jwtHeader{Alg: "ES256", Kid: p.keyID})
 	if err != nil {

@@ -11,15 +11,12 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/watchzones"
 )
 
-// zoneMatcher runs the cross-partition point-in-zone lookup. It is purely
-// geographic, with no authority scoping, so a zone matches a containing
-// application regardless of either's authority.
+// zoneMatcher is purely geographic: a zone matches a containing application regardless of either's authority.
 type zoneMatcher interface {
 	FindZonesContaining(ctx context.Context, latitude, longitude float64) ([]watchzones.WatchZone, error)
 }
 
-// savedMatcher runs the cross-partition saved-bookmark lookup by canonical
-// {areaId}/{name} uid.
+// savedMatcher looks up saved bookmarks by canonical {areaId}/{name} uid.
 type savedMatcher interface {
 	UserIDsForApplication(ctx context.Context, applicationUID string, authorityID int) ([]string, error)
 }
