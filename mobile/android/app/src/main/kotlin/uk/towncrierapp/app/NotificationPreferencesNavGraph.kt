@@ -15,7 +15,6 @@ import uk.towncrierapp.presentation.features.notificationprefs.NotificationPrefe
 import uk.towncrierapp.presentation.features.notificationprefs.NotificationPreferencesViewModel
 import uk.towncrierapp.presentation.features.notificationprefs.NotificationSetupViewModel
 
-/** The notification preferences, opened from a Settings row. */
 @Serializable
 internal data object NotificationPreferencesDestination
 

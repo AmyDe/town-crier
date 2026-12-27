@@ -25,7 +25,6 @@ internal data class AlertNotification(
     val data: Map<String, String>,
 )
 
-/** `null` for a push with nothing to show. */
 internal fun alertNotification(
     title: String?,
     body: String?,
