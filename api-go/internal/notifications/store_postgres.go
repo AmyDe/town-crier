@@ -94,9 +94,6 @@ func scanDigestRowExtra(row pgx.CollectableRow, extra ...any) (DigestNotificatio
 	}, nil
 }
 
-// scanLatestUnreadRow hydrates the minimal 4-column projection used by
-// GetLatestUnreadByApplications (application_uid, decision, event_type,
-// created_at), coalescing an empty event_type to NewApplication.
 func scanLatestUnreadRow(row pgx.CollectableRow) (LatestUnread, error) {
 	var (
 		applicationUID string
@@ -396,9 +393,7 @@ func (s *PostgresStore) DeleteAllByUserID(ctx context.Context, userID string) er
 	return nil
 }
 
-// pgCountsByUsersQuery tallies each user's total and unread (read_at IS NULL)
-// notification counts in one grouped pass. Users with no notifications produce
-// no row — the caller defaults them to {0, 0}.
+// Users with no notifications produce no row; the caller defaults them to {0, 0}.
 const pgCountsByUsersQuery = "SELECT user_id, " +
 	"count(*) AS total, " +
 	"count(*) FILTER (WHERE read_at IS NULL) AS unread " +
@@ -440,9 +435,7 @@ func (s *PostgresStore) CountsByUsers(ctx context.Context, userIDs []string) (ma
 	return counts, nil
 }
 
-// pgTotalsQuery is the whole-table reach aggregate: total sent and how many are
-// still unread, over every user except $1. count(*) with no GROUP BY always
-// returns exactly one row (0 on an empty table), so CollectExactlyOneRow is safe.
+// count(*) with no GROUP BY always returns exactly one row, so CollectExactlyOneRow is safe.
 const pgTotalsQuery = "SELECT count(*) AS sent, " +
 	"count(*) FILTER (WHERE read_at IS NULL) AS unread FROM notifications WHERE user_id <> ALL($1)"
 
@@ -481,7 +474,6 @@ func (s *PostgresStore) PurgeOlderThan(ctx context.Context, cutoff time.Time) (i
 	return tag.RowsAffected(), nil
 }
 
-// eventTypeOrDefault maps an empty event_type column to EventNewApplication.
 func eventTypeOrDefault(s string) EventType {
 	if s == "" {
 		return EventNewApplication

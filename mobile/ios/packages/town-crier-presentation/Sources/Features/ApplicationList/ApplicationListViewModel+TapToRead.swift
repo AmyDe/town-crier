@@ -1,15 +1,10 @@
 import Foundation
 import TownCrierDomain
 
-/// Per-application "tap to read" mark-read flow (ADR 0035).
 extension ApplicationListViewModel {
 
-  /// Fires a per-application mark-read when the opened row shows an unread
-  /// badge, optimistically clearing that badge locally so ``unreadCount`` and
-  /// the Unread chip update without a refetch. Already-read/absent rows and
-  /// non-numeric authorities issue no request. Errors are swallowed — a later
-  /// fetch reconciles (ADR 0035). The composite mirrors the deep-link parser:
-  /// `applicationUid` is `id.name`; `authorityId` is `Int(id.authority)`.
+  /// Optimistically clears the row's unread badge before the request completes; a later fetch
+  /// reconciles a failure (ADR 0035).
   func markReadOnOpen(_ id: PlanningApplicationId) {
     guard let notificationStateRepository,
       let index = applications.firstIndex(where: { $0.id == id }),
@@ -20,9 +15,7 @@ extension ApplicationListViewModel {
     }
     let applicationUid = id.name
     applications[index] = applications[index].withLatestUnreadEvent(nil)
-    // Also push the OS app-icon badge, mirroring `markAllRead()`'s clear —
-    // otherwise the badge only catches up on the next foreground sync, i.e.
-    // after a relaunch.
+    // Without this the OS app-icon badge only catches up on the next foreground sync.
     globalUnreadCount = max(0, globalUnreadCount - 1)
     badgeSetter?.setBadge(globalUnreadCount)
     pendingMarkRead = Task { [weak self] in

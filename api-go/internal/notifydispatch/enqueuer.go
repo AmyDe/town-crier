@@ -51,19 +51,12 @@ type zoneRanker interface {
 	GetByUserID(ctx context.Context, userID string) ([]watchzones.WatchZone, error)
 }
 
-// pushQueue is the consumer-side contract the dispatchers hand an already
-// push-eligible notification to, in place of sending inline. *PushCoalescer
-// satisfies it. The coalescer does no gating of its own — a dispatcher must
-// only ever call Add for a notification it has already determined is
-// push-eligible (paid tier, push preference, per-source opt-in).
+// pushQueue takes only push-eligible notifications: the coalescer does no gating of its own.
 type pushQueue interface {
 	Add(userID string, n notifications.DigestNotification)
 }
 
-// notificationMetricsRecorder is the consumer-side slice of the metrics registry
-// the dispatchers record towncrier.notifications.created on, after a record is
-// successfully persisted. *metrics.Registry satisfies it; nil leaves the counter
-// dark (the default for the dispatch tests that don't assert on metrics).
+// notificationMetricsRecorder may be nil, which leaves towncrier.notifications.created unrecorded.
 type notificationMetricsRecorder interface {
 	NotificationCreated(ctx context.Context, eventType, sources string)
 }
@@ -124,7 +117,7 @@ func NewEnqueuer(
 
 // EnqueueForApplication runs the new-application zone fan-out for one polled
 // application: it finds every watch zone whose circle contains the application's
-// coordinates (cross-partition) and enqueues a NewApplication notification for
+// coordinates and enqueues a NewApplication notification for
 // each zone created on or before detectedAt, the moment we first learned of the
 // event. A zone created after that is skipped: its owner only subscribes to
 // events from creation onward. An application without coordinates fans out to

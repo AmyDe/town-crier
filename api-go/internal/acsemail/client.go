@@ -170,8 +170,6 @@ func repeatabilityID(key string) string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-// postSend signs and POSTs the email send request, returning the
-// Operation-Location URL to poll for completion.
 func (c *Client) postSend(ctx context.Context, body []byte, extra http.Header) (string, error) {
 	endpoint := c.creds.endpoint + sendPath + "?api-version=" + apiVersion
 	resp, err := c.signedRequest(ctx, http.MethodPost, endpoint, body, extra)
@@ -247,7 +245,6 @@ func (c *Client) pollOperation(ctx context.Context, opLocation string) error {
 	return fmt.Errorf("acsemail: operation did not complete within %d polls", c.maxPolls)
 }
 
-// getOperationStatus signs and GETs the operation-status URL.
 func (c *Client) getOperationStatus(ctx context.Context, opLocation string) (operationStatus, error) {
 	resp, err := c.signedRequest(ctx, http.MethodGet, opLocation, nil, nil)
 	if err != nil {
@@ -288,10 +285,6 @@ func throttleWait(retryAfter string, fallback time.Duration) time.Duration {
 	return min(wait, maxPollRetryAfter)
 }
 
-// signedRequest builds, signs, and performs one ACS request. It computes the
-// content hash, sets x-ms-date and x-ms-content-sha256, and attaches the
-// HMAC-SHA256 Authorization header over the request's path and query. extra
-// headers are added verbatim.
 func (c *Client) signedRequest(ctx context.Context, method, rawURL string, body []byte, extra http.Header) (*http.Response, error) {
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
@@ -353,8 +346,6 @@ func isSuccess(status string) bool {
 	return status == "Succeeded" || status == "OK"
 }
 
-// isTerminalFailure reports whether an ACS operation status is a failed terminal
-// state (as opposed to the in-flight "Running"/"NotStarted" states).
 func isTerminalFailure(status string) bool {
 	switch status {
 	case "Failed", "Canceled", "Cancelled":

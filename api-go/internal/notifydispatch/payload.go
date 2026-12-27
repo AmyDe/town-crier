@@ -94,8 +94,6 @@ func buildZoneSummaryPayload(count int, zoneName string, badge int, threadID str
 	return raw, nil
 }
 
-// buildSavedSummaryPayload renders the coalesced push for the per-user saved
-// (zone-less) bucket.
 func buildSavedSummaryPayload(count, badge int) (json.RawMessage, error) {
 	title, body := savedSummaryTitleBody(count)
 
@@ -183,9 +181,6 @@ func marshalFCMMessage(title, body, tag string, data map[string]string) (json.Ra
 	return raw, nil
 }
 
-// buildBucketFCMPayload renders one bucket's FCM message body, mirroring
-// buildBucketPayload: the rich single-app alert (with deep-link data) when
-// exactly one notification queued, otherwise the zone or saved summary.
 func buildBucketFCMPayload(bucketKey string, queued []notifications.DigestNotification, zoneNames map[string]string, tag string) (json.RawMessage, error) {
 	if len(queued) == 1 {
 		return buildAlertFCMPayload(queued[0], tag)

@@ -64,14 +64,11 @@ const freeTierNoticeText = "You're on the free weekly digest."
 // above the CTA button.
 const freeTierNoticeTemplate = `<tr><td align="center" data-testid="digest-free-tier-notice" style="padding-bottom:12px;font-size:12px;color:%s;">%s</td></tr>`
 
-// sectionHeaderTemplate renders a zone or "Saved Applications" section label.
 const sectionHeaderTemplate = `<tr><td style="padding:16px 0 8px 0;font-size:14px;color:%s;text-transform:uppercase;letter-spacing:0.08em;">
   %s %s
 </td></tr>
 `
 
-// cardTemplate is one notification card: a doc-header strip, then the
-// headline/type/description lines, each wrapped in the detail-page link.
 const cardTemplate = `<tr><td style="padding:0 0 8px 0;">
   <table width="100%%" cellpadding="0" cellspacing="0" role="presentation" style="background:%s;border-radius:6px;">
     %s
@@ -83,7 +80,6 @@ const cardTemplate = `<tr><td style="padding:0 0 8px 0;">
   </table>
 </td></tr>`
 
-// docHeaderTemplate is the mono reference/date strip above each card's headline.
 const docHeaderTemplate = `<tr><td style="padding:0 0 6px 0;border-bottom:1px solid %s;">
   <table width="100%%" cellpadding="0" cellspacing="0" role="presentation"><tr>
     <td align="left" data-testid="digest-notification-reference" style="font-family:%s;font-size:11px;color:%s;">%s</td>
@@ -91,14 +87,10 @@ const docHeaderTemplate = `<tr><td style="padding:0 0 6px 0;border-bottom:1px so
   </tr></table>
 </td></tr>`
 
-// decisionChipTemplate and savedIndicatorTemplate are the two outlined "stamp"
-// pills.
 const decisionChipTemplate = `<span style="display:inline-block;background:transparent;border:1px solid %s;color:%s;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:2px 6px;border-radius:4px;margin-right:6px;">[%s]</span>`
 
 const savedIndicatorTemplate = `<span data-saved-indicator style="display:inline-block;background:transparent;border:1px solid %s;color:%s;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:2px 6px;border-radius:4px;margin-left:6px;">★ saved</span>`
 
-// watchZoneDigest groups a watch zone's display name with the notifications that
-// fell inside it.
 type watchZoneDigest struct {
 	name          string
 	notifications []notifications.DigestNotification
@@ -172,8 +164,6 @@ func buildDigestHTML(zoneSections []watchZoneDigest, savedApplications []notific
 	)
 }
 
-// decisionChipHex maps a vocabulary.UKDisplayString label to its status ink
-// colour, falling back to the primary text colour for an unrecognised label.
 func decisionChipHex(label string) string {
 	switch label {
 	case "Approved":
@@ -189,12 +179,7 @@ func decisionChipHex(label string) string {
 	}
 }
 
-// buildNotificationCard renders one application card for the digest body: a
-// mono reference/date strip, a sans headline (the address, optionally
-// prefixed by the outlined decision-label stamp and suffixed by the outlined
-// "saved" stamp), the application type, and a truncated description. Each
-// line links to the application detail page so iOS Universal Links open the
-// app.
+// buildNotificationCard links each line to the application detail page so iOS Universal Links open the app.
 func buildNotificationCard(n notifications.DigestNotification) string {
 	addressLine := html.EscapeString(n.ApplicationAddress)
 	if n.EventType == notifications.EventDecisionUpdate {
@@ -246,8 +231,6 @@ func buildApplicationDetailURL(applicationUID string) string {
 	return "https://towncrierapp.uk/applications/" + strings.Join(segments, "/")
 }
 
-// truncate caps text at maxLength, replacing the tail with an ellipsis when it
-// overflows.
 func truncate(text string, maxLength int) string {
 	runes := []rune(text)
 	if len(runes) <= maxLength {

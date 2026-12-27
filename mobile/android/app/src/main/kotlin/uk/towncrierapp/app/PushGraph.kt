@@ -19,7 +19,6 @@ internal class PushGraph(
         core.storage.accountData.register { core.platform.push.clearNotifications() }
     }
 
-    /** Registers each session as it starts, and drops the token of one that expired. Never returns for a StateFlow. */
     suspend fun follow(sessions: Flow<SessionState>) {
         sessions.collect { state ->
             when (state) {

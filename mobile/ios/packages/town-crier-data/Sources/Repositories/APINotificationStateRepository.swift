@@ -67,8 +67,7 @@ struct NotificationStateDTO: Decodable, Sendable {
   let totalUnreadCount: Int
 
   func toDomain() -> NotificationState {
-    // Fractional seconds are present only when non-zero; the epoch fallback
-    // covers unparseable input.
+    // Fractional seconds are present only when non-zero.
     let date = DotNetTimeParser.date(from: lastReadAt) ?? Date(timeIntervalSince1970: 0)
     return NotificationState(
       lastReadAt: date,

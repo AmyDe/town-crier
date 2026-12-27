@@ -37,16 +37,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     Task { await registrar?.didFailToRegister(error: error) }
   }
 
-  /// UIKit-level Universal Link fallback: SwiftUI's `.onContinueUserActivity`
-  /// was observed on a device to sometimes not fire. The system calls this for
-  /// both warm continuation and cold launch. Deprecated in iOS 26 in favour of
-  /// `scene(_:continue:)`, but kept because SwiftUI owns the scene lifecycle.
+  /// Universal Link fallback: SwiftUI's `.onContinueUserActivity` was observed on a device to
+  /// sometimes not fire. Deprecated in iOS 26, but kept because SwiftUI owns the scene lifecycle.
   ///
-  /// `@escaping` below is required even though this implementation never
-  /// calls `restorationHandler`: the closure is bridged from an
-  /// Objective-C block in the `UIApplicationDelegate` protocol requirement,
-  /// so dropping the keyword risks silently failing to satisfy that
-  /// requirement (i.e. never being called by UIKit at all).
+  /// `@escaping` is required: without it the protocol requirement may silently go unsatisfied
+  /// and UIKit never calls this.
   func application(
     _ application: UIApplication,
     continue userActivity: NSUserActivity,
