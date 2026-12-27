@@ -33,6 +33,9 @@ type handler struct {
 //	GET  /v1/billing/status    -> {"available":true,"lastCheckoutOutcome":null,"trialAvailable":true}
 //	POST /v1/webhooks/stripe
 //
+// While a plan change waits for the end of the paid period, status also carries
+// "scheduledChange":{"plan":"personal_monthly","startsAt":"<RFC 3339>"}.
+//
 // Errors are {"error","code","message"}: 400 invalid_plan, 404
 // no_billing_account or user_not_found, and 409 already_subscribed, which also
 // carries "source".
@@ -59,6 +62,13 @@ type statusResponse struct {
 	Available           bool    `json:"available"`
 	LastCheckoutOutcome *string `json:"lastCheckoutOutcome"`
 	TrialAvailable      bool    `json:"trialAvailable"`
+
+	ScheduledChange *scheduledChangeResponse `json:"scheduledChange,omitempty"`
+}
+
+type scheduledChangeResponse struct {
+	Plan     string               `json:"plan"`
+	StartsAt *platform.DotNetTime `json:"startsAt"`
 }
 
 func (h *handler) available(next http.HandlerFunc) http.HandlerFunc {
@@ -109,8 +119,8 @@ func (h *handler) writeURL(w http.ResponseWriter, r *http.Request, url string, e
 	}
 }
 
-// status always answers 200 to a signed-in user: a ledger failure reads as no
-// outcome and no trial.
+// status always answers 200 to a signed-in user: a failure reads as no outcome,
+// no trial or no scheduled change.
 func (h *handler) status(w http.ResponseWriter, r *http.Request) {
 	res := statusResponse{Available: h.svc != nil}
 	if h.svc != nil {
@@ -123,6 +133,13 @@ func (h *handler) status(w http.ResponseWriter, r *http.Request) {
 		}
 		if res.TrialAvailable, err = h.svc.trialAvailable(r.Context(), auth.Subject(r.Context())); err != nil {
 			h.logger.ErrorContext(r.Context(), "read trial availability", "error", err)
+		}
+		next, startsAt, err := h.svc.scheduledChange(r.Context(), auth.Subject(r.Context()))
+		if err != nil {
+			h.logger.ErrorContext(r.Context(), "read scheduled plan change", "error", err)
+		}
+		if next != "" {
+			res.ScheduledChange = &scheduledChangeResponse{Plan: next, StartsAt: platform.DotNetTimePtr(&startsAt)}
 		}
 	}
 	h.writeJSON(w, r, http.StatusOK, res)

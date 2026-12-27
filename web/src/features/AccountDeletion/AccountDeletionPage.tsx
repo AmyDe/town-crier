@@ -48,7 +48,7 @@ export function AccountDeletionPage() {
           without a refund. The <Link to="/legal/terms">Terms</Link> say when you&apos;re due one. If
           you are, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> before you delete.
         </p>
-        <p>If you bought Pro for life on this website, you lose it and we don&apos;t refund it.</p>
+        <p>If you bought Pro Lifetime on this website, you lose it and we don&apos;t refund it.</p>
       </Section>
 
       <Section title="In the app">

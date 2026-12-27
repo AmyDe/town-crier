@@ -9,7 +9,7 @@ private let kBase =
 private let kWebsite =
   "Your website subscription ends straight away, without a refund. If you're due one, email "
   + "support@towncrierapp.uk before you delete."
-private let kWebsiteLifetime = "You'll lose Pro for life, and we won't refund it."
+private let kWebsiteLifetime = "You'll lose Pro Lifetime, and we won't refund it."
 private let kAppStore =
   "This doesn't cancel your App Store subscription. Cancel it with Apple first, or you'll keep paying."
 

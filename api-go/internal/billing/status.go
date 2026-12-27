@@ -19,6 +19,33 @@ const (
 // Checkout Session.
 const pendingFor = 24 * time.Hour
 
+// scheduleTimeout bounds the call to Stripe that a status request makes.
+const scheduleTimeout = 3 * time.Second
+
+// scheduledChange returns the plan that the user's renewing web subscription
+// moves to at the end of the paid period, and when. The plan is empty when no
+// change is waiting. The ledger does not hold it, so this asks Stripe.
+func (s *Service) scheduledChange(ctx context.Context, userID string) (planKey string, startsAt time.Time, err error) {
+	grants, err := s.ledger.Grants(ctx, userID)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("list grants: %w", err)
+	}
+	for _, g := range grants {
+		if g.Source != entitlements.SourceStripe || !g.AutoRenew || !g.GivesAccessAt(s.now()) {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(ctx, scheduleTimeout)
+		defer cancel()
+		next, err := s.stripe.ScheduledPrice(ctx, g.ExternalID)
+		if err != nil {
+			return "", time.Time{}, err
+		}
+		pl, _ := s.cfg.Prices.plan(next.PriceID)
+		return pl.key, next.StartsAt, nil
+	}
+	return "", time.Time{}, nil
+}
+
 // trialAvailable reports whether a subscription checkout would start with the
 // free trial.
 func (s *Service) trialAvailable(ctx context.Context, userID string) (bool, error) {

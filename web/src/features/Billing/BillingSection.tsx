@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { UserProfile } from '../../domain/types';
+import type { BillingPlan, ScheduledPlanChange, UserProfile } from '../../domain/types';
 import { PlanPicker } from './PlanPicker';
 import { sourceTraits, type Seller } from './sourceTraits';
 import type { BillingActionError, CheckoutResult, useBilling } from './useBilling';
@@ -46,9 +46,15 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London',
 });
 
-function planSummary(profile: UserProfile, source: string): string {
+const PLAN_LABELS: Partial<Record<BillingPlan, string>> = {
+  personal_monthly: 'Personal, paid monthly',
+  pro_monthly: 'Pro, paid monthly',
+  pro_annual: 'Pro, paid yearly',
+};
+
+function planSummary(profile: UserProfile, source: string, change: ScheduledPlanChange | null): string {
   const { seller, lifetime } = sourceTraits(source);
-  if (lifetime) return 'You have Pro for life.';
+  if (lifetime) return 'You have Pro Lifetime.';
 
   const summary = `You're on ${profile.tier}.`;
   const end = profile.subscriptionPeriodEnd ? new Date(profile.subscriptionPeriodEnd) : null;
@@ -60,15 +66,19 @@ function planSummary(profile: UserProfile, source: string): string {
   }
 
   const renews = failedPaymentFix !== undefined && profile.subscriptionAutoRenew;
+  const nextPlan = change && PLAN_LABELS[change.plan];
+  if (renews && nextPlan) {
+    return `${summary} You'll move to ${nextPlan}, on ${DATE_FORMAT.format(new Date(change.startsAt))}.`;
+  }
   return `${summary} It ${renews ? 'renews' : 'ends'} on ${DATE_FORMAT.format(end)}.`;
 }
 
-function checkoutMessage(checkout: CheckoutResult): string {
+function checkoutMessage(checkout: CheckoutResult, summary: string | null): string {
   switch (checkout.kind) {
     case 'checking':
       return 'Checking your payment.';
     case 'success':
-      return `You're on ${checkout.tier}.`;
+      return summary ?? `You're on ${checkout.tier}.`;
     case 'rejected':
       return "Town Crier only takes UK cards, so we cancelled this purchase. If you were charged, we've refunded you in full.";
     case 'timeout':
@@ -97,7 +107,7 @@ interface Props {
 }
 
 export function BillingSection({ profile, billing }: Props) {
-  const { trialAvailable, checkout, isBusy, actionError, subscribe, manage } = billing;
+  const { trialAvailable, scheduledChange, checkout, isBusy, actionError, subscribe, manage } = billing;
   const statusRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -116,7 +126,8 @@ export function BillingSection({ profile, billing }: Props) {
     traits && (renewsInStore || traits.seller === 'elsewhere') ? SELLERS[traits.seller] : null;
   const awaitingPlan = checkout !== null && checkout.kind !== 'rejected';
   const canBuy = !awaitingPlan && !hasPortal && !lifetime && !managedAway;
-  const showSummary = source !== null && checkout?.kind !== 'success';
+  const summary = source === null ? null : planSummary(profile, source, scheduledChange);
+  const showSummary = summary !== null && checkout?.kind !== 'success';
 
   const manageButton = (
     <button type="button" className={styles.secondaryButton} disabled={isBusy} onClick={() => void manage()}>
@@ -129,9 +140,9 @@ export function BillingSection({ profile, billing }: Props) {
       <h2 id="billing-heading" className={styles.title}>Billing</h2>
       <div className={styles.card}>
         <div ref={statusRef} tabIndex={-1} aria-live="polite" className={styles.status}>
-          {checkout && <p className={styles.text}>{checkoutMessage(checkout)}</p>}
+          {checkout && <p className={styles.text}>{checkoutMessage(checkout, summary)}</p>}
         </div>
-        {showSummary && <p className={styles.text}>{planSummary(profile, source)}</p>}
+        {showSummary && <p className={styles.text}>{summary}</p>}
         {managedAway && <p className={styles.text}>{managedAway.notice}</p>}
         {managedAway?.link && (
           <a className={styles.link} href={managedAway.link.href}>

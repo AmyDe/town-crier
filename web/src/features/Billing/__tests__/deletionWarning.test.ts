@@ -7,7 +7,7 @@ describe('deletionWarning', () => {
   it.each<[string, Partial<UserProfile>, RegExp]>([
     ['a renewing website subscription', { subscriptionSource: 'stripe', subscriptionAutoRenew: true }, /website subscription ends straight away, without a refund.*email support@towncrierapp\.uk/],
     ['a cancelled website subscription with time left', { subscriptionSource: 'stripe', subscriptionAutoRenew: false }, /website subscription ends straight away/],
-    ['website lifetime', { subscriptionSource: 'stripe_lifetime' }, /lose Pro for life, and we won't refund it/],
+    ['website lifetime', { subscriptionSource: 'stripe_lifetime' }, /lose Pro Lifetime, and we won't refund it/],
     ['a renewing App Store subscription', { subscriptionSource: 'apple', subscriptionAutoRenew: true }, /doesn't cancel your App Store subscription/],
     ['a renewing Google Play subscription', { subscriptionSource: 'google', subscriptionAutoRenew: true }, /doesn't cancel your Google Play subscription/],
     ['a source this build does not know', { subscriptionSource: 'carrier_pigeon' as SubscriptionSource }, /somewhere else/],

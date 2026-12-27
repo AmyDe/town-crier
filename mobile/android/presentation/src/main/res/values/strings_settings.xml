@@ -35,7 +35,7 @@
     <string name="settings_delete_confirm_title">Delete Account</string>
     <string name="settings_delete_confirm_message">This will permanently delete your account and all associated data. This action cannot be undone.</string>
     <string name="settings_delete_warning_website">Your website subscription ends straight away, without a refund. If you\'re due one, email support@towncrierapp.uk before you delete.</string>
-    <string name="settings_delete_warning_website_lifetime">You\'ll lose Pro for life, and we won\'t refund it.</string>
+    <string name="settings_delete_warning_website_lifetime">You\'ll lose Pro Lifetime, and we won\'t refund it.</string>
     <string name="settings_delete_warning_app_store">This doesn\'t cancel your App Store subscription. Cancel it with Apple first, or you\'ll keep paying.</string>
     <string name="settings_delete_confirm_button">Delete</string>
     <string name="settings_delete_cancel_button">Cancel</string>

@@ -57,7 +57,7 @@ const ALL_PLANS = [
   'Subscribe to Personal, monthly',
   'Subscribe to Pro, monthly',
   'Subscribe to Pro, yearly',
-  'Buy Pro for life',
+  'Buy Pro Lifetime',
 ];
 const PRO_PLANS = ALL_PLANS.slice(1);
 
@@ -141,6 +141,44 @@ describe('Billing section', () => {
     expect(redirects).toEqual(['https://billing.stripe.com/p/1']);
   });
 
+  it.each([
+    ['personal_monthly', "You're on Pro. You'll move to Personal, paid monthly, on 2 January 2098."],
+    ['pro_monthly', "You're on Pro. You'll move to Pro, paid monthly, on 2 January 2098."],
+    ['pro_annual', "You're on Pro. You'll move to Pro, paid yearly, on 2 January 2098."],
+  ] as const)('names a waiting change to %s', async (plan, summary) => {
+    billing.getStatusResult = {
+      available: true,
+      lastCheckoutOutcome: null,
+      trialAvailable: false,
+      scheduledChange: { plan, startsAt: '2098-01-02T10:00:00+00:00' },
+    };
+    await renderBillingFor({
+      subscriptionSource: 'stripe',
+      subscriptionAutoRenew: true,
+      subscriptionPeriodEnd: '2098-01-02T10:00:00+00:00',
+    });
+
+    expect(screen.getByText(summary)).toBeInTheDocument();
+    expect(screen.queryByText(/renews on/i)).not.toBeInTheDocument();
+  });
+
+  it('puts a failed payment before a waiting change', async () => {
+    billing.getStatusResult = {
+      available: true,
+      lastCheckoutOutcome: null,
+      trialAvailable: false,
+      scheduledChange: { plan: 'personal_monthly', startsAt: '2098-01-02T10:00:00+00:00' },
+    };
+    await renderBillingFor({
+      subscriptionSource: 'stripe',
+      subscriptionAutoRenew: true,
+      subscriptionPeriodEnd: '2020-01-01T00:00:00+00:00',
+    });
+
+    expect(screen.getByText(/your last payment didn't go through/i)).toBeInTheDocument();
+    expect(screen.queryByText(/you'll move to/i)).not.toBeInTheDocument();
+  });
+
   it('shows an end date for a cancelled web subscription', async () => {
     await renderBillingFor({
       subscriptionSource: 'stripe',
@@ -167,7 +205,7 @@ describe('Billing section', () => {
   it('keeps the web lifetime holder on Manage billing only', async () => {
     await renderBillingFor({ subscriptionSource: 'stripe_lifetime', subscriptionPeriodEnd: null });
 
-    expect(screen.getByText('You have Pro for life.')).toBeInTheDocument();
+    expect(screen.getByText('You have Pro Lifetime.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Manage billing' })).toBeInTheDocument();
     expect(subscribeButtons()).toEqual([]);
   });
@@ -202,7 +240,7 @@ describe('Billing section', () => {
   it('shows no buttons for App Store lifetime', async () => {
     await renderBillingFor({ subscriptionSource: 'apple_lifetime' });
 
-    expect(screen.getByText('You have Pro for life.')).toBeInTheDocument();
+    expect(screen.getByText('You have Pro Lifetime.')).toBeInTheDocument();
     expect(subscribeButtons()).toEqual([]);
     expect(screen.queryByRole('button', { name: 'Manage billing' })).not.toBeInTheDocument();
   });
@@ -276,7 +314,7 @@ describe('Billing section', () => {
   it('shows no buttons for Google Play lifetime', async () => {
     await renderBillingFor({ subscriptionSource: 'google_lifetime' });
 
-    expect(screen.getByText('You have Pro for life.')).toBeInTheDocument();
+    expect(screen.getByText('You have Pro Lifetime.')).toBeInTheDocument();
     expect(screen.queryByText(GOOGLE_NOTICE)).not.toBeInTheDocument();
     expect(subscribeButtons()).toEqual([]);
     expect(screen.queryByRole('button', { name: 'Manage billing' })).not.toBeInTheDocument();
@@ -427,12 +465,21 @@ describe('Return from checkout', () => {
     });
     renderPage({ url: '/settings?checkout=success' });
 
-    const message = await screen.findByText("You're on Pro.");
     await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^$/));
+    const message = screen.getByText("You're on Pro. It renews on 11 July 2098.");
 
     expect(message.closest('[aria-live="polite"]')).not.toBeNull();
     expect(message.closest('[aria-live="polite"]')).toHaveFocus();
     expect(planChanges).toBe(1);
+  });
+
+  it('names a lifetime purchase without a reload', async () => {
+    billing.getStatusResult = { available: true, lastCheckoutOutcome: 'active', trialAvailable: true };
+    settings.fetchProfileResult = proUserProfile({ subscriptionSource: 'stripe_lifetime', subscriptionPeriodEnd: null });
+    renderPage({ url: '/settings?checkout=success' });
+
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^$/));
+    expect(screen.getByText('You have Pro Lifetime.')).toBeInTheDocument();
   });
 
   it('hides the plans while the payment is being checked', async () => {
