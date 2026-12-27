@@ -1,7 +1,6 @@
 import TownCrierDomain
 import UserNotifications
 
-/// Adapts `UNUserNotificationCenter` to `NotificationPermissionProvider`.
 struct UNNotificationPermissionProvider: NotificationPermissionProvider {
   func requestPermission() async throws -> Bool {
     try await UNUserNotificationCenter.current().requestAuthorization(options: [

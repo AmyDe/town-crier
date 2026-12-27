@@ -19,9 +19,6 @@ final class NotificationDelegate: NSObject, @preconcurrency UNUserNotificationCe
     self.coordinator = coordinator
   }
 
-  /// Forwards the APNs `userInfo` payload to `AppCoordinator.handlePushTap`,
-  /// which routes the application deep link and marks that application read.
-  /// Digest pushes carry no application deep link and no-op.
   func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     didReceive response: UNNotificationResponse
