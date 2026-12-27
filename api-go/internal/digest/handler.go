@@ -211,12 +211,8 @@ func (h *Handler) RunWeekly(ctx context.Context) error {
 	return nil
 }
 
-// sendWeeklyPush builds and sends the weekly digest push across both platforms
-// (APNs for iOS tokens, FCM for Android tokens), then prunes any device tokens
-// either sender reports invalid. It reports whether a send succeeded; a user
-// with no devices is a no-op that reports false. The badge is the total unread
-// count (read_at IS NULL), distinct from the digest application count; FCM
-// carries no badge (Android badges are channel-driven).
+// sendWeeklyPush reports whether a send succeeded; a user with no devices reports false.
+// FCM carries no badge because Android badges are channel-driven.
 func (h *Handler) sendWeeklyPush(ctx context.Context, profile *profiles.UserProfile, applicationCount int) bool {
 	devices, err := h.devices.ListByUser(ctx, profile.UserID)
 	if err != nil {
@@ -334,7 +330,8 @@ func (h *Handler) RunHourly(ctx context.Context) error {
 		}
 
 		for _, n := range included {
-			if err := h.notifications.MarkEmailSent(ctx, markSent(n)); err != nil {
+			n.MarkEmailSent()
+			if err := h.notifications.MarkEmailSent(ctx, n); err != nil {
 				h.logger.ErrorContext(ctx, "hourly digest: mark email sent failed", "user", userID, "notification", n.ID, "error", err)
 			}
 		}
@@ -363,12 +360,6 @@ func filterByInstantGate(notifs []notifications.DigestNotification, zones []watc
 		}
 	}
 	return included
-}
-
-// markSent returns a copy of n with EmailSent set, ready to upsert.
-func markSent(n notifications.DigestNotification) notifications.DigestNotification {
-	n.MarkEmailSent()
-	return n
 }
 
 // hourlyCycleKey identifies the hourly digest window containing now.
