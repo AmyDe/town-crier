@@ -15,8 +15,8 @@ runs:
     - name: Install Pulumi CLI
       shell: bash
       env:
-        PULUMI_VERSION: 3.281.0
-        PULUMI_SHA256: 8518ab4ea43bc32825b4c618d80657e201258e16c32f98b745b51cf8ef28a8da
+        PULUMI_VERSION: 3.282.0
+        PULUMI_SHA256: 6168fab330f12ffc33db930d171a83f85059d959ad20c9931a4d14755c4f3f3b
       run: |
         set -euo pipefail
         if [ "$RUNNER_OS" != "Linux" ] || [ "$RUNNER_ARCH" != "X64" ]; then
