@@ -14,6 +14,10 @@ const (
 	EventDowngraded     EventType = "downgraded"
 	EventPlanChanged    EventType = "plan_changed"
 	EventRevertedToFree EventType = "reverted_to_free"
+	// EventRenewalCancelled and EventRenewalResumed report auto-renew turned off
+	// or back on while the tier and plan stay the same.
+	EventRenewalCancelled EventType = "renewal_cancelled"
+	EventRenewalResumed   EventType = "renewal_resumed"
 	// EventBillingAlert asks the owner to look at a billing problem. It carries
 	// no tier change: the from and to fields are empty.
 	EventBillingAlert EventType = "billing_alert"
@@ -71,6 +75,10 @@ func Classify(before, after Snapshot) (EventType, bool) {
 		return EventTrialConverted, true
 	case before.Plan != after.Plan:
 		return EventPlanChanged, true
+	case !before.Cancelled && after.Cancelled:
+		return EventRenewalCancelled, true
+	case before.Cancelled && !after.Cancelled:
+		return EventRenewalResumed, true
 	default:
 		return "", false
 	}

@@ -27,6 +27,9 @@ type Snapshot struct {
 	Tier    profiles.SubscriptionTier
 	Plan    Plan
 	InTrial bool
+	// Cancelled is true for a monthly or annual plan whose auto-renew is known
+	// to be off. Unknown status is not cancelled.
+	Cancelled bool
 }
 
 // SnapshotOf reads the profile's stored (not effective) subscription state. The
@@ -34,10 +37,12 @@ type Snapshot struct {
 // effective-tier snapshot would hide every sweep downgrade.
 func SnapshotOf(p *profiles.UserProfile) Snapshot {
 	plan := planOf(p)
+	recurring := plan == PlanMonthly || plan == PlanAnnual
 	return Snapshot{
-		Tier:    p.Tier,
-		Plan:    plan,
-		InTrial: (plan == PlanMonthly || plan == PlanAnnual) && p.SubscriptionInTrial,
+		Tier:      p.Tier,
+		Plan:      plan,
+		InTrial:   recurring && p.SubscriptionInTrial,
+		Cancelled: recurring && p.SubscriptionAutoRenew != nil && !*p.SubscriptionAutoRenew,
 	}
 }
 
