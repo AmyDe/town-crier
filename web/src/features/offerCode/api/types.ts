@@ -1,7 +1,7 @@
-type Tier = 'Personal' | 'Pro';
+import type { SubscriptionTier } from '../../../domain/types';
 
 export interface RedeemResult {
-  readonly tier: Tier;
+  readonly tier: Exclude<SubscriptionTier, 'Free'>;
   readonly expiresAt: string; // ISO-8601
 }
 
