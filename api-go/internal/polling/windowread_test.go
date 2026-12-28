@@ -202,51 +202,72 @@ func TestWindowReader_FullReadMaxAgeZeroAlwaysReadsEverything(t *testing.T) {
 	}
 }
 
-func TestWindowReader_ShortReadLeavesWindowDue(t *testing.T) {
+func TestWindowReader_FullReadCompletesWhateverTheTotalSays(t *testing.T) {
 	t.Parallel()
-	r := newReaderRig(t, map[int]planit.FetchPageResult{0: page(0, 300, 700), 300: page(300, 300, 700), 600: endPage(600, 50, 700)})
-
-	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
-
-	if res.Complete || !res.Short || res.Stop != "" {
-		t.Fatalf("res = %+v", res)
+	repeated := page(300, 100, 400)
+	repeated.Applications = recs(0, 100)
+	tests := []struct {
+		name  string
+		pages map[int]planit.FetchPageResult
+		read  int
+		warn  []string
+	}{
+		{"fewer records than total", map[int]planit.FetchPageResult{0: page(0, 300, 700), 300: page(300, 300, 700), 600: endPage(600, 50, 700)}, 650,
+			[]string{"distinct=650", "skipped=0", "total=700", "pages=3"}},
+		{"total beyond the last page", map[int]planit.FetchPageResult{0: page(0, 17, 18), 17: endPage(17, 0, 18)}, 17,
+			[]string{"distinct=17", "skipped=0", "total=18", "pages=2"}},
+		{"repeated records count once", map[int]planit.FetchPageResult{0: page(0, 300, 400), 300: repeated}, 300,
+			[]string{"distinct=300", "skipped=0", "total=400", "pages=2"}},
+		{"more records than total", map[int]planit.FetchPageResult{0: fullPage(0, 300, 400), 300: fullPage(300, 300, 400), 600: fullPage(600, 50, 400)}, 650,
+			[]string{"distinct=650", "skipped=0", "total=400", "pages=3"}},
+		{"records equal total", map[int]planit.FetchPageResult{0: page(0, 300, 350), 300: page(300, 50, 350)}, 350, nil},
 	}
-	if len(r.writer.fulls) != 0 || len(r.writer.probes) != 0 {
-		t.Fatalf("a short read must not mark anything, got %+v", r.writer)
-	}
-	if !strings.Contains(r.logs.String(), "poll.window_short") {
-		t.Fatalf("logs = %s", r.logs.String())
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := newReaderRig(t, tc.pages)
+
+			res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
+
+			if res.Probe || res.Stop != "" || res.Err != nil {
+				t.Fatalf("res = %+v", res)
+			}
+			if len(r.writer.fulls) != 1 || r.writer.fulls[0].total != tc.read {
+				t.Fatalf("fulls = %+v, want one with total %d", r.writer.fulls, tc.read)
+			}
+			logs := r.logs.String()
+			if tc.warn == nil {
+				if strings.Contains(logs, "level=WARN") {
+					t.Fatalf("unexpected warning: %s", logs)
+				}
+				return
+			}
+			if n := strings.Count(logs, "level=WARN"); n != 1 {
+				t.Fatalf("warnings = %d, want 1: %s", n, logs)
+			}
+			for _, want := range append(tc.warn, "poll.window_count_mismatch", "axis=", "day=2026-06-09") {
+				if !strings.Contains(logs, want) {
+					t.Fatalf("logs missing %q: %s", want, logs)
+				}
+			}
+		})
 	}
 }
 
-func TestWindowReader_TotalAboveRecordsEndsShortWithoutError(t *testing.T) {
+func TestWindowReader_HigherTotalThanStoredCountForcesAnotherFullRead(t *testing.T) {
 	t.Parallel()
-	r := newReaderRig(t, map[int]planit.FetchPageResult{0: page(0, 17, 18), 17: endPage(17, 0, 18)})
-
-	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
-
-	if !res.Short || res.Complete || res.Stop != "" || res.Err != nil || res.Pages != 2 {
-		t.Fatalf("res = %+v", res)
+	r := newReaderRig(t, map[int]planit.FetchPageResult{0: page(0, 300, 354), 300: endPage(300, 50, 354)})
+	r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
+	if len(r.writer.fulls) != 1 {
+		t.Fatalf("writer = %+v", r.writer)
 	}
-	if len(r.writer.fulls) != 0 || len(r.writer.probes) != 0 {
-		t.Fatalf("a short read must not mark anything, got %+v", r.writer)
-	}
-	if !strings.Contains(r.logs.String(), "poll.window_short") {
-		t.Fatalf("logs = %s", r.logs.String())
-	}
-}
+	stored := WindowState{LastTotal: intPtr(r.writer.fulls[0].total), LastFullReadAt: tp(r.now)}
+	r.now = r.now.AddDate(0, 0, 1)
 
-func TestWindowReader_DuplicatesDoNotCountTowardsCompleteness(t *testing.T) {
-	t.Parallel()
-	dup := page(0, 300, 400)
-	second := page(300, 100, 400)
-	second.Applications = recs(0, 100) // repeats uids u0..u99
-	r := newReaderRig(t, map[int]planit.FetchPageResult{0: dup, 300: second})
+	res := r.reader.ReadWindow(context.Background(), testWindow(), stored)
 
-	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
-
-	if res.Complete || !res.Short {
-		t.Fatalf("res = %+v", res)
+	if res.Probe || res.Pages != 2 || len(r.writer.probes) != 0 || len(r.writer.fulls) != 2 {
+		t.Fatalf("res = %+v writer = %+v", res, r.writer)
 	}
 }
 
@@ -410,18 +431,16 @@ func TestWindowReader_HooksSeeEveryPageAndTheFullRead(t *testing.T) {
 	}
 }
 
-func TestWindowReader_HooksSeeAShortRead(t *testing.T) {
+func TestWindowReader_FullReadHookRunsWhenRecordsAreBelowTotal(t *testing.T) {
 	t.Parallel()
-	last := page(300, 50, 400)
-	last.HasMorePages = false
-	r := newReaderRig(t, map[int]planit.FetchPageResult{0: page(0, 300, 400), 300: last})
+	r := newReaderRig(t, map[int]planit.FetchPageResult{0: page(0, 300, 400), 300: endPage(300, 50, 400)})
 	h := &recordingHooks{}
 	r.reader.WithHooks(h)
 
-	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
+	r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
 
-	if !res.Short || h.calls[len(h.calls)-1] != "short" {
-		t.Fatalf("res = %+v calls = %v", res, h.calls)
+	if got := h.calls[len(h.calls)-1]; got != "full:350:21:00:21:00" {
+		t.Fatalf("calls = %v", h.calls)
 	}
 }
 
@@ -512,30 +531,6 @@ func fullPage(from, n, total int) planit.FetchPageResult {
 	return p
 }
 
-func TestWindowReader_TotalBelowRecordsReadsToEndAndStoresCountRead(t *testing.T) {
-	t.Parallel()
-	r := newReaderRig(t, map[int]planit.FetchPageResult{
-		0:   fullPage(0, 300, 400),
-		300: fullPage(300, 300, 400),
-		600: fullPage(600, 50, 400),
-	})
-
-	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
-
-	if !res.Complete || res.Short || res.Pages != 3 || res.Stop != "" {
-		t.Fatalf("res = %+v", res)
-	}
-	if len(r.writer.fulls) != 1 || r.writer.fulls[0].total != 650 {
-		t.Fatalf("fulls = %+v, want one with total 650", r.writer.fulls)
-	}
-	logs := r.logs.String()
-	for _, want := range []string{"poll.window_total_low", "distinct=650", "total=400", "skipped=0", "pages=3"} {
-		if !strings.Contains(logs, want) {
-			t.Fatalf("logs missing %q: %s", want, logs)
-		}
-	}
-}
-
 func TestWindowReader_ProbeRejectsTotalBelowStoredCount(t *testing.T) {
 	t.Parallel()
 	r := newReaderRig(t, map[int]planit.FetchPageResult{
@@ -571,7 +566,7 @@ func TestWindowReader_ExactMultipleOfPageSizeEndsOnEmptyPage(t *testing.T) {
 	if len(r.writer.fulls) != 1 || r.writer.fulls[0].total != 600 {
 		t.Fatalf("fulls = %+v, want one with total 600", r.writer.fulls)
 	}
-	if strings.Contains(r.logs.String(), "poll.window_total_low") {
-		t.Fatalf("unexpected total_low warning: %s", r.logs.String())
+	if strings.Contains(r.logs.String(), "poll.window_count_mismatch") {
+		t.Fatalf("unexpected mismatch warning: %s", r.logs.String())
 	}
 }
