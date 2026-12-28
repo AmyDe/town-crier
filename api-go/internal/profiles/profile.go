@@ -191,8 +191,8 @@ type UserProfile struct {
 	// window is a free trial. It is always false for offer-code grants, admin
 	// grants and lifetime purchases.
 	SubscriptionInTrial bool
-	// SubscriptionAutoRenew is Apple's auto-renew status for the current App
-	// Store subscription. Nil means unknown.
+	// SubscriptionAutoRenew is the auto-renew status of the current
+	// subscription. Nil means unknown.
 	SubscriptionAutoRenew *bool
 	// AppAccountToken is the user's UUID for Apple purchases and
 	// StripeCustomerID their Stripe customer. Both are owned by the database:
@@ -303,7 +303,7 @@ func (p *UserProfile) ActivateAppStoreSubscription(tier SubscriptionTier, expiry
 	p.SubscriptionInTrial = inTrial
 }
 
-// SetAutoRenew records the App Store auto-renew status and reports whether it
+// SetAutoRenew records the auto-renew status and reports whether it
 // differs from the stored value (unknown counts as different).
 func (p *UserProfile) SetAutoRenew(enabled bool) bool {
 	if p.SubscriptionAutoRenew != nil && *p.SubscriptionAutoRenew == enabled {
@@ -314,15 +314,16 @@ func (p *UserProfile) SetAutoRenew(enabled bool) bool {
 }
 
 // ExpireSubscription ends the subscription entitlement: it clears the expiry,
-// grace period and App Store product, and drops the stored Tier to LifetimeTier
-// (Free when the profile holds no lifetime purchase). OriginalTransactionID is
-// left in place so a later notification can still find the profile.
+// grace period, App Store product and auto-renew status, and drops the stored
+// Tier to LifetimeTier (Free when the profile holds no lifetime purchase).
+// OriginalTransactionID is left in place so a later notification can still find the profile.
 func (p *UserProfile) ExpireSubscription() {
 	p.Tier = p.LifetimeTier
 	p.SubscriptionExpiry = nil
 	p.GracePeriodExpiry = nil
 	p.SubscriptionProductID = nil
 	p.SubscriptionInTrial = false
+	p.SubscriptionAutoRenew = nil
 }
 
 // GrantLifetime records a lifetime purchase and raises the stored Tier to at
