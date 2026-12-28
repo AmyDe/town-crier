@@ -48,7 +48,6 @@ func (f *fakeQuerier) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
 	return &fakeBoolRow{val: f.rowResult, err: f.rowErr}
 }
 
-// TestPostgresNotificationStore_IsProcessed_Miss returns false when no row exists.
 func TestPostgresNotificationStore_IsProcessed_Miss(t *testing.T) {
 	t.Parallel()
 	q := &fakeQuerier{rowResult: false}
@@ -63,7 +62,6 @@ func TestPostgresNotificationStore_IsProcessed_Miss(t *testing.T) {
 	}
 }
 
-// TestPostgresNotificationStore_IsProcessed_Hit returns true when the row exists.
 func TestPostgresNotificationStore_IsProcessed_Hit(t *testing.T) {
 	t.Parallel()
 	q := &fakeQuerier{rowResult: true}
@@ -78,7 +76,6 @@ func TestPostgresNotificationStore_IsProcessed_Hit(t *testing.T) {
 	}
 }
 
-// TestPostgresNotificationStore_IsProcessed_Error wraps database errors.
 func TestPostgresNotificationStore_IsProcessed_Error(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("db scan error")
@@ -91,8 +88,6 @@ func TestPostgresNotificationStore_IsProcessed_Error(t *testing.T) {
 	}
 }
 
-// TestPostgresNotificationStore_MarkProcessed calls Exec once with the uuid
-// and the injected timestamp.
 func TestPostgresNotificationStore_MarkProcessed(t *testing.T) {
 	t.Parallel()
 	fixed := time.Date(2026, 6, 26, 12, 0, 0, 0, time.UTC)
@@ -137,7 +132,6 @@ func TestPostgresNotificationStore_MarkProcessed_CallsTwice(t *testing.T) {
 	}
 }
 
-// TestPostgresNotificationStore_MarkProcessed_Error wraps database errors.
 func TestPostgresNotificationStore_MarkProcessed_Error(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("db exec error")

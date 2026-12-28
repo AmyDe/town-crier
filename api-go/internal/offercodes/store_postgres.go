@@ -81,9 +81,8 @@ func NewPostgresStore(db pool, logger *slog.Logger) *PostgresStore {
 // targets in scanCode.
 const pgCodeColumns = "code, tier, duration_days, created_at, label, max_redemptions, redemption_count"
 
-// scanCode hydrates one OfferCode from a single pgx.Row. label is nullable in
-// the schema (rows minted before this column existed, or never given one) and
-// coalesces to the empty string.
+// scanCode hydrates one OfferCode from a single pgx.Row. A NULL label reads as
+// the empty string.
 func scanCode(row pgx.Row) (OfferCode, error) {
 	var (
 		code            string
@@ -188,7 +187,7 @@ func (s *PostgresStore) RedeemWithCAS(ctx context.Context, canonical, userID str
 	if err != nil {
 		return fmt.Errorf("begin redeem transaction for %q: %w", canonical, err)
 	}
-	defer s.rollback(ctx, tx) // no-op once committed
+	defer s.rollback(ctx, tx)
 
 	if _, err := tx.Exec(ctx, pgInsertRedemptionQuery, canonical, userID, now); err != nil {
 		switch {
@@ -366,7 +365,7 @@ func (s *PostgresStore) AnonymiseRedemptionsByUserID(ctx context.Context, userID
 	if err != nil {
 		return fmt.Errorf("begin anonymise transaction for user %q: %w", userID, err)
 	}
-	defer s.rollback(ctx, tx) // no-op once committed
+	defer s.rollback(ctx, tx)
 
 	if _, err := tx.Exec(ctx, pgAnonymiseChildQuery, userID); err != nil {
 		return fmt.Errorf("anonymise redemption rows for user %q: %w", userID, err)
