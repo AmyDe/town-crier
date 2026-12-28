@@ -77,7 +77,6 @@ func TestSnapshotOf_Cancelled(t *testing.T) {
 	}
 }
 
-// Unknown status is not cancelled, so only a first "off" is news.
 func TestClassify_FromUnknownAutoRenew(t *testing.T) {
 	t.Parallel()
 	on, off := true, false
