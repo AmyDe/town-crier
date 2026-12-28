@@ -372,3 +372,14 @@ func TestUserProfile_SetAutoRenew(t *testing.T) {
 		})
 	}
 }
+
+func TestProfile_ExpireSubscription_ForgetsAutoRenew(t *testing.T) {
+	t.Parallel()
+	p := &UserProfile{Tier: TierPro, SubscriptionAutoRenew: new(bool)}
+
+	p.ExpireSubscription()
+
+	if p.SubscriptionAutoRenew != nil {
+		t.Errorf("SubscriptionAutoRenew = %v, want nil (unknown)", *p.SubscriptionAutoRenew)
+	}
+}

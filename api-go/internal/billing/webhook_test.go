@@ -571,3 +571,21 @@ func TestAnnualPlanKeyMatchesSubscriptionEvents(t *testing.T) {
 		t.Errorf("plan = %q", got)
 	}
 }
+
+func TestWebhook_CancelAtPeriodEndAndUndoAreReported(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	s := sub("sub_1", "price_a", "active")
+	for i, cancel := range []bool{false, true, true, false} {
+		s.CancelAtPeriodEnd = cancel
+		f.stripe.subs["sub_1"] = s
+		if code := f.deliver(t, "evt_"+string(rune('a'+i)), eventSubscriptionUpdated, "sub_1"); code != 200 {
+			t.Fatalf("status = %d", code)
+		}
+	}
+
+	want := []string{"paid_started annual", "renewal_cancelled annual", "renewal_resumed annual"}
+	if !slices.Equal(f.notify.changes, want) {
+		t.Errorf("changes = %v, want %v", f.notify.changes, want)
+	}
+}
