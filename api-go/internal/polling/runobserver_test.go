@@ -290,22 +290,6 @@ func TestRunObserver_MembersReplacedOnlyWhenConfigured(t *testing.T) {
 	}
 }
 
-func TestRunObserver_ShortIsRecorded(t *testing.T) {
-	t.Parallel()
-	r := newObserverRig(t, false)
-	ref := WindowRef{Axis: planit.AxisDecided, Day: utcDay(2026, 6, 9)}
-
-	r.obs.WindowShort(context.Background(), ref, 90, 100)
-
-	if len(r.evs.got) != 1 {
-		t.Fatalf("events = %+v", r.evs.got)
-	}
-	e := r.evs.got[0]
-	if e.Kind != EventWindowShort || e.Axis != planit.AxisDecided || e.Day == nil || !e.Day.Equal(ref.Day) || !e.At.Equal(r.now) {
-		t.Fatalf("event = %+v", e)
-	}
-}
-
 func TestRunObserver_DispatchFailureDoesNotFailThePage(t *testing.T) {
 	t.Parallel()
 	r := newObserverRig(t, false)

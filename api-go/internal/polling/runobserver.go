@@ -16,7 +16,6 @@ import (
 
 // The poll_event kinds. Health reads them back across runs.
 const (
-	EventWindowShort     = "window_short"
 	EventWindowViolation = "window_violation"
 	EventWindowMissed    = "window_missed"
 	EventSurge           = "surge"
@@ -152,11 +151,6 @@ func (o *RunObserver) DispatchPending(ctx context.Context) {
 		o.mu.Unlock()
 		o.record(ctx, PollEvent{Kind: EventSurge})
 	}
-}
-
-// WindowShort records a failed completeness check.
-func (o *RunObserver) WindowShort(ctx context.Context, ref WindowRef, distinct, total int) {
-	o.record(ctx, PollEvent{Kind: EventWindowShort, Axis: ref.Axis, Day: &ref.Day, Detail: total - distinct})
 }
 
 // FullReadComplete runs the delta cross-check for the window and, in dev,

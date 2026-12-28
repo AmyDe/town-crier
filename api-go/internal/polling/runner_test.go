@@ -54,14 +54,8 @@ func (w *runWorld) complete(item PlannedWork) WindowReadResult {
 		return WindowReadResult{Pages: 2}
 	}
 	at := w.now
-	for i := range w.windows {
-		if w.windows[i].Axis == item.Axis && w.windows[i].Day.Equal(item.Day) {
-			w.windows[i].LastCompleteAt = &at
-			return WindowReadResult{Pages: 1, Complete: true}
-		}
-	}
-	w.windows = append(w.windows, WindowState{Axis: item.Axis, Day: item.Day, LastCompleteAt: &at})
-	return WindowReadResult{Pages: 1, Complete: true}
+	w.window(WindowRef{Axis: item.Axis, Day: item.Day}).LastCompleteAt = &at
+	return WindowReadResult{Pages: 1}
 }
 
 func (w *runWorld) ReadWindow(_ context.Context, item PlannedWork, _ WindowState) WindowReadResult {
@@ -70,6 +64,27 @@ func (w *runWorld) ReadWindow(_ context.Context, item PlannedWork, _ WindowState
 
 func (w *runWorld) ReadDelta(_ context.Context, item PlannedWork) WindowReadResult {
 	return w.read(item)
+}
+
+func (w *runWorld) MarkProbeComplete(_ context.Context, ref WindowRef, at time.Time) error {
+	w.window(ref).LastCompleteAt = &at
+	return nil
+}
+
+func (w *runWorld) MarkFullRead(_ context.Context, ref WindowRef, at time.Time, total int) error {
+	s := w.window(ref)
+	s.LastCompleteAt, s.LastFullReadAt, s.LastTotal = &at, &at, &total
+	return nil
+}
+
+func (w *runWorld) window(ref WindowRef) *WindowState {
+	for i := range w.windows {
+		if w.windows[i].Axis == ref.Axis && w.windows[i].Day.Equal(ref.Day) {
+			return &w.windows[i]
+		}
+	}
+	w.windows = append(w.windows, WindowState{Axis: ref.Axis, Day: ref.Day})
+	return &w.windows[len(w.windows)-1]
 }
 
 func (w *runWorld) allWindowsComplete() {
@@ -482,53 +497,46 @@ func TestRunner_DeadlineInsideAReadIsRunBudgetNotTimeout(t *testing.T) {
 	}
 }
 
-func TestRunner_ShortWindowIsNotReadAgainInTheSameRun(t *testing.T) {
-	t.Parallel()
-	r := newRunnerRig(t, londonAt(6, 10, 20, 0), nil)
-	r.world.script = func(w *runWorld, item PlannedWork) WindowReadResult {
-		if len(w.reads) == 1 {
-			return WindowReadResult{Pages: 3, Short: true}
-		}
-		return w.complete(item)
-	}
-
-	res, _ := r.runner.Run(context.Background())
-
-	first := r.world.reads[0]
-	for _, later := range r.world.reads[1:] {
-		if later.Axis == first.Axis && later.Day.Equal(first.Day) {
-			t.Fatalf("short window %+v was read again", first)
-		}
-	}
-	if res.Stop != StopNoWork {
-		t.Fatalf("stop = %s", res.Stop)
-	}
+// gapFetcher serves one record per window, and reports a total of 5 for gap.
+type gapFetcher struct {
+	gap   WindowRef
+	reads []WindowRef
 }
 
-func TestRunner_OvercountWindowDoesNotStopTheRun(t *testing.T) {
+func (f *gapFetcher) FetchPage(_ context.Context, q planit.WindowQuery) (planit.FetchPageResult, error) {
+	ref := WindowRef{Axis: q.Axis, Day: q.From}
+	f.reads = append(f.reads, ref)
+	total := 1
+	if ref == f.gap {
+		total = 5
+	}
+	return planit.FetchPageResult{Applications: recs(0, 1), Total: &total}, nil
+}
+
+func TestRunner_WindowWithAPermanentGapIsReadOnceANight(t *testing.T) {
 	t.Parallel()
 	r := newRunnerRig(t, londonAt(6, 10, 20, 0), nil)
-	r.world.script = func(w *runWorld, item PlannedWork) WindowReadResult {
-		if len(w.reads) == 1 {
-			return WindowReadResult{Pages: 2, Short: true}
+	gap := WindowRef{Axis: planit.AxisStart, Day: utcDay(2026, 6, 10)}
+	fetch := &gapFetcher{gap: gap}
+	r.runner.d.Reader = NewWindowReader(fetch, &fakeAppIngester{}, r.world,
+		WindowReadConfig{FullReadMaxAge: 7 * 24 * time.Hour}, r.world.clock, slog.New(slog.DiscardHandler))
+
+	for run := 1; run <= 2; run++ {
+		res, err := r.runner.Run(context.Background())
+		if err != nil || res.Stop != StopNoWork {
+			t.Fatalf("run %d: res = %+v err = %v", run, res, err)
 		}
-		return w.complete(item)
+		r.world.now = r.world.now.Add(time.Hour)
 	}
 
-	res, err := r.runner.Run(context.Background())
-
-	if err != nil {
-		t.Fatal(err)
+	gapReads := 0
+	for _, ref := range fetch.reads {
+		if ref == gap {
+			gapReads++
+		}
 	}
-	if len(r.world.reads) < 2 {
-		t.Fatalf("reads = %d, want the run to go on to the next window", len(r.world.reads))
-	}
-	first, next := r.world.reads[0], r.world.reads[1]
-	if next.Axis == first.Axis && next.Day.Equal(first.Day) {
-		t.Fatalf("second read %+v repeats the short window", next)
-	}
-	if res.Stop == StopError {
-		t.Fatalf("stop = %s, want the run not to end with an error", res.Stop)
+	if gapReads != 1 || fetch.reads[0] != gap || len(fetch.reads) < 2 {
+		t.Fatalf("gap reads = %d of %d, want the gap window read once, first", gapReads, len(fetch.reads))
 	}
 }
 
