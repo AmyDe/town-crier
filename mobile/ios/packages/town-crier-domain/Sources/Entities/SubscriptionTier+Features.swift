@@ -1,6 +1,5 @@
 extension SubscriptionTier {
-  /// User-facing feature highlights for this tier, shown on the paywall, derived
-  /// from ``WatchZoneLimits`` and ``EntitlementMap``.
+  /// User-facing feature highlights for this tier, shown on the paywall.
   public var featureHighlights: [String] {
     let limits = WatchZoneLimits(tier: self)
     var highlights = [

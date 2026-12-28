@@ -19,20 +19,14 @@ public final class ServerTierResolver: Sendable {
     self.userProfileRepository = userProfileRepository
   }
 
-  /// Ensures the server profile exists and returns its tier.
-  ///
-  /// Returns `nil` when the call fails due to a network or server error,
-  /// so callers can distinguish "ensure failed" from "user is genuinely
-  /// on free tier" and apply the appropriate fallback (preserve cached
-  /// tier vs. fall back to JWT/StoreKit).
+  /// Ensures the server profile exists and returns its tier, or `nil` when the
+  /// call fails, so callers can tell "ensure failed" from a genuine free tier.
   public func ensureServerProfileTier() async -> SubscriptionTier? {
     do {
       let profile = try await userProfileRepository.create()
       return profile.tier
     } catch {
-      // `notice` (not `error`) because the failure is recoverable —
-      // `SubscriptionTierResolver` falls back to `max(previousTier, jwtTier)`
-      // so a transient server error never silently downgrades a paying user.
+      // `notice`, not `error`: `SubscriptionTierResolver` recovers from this failure.
       Self.logger.notice(
         """
         Failed to ensure server profile for subscription tier: \

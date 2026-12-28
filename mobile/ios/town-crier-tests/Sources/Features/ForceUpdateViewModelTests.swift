@@ -116,7 +116,6 @@ struct ForceUpdateViewModelTests {
 
     await sut.checkVersion()
 
-    // After completion, isChecking should be false
     #expect(!sut.isChecking)
   }
 

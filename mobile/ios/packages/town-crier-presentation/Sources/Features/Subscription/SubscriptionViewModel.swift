@@ -2,8 +2,6 @@ import Combine
 import Foundation
 import TownCrierDomain
 
-/// ViewModel managing subscription product display, purchasing, and restoration.
-///
 /// After a successful purchase or restore, refreshes the Auth0 token (best-effort)
 /// so the `subscription_tier` JWT claim reflects the new tier.
 @MainActor
@@ -205,7 +203,6 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
     isManageSubscriptionsPresented = true
   }
 
-  /// Presents the given legal document (Privacy Policy or Terms of Use) over the paywall.
   public func showLegalDocument(_ documentType: LegalDocumentType) {
     presentedLegalDocument = documentType
   }
@@ -230,7 +227,6 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
 
   // MARK: - Token refresh
 
-  /// Best-effort: failure is silently absorbed so the purchase/restore is not affected.
   private func refreshAuthSession() async {
     _ = try? await authenticationService.refreshSession()
   }
@@ -255,7 +251,6 @@ public final class SubscriptionViewModel: ObservableObject, ErrorHandlingViewMod
     }
   }
 
-  /// Returns subscription disclosure text for App Store compliance.
   public func subscriptionDisclosure(for product: SubscriptionProduct) -> String {
     switch product.period {
     case .monthly:
