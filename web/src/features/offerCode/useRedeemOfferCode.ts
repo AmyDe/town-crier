@@ -28,7 +28,6 @@ function normalizeCodeInput(raw: string): string {
   return raw.trim().toUpperCase();
 }
 
-// Copy is kept in sync with the iOS implementation.
 const ERROR_MESSAGES: Record<RedeemErrorCode, string> = {
   invalid_code_format: 'Please check the code and try again.',
   invalid_code: "This code isn't valid.",

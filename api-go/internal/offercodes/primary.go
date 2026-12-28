@@ -81,8 +81,7 @@ func (h *handler) healPrimary(w http.ResponseWriter, r *http.Request, userID str
 		}
 		current := *profile
 		current.ApplyLedger(cache)
-		covered := current.Tier > code.Tier || (current.Tier == code.Tier && current.SubscriptionExpiry != nil && !current.SubscriptionExpiry.Before(expiry))
-		if !covered {
+		if !covers(&current, code.Tier, expiry) {
 			if current.EffectiveTier(now).IsPaid() {
 				return nil, errGrantNotHealable
 			}
@@ -101,6 +100,10 @@ func (h *handler) healPrimary(w http.ResponseWriter, r *http.Request, userID str
 	written := *profile
 	written.ApplyLedger(res.After)
 	h.writeGranted(w, r, &written, expiry)
+}
+
+func covers(p *profiles.UserProfile, tier profiles.SubscriptionTier, expiry time.Time) bool {
+	return p.Tier > tier || (p.Tier == tier && p.SubscriptionExpiry != nil && !p.SubscriptionExpiry.Before(expiry))
 }
 
 func (h *handler) writeGranted(w http.ResponseWriter, r *http.Request, p *profiles.UserProfile, codeExpiry time.Time) {

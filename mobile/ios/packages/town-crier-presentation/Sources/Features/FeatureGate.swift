@@ -2,9 +2,6 @@ import TownCrierDomain
 
 /// Proactive UI gating helper that ViewModels use to check entitlements and quotas
 /// without a network round-trip.
-///
-/// Wraps a ``SubscriptionTier`` and delegates to ``EntitlementMap`` for all
-/// business logic.
 public struct FeatureGate: Equatable, Sendable {
   public let tier: SubscriptionTier
 
@@ -28,16 +25,12 @@ public struct FeatureGate: Equatable, Sendable {
 
   // MARK: - Upgrade badge
 
-  /// Returns whether an "Upgrade" badge should be shown for a feature entitlement.
-  ///
   /// True when the current tier does not grant the entitlement.
   public func shouldShowUpgradeBadge(for entitlement: Entitlement) -> Bool {
     !hasEntitlement(entitlement)
   }
 
-  /// Returns whether an "Upgrade" badge should be shown for a quota-gated action.
-  ///
-  /// True when the current count has reached the tier's limit (i.e. cannot add more).
+  /// True when `currentCount` has reached the tier's limit.
   public func shouldShowUpgradeBadge(for quota: Quota, currentCount: Int) -> Bool {
     !canAdd(quota: quota, currentCount: currentCount)
   }

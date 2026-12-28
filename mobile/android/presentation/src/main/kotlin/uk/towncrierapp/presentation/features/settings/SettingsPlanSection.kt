@@ -15,7 +15,6 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 
-// The View Plans and Manage Subscription rows arrive with Play Billing; until then there is nothing for them to do.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SubscriptionSection(

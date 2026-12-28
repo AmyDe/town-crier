@@ -1,6 +1,6 @@
 /// A feature entitlement that a subscription tier may grant.
 ///
-/// Must remain in sync with the API's `EntitlementMap`.
+/// Must remain in sync with the API's `SubscriptionTier.Entitlements()`.
 public enum Entitlement: String, CaseIterable, Sendable, Identifiable {
   case statusChangeAlerts
   case decisionUpdateAlerts
@@ -8,7 +8,6 @@ public enum Entitlement: String, CaseIterable, Sendable, Identifiable {
 
   public var id: String { rawValue }
 
-  /// User-facing name for the entitlement, used in upsell sheets and settings.
   public var displayName: String {
     switch self {
     case .statusChangeAlerts:
@@ -20,7 +19,6 @@ public enum Entitlement: String, CaseIterable, Sendable, Identifiable {
     }
   }
 
-  /// Marketing description explaining the feature, used in the subscription upsell sheet body.
   public var featureDescription: String {
     switch self {
     case .statusChangeAlerts:

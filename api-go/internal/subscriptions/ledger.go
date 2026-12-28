@@ -245,15 +245,19 @@ func notificationMutation(n DecodedNotification, txn DecodedTransaction, at time
 
 // recordNotification writes the notification to the ledger. found is the
 // profile the users row lookup returned, or nil.
-func (p *NotificationProcessor) recordNotification(ctx context.Context, n DecodedNotification, txn DecodedTransaction, found *profiles.UserProfile) {
-	if p.shadow == nil {
-		return
-	}
-	event := entitlements.Event{
+func notificationEvent(n DecodedNotification) entitlements.Event {
+	return entitlements.Event{
 		Source:          entitlements.EventSourceApple,
 		ExternalEventID: n.NotificationUUID,
 		EventType:       n.NotificationType,
 	}
+}
+
+func (p *NotificationProcessor) recordNotification(ctx context.Context, n DecodedNotification, txn DecodedTransaction, found *profiles.UserProfile) {
+	if p.shadow == nil {
+		return
+	}
+	event := notificationEvent(n)
 	userID, ok := p.shadow.Owner(ctx, txn.OriginalTransactionID, entitlements.SourceApple, entitlements.SourceAppleLifetime)
 	if !ok && found != nil {
 		userID = found.UserID

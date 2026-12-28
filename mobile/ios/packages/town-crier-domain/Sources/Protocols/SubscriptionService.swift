@@ -1,6 +1,5 @@
 import Foundation
 
-/// Port for subscription product listing, purchasing, and entitlement resolution.
 public protocol SubscriptionService: Sendable {
   /// Returns available subscription products with localised pricing.
   func availableProducts() async throws -> [SubscriptionProduct]
@@ -17,8 +16,7 @@ public protocol SubscriptionService: Sendable {
   func currentEntitlement() async -> SubscriptionEntitlement?
 
   /// Returns true when an active auto-renewing subscription is still set to renew,
-  /// or when its renewal state cannot be read. Used after a lifetime purchase to
-  /// decide whether to ask the user to cancel their old subscription.
+  /// or when its renewal state cannot be read.
   func hasActiveAutoRenewingSubscription() async -> Bool
 }
 

@@ -1,8 +1,7 @@
 /// Subscription level determining feature access.
 ///
-/// Cases are ordered from lowest to highest entitlement so that
-/// `Comparable` picks the richer tier when merging multiple sources
-/// (e.g. server profile vs StoreKit).
+/// `Comparable` orders free < personal < pro, so `max` picks the richer tier
+/// when merging sources.
 public enum SubscriptionTier: String, Equatable, Hashable, Sendable, Comparable {
   case free
   case personal

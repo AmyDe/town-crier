@@ -20,10 +20,7 @@ type Store interface {
 	MarkProcessed(ctx context.Context, notificationUUID string) error
 }
 
-var (
-	_ Store            = (*PostgresNotificationStore)(nil)
-	_ idempotencyStore = (*PostgresNotificationStore)(nil)
-)
+var _ Store = (*PostgresNotificationStore)(nil)
 
 // PostgresNotificationStore records and detects processed App Store Server
 // Notifications in the apple_notifications table. MarkProcessed is

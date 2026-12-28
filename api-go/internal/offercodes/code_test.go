@@ -100,11 +100,8 @@ func TestOfferCode_IsFullyRedeemed(t *testing.T) {
 	}
 }
 
-// TestRedemption_ActiveAt is the single authoritative "still-active offer
-// window" rule reused by both the list-users row column and the admin stats
-// aggregate: a redemption is active only while its own redeemed_at + duration
-// window has not yet closed. A nil RedeemedAt (never redeemed, or scrubbed by
-// GDPR anonymisation) is never active.
+// A redemption is active only until redeemed_at + duration; a nil RedeemedAt
+// (never redeemed, or scrubbed by GDPR anonymisation) is never active.
 func TestRedemption_ActiveAt(t *testing.T) {
 	t.Parallel()
 
@@ -136,9 +133,6 @@ func TestRedemption_ActiveAt(t *testing.T) {
 	}
 }
 
-// TestRedeemedOfferCode_ActiveAt confirms the join-result type delegates to
-// Redemption.ActiveAt using its own DurationDays, so admin/users.go and the
-// GDPR export never diverge from the single authoritative rule.
 func TestRedeemedOfferCode_ActiveAt(t *testing.T) {
 	t.Parallel()
 

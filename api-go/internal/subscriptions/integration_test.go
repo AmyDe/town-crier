@@ -21,8 +21,6 @@ func newNotifPGStore(t *testing.T) *PostgresNotificationStore {
 	return NewPostgresNotificationStore(pool, time.Now)
 }
 
-// TestPostgresNotificationStore_IsProcessed_RoundTrip marks a UUID and confirms
-// IsProcessed returns true on the next call.
 func TestPostgresNotificationStore_IsProcessed_RoundTrip(t *testing.T) {
 	ctx := context.Background()
 	store := newNotifPGStore(t)
@@ -66,7 +64,6 @@ func TestPostgresNotificationStore_MarkProcessed_Idempotent(t *testing.T) {
 		t.Fatalf("second MarkProcessed (idempotent): %v", err)
 	}
 
-	// Exactly one row in the table.
 	var count int
 	if err := store.db.QueryRow(ctx,
 		"SELECT count(*) FROM apple_notifications WHERE notification_uuid = $1", uuid,

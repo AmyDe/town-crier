@@ -23,13 +23,7 @@ var errGrantNotHealable = errors.New("offer-code grant cannot be re-applied")
 
 type codeStore interface {
 	Get(ctx context.Context, canonical string) (OfferCode, error)
-	// RedeemWithCAS atomically redeems the code for userID at now. Returns
-	// ErrNotFound if the code doesn't exist, ErrAlreadyRedeemed if every
-	// redemption slot is already consumed, or ErrAlreadyRedeemedByUser if
-	// userID has already personally redeemed this code.
 	RedeemWithCAS(ctx context.Context, canonical, userID string, now time.Time) error
-	// RedemptionTime returns when userID redeemed the code, or ErrNotFound if
-	// userID has no redemption of it.
 	RedemptionTime(ctx context.Context, canonical, userID string) (time.Time, error)
 }
 
@@ -200,9 +194,7 @@ func (h *handler) redeem(w http.ResponseWriter, r *http.Request) {
 	if h.notifier != nil {
 		h.notifier.Changed(r.Context(), before, subscriptionevents.SnapshotOf(profile), subscriptionevents.SourceOfferCode)
 	}
-	h.syncAuth0(r.Context(), profile)
-
-	h.writeJSON(r, w, redeemResponse{Tier: profile.Tier.String(), ExpiresAt: platform.DotNetTime(*profile.SubscriptionExpiry)})
+	h.writeGranted(w, r, profile, expiry)
 }
 
 // heal re-applies a grant the caller already redeemed, for a retry after a
@@ -229,7 +221,7 @@ func (h *handler) heal(w http.ResponseWriter, r *http.Request, userID string, co
 			return err
 		}
 		profile = current
-		if current.Tier > code.Tier || (current.Tier == code.Tier && current.SubscriptionExpiry != nil && !current.SubscriptionExpiry.Before(expiry)) {
+		if covers(current, code.Tier, expiry) {
 			return nil
 		}
 		if current.EffectiveTier(now).IsPaid() {
@@ -254,13 +246,7 @@ func (h *handler) heal(w http.ResponseWriter, r *http.Request, userID string, co
 		eventAt = now
 	}
 	h.recordRedemption(r.Context(), userID, code, "heal", eventAt, expiry)
-	h.syncAuth0(r.Context(), profile)
-
-	respExpiry := expiry
-	if profile.SubscriptionExpiry != nil {
-		respExpiry = *profile.SubscriptionExpiry
-	}
-	h.writeJSON(r, w, redeemResponse{Tier: profile.Tier.String(), ExpiresAt: platform.DotNetTime(respExpiry)})
+	h.writeGranted(w, r, profile, expiry)
 }
 
 // syncAuth0 pushes the tier to Auth0. The database is the authority, so a

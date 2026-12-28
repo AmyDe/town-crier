@@ -13,11 +13,8 @@ import uk.towncrierapp.domain.versionconfig.AppVersion
 import uk.towncrierapp.domain.versionconfig.VersionConfigService
 
 /**
- * Blocking pre-login version gate: unauthenticated `GET /v1/version-config`
- * versus [currentVersion] (`BuildConfig.VERSION_NAME`, injected from `:app`
- * since `:presentation` cannot see another module's generated BuildConfig).
- * Re-checked on every auth-state transition. A failed check never blocks the
- * user.
+ * Blocking version gate: unauthenticated `GET /v1/version-config` versus
+ * [currentVersion]. A failed check never blocks the user.
  */
 public class ForceUpdateViewModel(
     private val versionConfigService: VersionConfigService,
