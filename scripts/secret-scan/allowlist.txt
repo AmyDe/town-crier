@@ -150,3 +150,59 @@ d555898e93d346fc  # api-go/internal/sesemail/token_test.go:31 secret-assignment:
 dca39139ec093c9e  # api-go/internal/tagging/client_test.go:33 secret-assignment: fake token in test
 0d4c649681a8be24  # infra/backup_test.go:195 secret-assignment: fake placeholder value in test
 4e87f0d0b5776d4a  # api-go/internal/seopage/trade_test.go:34 secret-assignment: regexp literal matching a query parameter, not a value
+53711d6aea5bdbec  # .github/actions/setup-go-infra/action.yml:19 high-entropy-token: pinned Pulumi release SHA-256 checksum, public
+904048bf76e440c5  # .github/scripts/assert-no-placeholder-image_test.sh:49 secret-assignment: CI placeholder value
+ab9dc8ed136554ce  # .github/scripts/play-api.sh:17 secret-assignment: Google OAuth token endpoint URL, not a credential
+fc5b5ba45b47eb43  # .github/workflows/android-gradle-cache.yml:48 secret-assignment: CI placeholder value
+dae66796699f0688  # .github/workflows/pr-gate.yml:356 secret-assignment: CI placeholder value
+50a6bd2c844a38e6  # .github/workflows/pr-gate.yml:504 secret-assignment: CI placeholder value
+73df8fc30d90dfa1  # api-go/cmd/api/contract_golden_test.go:255 secret-assignment: fake value in test, fixture or contract golden
+79419f1f52df8871  # api-go/cmd/api/contract_webhooks_test.go:14 secret-assignment: fake value in test, fixture or contract golden
+f82e7a8aa7e96e5e  # api-go/cmd/api/contract_webhooks_test.go:15 secret-assignment: fake value in test, fixture or contract golden
+699e7466d5a95362  # api-go/cmd/api/contract_webhooks_test.go:20 secret-assignment: fake value in test, fixture or contract golden
+7838b67de2751dce  # api-go/cmd/api/primary_wiring_test.go:129 secret-assignment: fake value in test, fixture or contract golden
+55f09b0b2224c252  # api-go/internal/billing/fakes_test.go:27 secret-assignment: fake value in test, fixture or contract golden
+4bdce2dd65e8f58a  # api-go/internal/fcm/auth_test.go:137 secret-assignment: fake value in test, fixture or contract golden
+e369698efc2f2776  # api-go/internal/fcm/prune_test.go:32 secret-assignment: fake value in test, fixture or contract golden
+173a2a044cb5ed5e  # api-go/internal/platform/googleauth/provider.go:46 secret-assignment: OAuth JWT bearer grant type URN
+407562d07a345ec9  # api-go/internal/platform/googleauth/provider_test.go:173 secret-assignment: fake value in test, fixture or contract golden
+6cd9ee9d23fc0a75  # api-go/internal/platform/googleauth/provider_test.go:200 secret-assignment: fake value in test, fixture or contract golden
+ea16a2ec0327fb99  # api-go/internal/platform/googleauth/provider_test.go:277 secret-assignment: fake value in test, fixture or contract golden
+65355df835dc4bef  # api-go/internal/platform/googleauth/provider_test.go:295 secret-assignment: fake value in test, fixture or contract golden
+8bf457e29f0310e1  # api-go/internal/profiles/subscription_view_test.go:126 secret-assignment: fake value in test, fixture or contract golden
+a5a002c1348104b0  # api-go/internal/subscriptions/lookup_test.go:13 secret-assignment: fake value in test, fixture or contract golden
+1ebb5310e0e97e17  # api-go/testdata/contract/device-token-register-android.request.json:2 secret-assignment: fake value in test, fixture or contract golden
+5f3f98edcc974e2a  # api-go/testdata/contract/device-token-register-ios.request.json:2 secret-assignment: fake value in test, fixture or contract golden
+abee6612231c5654  # api-go/testdata/contract/device-token-remove.request.json:2 secret-assignment: fake value in test, fixture or contract golden
+275dfb804aa18c93  # api-go/testdata/contract/me-get.response.json:12 secret-assignment: fake value in test, fixture or contract golden
+b90630a4870d0dfe  # api-go/testdata/contract/me-update-off.response.json:12 secret-assignment: fake value in test, fixture or contract golden
+82e6d4786e62d6d6  # api-go/testdata/contract/me-update.response.json:12 secret-assignment: fake value in test, fixture or contract golden
+35d38bfcc94a72ad  # api-go/testdata/contract/webhook-create.response.json:12 secret-assignment: fake value in test, fixture or contract golden
+6f9bfd3419715c68  # api-go/testdata/contract/webhook-secret.response.json:2 secret-assignment: fake value in test, fixture or contract golden
+0ae7fef8318b118f  # infra/stripe.go:15 secret-assignment: Container App secret ref name or Pulumi config key, not a value
+9db3630fe2447475  # infra/stripe.go:16 secret-assignment: Container App secret ref name or Pulumi config key, not a value
+9413415996395609  # infra/stripe.go:46 secret-assignment: Container App secret ref name or Pulumi config key, not a value
+c816fa142e65c3d8  # infra/stripe.go:47 secret-assignment: Container App secret ref name or Pulumi config key, not a value
+9644e4c909f3104c  # mobile/android/app/build.gradle.kts:29 secret-assignment: env/gradle property name or placeholder constant
+e45e9fce138f518f  # mobile/android/build-logic/src/main/kotlin/uk/towncrierapp/buildlogic/ReleaseInputs.kt:4 secret-assignment: env/gradle property name or placeholder constant
+6ed2e66ecb10f91d  # mobile/android/build-logic/src/main/kotlin/uk/towncrierapp/buildlogic/ReleaseInputs.kt:7 secret-assignment: env/gradle property name or placeholder constant
+9f190a6d76667085  # mobile/android/build-logic/src/main/kotlin/uk/towncrierapp/buildlogic/ReleaseInputs.kt:9 secret-assignment: env/gradle property name or placeholder constant
+55815b3166d1fe91  # mobile/android/data/src/test/kotlin/uk/towncrierapp/data/api/ApiClientTokenRefreshTest.kt:177 secret-assignment: fake value in test, fixture or contract golden
+40b42355970a307a  # mobile/android/data/src/test/kotlin/uk/towncrierapp/data/api/ApiClientWebhookLoggingTest.kt:14 secret-assignment: fake value in test, fixture or contract golden
+4b0e123b54bcd601  # mobile/android/data/src/test/kotlin/uk/towncrierapp/data/contract/DeviceTokenContractCases.kt:5 secret-assignment: fake value in test, fixture or contract golden
+c51698327e913835  # mobile/android/data/src/test/kotlin/uk/towncrierapp/data/contract/DeviceTokenContractCases.kt:6 secret-assignment: fake value in test, fixture or contract golden
+dfd6344367cdd5d7  # mobile/android/data/src/test/kotlin/uk/towncrierapp/data/contract/WebhookContractCases.kt:20 secret-assignment: fake value in test, fixture or contract golden
+e15c0138ce1c5122  # mobile/android/data/src/test/kotlin/uk/towncrierapp/data/devicetoken/ApiDeviceTokenRepositoryTest.kt:31 secret-assignment: fake value in test, fixture or contract golden
+e7b0787ee2847ebb  # mobile/android/data/src/test/kotlin/uk/towncrierapp/data/webhooks/ApiWebhookRepositoryTest.kt:25 secret-assignment: fake value in test, fixture or contract golden
+bb8c64989c4bf3f7  # mobile/android/presentation/src/main/kotlin/uk/towncrierapp/presentation/features/webhooks/WebhookScreen.kt:230 secret-assignment: fake value in test, fixture or contract golden
+604324e9fd96e384  # mobile/android/presentation/src/test/kotlin/uk/towncrierapp/presentation/features/login/LoginViewModelTest.kt:100 secret-assignment: fake value in test, fixture or contract golden
+034a91f8744588e1  # mobile/android/presentation/src/test/kotlin/uk/towncrierapp/presentation/features/webhooks/WebhookFakes.kt:16 secret-assignment: fake value in test, fixture or contract golden
+5fa82b5d75e9b6c3  # mobile/android/presentation/src/test/kotlin/uk/towncrierapp/presentation/features/webhooks/WebhookFakes.kt:40 secret-assignment: fake value in test, fixture or contract golden
+d32c2bd9dbbc11e3  # mobile/ios/town-crier-tests/Sources/Contract/APIContractTests+DeviceToken.swift:8 secret-assignment: fake value in test, fixture or contract golden
+d4e560202ca8cea8  # mobile/ios/town-crier-tests/Sources/Contract/APIContractTests+Webhooks.swift:13 secret-assignment: fake value in test, fixture or contract golden
+a4c2e304f8d10249  # mobile/ios/town-crier-tests/Sources/Contract/APIContractTests+Webhooks.swift:14 secret-assignment: fake value in test, fixture or contract golden
+717d1d7e178eed1a  # mobile/ios/town-crier-tests/Sources/Contract/APIContractTests.swift:29 secret-assignment: fake value in test, fixture or contract golden
+a6c926b201f917fc  # mobile/ios/town-crier-tests/Sources/Contract/APIContractTests.swift:34 secret-assignment: fake value in test, fixture or contract golden
+61200ec5950b6718  # mobile/ios/town-crier-tests/Sources/Contract/APIContractTests.swift:35 secret-assignment: fake value in test, fixture or contract golden
+2698d0eb6d5d6545  # mobile/ios/town-crier-tests/Sources/Features/APIUserProfileRepositorySubscriptionTests.swift:21 secret-assignment: fake value in test, fixture or contract golden
+b461c6f49a2ea7d0  # mobile/ios/town-crier-tests/Sources/Features/APIUserProfileRepositorySubscriptionTests.swift:51 secret-assignment: fake value in test, fixture or contract golden
