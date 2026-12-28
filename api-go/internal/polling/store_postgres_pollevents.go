@@ -17,7 +17,7 @@ var (
 )
 
 // PostgresPollEventStore reads and writes poll_event, the durable record of
-// short reads, integrity violations, cross-check misses, surges and oracle
+// integrity violations, cross-check misses, surges and oracle
 // runs that health reads back across hourly runs.
 type PostgresPollEventStore struct {
 	pool *pgxpool.Pool
@@ -68,13 +68,6 @@ func NewPostgresHealthStore(pool *pgxpool.Pool) *PostgresHealthStore {
 }
 
 const (
-	shortWindowsQuery = `SELECT count(*) FROM (
-	SELECT e.axis, e.day FROM poll_event e
-	WHERE e.kind = 'window_short' AND e.at >= $1 AND e.at < $2
-	GROUP BY e.axis, e.day HAVING count(*) >= 2
-	   AND NOT EXISTS (
-	       SELECT 1 FROM poll_window w
-	       WHERE w.axis = e.axis AND w.day = e.day AND w.last_complete_at >= max(e.at))) s`
 	eventCount24hQuery = "SELECT count(*) FROM poll_event WHERE kind = $1 AND at > $2"
 	dailyBucketsQuery  = `SELECT count(e.id) FROM generate_series(1, 14) g(i)
 LEFT JOIN application_event e ON e.kind = 'new_application'
@@ -87,7 +80,6 @@ GROUP BY g.i ORDER BY g.i`
 func (s *PostgresHealthStore) Inputs(ctx context.Context, now time.Time) (HealthInputs, error) {
 	var in HealthInputs
 	dayAgo, weekAgo := now.Add(-24*time.Hour), now.Add(-7*24*time.Hour)
-	budgetFrom, budgetTo := BudgetDay(now)
 
 	counts := []struct {
 		dst   *int
@@ -95,7 +87,6 @@ func (s *PostgresHealthStore) Inputs(ctx context.Context, now time.Time) (Health
 		args  []any
 		label string
 	}{
-		{&in.ShortWindows, shortWindowsQuery, []any{budgetFrom, budgetTo}, "short windows"},
 		{&in.Violations24h, eventCount24hQuery, []any{EventWindowViolation, dayAgo}, "violations"},
 		{&in.Missed24h, eventCount24hQuery, []any{EventWindowMissed, dayAgo}, "missed"},
 		{&in.Surge24h, eventCount24hQuery, []any{EventSurge, dayAgo}, "surges"},

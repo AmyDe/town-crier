@@ -48,7 +48,6 @@ func TestComputeHealth_Matrix(t *testing.T) {
 		}, HealthDegraded, []HealthReason{ReasonAlertBandUnverified}},
 		{"alert band not judged before 06:00", londonAt(6, 10, 5, 59), func(in *HealthInputs) { in.Windows = nil }, HealthOK, nil},
 		{"alert band not judged once the next night begins", londonAt(6, 10, 18, 30), func(in *HealthInputs) { in.Windows = nil }, HealthOK, nil},
-		{"window short twice in a budget day", wed, func(in *HealthInputs) { in.ShortWindows = 1 }, HealthDegraded, []HealthReason{ReasonWindowShort}},
 		{"integrity violation", wed, func(in *HealthInputs) { in.Violations24h = 1 }, HealthDegraded, []HealthReason{ReasonWindowViolation}},
 		{"delta saw what the window missed", wed, func(in *HealthInputs) { in.Missed24h = 2 }, HealthDegraded, []HealthReason{ReasonWindowMissed}},
 		{"events low on a weekday", wed, func(in *HealthInputs) { in.NewAppEvents24h = 199 }, HealthDegraded, []HealthReason{ReasonEventsLow}},

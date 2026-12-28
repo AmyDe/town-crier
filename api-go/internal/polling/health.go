@@ -21,7 +21,6 @@ type HealthReason string
 // The health reasons, in reporting order.
 const (
 	ReasonAlertBandUnverified HealthReason = "alert_band_unverified"
-	ReasonWindowShort         HealthReason = "window_short"
 	ReasonWindowViolation     HealthReason = "window_violation"
 	ReasonWindowMissed        HealthReason = "window_missed"
 	ReasonEventsLow           HealthReason = "events_low"
@@ -57,15 +56,11 @@ type HealthFacts struct {
 
 // HealthInputs is everything ComputeHealth reads. Windows holds the poll_window
 // rows for the alert band. The counters cover the last 24h, except
-// ShortWindows (windows short at least twice in the current budget day and not
-// completed since their latest short read; a window with no poll_window row
-// counts as unresolved),
 // NewAppDaily14 (the 14 rolling 24h buckets of new_application events before
 // the last 24h), OracleMisses7d and the pending counts, which are current.
 // SurgeThisRun is true only for the run that detected an event surge.
 type HealthInputs struct {
 	Windows          []WindowState
-	ShortWindows     int
 	Violations24h    int
 	Missed24h        int
 	Forbidden24h     int
@@ -91,7 +86,6 @@ func ComputeHealth(in HealthInputs, now time.Time) Health {
 		}
 	}
 	add(alertBandUnverified(in.Windows, now), ReasonAlertBandUnverified)
-	add(in.ShortWindows > 0, ReasonWindowShort)
 	add(in.Violations24h > 0, ReasonWindowViolation)
 	add(in.Missed24h > 0, ReasonWindowMissed)
 	add(eventsLow(in, now), ReasonEventsLow)

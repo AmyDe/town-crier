@@ -55,7 +55,7 @@ func (w *runWorld) complete(item PlannedWork) WindowReadResult {
 	}
 	at := w.now
 	w.window(WindowRef{Axis: item.Axis, Day: item.Day}).LastCompleteAt = &at
-	return WindowReadResult{Pages: 1, Complete: true}
+	return WindowReadResult{Pages: 1}
 }
 
 func (w *runWorld) ReadWindow(_ context.Context, item PlannedWork, _ WindowState) WindowReadResult {

@@ -112,7 +112,7 @@ func TestWindowReader_ProbeWhenTotalUnchangedAndRecentFullRead(t *testing.T) {
 
 	res := r.reader.ReadWindow(context.Background(), testWindow(), state)
 
-	if !res.Complete || !res.Probe || res.Pages != 1 || res.Stop != "" {
+	if !res.Probe || res.Pages != 1 || res.Stop != "" {
 		t.Fatalf("res = %+v", res)
 	}
 	if len(r.fetch.queries) != 1 {
@@ -139,7 +139,7 @@ func TestWindowReader_MissingTotalForcesFullReadAndStoresDistinctCount(t *testin
 
 	res := r.reader.ReadWindow(context.Background(), testWindow(), state)
 
-	if !res.Complete || res.Probe || res.Short || res.Pages != 2 || res.Stop != "" {
+	if res.Probe || res.Pages != 2 || res.Stop != "" {
 		t.Fatalf("res = %+v", res)
 	}
 	if len(r.writer.probes) != 0 {
@@ -172,7 +172,7 @@ func TestWindowReader_FullReadWhenTotalChangedOrStale(t *testing.T) {
 
 			res := r.reader.ReadWindow(context.Background(), testWindow(), tc.state(r.now))
 
-			if !res.Complete || res.Probe || res.Pages != 2 || res.Stop != "" {
+			if res.Probe || res.Pages != 2 || res.Stop != "" {
 				t.Fatalf("res = %+v", res)
 			}
 			if len(r.ingest.got) != 600 {
@@ -281,7 +281,7 @@ func TestWindowReader_SameUIDDifferentAreaCountsSeparately(t *testing.T) {
 
 	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
 
-	if !res.Complete {
+	if res.Stop != "" {
 		t.Fatalf("res = %+v", res)
 	}
 }
@@ -310,7 +310,7 @@ func TestWindowReader_StopReasons(t *testing.T) {
 
 			res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
 
-			if res.Stop != tc.want || res.Complete || res.Err == nil {
+			if res.Stop != tc.want || res.Err == nil {
 				t.Fatalf("res = %+v", res)
 			}
 		})
@@ -321,7 +321,7 @@ func TestWindowReader_StopReasons(t *testing.T) {
 
 			res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
 
-			if res.Stop != tc.want || res.Complete {
+			if res.Stop != tc.want {
 				t.Fatalf("res = %+v", res)
 			}
 			if len(r.writer.fulls) != 0 || len(r.writer.probes) != 0 {
@@ -338,7 +338,7 @@ func TestWindowReader_IngestFailureStopsWithError(t *testing.T) {
 
 	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
 
-	if res.Stop != StopError || res.Complete || len(r.writer.fulls) != 0 {
+	if res.Stop != StopError || len(r.writer.fulls) != 0 {
 		t.Fatalf("res = %+v", res)
 	}
 }
@@ -405,10 +405,6 @@ func (h *recordingHooks) PageIngested(context.Context, planit.WindowQuery, plani
 	return nil
 }
 
-func (h *recordingHooks) WindowShort(context.Context, WindowRef, int, int) {
-	h.calls = append(h.calls, "short")
-}
-
 func (h *recordingHooks) FullReadComplete(_ context.Context, _ WindowRef, started, done time.Time, read map[AppKey]struct{}) error {
 	h.calls = append(h.calls, fmt.Sprintf("full:%d:%s:%s", len(read), started.Format("15:04"), done.Format("15:04")))
 	return nil
@@ -422,7 +418,7 @@ func TestWindowReader_HooksSeeEveryPageAndTheFullRead(t *testing.T) {
 
 	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
 
-	if !res.Complete {
+	if res.Stop != "" {
 		t.Fatalf("res = %+v", res)
 	}
 	want := []string{"fetched", "ingested", "fetched", "ingested", "full:350:21:00:21:00"}
@@ -478,8 +474,8 @@ func TestWindowReader_SkippedRecordsDoNotStopWindowFromCompleting(t *testing.T) 
 
 	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
 
-	if !res.Complete || res.Short || res.Stop != "" {
-		t.Fatalf("result: got %+v, want complete", res)
+	if res.Stop != "" {
+		t.Fatalf("result: got %+v, want no stop", res)
 	}
 	if len(r.fetch.queries) != 2 || r.fetch.queries[1].Index != 3 {
 		t.Errorf("next index must advance past skipped records: %+v", r.fetch.queries)
@@ -501,8 +497,8 @@ func TestWindowReader_AllMalformedPageCompletesAndLogsError(t *testing.T) {
 
 	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
 
-	if !res.Complete {
-		t.Fatalf("result: got %+v, want complete", res)
+	if res.Stop != "" {
+		t.Fatalf("result: got %+v, want no stop", res)
 	}
 	if !strings.Contains(r.logs.String(), "level=ERROR") {
 		t.Errorf("want error log for an all-malformed page, got:\n%s", r.logs.String())
@@ -542,7 +538,7 @@ func TestWindowReader_ProbeRejectsTotalBelowStoredCount(t *testing.T) {
 
 	res := r.reader.ReadWindow(context.Background(), testWindow(), state)
 
-	if res.Probe || !res.Complete || res.Pages != 3 {
+	if res.Probe || res.Stop != "" || res.Pages != 3 {
 		t.Fatalf("res = %+v", res)
 	}
 	if len(r.writer.probes) != 0 || len(r.writer.fulls) != 1 {
@@ -560,7 +556,7 @@ func TestWindowReader_ExactMultipleOfPageSizeEndsOnEmptyPage(t *testing.T) {
 
 	res := r.reader.ReadWindow(context.Background(), testWindow(), WindowState{})
 
-	if !res.Complete || res.Short || res.Pages != 3 {
+	if res.Stop != "" || res.Pages != 3 {
 		t.Fatalf("res = %+v", res)
 	}
 	if len(r.writer.fulls) != 1 || r.writer.fulls[0].total != 600 {

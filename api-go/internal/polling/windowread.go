@@ -105,18 +105,15 @@ type WindowReadConfig struct {
 }
 
 // WindowReadResult is the outcome of one window or delta read. Stop is empty
-// when the read ran to its end. Complete is true only for a window whose
-// last_complete_at was advanced. Probe is true when that took one request.
-// Short is true when the completeness check failed. Capped is true when a delta
-// stopped at its page cap.
+// when the read ran to its end, and for a window that means last_complete_at
+// advanced. Probe is true when that took one request. Capped is true when a
+// delta stopped at its page cap.
 type WindowReadResult struct {
-	Pages    int
-	Complete bool
-	Probe    bool
-	Short    bool
-	Capped   bool
-	Stop     StopReason
-	Err      error
+	Pages  int
+	Probe  bool
+	Capped bool
+	Stop   StopReason
+	Err    error
 }
 
 // WindowReader reads day windows and delta passes. Windows are atomic: it
@@ -145,14 +142,12 @@ type AppKey struct {
 }
 
 // ReadHooks lets the runner observe a WindowReader. PageFetched runs before a
-// page is ingested, PageIngested after. WindowShort fires when the
-// completeness check fails. FullReadComplete fires once the completeness check
-// passed on a full read, before poll_window is advanced, with the distinct
-// records read; an error from it stops the read.
+// page is ingested, PageIngested after. FullReadComplete fires once a full read
+// reaches the end of the pages, before poll_window is advanced, with the
+// distinct records read; an error from it stops the read.
 type ReadHooks interface {
 	PageFetched(ctx context.Context, q planit.WindowQuery, p planit.FetchPageResult)
 	PageIngested(ctx context.Context, q planit.WindowQuery, p planit.FetchPageResult) error
-	WindowShort(ctx context.Context, ref WindowRef, distinct, total int)
 	FullReadComplete(ctx context.Context, ref WindowRef, startedAt, completedAt time.Time, read map[AppKey]struct{}) error
 }
 
@@ -163,7 +158,9 @@ func (r *WindowReader) WithHooks(h ReadHooks) *WindowReader {
 }
 
 // ReadWindow reads one day window: a count probe when page 0's total matches
-// the stored total and the last full read is recent, otherwise every page.
+// the stored total and the last full read is recent, otherwise every page. A
+// full read completes the window even when PlanIt's total differs from the
+// count read: that count is stored, so the next probe forces another full read.
 func (r *WindowReader) ReadWindow(ctx context.Context, w PlannedWork, state WindowState) WindowReadResult {
 	ref := WindowRef{Axis: w.Axis, Day: w.Day}
 	q := planit.WindowQuery{Work: w.Work, Axis: w.Axis, From: w.From, To: w.To}
@@ -186,7 +183,7 @@ func (r *WindowReader) ReadWindow(ctx context.Context, w PlannedWork, state Wind
 		if err := r.store.MarkProbeComplete(ctx, ref, now); err != nil {
 			return stopped(pages, err)
 		}
-		return WindowReadResult{Pages: pages, Complete: true, Probe: true}
+		return WindowReadResult{Pages: pages, Probe: true}
 	}
 
 	cur := first
@@ -204,37 +201,22 @@ func (r *WindowReader) ReadWindow(ctx context.Context, w PlannedWork, state Wind
 		skipped += len(cur.Skipped)
 	}
 
-	// Without PlanIt's total there is nothing to check completeness against,
-	// so the distinct count becomes the stored total rather than page 0's size.
-	total := len(seen)
-	if first.Total != nil {
-		total = *first.Total
-	}
-	if len(seen)+skipped < total {
-		if r.hooks != nil {
-			r.hooks.WindowShort(ctx, ref, len(seen), total)
-		}
-		r.log.WarnContext(ctx, "poll.window_short",
-			slog.Int("axis", int(w.Axis)), slog.String("day", w.Day.Format(time.DateOnly)),
-			slog.Int("distinct", len(seen)), slog.Int("total", total), slog.Int("pages", pages))
-		return WindowReadResult{Pages: pages, Short: true}
-	}
-	if first.Total != nil && len(seen)+skipped > total {
-		r.log.WarnContext(ctx, "poll.window_total_low",
+	read := len(seen) + skipped
+	if first.Total != nil && *first.Total != read {
+		r.log.WarnContext(ctx, "poll.window_count_mismatch",
 			slog.Int("axis", int(w.Axis)), slog.String("day", w.Day.Format(time.DateOnly)),
 			slog.Int("distinct", len(seen)), slog.Int("skipped", skipped),
-			slog.Int("total", total), slog.Int("pages", pages))
-		total = len(seen) + skipped
+			slog.Int("total", *first.Total), slog.Int("pages", pages))
 	}
 	if r.hooks != nil {
 		if err := r.hooks.FullReadComplete(ctx, ref, startedAt, now, seen); err != nil {
 			return stopped(pages, err)
 		}
 	}
-	if err := r.store.MarkFullRead(ctx, ref, now, total); err != nil {
+	if err := r.store.MarkFullRead(ctx, ref, now, read); err != nil {
 		return stopped(pages, err)
 	}
-	return WindowReadResult{Pages: pages, Complete: true}
+	return WindowReadResult{Pages: pages}
 }
 
 // ReadDelta reads a delta pass from page 0 to the end, up to w.MaxPages.

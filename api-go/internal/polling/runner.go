@@ -290,7 +290,6 @@ func (r *Runner) loop(ctx context.Context) (RunResult, error) {
 	budgetCtx, cancel := context.WithTimeout(ctx, r.cfg.RunBudget)
 	defer cancel()
 
-	skipped := map[WindowRef]struct{}{}
 	oracleTried := false
 	for {
 		if ctx.Err() != nil {
@@ -313,7 +312,7 @@ func (r *Runner) loop(ctx context.Context) (RunResult, error) {
 			res.Stop = StopDisabled
 			return res, r.finish(ctx, &res, now)
 		}
-		state, err := r.loadState(ctx, now, skipped)
+		state, err := r.loadState(ctx, now)
 		if err != nil && ctx.Err() != nil {
 			return cancelled(res), nil
 		}
@@ -375,9 +374,6 @@ func (r *Runner) loop(ctx context.Context) (RunResult, error) {
 			}
 			return res, r.finish(ctx, &res, r.d.Now())
 		}
-		if item.DifferentStart == nil && !out.Complete {
-			skipped[WindowRef{Axis: item.Axis, Day: item.Day}] = struct{}{}
-		}
 	}
 }
 
@@ -412,23 +408,11 @@ func budgetAware(stop StopReason, parent, budget context.Context) StopReason {
 	return stop
 }
 
-func (r *Runner) loadState(ctx context.Context, now time.Time, skipped map[WindowRef]struct{}) (WindowPlanState, error) {
+func (r *Runner) loadState(ctx context.Context, now time.Time) (WindowPlanState, error) {
 	today := dateOnly(now.In(budgetLocation))
 	windows, err := r.d.State.Load(ctx, today.AddDate(0, 0, -coverageBandMaxAge), today)
 	if err != nil {
 		return WindowPlanState{}, fmt.Errorf("load poll_window: %w", err)
-	}
-	for i := range windows {
-		if _, ok := skipped[WindowRef{Axis: windows[i].Axis, Day: windows[i].Day}]; ok {
-			at := now
-			windows[i].LastCompleteAt = &at
-		}
-	}
-	for ref := range skipped {
-		if !hasWindow(windows, ref) {
-			at := now
-			windows = append(windows, WindowState{Axis: ref.Axis, Day: ref.Day, LastCompleteAt: &at})
-		}
 	}
 	deltas := map[planit.Work]time.Time{}
 	for _, work := range [...]planit.Work{planit.WorkDeltaStart, planit.WorkDeltaDecided} {
@@ -441,12 +425,6 @@ func (r *Runner) loadState(ctx context.Context, now time.Time, skipped map[Windo
 		}
 	}
 	return WindowPlanState{Windows: windows, DeltaStartedAt: deltas}, nil
-}
-
-func hasWindow(ws []WindowState, ref WindowRef) bool {
-	return slices.ContainsFunc(ws, func(w WindowState) bool {
-		return w.Axis == ref.Axis && w.Day.Equal(ref.Day)
-	})
 }
 
 func windowStateFor(state WindowPlanState, item *PlannedWork) WindowState {
