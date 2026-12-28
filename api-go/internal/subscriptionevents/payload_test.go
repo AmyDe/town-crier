@@ -2,6 +2,7 @@ package subscriptionevents
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,6 +30,8 @@ func TestBuildPayload_NeverContainsIdentifiers(t *testing.T) {
 		LifetimeOriginalTransactionID: strp(sentinels[3]),
 		LifetimeTier:                  profiles.TierPro,
 		SubscriptionProductID:         strp(sentinels[4]),
+		SubscriptionInTrial:           true,
+		SubscriptionAutoRenew:         new(bool),
 	}
 	totals := ComputeTotals(10, []*profiles.UserProfile{p}, totalsNow)
 	payload := BuildPayload("evt-1", EventPaidStarted, Snapshot{}, SnapshotOf(p), SourceAppStore, totalsNow, totals)
@@ -39,6 +42,19 @@ func TestBuildPayload_NeverContainsIdentifiers(t *testing.T) {
 	}
 	if containsAny(string(b), sentinels...) {
 		t.Errorf("payload leaks an identifier: %s", b)
+	}
+
+	var got struct {
+		Event map[string]any `json:"event"`
+	}
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	allowed := []string{"type", "fromTier", "fromPlan", "toTier", "toPlan", "source", "occurredAt", "inTrial"}
+	for k := range got.Event {
+		if !slices.Contains(allowed, k) {
+			t.Errorf("unexpected event field %q", k)
+		}
 	}
 }
 
@@ -60,6 +76,7 @@ func TestBuildPayload_Shape(t *testing.T) {
 	want := map[string]any{
 		"type": "trial_started", "fromTier": "Free", "fromPlan": "none",
 		"toTier": "Pro", "toPlan": "annual", "source": "app_store", "occurredAt": "2026-10-16T12:00:00Z",
+		"inTrial": true,
 	}
 	for k, v := range want {
 		if ev[k] != v {
@@ -77,6 +94,18 @@ func TestBuildPayload_Shape(t *testing.T) {
 		if _, ok := byPlan[k]; !ok {
 			t.Errorf("byPlan.Personal missing %q", k)
 		}
+	}
+}
+
+func TestBuildPayload_InTrialIsAlwaysPresent(t *testing.T) {
+	t.Parallel()
+	after := Snapshot{Tier: profiles.TierPro, Plan: PlanAnnual, Cancelled: true}
+	b, err := json.Marshal(BuildPayload("evt-1", EventRenewalCancelled, after, after, SourceStripe, totalsNow, ComputeTotals(0, nil, totalsNow)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"inTrial":false`) {
+		t.Errorf("payload = %s", b)
 	}
 }
 
