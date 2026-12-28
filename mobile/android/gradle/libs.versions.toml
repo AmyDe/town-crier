@@ -18,7 +18,7 @@ serialization = "1.13.0"
 
 # okhttp stays on 4.x because the Auth0 SDK and its logging-interceptor are built against 4.12.0.
 okhttp = "4.12.1"
-auth0 = "4.3.1"
+auth0 = "4.3.2"
 datastorePreferences = "1.2.1"
 startup = "1.2.0"
 
@@ -26,7 +26,7 @@ playReview = "2.0.2"
 
 # Messaging only. Firebase Analytics and Crashlytics are banned.
 firebaseBom = "35.3.0"
-googleServices = "4.4.4"
+googleServices = "4.6.0"
 
 # Ceiling: maps-compose 8.3.1+ needs compileSdk 37.
 mapsCompose = "8.3.0"
