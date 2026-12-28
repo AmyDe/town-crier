@@ -72,11 +72,7 @@ func activates(n DecodedNotification, txn DecodedTransaction) bool {
 // even when the ledger already holds the notification, because a retry follows
 // a sync that failed after the write committed.
 func (p *NotificationProcessor) applyPrimary(ctx context.Context, n DecodedNotification, txn DecodedTransaction, profile *profiles.UserProfile) (bool, error) {
-	event := entitlements.Event{
-		Source:          entitlements.EventSourceApple,
-		ExternalEventID: n.NotificationUUID,
-		EventType:       n.NotificationType,
-	}
+	event := notificationEvent(n)
 	allowed := envAllowed(txn.Environment, p.allowedEnvironments)
 	if profile == nil || !allowed {
 		outcome := entitlements.OutcomeNoUser

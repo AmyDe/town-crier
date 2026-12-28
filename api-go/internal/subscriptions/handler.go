@@ -110,6 +110,7 @@ func envAllowed(env string, allowed []string) bool {
 // allowedEnvironments is the set of Apple StoreKit environments the handler
 // accepts (e.g. ["Production"] for prod, ["Sandbox","Production"] for dev).
 func Routes(mux *http.ServeMux, verifier jwsVerifier, profilesByUser profileByUser, profilesByTxn profileByTxn, auth0 tierSync, idempotency idempotencyStore, bundleID string, allowedEnvironments []string, notifier subscriptionNotifier, now func() time.Time, logger *slog.Logger, opts ...Option) {
+	o := applyOptions(opts)
 	h := &handler{
 		verifier:            verifier,
 		profilesByUser:      profilesByUser,
@@ -121,8 +122,8 @@ func Routes(mux *http.ServeMux, verifier jwsVerifier, profilesByUser profileByUs
 		logger:              logger,
 		notifier:            notifier,
 		processor:           NewNotificationProcessor(verifier, profilesByTxn, auth0, idempotency, bundleID, allowedEnvironments, notifier, logger, opts...),
-		shadow:              applyOptions(opts).shadow,
-		ledger:              applyOptions(opts).ledger,
+		shadow:              o.shadow,
+		ledger:              o.ledger,
 	}
 	h.processor.now = now
 	mux.HandleFunc("POST /v1/subscriptions/verify", h.verify)
@@ -193,7 +194,7 @@ func (h *handler) verify(w http.ResponseWriter, r *http.Request) {
 		h.writeVerifyError(r, w, err)
 		return
 	}
-	h.writeJSON(r, w, http.StatusOK, result)
+	h.writeJSON(r, w, result)
 }
 
 // lifetimeCandidate is the highest lifetime purchase seen while verifying a
@@ -403,11 +404,6 @@ func (h *handler) webhook(w http.ResponseWriter, r *http.Request) {
 		h.malformedBody(r, w)
 		return
 	}
-	if strings.TrimSpace(req.SignedPayload) == "" {
-		h.malformedBody(r, w)
-		return
-	}
-
 	// Cheap structural checks run before the expensive X.509 chain verification
 	// so attacker-controlled input cannot drive CPU cost.
 	if len(req.SignedPayload) > maxWebhookPayloadBytes || !isCompactJWS(req.SignedPayload) {
@@ -477,14 +473,14 @@ type apiErrorResponse struct {
 	Message *string `json:"message"`
 }
 
-func (h *handler) writeJSON(r *http.Request, w http.ResponseWriter, status int, v any) {
+func (h *handler) writeJSON(r *http.Request, w http.ResponseWriter, v any) {
 	body, err := httputil.EncodeJSON(v)
 	if err != nil {
 		h.serverError(r, w, "encode response", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
+	w.WriteHeader(http.StatusOK)
 	if _, err := w.Write(body); err != nil {
 		h.logger.ErrorContext(r.Context(), "write subscriptions response", "error", err)
 	}
