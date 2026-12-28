@@ -20,13 +20,16 @@ type Payload struct {
 
 // PayloadEvent describes the change itself.
 type PayloadEvent struct {
-	Type       EventType `json:"type"`
-	FromTier   string    `json:"fromTier"`
-	FromPlan   Plan      `json:"fromPlan"`
-	ToTier     string    `json:"toTier"`
-	ToPlan     Plan      `json:"toPlan"`
-	Source     Source    `json:"source"`
-	OccurredAt string    `json:"occurredAt"`
+	Type     EventType `json:"type"`
+	FromTier string    `json:"fromTier"`
+	FromPlan Plan      `json:"fromPlan"`
+	ToTier   string    `json:"toTier"`
+	ToPlan   Plan      `json:"toPlan"`
+	Source   Source    `json:"source"`
+	// InTrial reports whether the subscription is in a free trial after the
+	// change.
+	InTrial    bool   `json:"inTrial"`
+	OccurredAt string `json:"occurredAt"`
 	// Alert is set only on billing_alert events.
 	Alert AlertKind `json:"alert,omitempty"`
 }
@@ -46,6 +49,7 @@ func changeEvent(typ EventType, before, after Snapshot, source Source) PayloadEv
 		ToTier:   after.Tier.String(),
 		ToPlan:   after.Plan,
 		Source:   source,
+		InTrial:  after.InTrial,
 	}
 }
 
