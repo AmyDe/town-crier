@@ -1,10 +1,9 @@
 package uk.towncrierapp.domain.subscriptions
 
 /**
- * Single-pass tier merge: `max(serverTier ?? max(cachedTier, jwtTier), jwtTier)`.
- *
- * [serverTier] is `null` when ensure-profile failed; the fallback means a
- * transient failure never downgrades a paying user to Free.
+ * The richer of [serverTier] and [jwtTier]. A `null` [serverTier] (ensure-profile
+ * failed) also counts [cachedTier], so a transient failure never downgrades a
+ * paying user to Free.
  */
 public fun resolveTier(
     serverTier: SubscriptionTier?,

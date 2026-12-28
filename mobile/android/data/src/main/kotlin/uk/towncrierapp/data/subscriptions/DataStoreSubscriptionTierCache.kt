@@ -13,10 +13,7 @@ import java.io.IOException
 
 private val CACHED_SUBSCRIPTION_TIER_KEY = stringPreferencesKey("cachedSubscriptionTier")
 
-/**
- * DataStore Preferences-backed [SubscriptionTierCache] under the
- * `cachedSubscriptionTier` key (the same key iOS uses in `UserDefaults`).
- */
+/** DataStore Preferences-backed [SubscriptionTierCache] under the `cachedSubscriptionTier` key. */
 public class DataStoreSubscriptionTierCache(
     private val dataStore: DataStore<Preferences>,
 ) : SubscriptionTierCache {

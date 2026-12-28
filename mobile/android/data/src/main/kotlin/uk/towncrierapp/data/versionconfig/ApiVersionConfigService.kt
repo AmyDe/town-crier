@@ -7,7 +7,6 @@ import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.versionconfig.AppVersion
 import uk.towncrierapp.domain.versionconfig.VersionConfigService
 
-/** Fetches the minimum supported app version, which must work before the user is authenticated. */
 public class ApiVersionConfigService(
     private val client: AnonymousApiClient,
 ) : VersionConfigService {

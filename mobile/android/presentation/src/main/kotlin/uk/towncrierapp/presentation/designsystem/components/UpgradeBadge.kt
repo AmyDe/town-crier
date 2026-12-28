@@ -13,8 +13,7 @@ import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 
 /**
  * The small "Upgrade" pill shown wherever a free/lower-tier user has hit an
- * entitlement gate. A purpose-named wrapper over [StatusBadge] rather than a
- * second badge shape.
+ * entitlement gate.
  */
 @Composable
 public fun UpgradeBadge(modifier: Modifier = Modifier) {

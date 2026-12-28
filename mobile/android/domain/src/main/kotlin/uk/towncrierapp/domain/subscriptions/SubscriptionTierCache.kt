@@ -1,10 +1,8 @@
 package uk.towncrierapp.domain.subscriptions
 
 /**
- * Device-local latch for the last resolved [SubscriptionTier] (DataStore
- * Preferences key `cachedSubscriptionTier` in `:data`) — the fast-path read
- * on cold start, before the network round-trip in [resolveTier] completes,
- * and the fallback source when ensure-profile fails.
+ * Device-local cache of the last resolved [SubscriptionTier]: read on cold
+ * start before the server answers, and the fallback when ensure-profile fails.
  */
 public interface SubscriptionTierCache {
     /** The last persisted tier, or `null` if nothing has been cached yet. */

@@ -1,9 +1,6 @@
 package uk.towncrierapp.domain.subscriptions
 
-/**
- * Wraps a [SubscriptionTier] and delegates to [EntitlementMap], so ViewModels can
- * gate and badge controls without a network round-trip.
- */
+/** The entitlement and quota checks for one [tier]. */
 public data class FeatureGate(
     public val tier: SubscriptionTier,
 ) {
@@ -14,10 +11,8 @@ public data class FeatureGate(
         currentCount: Int,
     ): Boolean = EntitlementMap.canAdd(tier, currentCount, quota)
 
-    /** True when the current tier does not grant [entitlement] — drives an "Upgrade" badge. */
     public fun shouldShowUpgradeBadge(entitlement: Entitlement): Boolean = !hasEntitlement(entitlement)
 
-    /** True when [currentCount] has reached the tier's limit for [quota] — drives an "Upgrade" badge. */
     public fun shouldShowUpgradeBadge(
         quota: Quota,
         currentCount: Int,
