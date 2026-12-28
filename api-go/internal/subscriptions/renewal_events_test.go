@@ -95,15 +95,18 @@ func TestRenewalEvents_ExpiryThenResubscribe(t *testing.T) {
 	deliverNotification(t, d, "DID_CHANGE_RENEWAL_STATUS", "uuid-off", autoRenewOff)
 	deliverNotification(t, d, "EXPIRED", "uuid-expired", autoRenewOff)
 
-	want := []subscriptionevents.EventType{subscriptionevents.EventRenewalCancelled, subscriptionevents.EventRevertedToFree}
-	if got := sentEvents(d.notifier.calls); !slices.Equal(got, want) {
-		t.Fatalf("events = %v, want %v", got, want)
+	want := []subscriptionevents.EventType{
+		subscriptionevents.EventRenewalCancelled,
+		subscriptionevents.EventRevertedToFree,
+		subscriptionevents.EventPaidStarted,
+	}
+	if got := sentEvents(d.notifier.calls); !slices.Equal(got, want[:2]) {
+		t.Fatalf("events = %v, want %v", got, want[:2])
 	}
 
 	verifySubscription(t, d)
 	deliverNotification(t, d, "SUBSCRIBED", "uuid-again", autoRenewOn)
 
-	want = append(want, subscriptionevents.EventPaidStarted)
 	if got := sentEvents(d.notifier.calls); !slices.Equal(got, want) {
 		t.Errorf("events = %v, want %v", got, want)
 	}
