@@ -25,7 +25,7 @@ PlanIt is often slow or quiet, and 429s are normal self-limiting behaviour. Low 
 |---|---|---|
 | **Healthy** | `poll.health=ok`, every alert-band window has `last_complete_at` since 18:00 of the last night | ✅ |
 | **Healthy-backed-off** | Recent 429 or timeout, backoff active, `poll.health` still `ok` and the band verified | ✅ |
-| **Degraded** | `poll.health=degraded`, with reasons such as `alert_band_unverified`, `window_short`, `window_violation`, `window_missed`, `events_low` | ⚠️ read the reason |
+| **Degraded** | `poll.health=degraded`, with reasons such as `alert_band_unverified`, `window_violation`, `window_missed`, `events_low` | ⚠️ read the reason |
 | **Critical** | `forbidden` (a 403) or `surge` | ❌ a person must act |
 | **Not running** | No `PlanIt poll run` span for 2h | ❌ see Check 2 |
 
@@ -42,7 +42,7 @@ PlanIt is often slow or quiet, and 429s are normal self-limiting behaviour. Low 
   az rest --method post \
     --url "https://api.loganalytics.io/v1/workspaces/842645cf-1439-4a2b-80e8-54bd02e326f9/search" \
     --resource "https://api.loganalytics.io" --headers "Content-Type=application/json" \
-    --body '{"query":"AppTraces | where TimeGenerated > ago(2h) | where AppRoleName has '\''worker-go'\'' | where Message has '\''poll.window_short'\'' | project TimeGenerated, Message, Properties | take 20","timespan":"PT2H"}'
+    --body '{"query":"AppTraces | where TimeGenerated > ago(2h) | where AppRoleName has '\''worker-go'\'' | where Message has '\''poll.window_count_mismatch'\'' | project TimeGenerated, Message, Properties | take 20","timespan":"PT2H"}'
   ```
 - **⚠️ PlanIt dependency `ResultCode` is the OTel status (0 = ok, 2 = error), NOT the HTTP status.** HTTP 429s live in `Properties['http.response.status_code']`. Any check doing `ResultCode == '429'` matches nothing.
 - **Postgres (ground truth, always available even when AppMetrics is down):** server `psql-town-crier-shared.postgres.database.azure.com`, db `town_crier_prod`, in `rg-town-crier-shared`. Read-only via Entra AD token — **you must be the server's Entra admin** (or a provisioned AD role):
@@ -157,13 +157,13 @@ AppDependencies
 ```
 - `poll.window_violations` must be 0 (a record on a window page had its axis date outside the window, so PlanIt's date filters changed behaviour). Non-zero is ❌.
 - `poll.window_missed` must be 0 (a delta saw a record that a later full read of its window did not return). Non-zero is ❌ and means the window read is missing records.
-- Short reads, if any, are in AppTraces (Basic Logs, use `/search`):
+- Count mismatches (PlanIt's `total` differs from the records read), if any, are in AppTraces (Basic Logs, use `/search`):
 ```bash
 az rest --method post --url "https://api.loganalytics.io/v1/workspaces/842645cf-1439-4a2b-80e8-54bd02e326f9/search" \
   --resource "https://api.loganalytics.io" --headers "Content-Type=application/json" \
-  --body '{"query":"AppTraces | where TimeGenerated > ago(24h) | where AppRoleName has '\''worker-go'\'' | where Message has '\''poll.window_short'\'' | project TimeGenerated, Message, Properties | take 20","timespan":"P1D"}'
+  --body '{"query":"AppTraces | where TimeGenerated > ago(24h) | where AppRoleName has '\''worker-go'\'' | where Message has '\''poll.window_count_mismatch'\'' | project TimeGenerated, Message, Properties | take 20","timespan":"P1D"}'
 ```
-A window short twice in one budget day is the `window_short` reason (⚠️).
+A mismatch does not stop the window from completing and is not a health reason. The window is read in full again the next time it is due. Report a window that mismatches on several nights as a watch item, with `distinct`, `skipped` and `total`.
 
 ### 6. Events and notifications reach users (the product outcome)
 ```bash
@@ -175,7 +175,7 @@ psql "$CONN" -c "select date_trunc('day', created_at) d, count(*), count(*) filt
 - `pending` events should be empty outside quiet hours (22:00 to 07:00 London), where they wait until 07:00. Events pending for many hours in the daytime mean the dispatcher is not running (point at `api-go/internal/appevents/dispatcher.go`).
 - `stale` events are those over 14 days old, or a surge. A `surge` health reason (more than 10,000 events in 24h) is ❌ critical: a PlanIt re-key or a bug. Its events were marked `stale` and nothing was sent.
 - If events are being written but no notifications appear for matching watch zones, that is a real fan-out break, not a poll problem.
-- `poll_event` holds the durable 24h health facts (for example a 403 or a short window). Use it to see why health was set when a run's span has rolled off.
+- `poll_event` holds the durable 24h health facts (for example an integrity violation or a missed record). Use it to see why health was set when a run's span has rolled off.
 
 ### 7. Dev trial and oracle (dev only)
 Skip for prod. The dev poller runs on one authority with `POLLING_ORACLE_ENABLED=true`. Against the dev database (`town_crier_dev`):
@@ -184,7 +184,7 @@ psql "$DEVCONN" -c "select day, axis, reason, count(*) from poll_oracle_diff whe
 ```
 - A row with reason `miss` is ❌ and blocks the prod tag. It is the `oracle_miss` health reason.
 - `late`, `date_changed` and `planit_deleted` are explained, not failures. A row unclassified after two nights is ⚠️.
-- The gate for the prod tag is at least 3 nights with no `miss`, no integrity or completeness failures and `poll.window_missed` at 0. The owner posts the per-night counts on GH#1178.
+- The gate for the prod tag is at least 3 nights with no `miss`, no integrity failures and `poll.window_missed` at 0. The owner posts the per-night counts on GH#1178.
 
 ### 8. Exceptions
 ```bash
