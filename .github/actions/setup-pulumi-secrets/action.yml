@@ -4,7 +4,7 @@
 # Must run after `pulumi stack select` and before `pulumi up`.
 # Expects PULUMI_ACCESS_TOKEN to be set in the calling step's environment.
 name: Set Pulumi secrets
-description: Set Pulumi config secrets for admin API key, pro domains, Auth0 M2M credentials, subscription webhooks and Stripe
+description: Set Pulumi config secrets for admin API key, pro domains, Auth0 M2M credentials, subscription webhooks, Stripe and Google Play billing
 
 inputs:
   admin-api-key:
@@ -31,6 +31,10 @@ inputs:
     description: Stripe webhook signing secret; when empty the config key is left unset
     required: false
     default: ""
+  play-service-account-json:
+    description: Google Play billing service account key (JSON); when empty the config key is left unset
+    required: false
+    default: ""
   working-directory:
     description: Directory containing the Pulumi project
     required: false
@@ -46,6 +50,7 @@ runs:
         SUBSCRIPTION_WEBHOOKS: ${{ inputs.subscription-webhooks }}
         STRIPE_SECRET_KEY: ${{ inputs.stripe-secret-key }}
         STRIPE_WEBHOOK_SECRET: ${{ inputs.stripe-webhook-secret }}
+        PLAY_SERVICE_ACCOUNT_JSON: ${{ inputs.play-service-account-json }}
       run: |
         pulumi config set --secret adminApiKey "${{ inputs.admin-api-key }}"
         pulumi config set --secret siteBuildKey "${{ inputs.site-build-key }}"
@@ -59,4 +64,8 @@ runs:
         fi
         if [ -n "$STRIPE_WEBHOOK_SECRET" ]; then
           pulumi config set --secret stripeWebhookSecret "$STRIPE_WEBHOOK_SECRET"
+        fi
+        # On stdin, so the key stays out of the process arguments.
+        if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" | pulumi config set --secret playServiceAccountJson
         fi
