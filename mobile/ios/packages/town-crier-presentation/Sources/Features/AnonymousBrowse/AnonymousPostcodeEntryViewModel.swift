@@ -12,10 +12,8 @@ public final class AnonymousPostcodeEntryViewModel: ObservableObject, ErrorHandl
   @Published public var postcodeInput: String = ""
   /// The monitoring radius chosen on this screen, persisted
   /// into ``AnonymousBrowseState`` on submit and seeding both the first
-  /// ``DeviceLocalZone`` and the anonymous map's fetch/drawn-circle radius —
-  /// replacing the removed map-slider as the sole way to set the initial
-  /// radius pre-signup. Defaults to the free tier's cap, matching the
-  /// eventual real limit a fresh account would get.
+  /// ``DeviceLocalZone`` and the anonymous map's fetch/drawn-circle radius.
+  /// Defaults to the free tier's cap.
   @Published public var selectedRadiusMetres: Double = 2000
   @Published public private(set) var isLoading = false
   @Published public internal(set) var error: DomainError?

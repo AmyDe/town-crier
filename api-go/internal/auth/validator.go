@@ -26,9 +26,8 @@ const jwksCacheTTL = 15 * time.Minute
 // when validating exp/nbf.
 const allowedClockSkew = 30 * time.Second
 
-// Auth0Validator adapts the auth0 go-jwt-middleware validator to the
-// consumer-side tokenValidator interface, returning the JWT subject on success.
-// When constructed without Auth0 config it becomes a deny-all validator.
+// Auth0Validator is a TokenValidator backed by the auth0 go-jwt-middleware
+// validator. When constructed without Auth0 config it denies every token.
 type Auth0Validator struct {
 	inner *validator.Validator
 }

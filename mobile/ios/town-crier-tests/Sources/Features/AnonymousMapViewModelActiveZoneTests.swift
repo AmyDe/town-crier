@@ -20,7 +20,7 @@ import TownCrierDomain
 /// UIKit/on-sim-only and covered separately (see
 /// `AnonymousClusteredMapView`'s file header).
 ///
-/// GH#924 Phase 2: the debounced fetch now hits `fetchClusters` (server-side
+/// The debounced fetch now hits `fetchClusters` (server-side
 /// aggregates for the zone's whole-radius viewport) rather than `fetchNearby`
 /// — the assertions below moved from `sut.applications` to `sut.clusters`
 /// and the repository spy's `fetchClustersCalls`.

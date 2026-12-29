@@ -17,10 +17,8 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 )
 
-// maxBodyBytes caps the request body the /v1/me write handlers read.
 const maxBodyBytes = 1 << 20
 
-// profileStore is the consumer-side store the handlers use.
 type profileStore interface {
 	Get(ctx context.Context, userID string) (*UserProfile, error)
 	Save(ctx context.Context, p *UserProfile) error
@@ -276,8 +274,7 @@ func (h *handler) writeProfile(w http.ResponseWriter, r *http.Request, p *UserPr
 }
 
 // writeJSON encodes v as a 200 application/json; charset=utf-8 response with
-// HTML escaping off and no trailing newline. Every /v1/me success path is a 200,
-// so the status is fixed.
+// HTML escaping off and no trailing newline.
 func (h *handler) writeJSON(w http.ResponseWriter, r *http.Request, v any) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -308,8 +305,6 @@ func (h *handler) loadProfile(w http.ResponseWriter, r *http.Request, subject st
 	return profile, true
 }
 
-// serverError answers a bodyless error status chosen by platform.ClassifyRequestError
-// (499 unlogged for a cancelled request, 503 for a timeout, otherwise 500).
 func (h *handler) serverError(w http.ResponseWriter, r *http.Request, op string, err error) {
 	platform.RespondRequestError(w, r, h.logger, "profile request failed", err, "op", op)
 }

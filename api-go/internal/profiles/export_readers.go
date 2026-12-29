@@ -46,7 +46,7 @@ type SubscriptionLedgerReader interface {
 }
 
 // ExportReaders bundles the per-collection readers GET /v1/me/data uses to source
-// the export's child records, mirroring CascadeDeleters. A nil field renders
+// the export's child records. A nil field renders
 // its collection as [] (never null), or a nil Webhook as null.
 type ExportReaders struct {
 	WatchZones           WatchZoneReader

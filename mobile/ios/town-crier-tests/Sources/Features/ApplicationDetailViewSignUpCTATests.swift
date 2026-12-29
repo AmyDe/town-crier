@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#879 Phase 2: the anonymous detail screen replaces the Save affordance
+/// The anonymous detail screen replaces the Save affordance
 /// with a sign-up CTA.
 @Suite("ApplicationDetailView — sign-up CTA")
 @MainActor

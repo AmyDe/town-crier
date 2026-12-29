@@ -4,8 +4,8 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#879 Phase 5: the onboarding wizard prefers an active device-local zone
-/// (GH#879 Phase 4) over the legacy single ``AnonymousBrowseState`` blob, and
+/// The onboarding wizard prefers an active device-local zone
+/// over the legacy single ``AnonymousBrowseState`` blob, and
 /// clears the converted zone only once `completeOnboarding()` has actually
 /// saved it server-side — never merely on wizard construction (abandoning
 /// the wizard mid-flow must not silently lose the user's data).

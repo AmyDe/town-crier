@@ -26,7 +26,7 @@ func collectUsers(rows pgx.Rows) ([]*UserProfile, error) {
 	defer rows.Close()
 	var profiles []*UserProfile
 	for rows.Next() {
-		p, _, err := scanUserRow(rows)
+		p, err := scanUserRow(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -41,14 +41,9 @@ func collectUsers(rows pgx.Rows) ([]*UserProfile, error) {
 const pgAdminSelectCols = "SELECT " + userSelectCols + " FROM users "
 
 // GetByEmail returns the profile whose email matches exactly, or ErrNotFound.
-// Email is not unique at the schema level (e.g. an account deleted and
-// recreated can leave a stale row behind), so the query orders by created_at
-// descending to deterministically pick the most-recently-created row — the
-// live account — rather than letting Postgres return an arbitrary match.
-// created_at alone is not a unique tiebreak: the 0016 backfill stamped every
-// pre-existing row with the same migration-run timestamp, so two duplicate
-// rows from before that migration can tie on created_at. user_id (the primary
-// key) breaks the tie deterministically, same as List's compound sort.
+// Email is not unique (a deleted and recreated account can leave a stale row),
+// so the newest created_at wins, with user_id breaking ties because older rows
+// can share a backfilled created_at.
 func (s *PostgresAdminStore) GetByEmail(ctx context.Context, email string) (*UserProfile, error) {
 	rows, err := s.db.Query(ctx, pgAdminSelectCols+"WHERE email = $1 ORDER BY created_at DESC, user_id DESC LIMIT 1", email)
 	if err != nil {
@@ -66,9 +61,7 @@ func (s *PostgresAdminStore) GetByEmail(ctx context.Context, email string) (*Use
 
 // GetByOriginalTransactionID returns the profile whose Apple original
 // transaction id matches, or ErrNotFound. It matches either the subscription
-// original_transaction_id or the lifetime_original_transaction_id column. The
-// App Store Server Notification webhook locates the subscriber by this
-// cross-user lookup.
+// original_transaction_id or the lifetime_original_transaction_id column.
 func (s *PostgresAdminStore) GetByOriginalTransactionID(ctx context.Context, originalTransactionID string) (*UserProfile, error) {
 	rows, err := s.db.Query(ctx, pgAdminSelectCols+"WHERE original_transaction_id = $1 OR lifetime_original_transaction_id = $1 LIMIT 1", originalTransactionID)
 	if err != nil {
@@ -147,11 +140,9 @@ const pgDormantQuery = pgAdminSelectCols + `u WHERE last_active_at_epoch < $1 AN
 	END > $2)`
 
 // Dormant returns every profile last active strictly before cutoff that holds
-// no subscription grant ending after planEndedAfter. The filter runs
-// server-side on last_active_at_epoch (the numeric Unix-millisecond mirror)
-// which sorts unambiguously — the Go-side LastActiveAt.Before(cutoff) check
-// below is the final authority (it guards against any residual clock drift or
-// NULL epoch).
+// no subscription grant ending after planEndedAfter. The SQL filters on
+// last_active_at_epoch; the Go-side LastActiveAt.Before(cutoff) check is the
+// final authority.
 func (s *PostgresAdminStore) Dormant(ctx context.Context, cutoff, planEndedAfter time.Time) ([]*UserProfile, error) {
 	rows, err := s.db.Query(ctx, pgDormantQuery, cutoff.UnixMilli(), planEndedAfter)
 	if err != nil {
@@ -218,10 +209,9 @@ type RecentSignup struct {
 }
 
 // UserStats is the admin-dashboard aggregate over stats-counted users (those
-// not excluded by flag or domain): whole-base counts computed in SQL and
-// returned as a plain struct. The paying breakdown is deliberately NOT here; it
-// is classified in Go from PaidCandidates via EffectiveTier. now is injected by
-// the caller (never SQL now()).
+// not excluded by flag or domain), computed in SQL. The paying breakdown is
+// deliberately NOT here; it is classified in Go from PaidCandidates via
+// EffectiveTier.
 type UserStats struct {
 	Total            int
 	ByTier           map[string]int
@@ -402,11 +392,8 @@ func (s *PostgresAdminStore) Save(ctx context.Context, p *UserProfile) error {
 	return saveProfile(ctx, s.db, p)
 }
 
-// listCursor is the keyset pagination cursor for List. It carries the
-// (created_at, user_id) pair of the last row on the previous page — the same
-// compound key List orders by — so paging is stable even when many rows share
-// a created_at (the migration backfill gives every pre-existing row the same
-// timestamp, so user_id is the essential tiebreak).
+// listCursor is List's keyset cursor: the (created_at, user_id) of the previous
+// page's last row. user_id is needed because many rows share a created_at.
 type listCursor struct {
 	CreatedAt  time.Time
 	LastUserID string
@@ -438,8 +425,7 @@ func decodeListCursor(token string) (listCursor, error) {
 }
 
 // List returns one page of profiles ordered by (created_at, user_id) — oldest
-// created first, so newly-created users naturally appear at the bottom of the
-// list — optionally filtered by a case-insensitive email substring. An empty
+// created first — optionally filtered by a case-insensitive email substring. An empty
 // continuationToken starts from the first page; a non-empty token resumes after
 // the (created_at, user_id) pair of the previous page's last row via a compound
 // keyset guard.

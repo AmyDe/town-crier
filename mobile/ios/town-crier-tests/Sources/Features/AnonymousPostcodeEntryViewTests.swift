@@ -24,7 +24,7 @@ struct AnonymousPostcodeEntryViewTests {
     _ = sut.body
   }
 
-  /// GH#912 Phase 4: the radius picker moved here from the (now-removed)
+  /// The radius picker moved here from the (now-removed)
   /// anonymous map slider — a render smoke test with a non-default radius
   /// selected.
   @Test func body_renders_withSelectedRadius() {

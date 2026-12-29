@@ -21,8 +21,7 @@ type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// Store is the full point-store method set *PostgresStore satisfies and the
-// exported consumer-side interface the handlers and wiring depend on.
+// Store is the full point-store method set *PostgresStore satisfies.
 type Store interface {
 	Get(ctx context.Context, userID string) (*UserProfile, error)
 	Save(ctx context.Context, p *UserProfile) error
@@ -81,9 +80,8 @@ type rowScanner interface {
 	Scan(dest ...any) error
 }
 
-// scanUserRow scans one users row plus its version; zone_preferences arrives
-// cast to text.
-func scanUserRow(row rowScanner) (*UserProfile, int, error) {
+// scanUserRow scans one users row; zone_preferences arrives cast to text.
+func scanUserRow(row rowScanner) (*UserProfile, error) {
 	var (
 		userID, tier, zonePrefText   string
 		lifetimeTier                 string
@@ -119,22 +117,22 @@ func scanUserRow(row rowScanner) (*UserProfile, int, error) {
 		&lastActiveAt, &lastActiveAtEpoch, &createdAt, &watchZoneCount, &version,
 		&appAccountToken, &stripeCustomerID,
 	); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
 	t, err := ParseSubscriptionTier(tier)
 	if err != nil {
-		return nil, 0, fmt.Errorf("parse tier %q: %w", tier, err)
+		return nil, fmt.Errorf("parse tier %q: %w", tier, err)
 	}
 
 	lt, err := ParseSubscriptionTier(lifetimeTier)
 	if err != nil {
-		return nil, 0, fmt.Errorf("parse lifetime tier %q: %w", lifetimeTier, err)
+		return nil, fmt.Errorf("parse lifetime tier %q: %w", lifetimeTier, err)
 	}
 
 	zones, err := unmarshalZonePrefs(zonePrefText)
 	if err != nil {
-		return nil, 0, fmt.Errorf("unmarshal zone_preferences: %w", err)
+		return nil, fmt.Errorf("unmarshal zone_preferences: %w", err)
 	}
 
 	p := &UserProfile{
@@ -165,7 +163,7 @@ func scanUserRow(row rowScanner) (*UserProfile, int, error) {
 		WatchZoneCount:                watchZoneCount,
 		Version:                       version,
 	}
-	return p, version, nil
+	return p, nil
 }
 
 // unmarshalZonePrefs decodes the zone_preferences JSON text from the database
@@ -206,7 +204,7 @@ const pgGetUserQuery = "SELECT " + userSelectCols + " FROM users WHERE user_id =
 // Get point-reads the profile for userID. A miss surfaces as ErrNotFound;
 // any other failure is wrapped and returned.
 func (s *PostgresStore) Get(ctx context.Context, userID string) (*UserProfile, error) {
-	p, _, err := scanUserRow(s.db.QueryRow(ctx, pgGetUserQuery, userID))
+	p, err := scanUserRow(s.db.QueryRow(ctx, pgGetUserQuery, userID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -363,14 +361,14 @@ func (s *PostgresStore) Delete(ctx context.Context, userID string) error {
 // string. Returns (nil, "", nil) when the profile does not exist — the
 // watchzones quota CAS caller treats an absent profile as a benign no-op.
 func (s *PostgresStore) GetWithETag(ctx context.Context, userID string) (*UserProfile, string, error) {
-	p, version, err := scanUserRow(s.db.QueryRow(ctx, pgGetUserQuery, userID))
+	p, err := scanUserRow(s.db.QueryRow(ctx, pgGetUserQuery, userID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "", nil
 	}
 	if err != nil {
 		return nil, "", fmt.Errorf("read profile %q with etag: %w", userID, err)
 	}
-	return p, strconv.Itoa(version), nil
+	return p, strconv.Itoa(p.Version), nil
 }
 
 // UpdateZoneCountWithCAS replaces the profile row only when the stored version
