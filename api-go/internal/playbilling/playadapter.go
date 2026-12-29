@@ -200,7 +200,9 @@ func (c *Client) CancelSubscription(ctx context.Context, token string, how Cance
 func (c *Client) do(ctx context.Context, op, method, path string, in, out any) error {
 	accessToken, err := c.tokens.Token(ctx)
 	if err != nil {
-		return fmt.Errorf("play %s: get access token: %w", op, unavailable(err))
+		// The cause names only the token endpoint and Google's OAuth reply, and
+		// without it a revoked key cannot be diagnosed.
+		return fmt.Errorf("play %s: get access token: %w: %w", op, unavailable(err), err)
 	}
 	var body io.Reader
 	if in != nil {
