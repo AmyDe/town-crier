@@ -460,6 +460,13 @@ func LoadConfig() (Config, error) {
 		StripePriceProAnnual:       strings.TrimSpace(os.Getenv("STRIPE_PRICE_PRO_ANNUAL")),
 		StripePriceProLifetime:     strings.TrimSpace(os.Getenv("STRIPE_PRICE_PRO_LIFETIME")),
 		WebBaseURL:                 strings.TrimRight(strings.TrimSpace(os.Getenv("WEB_BASE_URL")), "/"),
+
+		PlayEnabled:            getenvBool("PLAY_BILLING_ENABLED"),
+		PlayPackageName:        strings.TrimSpace(os.Getenv("PLAY_PACKAGE_NAME")),
+		PlayServiceAccountJSON: NewSecret(strings.TrimSpace(os.Getenv("PLAY_SERVICE_ACCOUNT_JSON"))),
+		PlayRTDNAudience:       strings.TrimSpace(os.Getenv("PLAY_RTDN_AUDIENCE")),
+		PlayRTDNServiceAccount: strings.TrimSpace(os.Getenv("PLAY_RTDN_SERVICE_ACCOUNT")),
+		PlayAllowTestPurchases: getenvBool("PLAY_ALLOW_TEST_PURCHASES"),
 	}
 
 	if raw := strings.TrimSpace(os.Getenv("POLLING_AREA_ID")); raw != "" {
