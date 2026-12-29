@@ -111,6 +111,7 @@ type statsPaying struct {
 	Lifetime          *int                 `json:"lifetime"`
 	InTrial           *int                 `json:"inTrial"`
 	Stripe            *int                 `json:"stripe"`
+	GooglePlay        *int                 `json:"googlePlay"`
 	Plans             *statsPlans          `json:"plans"`
 	RenewalUnknown    *int                 `json:"renewalUnknown"`
 }

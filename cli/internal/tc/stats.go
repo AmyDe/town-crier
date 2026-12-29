@@ -49,6 +49,9 @@ func renderStats(out io.Writer, s *statsResponse, commissionPct int) {
 	if s.Paying.Stripe != nil {
 		fmt.Fprintf(out, "  Paying (Stripe): %d\n", *s.Paying.Stripe)
 	}
+	if s.Paying.GooglePlay != nil {
+		fmt.Fprintf(out, "  Paying (Google Play): %d\n", *s.Paying.GooglePlay)
+	}
 	if s.Paying.Plans != nil {
 		for _, line := range moneyLines(s.Paying, commissionPct) {
 			fmt.Fprintf(out, "  %s\n", line)
@@ -240,13 +243,20 @@ func stripeCount(p statsPaying) int {
 	return *p.Stripe
 }
 
-// statsSummaryLine's headline paying figure is App Store plus Stripe; offer/admin
-// comps are reported separately, never bundled in.
+func googlePlayCount(p statsPaying) int {
+	if p.GooglePlay == nil {
+		return 0
+	}
+	return *p.GooglePlay
+}
+
+// statsSummaryLine's headline paying figure is App Store plus Stripe plus Google
+// Play; offer/admin comps are reported separately, never bundled in.
 func statsSummaryLine(s *statsResponse) string {
 	return fmt.Sprintf(
 		"%d users (Free %d, Personal %d, Pro %d) · paying %d%s · %s%s · comped %d · lapsed %d · new 24h %d · active 24h %d",
 		s.Users.Total, s.Users.ByTier.Free, s.Users.ByTier.Personal, s.Users.ByTier.Pro,
-		s.Paying.AppStore+stripeCount(s.Paying), trialSummarySegment(s.Paying), mrrSummarySegment(s.Paying), lifetimeSummarySegment(s.Paying),
+		s.Paying.AppStore+stripeCount(s.Paying)+googlePlayCount(s.Paying), trialSummarySegment(s.Paying), mrrSummarySegment(s.Paying), lifetimeSummarySegment(s.Paying),
 		s.Paying.Comped, s.Paying.Lapsed,
 		s.Signups.Last24h, s.Activity.Active24h,
 	)
