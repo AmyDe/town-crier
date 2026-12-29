@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#888: edits the anonymous user's single device-local zone. There is no
+/// Edits the anonymous user's single device-local zone. There is no
 /// longer a "create new zone" mode (the on-device cap dropped to 1, and the
 /// Zones tab's only entry point is `editZone(_:)` on the existing zone), so
 /// `editing` is a required zone and `geocodedCoordinate` is always seeded —

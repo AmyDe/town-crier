@@ -31,7 +31,7 @@ struct UserDefaultsDeviceLocalZoneRepositoryTests {
   }
 
   /// A repository/defaults pair with no legacy-state repository injected —
-  /// used by the trim tests (GH#888), which need direct access to the
+  /// used by the trim tests, which need direct access to the
   /// `UserDefaults` suite to seed pre-existing (pre-GH#888) multi-zone
   /// storage.
   private func makeSUTAndDefaults() -> (UserDefaultsDeviceLocalZoneRepository, UserDefaults) {
@@ -43,7 +43,7 @@ struct UserDefaultsDeviceLocalZoneRepositoryTests {
   }
 
   /// Wire-format fixture mirroring the production repository's private
-  /// `StoredZone` shape — lets the trim tests (GH#888) seed the UserDefaults
+  /// `StoredZone` shape — lets the trim tests seed the UserDefaults
   /// suite directly, as if it were a pre-GH#888 multi-zone TestFlight
   /// install, bypassing the (now much lower) `save()` cap entirely.
   private struct RawStoredZone: Codable {

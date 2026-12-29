@@ -2,7 +2,7 @@ import Testing
 import TownCrierDomain
 
 /// Covers ``AnonymousMapCluster``/``AnonymousClusterMember`` — the anonymous
-/// mirror of `MapCluster`/`PlanningApplicationId` (GH#924 Phase 2), kept as
+/// mirror of `MapCluster`/`PlanningApplicationId`, kept as
 /// distinct types so the anonymous surface never depends on the authenticated
 /// one (see the GH#924 issue's Pre-Resolved Design Decisions).
 @Suite("AnonymousMapCluster")

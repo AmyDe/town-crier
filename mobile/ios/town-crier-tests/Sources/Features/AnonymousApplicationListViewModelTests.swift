@@ -4,16 +4,16 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#879 Phase 3: the anonymous Applications tab's list ViewModel — a
+/// The anonymous Applications tab's list ViewModel — a
 /// single nearest-first page over `AnonymousApplicationsRepository`, no
 /// sort/filter chips (pre-resolved: v1 is nearest-first only).
 ///
-/// GH#879 Phase 4: the active `DeviceLocalZone` now drives the query, with a
+/// The active `DeviceLocalZone` now drives the query, with a
 /// zone picker mirroring the authed `ApplicationListViewModel`'s pattern.
 /// `fallbackCoordinate`/`fallbackRadiusMetres` back the query only in the
 /// practically-unreachable case no device-local zone exists at all.
 ///
-/// GH#888: the on-device cap dropped to one zone, so `showZonePicker` now
+/// The on-device cap dropped to one zone, so `showZonePicker` now
 /// renders once any zone exists (not only when a second exists), paired
 /// with a trailing "Add area" chip that routes to the sign-up CTA
 /// (`isSignUpCTAPresented`/`requestAddArea()`/`requestAuthentication(startingAt:)`).
@@ -66,7 +66,7 @@ struct AnonymousApplicationListViewModelTests {
     #expect(sut.applications == [.pendingReview, .permitted])
   }
 
-  /// GH#912 Phase 3: the anon list reads most-recent-first, unlike the anon
+  /// The anon list reads most-recent-first, unlike the anon
   /// map (which stays distance-ordered — see `AnonymousMapViewModelTests`,
   /// deliberately untouched by this bead).
   @Test func loadApplications_requestsRecentSort() async {
@@ -179,7 +179,7 @@ struct AnonymousApplicationListViewModelTests {
     #expect(sut.selectedZone == zone)
   }
 
-  /// GH#888: the on-device cap dropped to one zone, so the picker row (with
+  /// The on-device cap dropped to one zone, so the picker row (with
   /// its trailing "Add area" chip) now renders once ANY zone exists — it is
   /// only hidden in the practically-unreachable zero-zone case.
   @Test func showZonePicker_false_whenZeroZones() async throws {

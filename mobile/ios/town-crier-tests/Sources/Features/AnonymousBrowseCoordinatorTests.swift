@@ -319,8 +319,8 @@ struct AnonymousBrowseCoordinatorTests {
 
   /// The Applications tab must pick up a Zones-tab edit without a relaunch —
   /// asserted here against the SAME cached `AnonymousApplicationListViewModel`
-  /// instance `makeApplicationListViewModel()` hands back on every call
-  /// (GH#888), mirroring how the map identity is preserved above.
+  /// instance `makeApplicationListViewModel()` hands back on every call,
+  /// mirroring how the map identity is preserved above.
   @Test
   func deviceLocalZoneListViewModel_onZonesChanged_refetchesTheApplicationsList() async throws {
     let (sut, _, _, applicationsRepository, _) = makeSUT(persistedState: testState)
@@ -339,7 +339,7 @@ struct AnonymousBrowseCoordinatorTests {
   }
 
   /// `makeApplicationListViewModel()` returns the SAME cached instance on
-  /// every call (GH#888) — necessary so a later Zones-tab edit's refetch
+  /// every call — necessary so a later Zones-tab edit's refetch
   /// lands on the instance the mounted view is actually showing, rather than
   /// a throwaway `AnonymousApplicationListView`'s `@StateObject` silently
   /// discards.

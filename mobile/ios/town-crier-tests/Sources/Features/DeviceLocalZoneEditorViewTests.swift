@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#888: no more "create" mode — the editor always opens on the anonymous
+/// No more "create" mode — the editor always opens on the anonymous
 /// user's existing single zone, and the postcode field renders
 /// unconditionally (see `DeviceLocalZoneEditorViewModel`'s docs).
 @MainActor

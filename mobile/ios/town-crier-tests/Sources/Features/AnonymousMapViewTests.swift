@@ -16,7 +16,7 @@ struct AnonymousMapViewTests {
   }
 
   /// Compiles and renders with the stacked-cluster disambiguation sheet
-  /// (GH#877) populated, exercising the `.sheet(item:onDismiss:)` wiring
+  /// populated, exercising the `.sheet(item:onDismiss:)` wiring
   /// added alongside the existing summary sheet.
   @Test func body_renders_withStackedApplicationsPresented() async {
     let detailRepository = SpyAnonymousApplicationDetailRepository()

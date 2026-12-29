@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#879 Phase 3: the anonymous Settings tab. Exposes exactly:
+/// The anonymous Settings tab. Exposes exactly:
 /// Create-account, Appearance, Data Attribution, Legal, About (Rate the App
 /// + Version). MUST NOT render: account info, notification preferences,
 /// subscription, export-your-data, sign out, delete account — enforced

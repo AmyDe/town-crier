@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#879 Phase 2: a signed-out tap on a share Universal Link, or the
+/// A signed-out tap on a share Universal Link, or the
 /// anonymous map/summary sheet's "View full details", must present the
 /// detail sheet without ever surfacing the authed repository's
 /// `sessionExpired` error, and the resulting view model must be configured

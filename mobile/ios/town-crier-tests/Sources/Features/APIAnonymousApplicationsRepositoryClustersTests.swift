@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierData
 
-/// Covers the anonymous server-side map clustering fetch (GH#924 Phase 2):
+/// Covers the anonymous server-side map clustering fetch:
 /// sends `?lat=&lng=&radius=&bbox=&zoom=` (no `status` — the anonymous map has
 /// no filter chips), decodes the bare `[AnonymousMapClusterDTO]` body, and maps
 /// each cell — including the `authoritySlug` carried on cluster members — into
