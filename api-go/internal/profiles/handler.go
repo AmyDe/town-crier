@@ -75,8 +75,10 @@ type createResult struct {
 
 // profileResult is the GET and PATCH /v1/me response body. DigestDay renders as
 // the weekday name ("Wednesday") via weekdayName. SubscriptionSource is apple,
-// apple_lifetime, stripe, stripe_lifetime, offer_code or admin, and null when
-// Tier is Free. SubscriptionPeriodEnd is null when there is no end.
+// apple_lifetime, stripe, stripe_lifetime, google, google_lifetime, offer_code
+// or admin, and null when Tier is Free. SubscriptionPeriodEnd is null when there
+// is no end. SubscriptionInTrial is true while a free trial is what gives the
+// tier, and absent otherwise.
 // AppAccountToken is the UUID an Apple purchase sends so that the server can
 // match it to this user.
 type profileResult struct {
@@ -91,6 +93,7 @@ type profileResult struct {
 	SubscriptionSource    *string              `json:"subscriptionSource"`
 	SubscriptionAutoRenew bool                 `json:"subscriptionAutoRenew"`
 	SubscriptionPeriodEnd *platform.DotNetTime `json:"subscriptionPeriodEnd"`
+	SubscriptionInTrial   bool                 `json:"subscriptionInTrial,omitempty"`
 	AppAccountToken       *string              `json:"appAccountToken"`
 }
 
