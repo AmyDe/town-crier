@@ -143,3 +143,41 @@ func TestPostgresStore_ByUsersReturnsLiveStripeAndGoogleGrants(t *testing.T) {
 		t.Errorf("grants = %v, want %v", ids, want)
 	}
 }
+
+func TestPostgresStore_GoogleOverlapCandidatesWithinGoogle(t *testing.T) {
+	store, pool := newIntStore(t)
+	ctx := context.Background()
+	lifetime := func(g *Grant) { g.BillingInterval, g.PeriodEnd, g.AutoRenew = IntervalLifetime, nil, false }
+	add := func(user string, source Source, id string, edit func(*Grant)) {
+		t.Helper()
+		if _, err := store.Upsert(ctx, pool, intGrant(user, source, id, edit)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("sub-under-life", SourceGoogleLifetime, "a1", lifetime)
+	add("sub-under-life", SourceGoogle, "a2", func(g *Grant) { g.AutoRenew = true })
+	add("held-under-life", SourceGoogleLifetime, "b1", lifetime)
+	add("held-under-life", SourceGoogle, "b2", func(g *Grant) { g.Status, g.AutoRenew = StatusExpired, true })
+	add("two-lives", SourceGoogleLifetime, "c1", lifetime)
+	add("two-lives", SourceGoogleLifetime, "c2", lifetime)
+	add("stopped", SourceGoogleLifetime, "d1", lifetime)
+	add("stopped", SourceGoogle, "d2", func(g *Grant) { g.AutoRenew = false })
+	add("revoked-sub", SourceGoogleLifetime, "e1", lifetime)
+	add("revoked-sub", SourceGoogle, "e2", func(g *Grant) { g.Status, g.AutoRenew = StatusRevoked, true })
+	add("revoked-life", SourceGoogleLifetime, "f1", func(g *Grant) { lifetime(g); g.Status = StatusRevoked })
+	add("revoked-life", SourceGoogle, "f2", func(g *Grant) { g.AutoRenew = true })
+	add("one-life", SourceGoogleLifetime, "g1", lifetime)
+	add("two-subs", SourceGoogle, "h1", func(g *Grant) { g.AutoRenew = true })
+	add("two-subs", SourceGoogle, "h2", func(g *Grant) { g.AutoRenew = true })
+	add("apple-lives", SourceAppleLifetime, "i1", lifetime)
+	add("apple-lives", SourceStripeLifetime, "i2", lifetime)
+
+	got, err := store.GoogleOverlapCandidates(ctx, pool)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"held-under-life", "sub-under-life", "two-lives"}; !slices.Equal(got, want) {
+		t.Errorf("candidates = %v, want %v", got, want)
+	}
+}
