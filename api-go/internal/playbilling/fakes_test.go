@@ -147,7 +147,20 @@ type fakeLedger struct {
 	writes []string
 	err    error
 	// claimed runs once before the next write, to model a concurrent owner.
-	claimed func()
+	claimed    func()
+	due        []entitlements.Grant
+	dueWindow  time.Duration
+	dueErr     error
+	candidates []string
+}
+
+func (f *fakeLedger) GoogleDueForReconcile(_ context.Context, window time.Duration) ([]entitlements.Grant, error) {
+	f.dueWindow = window
+	return f.due, f.dueErr
+}
+
+func (f *fakeLedger) GoogleOverlapCandidates(context.Context) ([]string, error) {
+	return f.candidates, f.err
 }
 
 func (f *fakeLedger) append(e entitlements.Event) entitlements.Outcome {
