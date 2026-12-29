@@ -26,7 +26,7 @@ func collectUsers(rows pgx.Rows) ([]*UserProfile, error) {
 	defer rows.Close()
 	var profiles []*UserProfile
 	for rows.Next() {
-		p, _, err := scanUserRow(rows)
+		p, err := scanUserRow(rows)
 		if err != nil {
 			return nil, err
 		}

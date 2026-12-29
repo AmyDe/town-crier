@@ -120,7 +120,7 @@ func TestScanUserRow_CreatedAt(t *testing.T) {
 		lastActive, lastActive.UnixMilli(), created, nil, 0, nil, nil,
 	}}
 
-	p, _, err := scanUserRow(row)
+	p, err := scanUserRow(row)
 	if err != nil {
 		t.Fatalf("scanUserRow: %v", err)
 	}
@@ -146,7 +146,7 @@ func TestScanUserRow_LifetimeColumns(t *testing.T) {
 		lastActive, lastActive.UnixMilli(), lastActive, nil, 0, nil, nil,
 	}}
 
-	p, _, err := scanUserRow(row)
+	p, err := scanUserRow(row)
 	if err != nil {
 		t.Fatalf("scanUserRow: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestScanUserRow_AutoRenew(t *testing.T) {
 		lastActive, lastActive.UnixMilli(), lastActive, nil, 0, nil, nil,
 	}}
 
-	p, _, err := scanUserRow(row)
+	p, err := scanUserRow(row)
 	if err != nil {
 		t.Fatalf("scanUserRow: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestScanUserRow_RejectsUnknownLifetimeTier(t *testing.T) {
 		lastActive, lastActive.UnixMilli(), lastActive, nil, 0, nil, nil,
 	}}
 
-	if _, _, err := scanUserRow(row); !errors.Is(err, ErrUnknownTier) {
+	if _, err := scanUserRow(row); !errors.Is(err, ErrUnknownTier) {
 		t.Fatalf("scanUserRow err = %v, want ErrUnknownTier", err)
 	}
 }
