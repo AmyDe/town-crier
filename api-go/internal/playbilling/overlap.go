@@ -82,7 +82,8 @@ func (s *Service) alertStoreOverlap(ctx context.Context, userID string, grants [
 	var apple, stripeLifetime, googleLifetime bool
 	lifetimes := 0
 	for _, g := range grants {
-		if !g.GivesAccessAt(now) || !(g.IsLifetime() || g.AutoRenew) {
+		covering := g.GivesAccessAt(now) && (g.IsLifetime() || g.AutoRenew)
+		if !covering {
 			continue
 		}
 		switch g.Source {
@@ -106,7 +107,8 @@ func (s *Service) alertStoreOverlap(ctx context.Context, userID string, grants [
 			lifetimes++
 		}
 	}
-	if google == nil || !(apple || stripeLifetime || (googleLifetime && lifetimes > 1)) {
+	needsRefund := apple || stripeLifetime || (googleLifetime && lifetimes > 1)
+	if google == nil || !needsRefund {
 		return nil
 	}
 	outcome, err := s.ledger.Note(ctx, userID, entitlements.Event{

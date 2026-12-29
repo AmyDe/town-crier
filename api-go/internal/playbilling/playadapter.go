@@ -210,7 +210,7 @@ func (c *Client) do(ctx context.Context, op, method, path string, in, out any) e
 		}
 		body = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.purchases+path, body)
+	req, err := http.NewRequestWithContext(ctx, method, c.purchases+path, body) //nolint:gosec // G704: the host is configured; tokens and ids are path-escaped
 	if err != nil {
 		return fmt.Errorf("play %s: build request: %w", op, ErrRejected)
 	}
@@ -218,7 +218,7 @@ func (c *Client) do(ctx context.Context, op, method, path string, in, out any) e
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	res, err := c.http.Do(req)
+	res, err := c.http.Do(req) //nolint:gosec // G704: see the request above
 	if err != nil {
 		return fmt.Errorf("play %s: %w", op, unavailable(err))
 	}

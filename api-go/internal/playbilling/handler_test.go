@@ -130,7 +130,7 @@ func TestVerify_Statuses(t *testing.T) {
 		if tc.code != "" && (got.Message == "" || strings.Contains(got.Message, "mine") || strings.Contains(got.Message, "theirs")) {
 			t.Errorf("%s: message = %q", name, got.Message)
 		}
-		var states []State
+		states := make([]State, 0, len(got.Purchases))
 		for _, p := range got.Purchases {
 			states = append(states, p.State)
 		}

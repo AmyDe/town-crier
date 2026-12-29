@@ -254,11 +254,11 @@ func TestClient_TransportErrorsCarryNoURL(t *testing.T) {
 	for _, span := range spans.Ended() {
 		assertNoToken(t, span.Name()+span.Status().Description)
 		for _, a := range span.Attributes() {
-			assertNoToken(t, a.Value.Emit())
+			assertNoToken(t, a.Value.String())
 		}
 		for _, e := range span.Events() {
 			for _, a := range e.Attributes {
-				assertNoToken(t, a.Value.Emit())
+				assertNoToken(t, a.Value.String())
 			}
 		}
 	}
@@ -279,7 +279,7 @@ func TestClient_SpanKeepsNothingAfterThePackageName(t *testing.T) {
 	var found bool
 	for _, span := range spans.Ended() {
 		for _, a := range span.Attributes() {
-			assertNoToken(t, a.Value.Emit())
+			assertNoToken(t, a.Value.String())
 			found = found || string(a.Key) == "url.full" && a.Value.AsString() == want
 		}
 	}

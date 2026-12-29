@@ -98,8 +98,8 @@ func (f *flow) advance(d time.Duration) {
 	f.clock = f.clock.Add(d)
 }
 
-func (f *flow) sub(owner, productID, basePlan string) Subscription {
-	s := activeSub(productID, basePlan)
+func (f *flow) sub(owner, productID string) Subscription {
+	s := activeSub(productID, "monthly")
 	s.AccountID = f.accountID(owner)
 	return s
 }
@@ -150,7 +150,7 @@ func (f *flow) seed(t *testing.T, source entitlements.Source, externalID string)
 func TestPlayFlow_BuyToExpiry(t *testing.T) {
 	f := newFlow(t)
 	f.watched.oneLivePlan = true
-	s := f.sub(userID, ProductPro, "monthly")
+	s := f.sub(userID, ProductPro)
 	s.Items[0].FreeTrial = true
 	for _, step := range []struct {
 		name      string
@@ -204,10 +204,10 @@ func TestPlayFlow_BuyToExpiry(t *testing.T) {
 func TestPlayFlow_Upgrade(t *testing.T) {
 	f := newFlow(t)
 	f.watched.oneLivePlan = true
-	f.play.subs["personal"] = f.sub(userID, ProductPersonal, "monthly")
+	f.play.subs["personal"] = f.sub(userID, ProductPersonal)
 	f.apply(t, "personal", verifyOrigin)
 
-	upgrade := f.sub(userID, ProductPro, "monthly")
+	upgrade := f.sub(userID, ProductPro)
 	upgrade.State, upgrade.LinkedToken = statePending, "personal"
 	f.play.subs["pro"] = upgrade
 	f.advance(time.Minute)
@@ -228,11 +228,11 @@ func TestPlayFlow_Upgrade(t *testing.T) {
 func TestPlayFlow_UpgradeFromAnotherAccount(t *testing.T) {
 	f := newFlow(t)
 	f.watched.oneLivePlan = true
-	f.play.subs["old"] = f.sub(otherID, ProductPersonal, "monthly")
+	f.play.subs["old"] = f.sub(otherID, ProductPersonal)
 	if _, err := f.svc.ApplySubscription(context.Background(), "old", verifyOrigin, otherID); err != nil {
 		t.Fatal(err)
 	}
-	s := f.sub(userID, ProductPro, "monthly")
+	s := f.sub(userID, ProductPro)
 	s.LinkedToken = "old"
 	f.play.subs["new"] = s
 	f.advance(time.Minute)
@@ -246,7 +246,7 @@ func TestPlayFlow_UpgradeFromAnotherAccount(t *testing.T) {
 
 func TestPlayFlow_StaleFetchLoses(t *testing.T) {
 	f := newFlow(t)
-	s := f.sub(userID, ProductPro, "monthly")
+	s := f.sub(userID, ProductPro)
 	f.play.subs["tok"] = s
 	f.apply(t, "tok", verifyOrigin)
 	f.advance(time.Minute)
@@ -272,7 +272,7 @@ func TestPlayFlow_StaleFetchLoses(t *testing.T) {
 
 func TestPlayFlow_ConcurrentApplies(t *testing.T) {
 	f := newFlow(t)
-	f.play.subs["tok"] = f.sub(userID, ProductPro, "monthly")
+	f.play.subs["tok"] = f.sub(userID, ProductPro)
 
 	var wg sync.WaitGroup
 	for range 6 {
@@ -294,7 +294,7 @@ func TestPlayFlow_ConcurrentApplies(t *testing.T) {
 
 func TestPlayFlow_ClaimedByAnotherUser(t *testing.T) {
 	f := newFlow(t)
-	f.play.subs["tok"] = f.sub(otherID, ProductPro, "monthly")
+	f.play.subs["tok"] = f.sub(otherID, ProductPro)
 
 	status, got := f.verify(t, purchases(ProductPro, "tok"))
 
@@ -330,14 +330,14 @@ func TestPlayFlow_NobodyOwnsIt(t *testing.T) {
 func TestPlayFlow_AppleAndGoogleAreIndependent(t *testing.T) {
 	f := newFlow(t)
 	f.seed(t, entitlements.SourceApple, "apple-1")
-	f.play.subs["tok"] = f.sub(userID, ProductPro, "monthly")
+	f.play.subs["tok"] = f.sub(userID, ProductPro)
 	f.advance(time.Minute)
 	f.apply(t, "tok", verifyOrigin)
 	if !slices.Equal(f.notify.alerts, []subscriptionevents.AlertKind{subscriptionevents.AlertStoreOverlap}) {
 		t.Fatalf("alerts = %v", f.notify.alerts)
 	}
 
-	over := f.sub(userID, ProductPro, "monthly")
+	over := f.sub(userID, ProductPro)
 	over.State, over.Items[0].ExpiryTime = stateExpired, testNow.Add(-time.Hour)
 	f.play.subs["tok"] = over
 	f.advance(time.Minute)
@@ -355,7 +355,7 @@ func TestPlayFlow_AppleAndGoogleAreIndependent(t *testing.T) {
 
 func TestPlayFlow_LifetimeStopsTheUsersRenewal(t *testing.T) {
 	f := newFlow(t)
-	f.play.subs["sub"] = f.sub(userID, ProductPro, "monthly")
+	f.play.subs["sub"] = f.sub(userID, ProductPro)
 	f.apply(t, "sub", verifyOrigin)
 	p := boughtLifetime()
 	p.AccountID = f.accountID(userID)
@@ -454,7 +454,7 @@ func TestPlayFlow_StripeIsCancelledOnlyByACoveringPurchase(t *testing.T) {
 		},
 		"refused-test": func(s *Subscription) { s.Test = true },
 	} {
-		s := f.sub(userID, ProductPro, "monthly")
+		s := f.sub(userID, ProductPro)
 		edit(&s)
 		f.play.subs[name] = s
 		f.advance(time.Minute)
@@ -466,7 +466,7 @@ func TestPlayFlow_StripeIsCancelledOnlyByACoveringPurchase(t *testing.T) {
 		}
 	}
 
-	f.play.subs["live"] = f.sub(userID, ProductPro, "monthly")
+	f.play.subs["live"] = f.sub(userID, ProductPro)
 	f.advance(time.Minute)
 	f.apply(t, "live", verifyOrigin)
 
