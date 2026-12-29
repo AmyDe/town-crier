@@ -183,7 +183,7 @@ func TestCreateTagging_BudgetFiltersOnAccount(t *testing.T) {
 
 func TestAddGoWorkerEnv_OnlyPollGetsTaggingEnv(t *testing.T) {
 	t.Parallel()
-	modes := []string{"poll", "digest", "hourly-digest", "pg-purge", "dormant-cleanup", "subscription-sweep", "appstore-reconcile", "subscription-ledger-backfill"}
+	modes := []string{"poll", "digest", "hourly-digest", "pg-purge", "dormant-cleanup", "subscription-sweep", "appstore-reconcile", "subscription-ledger-backfill", "play-reconcile"}
 	for _, mode := range modes {
 		got := taggingEnvVars(envContext{env: "prod"}, mode)
 		if mode != "poll" {

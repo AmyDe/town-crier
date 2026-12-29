@@ -159,6 +159,7 @@ type envContext struct {
 	taggingEnabled              bool
 	subscriptionLedgerMode      string
 	stripe                      stripeSettings
+	play                        playSettings
 	tags                        pulumi.StringMap
 }
 
@@ -212,6 +213,10 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 	subscriptionLedgerMode := conf.Require("subscriptionLedgerMode")
 
 	stripe, err := loadStripeSettings(conf, frontendDomain)
+	if err != nil {
+		return err
+	}
+	play, err := loadPlaySettings(conf, env)
 	if err != nil {
 		return err
 	}
@@ -330,6 +335,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		taggingEnabled:              conf.GetBool("taggingEnabled"),
 		subscriptionLedgerMode:      subscriptionLedgerMode,
 		stripe:                      stripe,
+		play:                        play,
 		tags:                        tags,
 	}
 
@@ -366,6 +372,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		secrets = append(secrets, &app.SecretArgs{Name: pulumi.String("subscription-webhooks"), Value: *subscriptionWebhooks})
 	}
 	secrets = append(secrets, stripe.secrets()...)
+	secrets = append(secrets, play.secrets()...)
 
 	apiEnvVars := app.EnvironmentVarArray{
 		app.EnvironmentVarArgs{Name: pulumi.String("OTEL_SERVICE_NAME"), Value: pulumi.String(ImageRepoAPI)},
@@ -388,6 +395,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		apiEnvVars = append(apiEnvVars, app.EnvironmentVarArgs{Name: pulumi.String("SUBSCRIPTION_WEBHOOKS"), SecretRef: pulumi.String("subscription-webhooks"), Value: pulumi.String("")})
 	}
 	apiEnvVars = append(apiEnvVars, stripe.envVars()...)
+	apiEnvVars = append(apiEnvVars, play.envVars()...)
 	// AZURE_CLIENT_ID, set above, doubles as the identity for the Entra MI token fetch.
 	apiEnvVars = append(apiEnvVars,
 		app.EnvironmentVarArgs{Name: pulumi.String("POSTGRES_HOST"), Value: shared.GetStringOutput(pulumi.String("postgresServerFqdn"))},
@@ -500,6 +508,9 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		return err
 	}
 	if err = createWorkerJob(ctx, ec, "stripe-reconcile", "30 3 * * *", 600, "stripe-reconcile"); err != nil {
+		return err
+	}
+	if err = createWorkerJob(ctx, ec, "play-reconcile", "45 */6 * * *", 600, "play-reconcile"); err != nil {
 		return err
 	}
 	// pg-purge — daily at 02:00 UTC. Enforces the 90-day Notifications and 180-day
@@ -716,6 +727,10 @@ func workerSecrets(ec envContext, workerMode string) app.SecretArray {
 	if workerMode == "dormant-cleanup" {
 		secrets = append(secrets, ec.stripe.secretKeySecrets()...)
 	}
+	// Account erasure must reach Google even while Play billing is off.
+	if workerMode == playReconcileMode || workerMode == "dormant-cleanup" {
+		secrets = append(secrets, ec.play.secrets()...)
+	}
 	return secrets
 }
 
@@ -793,7 +808,7 @@ func addGoWorkerEnv(envVars app.EnvironmentVarArray, ec envContext, workerMode s
 		)
 	}
 
-	if workerMode == "subscription-sweep" || workerMode == appStoreReconcileMode || workerMode == stripeReconcileMode {
+	if workerMode == "subscription-sweep" || workerMode == appStoreReconcileMode || workerMode == stripeReconcileMode || workerMode == playReconcileMode {
 		envVars = append(envVars,
 			app.EnvironmentVarArgs{Name: pulumi.String("SUBSCRIPTION_LEDGER_MODE"), Value: pulumi.String(ec.subscriptionLedgerMode)},
 		)
@@ -826,6 +841,10 @@ func addGoWorkerEnv(envVars app.EnvironmentVarArray, ec envContext, workerMode s
 	}
 	if workerMode == "dormant-cleanup" {
 		envVars = append(envVars, ec.stripe.secretKeyEnv()...)
+		envVars = append(envVars, ec.play.erasureEnv()...)
+	}
+	if workerMode == playReconcileMode {
+		envVars = append(envVars, ec.play.envVars()...)
 	}
 
 	return envVars

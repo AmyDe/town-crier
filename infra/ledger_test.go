@@ -11,7 +11,7 @@ import (
 
 func TestAddGoWorkerEnv_OnlyLedgerWritersGetLedgerMode(t *testing.T) {
 	t.Parallel()
-	writers := map[string]bool{"subscription-sweep": true, "appstore-reconcile": true, "stripe-reconcile": true}
+	writers := map[string]bool{"subscription-sweep": true, "appstore-reconcile": true, "stripe-reconcile": true, "play-reconcile": true}
 	for _, mode := range allWorkerModes {
 		var got []string
 		for _, in := range addGoWorkerEnv(nil, envContext{env: "prod", subscriptionLedgerMode: "shadow"}, mode) {

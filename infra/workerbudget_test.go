@@ -15,6 +15,7 @@ var workerModeBudgetConsts = map[string]string{
 	"subscription-sweep": "cycleBudget",
 	"appstore-reconcile": "cycleBudget",
 	"stripe-reconcile":   "cycleBudget",
+	"play-reconcile":     "cycleBudget",
 	"pg-purge":           "cycleBudget",
 	"pg-backup":          "cycleBudget",
 	"seo-catalog":        "seoBudget",
