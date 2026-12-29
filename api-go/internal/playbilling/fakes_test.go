@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,13 +29,19 @@ const (
 )
 
 type fakePlay struct {
+	mu       sync.Mutex
 	calls    []string
 	subs     map[string]Subscription
 	products map[string]ProductPurchase
 	failOn   map[string]error
+	// during runs once inside the next subscription fetch, after its state is
+	// read, to model another apply overtaking it.
+	during func()
 }
 
 func (f *fakePlay) log(format string, args ...any) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	call := fmt.Sprintf(format, args...)
 	f.calls = append(f.calls, call)
 	return f.failOn[call]
@@ -44,7 +51,14 @@ func (f *fakePlay) Subscription(_ context.Context, token string) (Subscription, 
 	if err := f.log("get %s", token); err != nil {
 		return Subscription{}, err
 	}
+	f.mu.Lock()
 	s, ok := f.subs[token]
+	during := f.during
+	f.during = nil
+	f.mu.Unlock()
+	if during != nil {
+		during()
+	}
 	if !ok {
 		return Subscription{}, ErrMissing
 	}
@@ -55,6 +69,8 @@ func (f *fakePlay) Product(_ context.Context, token string) (ProductPurchase, er
 	if err := f.log("product %s", token); err != nil {
 		return ProductPurchase{}, err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	p, ok := f.products[token]
 	if !ok {
 		return ProductPurchase{}, ErrMissing
@@ -66,6 +82,8 @@ func (f *fakePlay) AcknowledgeSubscription(_ context.Context, productID, token s
 	if err := f.log("ack %s %s", productID, token); err != nil {
 		return err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	s := f.subs[token]
 	s.AckPending = false
 	f.subs[token] = s
@@ -76,6 +94,8 @@ func (f *fakePlay) AcknowledgeProduct(_ context.Context, productID, token string
 	if err := f.log("ack %s %s", productID, token); err != nil {
 		return err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	p := f.products[token]
 	p.AckPending = false
 	f.products[token] = p
@@ -86,6 +106,8 @@ func (f *fakePlay) CancelSubscription(_ context.Context, token string, how Cance
 	if err := f.log("cancel %s %s", token, how); err != nil {
 		return err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	s := f.subs[token]
 	s.State = stateCanceled
 	s.Items = slices.Clone(s.Items)
@@ -255,27 +277,35 @@ func (f *fakeUsers) GetByAppAccountToken(ctx context.Context, token string) (*pr
 }
 
 type fakeAuth0 struct {
+	mu     sync.Mutex
 	synced []string
 	err    error
 }
 
 func (f *fakeAuth0) UpdateSubscriptionTier(_ context.Context, userID, tier string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.synced = append(f.synced, userID+" "+tier)
 	return f.err
 }
 
 type fakeNotifier struct {
+	mu      sync.Mutex
 	alerts  []subscriptionevents.AlertKind
 	changes []string
 }
 
 func (f *fakeNotifier) Changed(_ context.Context, before, after subscriptionevents.Snapshot, source subscriptionevents.Source) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if typ, ok := subscriptionevents.Classify(before, after); ok {
 		f.changes = append(f.changes, string(source)+" "+string(typ)+" "+string(after.Plan))
 	}
 }
 
 func (f *fakeNotifier) Alert(_ context.Context, kind subscriptionevents.AlertKind, _ subscriptionevents.Source) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.alerts = append(f.alerts, kind)
 }
 
