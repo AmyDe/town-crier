@@ -50,7 +50,7 @@ func TestPostgresStore_GoogleDueForReconcile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ids []string
+	ids := make([]string, 0, len(got))
 	for _, g := range got {
 		ids = append(ids, g.ExternalID)
 	}
@@ -135,7 +135,7 @@ func TestPostgresStore_ByUsersReturnsLiveStripeAndGoogleGrants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ids []string
+	ids := make([]string, 0, len(got))
 	for _, g := range got {
 		ids = append(ids, g.ExternalID)
 	}
