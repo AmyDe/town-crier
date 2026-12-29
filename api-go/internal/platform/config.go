@@ -7,6 +7,9 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/AmyDe/town-crier/api-go/internal/platform/googleauth"
 )
 
 // defaultCorsOrigin is the fallback when CORS_ALLOWED_ORIGINS is unset.
@@ -255,6 +258,17 @@ type Config struct {
 	StripePriceProAnnual       string
 	StripePriceProLifetime     string
 	WebBaseURL                 string
+
+	// The Play* fields (PLAY_BILLING_ENABLED, PLAY_PACKAGE_NAME,
+	// PLAY_SERVICE_ACCOUNT_JSON, PLAY_RTDN_AUDIENCE, PLAY_RTDN_SERVICE_ACCOUNT,
+	// PLAY_ALLOW_TEST_PURCHASES) configure Google Play billing. All but the last
+	// are required when PlayBillingEnabled reports true and optional otherwise.
+	PlayEnabled            bool
+	PlayPackageName        string
+	PlayServiceAccountJSON SecretString
+	PlayRTDNAudience       string
+	PlayRTDNServiceAccount string
+	PlayAllowTestPurchases bool
 }
 
 // LedgerMode says how the subscription ledger takes part in writes.
@@ -318,6 +332,37 @@ func (c Config) validateBilling() error {
 	}
 	if len(missing) > 0 {
 		return fmt.Errorf("billing is enabled but these are unset: %s", strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+// PlayBillingEnabled reports whether Google Play billing is on:
+// PLAY_BILLING_ENABLED is true and the ledger is the writer.
+func (c Config) PlayBillingEnabled() bool {
+	return c.PlayEnabled && c.SubscriptionLedgerMode == LedgerModePrimary
+}
+
+func (c Config) validatePlay() error {
+	if !c.PlayBillingEnabled() {
+		return nil
+	}
+	var missing []string
+	for _, v := range []struct{ name, value string }{
+		{"PLAY_PACKAGE_NAME", c.PlayPackageName},
+		{"PLAY_SERVICE_ACCOUNT_JSON", c.PlayServiceAccountJSON.Expose()},
+		{"PLAY_RTDN_AUDIENCE", c.PlayRTDNAudience},
+		{"PLAY_RTDN_SERVICE_ACCOUNT", c.PlayRTDNServiceAccount},
+	} {
+		if v.value == "" {
+			missing = append(missing, v.name)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("play billing is enabled but these are unset: %s", strings.Join(missing, ", "))
+	}
+	// The parse error is dropped: it can quote the secret.
+	if _, err := googleauth.NewProvider([]byte(c.PlayServiceAccountJSON.Expose()), "", nil, time.Now); err != nil {
+		return errors.New("PLAY_SERVICE_ACCOUNT_JSON is not a usable service account")
 	}
 	return nil
 }
@@ -431,6 +476,9 @@ func LoadConfig() (Config, error) {
 	}
 	cfg.SubscriptionLedgerMode = ledgerMode
 	if err := cfg.validateBilling(); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.validatePlay(); err != nil {
 		return Config{}, err
 	}
 
