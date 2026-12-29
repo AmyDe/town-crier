@@ -30,6 +30,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/notificationstate"
 	"github.com/AmyDe/town-crier/api-go/internal/offercodes"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
+	"github.com/AmyDe/town-crier/api-go/internal/playbilling"
 	"github.com/AmyDe/town-crier/api-go/internal/polling"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/savedapplications"
@@ -240,6 +241,7 @@ type routerOptions struct {
 	primary primaryLedger
 	tokens  accountTokenReader
 	billing *billing.Service
+	play    *playbilling.Service
 }
 
 // primaryLedger is what primary ledger mode needs from *entitlements.Service.
@@ -265,6 +267,12 @@ func withPrimaryLedger(l primaryLedger, tokens accountTokenReader) routerOption 
 // answer as billing off.
 func withBilling(s *billing.Service) routerOption {
 	return func(o *routerOptions) { o.billing = s }
+}
+
+// withPlayBilling serves Google Play verification. Without it, or with a nil
+// Service, it answers as billing off.
+func withPlayBilling(s *playbilling.Service) routerOption {
+	return func(o *routerOptions) { o.play = s }
 }
 
 // withShadow mirrors every subscription writer into the ledger.
@@ -356,7 +364,8 @@ func newRouter(
 	assetlinks.Routes(mux, assetlinks.DefaultPackages(), logger)
 	geocoding.Routes(mux, geocodeClient, logger)
 	designations.Routes(mux, designationClient, logger)
-	billing.Routes(mux, ledger.billing, logger)
+	billing.Routes(mux, ledger.billing, logger, billing.WithPlayAvailable(ledger.play != nil))
+	playbilling.Routes(mux, ledger.play, logger)
 
 	var dispatch http.Handler = mux
 	if store != nil {

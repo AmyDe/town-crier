@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AmyDe/town-crier/api-go/internal/auth"
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -66,12 +67,12 @@ func TestRouter_VerifyPlay(t *testing.T) {
 	if _, ok := anonymousPatterns["POST /v1/subscriptions/verify-play"]; ok {
 		t.Error("verify-play must need a token")
 	}
-	h := newRouter(staticValidator{}, nil, nil, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{}, nil, nil, nil, nil, nil, nil, testGeocodeClient(t), testDesignationClient(t), nil, nil, "", "", nil, nil, "", nil, nil, nil, 60, 60, pollingAdminDeps{}, nil, nil, nil, nil, webhookDeps{}, nil, logger)
+	h := newRouter(staticValidator{claims: auth.Claims{Subject: "auth0|play"}}, nil, nil, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{}, nil, nil, nil, nil, nil, nil, testGeocodeClient(t), testDesignationClient(t), nil, nil, "", "", nil, nil, "", nil, nil, nil, 60, 60, pollingAdminDeps{}, nil, nil, nil, nil, webhookDeps{}, nil, logger)
 
 	if rec := serveReq(t, h, http.MethodPost, "/v1/subscriptions/verify-play", "", ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("anonymous = %d, want 401", rec.Code)
 	}
-	rec := serveReq(t, h, http.MethodPost, "/v1/subscriptions/verify-play", "Bearer x", "")
+	rec := serveReq(t, h, http.MethodPost, "/v1/subscriptions/verify-play", "", "Bearer x")
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "billing_unavailable") {
 		t.Errorf("off = %d %s", rec.Code, rec.Body.String())
 	}

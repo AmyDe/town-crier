@@ -11,6 +11,7 @@
   {"method": "GET", "path": "/v1/billing/status", "clients": ["web"]},
   {"method": "POST", "path": "/v1/billing/checkout", "clients": ["web"]},
   {"method": "POST", "path": "/v1/billing/portal", "clients": ["web"]},
+  {"method": "POST", "path": "/v1/subscriptions/verify-play", "clients": [], "reason": "The Android paywall that calls it is a later item."},
   {"method": "POST", "path": "/v1/me", "clients": ["ios", "android", "web"]},
   {"method": "GET", "path": "/v1/me", "clients": ["ios", "android", "web"], "contracts": [{"name": "me-get", "clients": ["ios", "android"]}, {"name": "me-get-free", "clients": ["ios", "android"]}]},
   {"method": "PATCH", "path": "/v1/me", "clients": ["ios", "android", "web"], "contracts": [{"name": "me-update", "clients": ["ios", "android"]}, {"name": "me-update-off", "clients": ["ios", "android"]}]},

@@ -179,8 +179,9 @@ func main() {
 
 	ledgerOpts := []routerOption{withShadow(buildShadow(cfg.SubscriptionLedgerMode, pool, logger))}
 	if primary := buildPrimaryLedger(cfg.SubscriptionLedgerMode, pool, logger); primary != nil {
-		ledgerOpts = append(ledgerOpts, withPrimaryLedger(primary, adminStore),
-			withBilling(buildBilling(cfg, primary, store, manager, subscriptionNotifier, logger)))
+		web := buildBilling(cfg, primary, store, manager, subscriptionNotifier, logger)
+		ledgerOpts = append(ledgerOpts, withPrimaryLedger(primary, adminStore), withBilling(web),
+			withPlayBilling(buildPlayBilling(cfg, primary, store, adminStore, manager, subscriptionNotifier, web, logger)))
 	}
 
 	srv := platform.NewServer(":"+cfg.Port, newRouter(validator, cfg.CorsAllowedOrigins, store, manager, cascade, exportReaders, deviceStore, stateStore, notifStore, watchZoneStore, appStore, savedStore, geocodeClient, designationClient, offerStore, adminStore, cfg.AdminAPIKey, cfg.SiteBuildKey, jwsVerifier, appleNotifStore, cfg.AppleBundleID, cfg.AppleEnvironments, registry, shareCardCache, cfg.AnonRateLimitBurst, cfg.AnonRateLimitRefillPerMinute, pollingAdminDeps{
