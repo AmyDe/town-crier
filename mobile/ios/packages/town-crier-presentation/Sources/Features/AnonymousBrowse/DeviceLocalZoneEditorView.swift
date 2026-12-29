@@ -5,8 +5,8 @@ import TownCrierDomain
 /// radius picker → map preview → save.
 ///
 /// The postcode field is always shown, even though the zone already has a
-/// coordinate: it's the only way left to correct a mistyped onboarding
-/// postcode now there's no add/delete path to fall back on.
+/// coordinate: with no add/delete path, it is the only way to correct a
+/// mistyped onboarding postcode.
 ///
 /// Visual conventions mirror the authed `WatchZoneEditorView`, but this is a
 /// separate, simpler anonymous editor — no entitlement gate, no per-zone

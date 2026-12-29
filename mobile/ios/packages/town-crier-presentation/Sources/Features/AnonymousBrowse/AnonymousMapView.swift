@@ -4,7 +4,7 @@ import TownCrierDomain
 
 /// The Map tab of the anonymous (pre-signup) tab shell.
 /// Centred on the active device-local zone's coordinate, fetches pins via
-/// ``AnonymousMapViewModel``, and clusters them on-device. The persistent ``AccountCTABanner`` is hosted once by
+/// ``AnonymousMapViewModel``. The persistent ``AccountCTABanner`` is hosted once by
 /// `AnonymousMainTabView` above the tab bar rather than
 /// here, so it appears over every tab, not just this one. A pin tap shows a
 /// reduced-feature summary preview; a cluster tap zooms in, unless its
@@ -17,12 +17,9 @@ import TownCrierDomain
 /// so the drawn circle always matches the `near-point` fetch boundary
 /// (``AnonymousMapViewModel/radiusMetres``) and panning never changes it.
 ///
-/// On iOS, pins render via ``AnonymousClusteredMapView`` (`MKMapView` +
-/// MapKit's built-in client-side clustering — near-point returns at most 200
-/// points, so on-device clustering is correct with no new backend endpoint).
+/// On iOS, pins render via ``AnonymousClusteredMapView`` (`MKMapView`).
 /// On macOS (the SPM compile target for `swift build`/`swift test`, which has
-/// no UIKit), a SwiftUI `Map` fallback plots pins directly with no clustering
-/// — mirrors the authenticated `MapView`'s dual-path pattern.
+/// no UIKit), a SwiftUI `Map` fallback plots pins directly with no clustering.
 public struct AnonymousMapView: View {
   @StateObject private var viewModel: AnonymousMapViewModel
   #if !canImport(UIKit)

@@ -96,8 +96,6 @@ struct AnonymousPostcodeEntryView: View {
   /// Mirrors the onboarding wizard's `RadiusPickerStepView.radiusControl` —
   /// same label/slider/min-max layout — so choosing a radius feels identical
   /// whether it happens here (pre-signup) or in the wizard (post-signup).
-  /// Replaces the anonymous map's removed live slider as the sole way to set
-  /// the initial monitoring radius.
   private var radiusControl: some View {
     VStack(alignment: .leading, spacing: TCSpacing.small) {
       Text(formatRadius(viewModel.selectedRadiusMetres))
