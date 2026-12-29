@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#879 Phase 5: seeding the wizard from an active ``DeviceLocalZone``
+/// Seeding the wizard from an active ``DeviceLocalZone``
 /// (name/centre/radius) rather than the legacy single ``AnonymousBrowseState``
 /// blob. Split from `OnboardingViewModelTests` to stay under the project's
 /// file-length limit.

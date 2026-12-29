@@ -5,7 +5,7 @@ import TownCrierDomain
 /// device-local area. No toolbar "+", no swipe-to-delete — the on-device cap
 /// is ``DeviceLocalZone/maxZoneCount`` == 1, and the only surviving mutation
 /// is editing the single zone via a row tap. A persistent sign-up pitch sits
-/// below the zone: with the add path gone, it is the only remaining route to
+/// below the zone: it is the only route to
 /// another area, so it is load-bearing rather than decorative — copy pitches
 /// more areas AND alerts, and (like every anonymous CTA) never says
 /// "instant", since instant alerts are a paid, server-enforced entitlement.

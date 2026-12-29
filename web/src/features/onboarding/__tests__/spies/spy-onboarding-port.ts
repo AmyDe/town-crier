@@ -27,13 +27,9 @@ export class SpyOnboardingPort implements OnboardingPort {
     longitude: -0.1278,
     radiusMetres: 1000,
   };
-  createWatchZoneError: Error | null = null;
 
   async createWatchZone(request: CreateWatchZoneRequest): Promise<WatchZoneSummary> {
     this.createWatchZoneCalls.push(request);
-    if (this.createWatchZoneError) {
-      throw this.createWatchZoneError;
-    }
     return this.createWatchZoneResult;
   }
 }

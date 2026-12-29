@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#879 Phase 3: the anonymous Settings tab's ViewModel — deliberately a
+/// The anonymous Settings tab's ViewModel — deliberately a
 /// distinct, much smaller type than the authenticated `SettingsViewModel`
 /// rather than a shared abstraction. It has no `AuthenticationService`,
 /// `SubscriptionService`, or `UserProfileRepository` dependency at all, which

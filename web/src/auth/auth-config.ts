@@ -1,4 +1,4 @@
-export interface AuthConfig {
+interface AuthConfig {
   readonly domain: string;
   readonly clientId: string;
   readonly audience: string;

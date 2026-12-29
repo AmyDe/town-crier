@@ -4,8 +4,8 @@ import TownCrierDomain
 /// Drives the anonymous (pre-signup) Zones tab: exactly one
 /// editable device-local area (``DeviceLocalZone/maxZoneCount`` == 1),
 /// seeded from the onboarding postcode. No add, no delete.
-/// Tapping the zone still opens the editor; any per-row alert affordance
-/// still routes straight to a sign-up CTA (``isSignUpCTAPresented``).
+/// Tapping the zone opens the editor; any per-row alert affordance
+/// routes straight to a sign-up CTA (``isSignUpCTAPresented``).
 @MainActor
 public final class DeviceLocalZoneListViewModel: ObservableObject {
   @Published public private(set) var zones: [DeviceLocalZone] = []

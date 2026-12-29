@@ -4,7 +4,7 @@ import Testing
 @testable import TownCrierDomain
 @testable import TownCrierPresentation
 
-/// GH#879 Phase 5: the authed Zones tab's dismissible "N areas from before
+/// The authed Zones tab's dismissible "N areas from before
 /// you signed up" row — visible while any device-local zones remain
 /// unconverted, dismissible for the session, and re-shown next launch (a
 /// fresh view-model instance) while zones still remain.

@@ -119,7 +119,7 @@ private fun CustomShapeAvailableCard(
     }
 }
 
-/** 100 m steps between [min] and [max] (design-language radius slider spec) - same arithmetic as `WatchZoneEditorSections.radiusSliderSteps`. */
+/** 100 m steps between [min] and [max] (design-language radius slider spec). */
 private fun radiusSliderSteps(
     min: Float,
     max: Float,

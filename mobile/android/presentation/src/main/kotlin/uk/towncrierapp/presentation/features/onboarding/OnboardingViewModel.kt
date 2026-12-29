@@ -112,11 +112,6 @@ public class OnboardingViewModel(
         _uiState.update { it.copy(pendingZone = zone, step = OnboardingStep.NotificationPermission) }
     }
 
-    /**
-     * Routes every shape-mode/polygon-drawing interaction on
-     * [OnboardingStep.BoundaryDrawing] through
-     * [PolygonDrawingState.applyShapeEvent], shared with the editor.
-     */
     public fun onShapeEvent(event: WatchZoneShapeEvent) {
         _uiState.update { state ->
             state.withPolygonDrawing(state.toPolygonDrawingState().applyShapeEvent(event, state.allowsCustomBoundary))

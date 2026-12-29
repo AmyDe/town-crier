@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#879 Phase 5: post-wizard "Add your other areas" sheet presentation,
+/// Post-wizard "Add your other areas" sheet presentation,
 /// quota-breach paywall routing, and reopening from the authed Zones tab.
 @Suite("AppCoordinator -- Device-Local Zone Conversion (GH#879 Phase 5)")
 @MainActor

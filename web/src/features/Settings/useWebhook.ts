@@ -8,7 +8,7 @@ import {
   type WebhookTestResult,
 } from '../../domain/types';
 
-export type WebhookAction = 'save' | 'remove' | 'test' | 'rotate';
+type WebhookAction = 'save' | 'remove' | 'test' | 'rotate';
 
 const LOAD_ERROR = "We couldn't load your webhook. Try again in a moment.";
 

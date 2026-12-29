@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#879 Phase 5: the post-signup "Add your other areas" conversion sheet.
+/// The post-signup "Add your other areas" conversion sheet.
 /// Offers device-local zones the wizard didn't already convert for
 /// server-side creation — sequential saves, in list order, stopping at the
 /// first tier-quota breach and leaving everything from that point on in

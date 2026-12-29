@@ -10,7 +10,7 @@ struct OnboardingViewTests {
 
   // Smoke tests: the wizard container is a passive renderer. Verify it
   // constructs and its body evaluates, including the in-wizard radius upsell
-  // sheet path (tc-w3cb.3).
+  // sheet path.
 
   private func makeViewModel(tier: SubscriptionTier = .free) -> OnboardingViewModel {
     OnboardingViewModel(

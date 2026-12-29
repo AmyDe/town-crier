@@ -104,9 +104,7 @@ func (t SubscriptionTier) AllowsCustomBoundary() bool { return t.IsPaid() }
 // MaxZoneRadiusMetres returns the maximum enclosing-circle radius, in metres,
 // permitted for a custom-shape polygon boundary: Free=2000, Personal=5000,
 // Pro=10000, mirroring mobile/ios/packages/town-crier-domain/Sources/
-// ValueObjects/WatchZoneLimits.swift. This bounds only the polygon's
-// enclosing radius — it is unrelated to the existing flat circle-zone radius
-// ceiling in internal/watchzones/nearby.go, which this method does not touch.
+// ValueObjects/WatchZoneLimits.swift.
 func (t SubscriptionTier) MaxZoneRadiusMetres() float64 {
 	switch t {
 	case TierPersonal:
@@ -165,10 +163,8 @@ type ZonePreferences struct {
 	DecisionEmail       bool
 }
 
-// UserProfile is the user-profile aggregate. Exported fields keep it a plain Go
-// value; the constructor enforces the only real invariant (non-blank user id),
-// and the small mutators maintain forward-only activity and non-overwriting
-// email backfill.
+// UserProfile is the user-profile aggregate. The constructor enforces the only
+// real invariant (non-blank user id).
 type UserProfile struct {
 	UserID                string
 	Email                 *string
@@ -355,7 +351,7 @@ func (p *UserProfile) EnterGracePeriod(graceEnd time.Time) {
 }
 
 // LinkOriginalTransactionID records the Apple original transaction ID so App
-// Store Server Notifications can later locate this profile cross-partition.
+// Store Server Notifications can later locate this profile.
 // The caller supplies a non-blank ID (the transaction decoder requires
 // originalTransactionId).
 func (p *UserProfile) LinkOriginalTransactionID(originalTransactionID string) {

@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// GH#888: the anonymous Zones tab now holds exactly one editable
+/// The anonymous Zones tab now holds exactly one editable
 /// device-local zone (`DeviceLocalZone.maxZoneCount == 1`) — no add, no
 /// delete. Any alert affordance (row bell or the persistent sign-up pitch)
 /// routes to the sign-up CTA, and a successful edit notifies
@@ -60,7 +60,7 @@ struct DeviceLocalZoneListViewModelTests {
   }
 
   /// The persistent "want more areas or alerts?" pitch below the zone
-  /// (GH#888) is the only remaining route to another area now the cap is
+  /// is the only remaining route to another area now the cap is
   /// one — it routes to the same sign-up CTA as the per-row bell.
   @Test func requestSignUpFromPitch_presentsSignUpCTA() {
     let (sut, _, _) = makeSUT()

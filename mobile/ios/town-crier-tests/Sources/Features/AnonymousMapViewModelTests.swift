@@ -36,7 +36,7 @@ struct AnonymousMapViewModelTests {
     #expect(sut.radiusMetres == 2000)
   }
 
-  /// GH#912 Phase 4: the map no longer previews a free-tier-capped radius —
+  /// The map no longer previews a free-tier-capped radius —
   /// the drawn circle and fetch boundary are always the zone's actual
   /// radius, even above the 2km free-tier cap (reachable via
   /// `DeviceLocalZoneEditorView`, whose bound is `DeviceLocalZone.maxRadiusMetres`
