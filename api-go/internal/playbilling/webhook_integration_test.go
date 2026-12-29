@@ -41,9 +41,9 @@ func (f *flow) deliver(t *testing.T, messageID, data string) {
 	}
 }
 
-func (f *flow) messages(t *testing.T, messageID string) int {
+func (f *flow) firstMessages(t *testing.T) int {
 	t.Helper()
-	return f.count(t, `SELECT count(*) FROM subscription_events WHERE source = 'google' AND external_event_id = $1`, messageID)
+	return f.count(t, `SELECT count(*) FROM subscription_events WHERE source = 'google' AND external_event_id = 'm1'`)
 }
 
 func TestPlayWebhookFlow_DuplicateMessage(t *testing.T) {
@@ -58,8 +58,8 @@ func TestPlayWebhookFlow_DuplicateMessage(t *testing.T) {
 	if len(f.play.calls) != calls || f.count(t, `SELECT count(*) FROM subscription_events`) != events {
 		t.Errorf("calls = %v", f.play.calls)
 	}
-	if f.messages(t, "m1") != 1 || f.tier(t, userID) != "Pro" {
-		t.Errorf("messages = %d, tier = %s", f.messages(t, "m1"), f.tier(t, userID))
+	if f.firstMessages(t) != 1 || f.tier(t, userID) != "Pro" {
+		t.Errorf("messages = %d, tier = %s", f.firstMessages(t), f.tier(t, userID))
 	}
 }
 
@@ -71,15 +71,15 @@ func TestPlayWebhookFlow_RedeliveryAfterFailedAcknowledge(t *testing.T) {
 	if got := f.push("m1", subNote(4, "tok")); got != http.StatusInternalServerError {
 		t.Fatalf("status = %d", got)
 	}
-	if f.messages(t, "m1") != 0 || f.tier(t, userID) != "Pro" {
-		t.Fatalf("messages = %d, tier = %s", f.messages(t, "m1"), f.tier(t, userID))
+	if f.firstMessages(t) != 0 || f.tier(t, userID) != "Pro" {
+		t.Fatalf("messages = %d, tier = %s", f.firstMessages(t), f.tier(t, userID))
 	}
 	delete(f.play.failOn, "ack "+ProductPro+" tok")
 
 	f.deliver(t, "m1", subNote(4, "tok"))
 
-	if f.messages(t, "m1") != 1 || f.play.subs["tok"].AckPending {
-		t.Errorf("messages = %d, calls = %v", f.messages(t, "m1"), f.play.calls)
+	if f.firstMessages(t) != 1 || f.play.subs["tok"].AckPending {
+		t.Errorf("messages = %d, calls = %v", f.firstMessages(t), f.play.calls)
 	}
 }
 
@@ -166,7 +166,7 @@ func TestPlayWebhookFlow_WithVerifyAtOnce(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM subscription_grants WHERE user_id = $1 AND status = 'active'`, userID); n != 1 {
 		t.Errorf("grants = %d", n)
 	}
-	if f.messages(t, "m1") != 1 || f.tier(t, userID) != "Pro" || f.play.subs["tok"].AckPending {
-		t.Errorf("messages = %d, tier = %s", f.messages(t, "m1"), f.tier(t, userID))
+	if f.firstMessages(t) != 1 || f.tier(t, userID) != "Pro" || f.play.subs["tok"].AckPending {
+		t.Errorf("messages = %d, tier = %s", f.firstMessages(t), f.tier(t, userID))
 	}
 }
