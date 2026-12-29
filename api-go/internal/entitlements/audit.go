@@ -66,7 +66,7 @@ func (s *Service) GoogleDueForReconcile(ctx context.Context, window time.Duratio
 }
 
 // GoogleOverlapCandidates returns the users whose Google Play purchase may
-// overlap a purchase in another store.
+// overlap another purchase.
 func (s *Service) GoogleOverlapCandidates(ctx context.Context) ([]string, error) {
 	return s.store.GoogleOverlapCandidates(ctx, s.db)
 }

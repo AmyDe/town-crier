@@ -209,13 +209,19 @@ ORDER BY period_end, id`, now.Add(window), now.Add(-googleAckWindow))
 	return collectGrants(rows)
 }
 
-// GoogleOverlapCandidates returns the users holding a live Google Play grant
-// together with a live Apple or Stripe one.
+// GoogleOverlapCandidates returns the users who may be paying twice: a live
+// Google Play grant with a live Apple or Stripe one, or a live Google Play
+// lifetime with another one or with their own Play subscription that still
+// renews.
 func (*PostgresStore) GoogleOverlapCandidates(ctx context.Context, db DBTX) ([]string, error) {
 	rows, err := db.Query(ctx, `SELECT DISTINCT g.user_id FROM subscription_grants g
-WHERE g.source IN ('google', 'google_lifetime') AND g.status IN ('active', 'grace') AND EXISTS (
+WHERE g.source IN ('google', 'google_lifetime') AND g.status IN ('active', 'grace') AND (EXISTS (
 	SELECT 1 FROM subscription_grants o WHERE o.user_id = g.user_id
 	AND o.source IN ('apple', 'apple_lifetime', 'stripe', 'stripe_lifetime') AND o.status IN ('active', 'grace'))
+	OR (g.source = 'google_lifetime' AND EXISTS (
+	SELECT 1 FROM subscription_grants o WHERE o.user_id = g.user_id AND o.id <> g.id
+	AND ((o.source = 'google' AND o.auto_renew AND o.status <> 'revoked')
+		OR (o.source = 'google_lifetime' AND o.status IN ('active', 'grace'))))))
 ORDER BY g.user_id`)
 	if err != nil {
 		return nil, fmt.Errorf("google overlap candidates: %w", err)
