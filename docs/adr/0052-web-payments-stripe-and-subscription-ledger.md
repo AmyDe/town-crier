@@ -10,6 +10,8 @@ Design detail and acceptance criteria live in GitHub issue #1332, including its 
 
 Supersedes [memo 0004](../memo/0004-web-subscription-billing.md). Amends [0010](0010-subscription-entitlement-flow.md) and [0022](0022-offer-codes-for-subscription-grants.md).
 
+Extended 2026-12-29 by [0053](0053-google-play-billing.md), which adds Google Play as a ledger source.
+
 ## Context
 
 All subscription revenue came through Apple In-App Purchase. That left out people who work at a desk, Android users and firms that pay for staff.
