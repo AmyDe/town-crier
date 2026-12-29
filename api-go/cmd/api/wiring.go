@@ -92,6 +92,8 @@ var anonymousPatterns = map[string]struct{}{
 	"POST /v1/webhooks/appstore": {},
 	// Stripe -> API; the Stripe-Signature header is its authentication.
 	"POST /v1/webhooks/stripe": {},
+	// Pub/Sub -> API; Google's OIDC bearer token is its authentication.
+	"POST /v1/webhooks/googleplay": {},
 	// The public applications-near-a-point endpoint is anonymous
 	// to Auth0: it backs the iOS anonymous browse map, letting a fresh install
 	// see real applications near a point before creating an account. It is
@@ -269,8 +271,8 @@ func withBilling(s *billing.Service) routerOption {
 	return func(o *routerOptions) { o.billing = s }
 }
 
-// withPlayBilling serves Google Play verification. Without it, or with a nil
-// Service, it answers as billing off.
+// withPlayBilling serves Google Play verification and notifications. Without
+// it, or with a nil Service, they answer as billing off.
 func withPlayBilling(s *playbilling.Service) routerOption {
 	return func(o *routerOptions) { o.play = s }
 }
