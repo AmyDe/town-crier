@@ -25,9 +25,9 @@ type handler struct {
 	logger *slog.Logger
 }
 
-// Routes registers the verify route, which needs a signed-in user. A nil
-// Service means Play billing is off and the route answers 503
-// billing_unavailable.
+// Routes registers the verify route, which needs a signed-in user, and the
+// Real-time Developer Notifications webhook. A nil Service means Play billing
+// is off and both answer 503 billing_unavailable.
 //
 //	POST /v1/subscriptions/verify-play
 //	{"purchases":[{"productId":"uk.towncrierapp.pro","purchaseToken":"..."}]}
@@ -48,9 +48,17 @@ type handler struct {
 // 404 user_not_found, 409 transaction_already_claimed when nothing in the
 // request is the caller's and something is another account's, and 503
 // billing_unavailable or store_unavailable (keep local access and retry).
+//
+//	POST /v1/webhooks/googleplay
+//
+// takes a Pub/Sub push of at most 1 MiB, anonymous to Auth0 and authenticated
+// by Google's OIDC bearer token. 204 means never deliver again: applied,
+// repeated, ignored or unusable. 401 is a bad or missing token, 500 a failure
+// to retry.
 func Routes(mux *http.ServeMux, svc *Service, logger *slog.Logger) {
 	h := &handler{svc: svc, logger: logger}
 	mux.HandleFunc("POST /v1/subscriptions/verify-play", h.verify)
+	mux.HandleFunc("POST /v1/webhooks/googleplay", h.webhook)
 }
 
 type purchaseRequest struct {

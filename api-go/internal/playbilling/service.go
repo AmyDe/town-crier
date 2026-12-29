@@ -16,6 +16,7 @@ type ledger interface {
 	Note(ctx context.Context, userID string, e entitlements.Event) (entitlements.Outcome, error)
 	Grants(ctx context.Context, userID string) ([]entitlements.Grant, error)
 	Owner(ctx context.Context, externalID string, sources ...entitlements.Source) (string, error)
+	Seen(ctx context.Context, source entitlements.EventSource, externalEventID string) (bool, error)
 }
 
 type userStore interface {
@@ -42,6 +43,8 @@ type webOverlap interface {
 
 // Config is what playbilling needs beyond its collaborators.
 type Config struct {
+	// PackageName is the only app whose notifications are applied.
+	PackageName string
 	// AllowTestPurchases accepts licence testers' free purchases.
 	AllowTestPurchases bool
 }
@@ -55,6 +58,8 @@ type Service struct {
 	auth0  tierSync
 	notify notifier
 	web    webOverlap
+	// push is nil when notifications cannot be authenticated.
+	push   pushVerifier
 	cfg    Config
 	now    func() time.Time
 	logger *slog.Logger
