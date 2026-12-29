@@ -302,3 +302,29 @@ func TestClient_TimeoutAndCancellation(t *testing.T) {
 	}
 	assertNoToken(t, err.Error())
 }
+
+func TestClient_AccessTokenFailureKeepsItsCause(t *testing.T) {
+	t.Parallel()
+	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"error":"invalid_grant"}`)
+	}))
+	t.Cleanup(refusing.Close)
+	c, err := NewClient("uk.example.app", serviceAccountJSON(t, refusing.URL+"/token"), NewHTTPClient(), refusing.URL, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = c.Subscription(context.Background(), secretToken)
+
+	if !errors.Is(err, ErrUnavailable) || errors.Is(err, ErrRejected) || !strings.Contains(err.Error(), "invalid_grant") {
+		t.Errorf("err = %v", err)
+	}
+	assertNoToken(t, err.Error())
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.Subscription(ctx, secretToken); !errors.Is(err, ErrUnavailable) || !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled: err = %v", err)
+	}
+}
