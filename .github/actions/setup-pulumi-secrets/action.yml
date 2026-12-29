@@ -4,7 +4,7 @@
 # Must run after `pulumi stack select` and before `pulumi up`.
 # Expects PULUMI_ACCESS_TOKEN to be set in the calling step's environment.
 name: Set Pulumi secrets
-description: Set Pulumi config secrets for admin API key, pro domains, Auth0 M2M credentials, subscription webhooks, Stripe and Google Play billing
+description: Set Pulumi config secrets for admin API key, pro domains, Auth0 M2M credentials, Firebase push, subscription webhooks, Stripe and Google Play billing
 
 inputs:
   admin-api-key:
@@ -18,6 +18,9 @@ inputs:
     required: true
   auth0-m2m-client-secret:
     description: Auth0 machine-to-machine client secret
+    required: true
+  fcm-service-account-json:
+    description: Firebase service account key (JSON) that sends Android push
     required: true
   subscription-webhooks:
     description: SUBSCRIPTION_WEBHOOKS JSON array; when empty the config key is left unset and no webhooks are deployed
@@ -47,11 +50,17 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
+        FCM_SERVICE_ACCOUNT_JSON: ${{ inputs.fcm-service-account-json }}
         SUBSCRIPTION_WEBHOOKS: ${{ inputs.subscription-webhooks }}
         STRIPE_SECRET_KEY: ${{ inputs.stripe-secret-key }}
         STRIPE_WEBHOOK_SECRET: ${{ inputs.stripe-webhook-secret }}
         PLAY_SERVICE_ACCOUNT_JSON: ${{ inputs.play-service-account-json }}
       run: |
+        # Actions does not enforce `required`, and the worker only logs an error when this key is bad.
+        if [ -z "$FCM_SERVICE_ACCOUNT_JSON" ]; then
+          echo "::error::The repository secret FCM_SERVICE_ACCOUNT_JSON is not set. Android push needs it."
+          exit 1
+        fi
         pulumi config set --secret adminApiKey "${{ inputs.admin-api-key }}"
         pulumi config set --secret siteBuildKey "${{ inputs.site-build-key }}"
         pulumi config set --secret auth0M2mClientId "${{ inputs.auth0-m2m-client-id }}"
@@ -65,7 +74,8 @@ runs:
         if [ -n "$STRIPE_WEBHOOK_SECRET" ]; then
           pulumi config set --secret stripeWebhookSecret "$STRIPE_WEBHOOK_SECRET"
         fi
-        # On stdin, so the key stays out of the process arguments.
+        # On stdin, so the keys stay out of the process arguments.
+        printf '%s' "$FCM_SERVICE_ACCOUNT_JSON" | pulumi config set --secret fcmServiceAccountJson
         if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
           printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" | pulumi config set --secret playServiceAccountJson
         fi

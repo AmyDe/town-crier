@@ -173,7 +173,7 @@ but the Google Cloud project needs
 Style the map with bundled JSON. Do not use a cloud Map ID.
 
 Creating the key is an owner step (GH#1584, O3); agents must not do it. Create it at
-<https://console.cloud.google.com/google/maps-apis/credentials?project=town-crier-e4359>:
+<https://console.cloud.google.com/google/maps-apis/credentials?project=town-crier-uk>:
 
 1. **API restriction:** Maps SDK for Android only.
 2. **Application restriction:** Android apps, one `(package name, SHA-1)` entry each for:

@@ -117,7 +117,7 @@ Each login does one job, so a leaked or revoked key affects only that job:
 |---|---|---|
 | Billing service account | Read, acknowledge and cancel purchases | GitHub secret `PLAY_BILLING_SERVICE_ACCOUNT_JSON`, one per environment |
 | Release service account | Upload Android builds | GitHub secret `PLAY_SERVICE_ACCOUNT_JSON`, used only by `cd-android-play` |
-| Firebase service account | Send Android push notifications | Pulumi config `fcmServiceAccountJson` |
+| Firebase service account | Send Android push notifications | GitHub secret `FCM_SERVICE_ACCOUNT_JSON`, one for both environments |
 | Push service account | Identify Pub/Sub to the webhook | No key. Its email is the Pulumi config `playRtdnServiceAccount` |
 
 The API and the jobs read the billing key as `PLAY_SERVICE_ACCOUNT_JSON`, the same name as the release secret in GitHub. They are different keys.
