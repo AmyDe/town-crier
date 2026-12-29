@@ -61,16 +61,36 @@ func (s *Service) stopRenewalUnderLifetime(ctx context.Context, grants []entitle
 		if g.Source != entitlements.SourceGoogle || !g.AutoRenew || g.Status == entitlements.StatusRevoked {
 			continue
 		}
-		if err := s.play.CancelSubscription(ctx, g.ExternalID, CancelStopRenewals); err != nil && !errors.Is(err, ErrMissing) {
-			errs = append(errs, err)
-			continue
-		}
-		// Not ApplySubscription, which would settle again.
-		if _, err := s.applySubscription(ctx, g.ExternalID, Origin{Source: entitlements.EventSourceOverlap, EventType: eventStopRenewal}, "", false); err != nil {
+		if err := s.stopRenewal(ctx, g); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// stopRenewal cancels and re-applies. A refused cancel is re-applied too, as the
+// subscription can already be cancelled, and fails only if it still renews.
+func (s *Service) stopRenewal(ctx context.Context, g entitlements.Grant) error {
+	cancelErr := s.play.CancelSubscription(ctx, g.ExternalID, CancelStopRenewals)
+	if cancelErr != nil && !errors.Is(cancelErr, ErrMissing) && !errors.Is(cancelErr, ErrRejected) {
+		return cancelErr
+	}
+	// Not ApplySubscription, which would settle again.
+	applied, err := s.applySubscription(ctx, g.ExternalID, Origin{Source: entitlements.EventSourceOverlap, EventType: eventStopRenewal}, "", false)
+	if err != nil {
+		return err
+	}
+	if applied.Rejection == RejectionMissing {
+		return s.unknownAtGoogle(ctx, g)
+	}
+	if cancelErr == nil {
+		return nil
+	}
+	current, ok, err := s.stored(ctx, g.UserID, g.ExternalID)
+	if err != nil || !ok || !current.AutoRenew {
+		return err
+	}
+	return fmt.Errorf("stop renewal: %w", cancelErr)
 }
 
 // alertStoreOverlap asks for a manual refund when a Google Play purchase is

@@ -17,6 +17,8 @@ type ledger interface {
 	Grants(ctx context.Context, userID string) ([]entitlements.Grant, error)
 	Owner(ctx context.Context, externalID string, sources ...entitlements.Source) (string, error)
 	Seen(ctx context.Context, source entitlements.EventSource, externalEventID string) (bool, error)
+	GoogleDueForReconcile(ctx context.Context, window time.Duration) ([]entitlements.Grant, error)
+	GoogleOverlapCandidates(ctx context.Context) ([]string, error)
 }
 
 type userStore interface {
