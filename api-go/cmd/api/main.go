@@ -15,7 +15,6 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/addresshides"
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
-	"github.com/AmyDe/town-crier/api-go/internal/billing"
 	"github.com/AmyDe/town-crier/api-go/internal/blobstore"
 	"github.com/AmyDe/town-crier/api-go/internal/designations"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
@@ -124,7 +123,7 @@ func main() {
 		}
 	}
 
-	cascade, exportReaders := gdprWiring(notifStore, watchZoneStore, savedStore, deviceStore, stateStore, offerStore, webhookEndpoints, entitlements.NewEraser(pool), pool, billing.NewEraserFromConfig(cfg, store))
+	cascade, exportReaders := gdprWiring(notifStore, watchZoneStore, savedStore, deviceStore, stateStore, offerStore, webhookEndpoints, entitlements.NewEraser(pool), pool, billingErasers(cfg, store, entitlements.NewService(pool, logger, time.Now)))
 
 	appleRoots, err := subscriptions.LoadAppleRootCertificates()
 	if err != nil {

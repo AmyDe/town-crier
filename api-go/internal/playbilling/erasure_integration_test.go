@@ -30,6 +30,7 @@ func (f *flow) erase() error {
 }
 
 func TestIntegration_ErasureStopsBillingThenRemovesTheRows(t *testing.T) {
+	const cancelTok = "cancel tok DEVELOPER_REQUESTED_STOP_PAYMENTS"
 	f := newPushFlow(t)
 	f.play.subs["tok"] = f.sub(userID, ProductPro)
 	if _, err := f.svc.ApplySubscription(context.Background(), "tok", verifyOrigin, userID); err != nil {
@@ -40,7 +41,7 @@ func TestIntegration_ErasureStopsBillingThenRemovesTheRows(t *testing.T) {
 			f.count(t, "SELECT count(*) FROM subscription_grants WHERE user_id = $1", userID)
 	}
 
-	f.play.failOn[cancelSub] = ErrUnavailable
+	f.play.failOn[cancelTok] = ErrUnavailable
 	if err := f.erase(); err == nil {
 		t.Fatal("want the failed cancel")
 	}
@@ -48,11 +49,11 @@ func TestIntegration_ErasureStopsBillingThenRemovesTheRows(t *testing.T) {
 		t.Fatalf("%d rows after a failed cancel, want the account and its grant", got)
 	}
 
-	delete(f.play.failOn, cancelSub)
+	delete(f.play.failOn, cancelTok)
 	if err := f.erase(); err != nil {
 		t.Fatal(err)
 	}
-	if got := rows(); got != 0 || len(f.play.did(cancelSub)) != 2 {
+	if got := rows(); got != 0 || len(f.play.did(cancelTok)) != 2 {
 		t.Fatalf("%d rows, calls %v", got, f.play.calls)
 	}
 
