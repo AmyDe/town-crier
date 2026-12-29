@@ -77,3 +77,26 @@ func TestRouter_VerifyPlay(t *testing.T) {
 		t.Errorf("off = %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestRouter_GooglePlayWebhook(t *testing.T) {
+	t.Parallel()
+	logger := slog.New(slog.DiscardHandler)
+	if _, ok := anonymousPatterns["POST /v1/webhooks/googleplay"]; !ok {
+		t.Error("the Google Play webhook must be anonymous to Auth0")
+	}
+	off := newRouter(denyAllValidator{}, nil, nil, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{}, nil, nil, nil, nil, nil, nil, testGeocodeClient(t), testDesignationClient(t), nil, nil, "", "", nil, nil, "", nil, nil, nil, 60, 60, pollingAdminDeps{}, nil, nil, nil, nil, webhookDeps{}, nil, logger)
+	if rec := serveReq(t, off, http.MethodPost, "/v1/webhooks/googleplay", "", ""); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("off = %d, want 503", rec.Code)
+	}
+
+	cfg := playTestConfig(t)
+	cfg.PlayRTDNAudience, cfg.PlayRTDNServiceAccount = "https://api.example/v1/webhooks/googleplay", "push@example.iam.gserviceaccount.com"
+	play := buildPlayBilling(cfg, entitlements.NewService(nil, logger, nil), nil, nil, nil, nil, nil, logger)
+	on := newRouter(denyAllValidator{}, nil, nil, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{}, nil, nil, nil, nil, nil, nil, testGeocodeClient(t), testDesignationClient(t), nil, nil, "", "", nil, nil, "", nil, nil, nil, 60, 60, pollingAdminDeps{}, nil, nil, nil, nil, webhookDeps{}, nil, logger, withPlayBilling(play))
+	// Neither request carries a usable token, so no key is fetched.
+	for _, authorization := range []string{"", "Bearer not-a-token"} {
+		if rec := serveReq(t, on, http.MethodPost, "/v1/webhooks/googleplay", "{}", authorization); rec.Code != http.StatusUnauthorized {
+			t.Errorf("%q = %d, want 401", authorization, rec.Code)
+		}
+	}
+}
