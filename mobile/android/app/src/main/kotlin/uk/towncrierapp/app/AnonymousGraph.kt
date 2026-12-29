@@ -7,7 +7,6 @@ import uk.towncrierapp.domain.anonymous.AnonymousAreaRepository
 import uk.towncrierapp.domain.anonymous.PublicApplicationRepository
 import uk.towncrierapp.domain.watchzones.PostcodeGeocoder
 
-/** What the signed-out screens are built from. */
 internal class AnonymousGraph(
     core: AppCore,
 ) {
