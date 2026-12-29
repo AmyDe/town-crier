@@ -139,10 +139,10 @@ func (s *PostgresAdminStore) ListExcludedDomains(ctx context.Context) ([]Exclude
 	return out, nil
 }
 
-// StripeGrants returns the active-or-grace Stripe ledger grants of the given
-// users, keyed by user id.
+// StripeGrants returns the active-or-grace Stripe and Google Play ledger grants
+// of the given users, keyed by user id.
 func (s *PostgresAdminStore) StripeGrants(ctx context.Context, userIDs []string) (map[string][]entitlements.Grant, error) {
-	grants, err := entitlements.NewPostgresStore().StripeByUsers(ctx, s.db, userIDs)
+	grants, err := entitlements.NewPostgresStore().StoreGrantsByUsers(ctx, s.db, userIDs)
 	if err != nil {
 		return nil, err
 	}

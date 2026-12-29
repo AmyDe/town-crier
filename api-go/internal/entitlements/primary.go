@@ -103,7 +103,7 @@ func Project(current Cache, grants []Grant, now time.Time) Cache {
 	if life.Tier.rank() > c.Tier.rank() {
 		c.Tier = life.Tier
 	}
-	if sub.Source == SourceApple || sub.Source == SourceStripe {
+	if sub.Source == SourceApple || sub.Source == SourceStripe || sub.Source == SourceGoogle {
 		autoRenew := sub.AutoRenew
 		c.SubscriptionAutoRenew = &autoRenew
 	}
