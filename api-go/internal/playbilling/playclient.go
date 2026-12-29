@@ -83,7 +83,22 @@ type ProductPurchase struct {
 	ProductIDs  []string
 }
 
+// VoidedPurchase is a purchase Google refunded, revoked or lost to a
+// chargeback. Reason is Google's voidedReason.
+type VoidedPurchase struct {
+	Token  string
+	Reason int
+}
+
+// VoidedPage is one page of the voided purchases list. NextPageToken is empty
+// on the last page.
+type VoidedPage struct {
+	Purchases     []VoidedPurchase
+	NextPageToken string
+}
+
 type playAPI interface {
+	VoidedPurchases(ctx context.Context, pageToken string) (VoidedPage, error)
 	Subscription(ctx context.Context, token string) (Subscription, error)
 	Product(ctx context.Context, token string) (ProductPurchase, error)
 	AcknowledgeSubscription(ctx context.Context, productID, token string) error

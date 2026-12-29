@@ -43,6 +43,16 @@ func newHTTPClient(base http.RoundTripper, opts ...otelhttp.Option) *http.Client
 	}, opts...)
 }
 
+// NewPacedHTTPClient is NewHTTPClient starting at most one request per
+// interval.
+func NewPacedHTTPClient(interval time.Duration) *http.Client {
+	return newPacedHTTPClient(interval)
+}
+
+func newPacedHTTPClient(interval time.Duration, opts ...otelhttp.Option) *http.Client {
+	return newHTTPClient(platform.NewPacedTransport(http.DefaultTransport, interval), opts...)
+}
+
 // redactPlayURL keeps the path as far as the package name.
 func redactPlayURL(r *http.Request) string {
 	parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/"), "/", 5)
@@ -195,6 +205,35 @@ func (c *Client) CancelSubscription(ctx context.Context, token string, how Cance
 		CancellationContext cancellation `json:"cancellationContext"`
 	}{cancellation{how}}
 	return c.do(ctx, "cancel subscription", http.MethodPost, "subscriptionsv2/tokens/"+url.PathEscape(token)+":cancel", body, nil)
+}
+
+// VoidedPurchases returns one page of the purchases Google took back in the
+// last 30 days, subscriptions included. pageToken is empty for the first page.
+func (c *Client) VoidedPurchases(ctx context.Context, pageToken string) (VoidedPage, error) {
+	var res struct {
+		VoidedPurchases []struct {
+			PurchaseToken string `json:"purchaseToken"`
+			VoidedReason  int    `json:"voidedReason"`
+		} `json:"voidedPurchases"`
+		TokenPagination struct {
+			NextPageToken string `json:"nextPageToken"`
+		} `json:"tokenPagination"`
+	}
+	// startTime is left out: its default is the oldest Google accepts, and a
+	// computed one is already too old when it arrives. type=1 adds
+	// subscriptions.
+	query := url.Values{"type": {"1"}}
+	if pageToken != "" {
+		query.Set("token", pageToken)
+	}
+	if err := c.do(ctx, "list voided purchases", http.MethodGet, "voidedpurchases?"+query.Encode(), nil, &res); err != nil {
+		return VoidedPage{}, err
+	}
+	out := VoidedPage{NextPageToken: res.TokenPagination.NextPageToken}
+	for _, v := range res.VoidedPurchases {
+		out.Purchases = append(out.Purchases, VoidedPurchase{Token: v.PurchaseToken, Reason: v.VoidedReason})
+	}
+	return out, nil
 }
 
 func (c *Client) do(ctx context.Context, op, method, path string, in, out any) error {

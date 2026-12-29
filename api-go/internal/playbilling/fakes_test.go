@@ -37,6 +37,17 @@ type fakePlay struct {
 	// during runs once inside the next subscription fetch, after its state is
 	// read, to model another apply overtaking it.
 	during func()
+	// voided holds the list's pages by page token.
+	voided map[string]VoidedPage
+}
+
+func (f *fakePlay) VoidedPurchases(_ context.Context, pageToken string) (VoidedPage, error) {
+	if err := f.log("voided %s", pageToken); err != nil {
+		return VoidedPage{}, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.voided[pageToken], nil
 }
 
 func (f *fakePlay) log(format string, args ...any) error {
