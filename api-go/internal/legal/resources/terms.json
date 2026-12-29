@@ -1,7 +1,7 @@
 {
   "documentType": "terms",
   "title": "Terms of Service",
-  "lastUpdated": "2026-12-26",
+  "lastUpdated": "2026-12-29",
   "sections": [
     {
       "heading": "Acceptance of Terms",
@@ -13,15 +13,15 @@
     },
     {
       "heading": "Subscriptions",
-      "body": "Town Crier offers both free and premium subscription tiers. You can subscribe through the Apple App Store or, where we offer it, on our website. Subscriptions renew automatically each month, or each year for Pro annual, until you cancel. Personal monthly, Pro monthly and Pro annual each start with a 7-day free trial if you haven't had one, and become paid unless you cancel before the trial ends. If you cancel, you keep your plan until the end of the period you've paid for. You can also cancel and get a refund within 14 days of your first payment, including the first one after a free trial, and within 14 days of each Pro annual renewal. The refund covers the part of the period you haven't used."
+      "body": "Town Crier offers both free and premium subscription tiers. You can subscribe through the Apple App Store or, where we offer it, on our website. Subscriptions renew automatically each month, or each year for Pro annual, until you cancel. Personal monthly, Pro monthly and Pro annual each start with a 7-day free trial if you haven't had one, and become paid unless you cancel before the trial ends. If you cancel, you keep your plan until the end of the period you've paid for. Refunds depend on where you subscribed, and the next two sections explain how they work."
     },
     {
       "heading": "Paying Through the App Store",
-      "body": "Apple takes the payment. You can manage or cancel your subscription at any time through your App Store account settings. Cancel at least 24 hours before your trial ends or your plan renews, or Apple may charge you for the next period. For a refund within the 14 days above, ask Apple first at reportaproblem.apple.com. If Apple says no, email support@towncrierapp.uk within those 14 days and we'll refund you ourselves. Any other refund is handled by Apple under its own refund policy."
+      "body": "Apple takes the payment. You can manage or cancel your subscription at any time through your App Store account settings. Cancel at least 24 hours before your trial ends or your plan renews, or Apple may charge you for the next period. Refunds for App Store subscriptions come from Apple, not from us. Apple's terms let you withdraw within 14 days of subscribing, of your free trial ending, and of each Pro annual renewal. To do that, open Purchase History in your Apple Account, choose the subscription and select Withdraw Transaction. Apple works out how much you get back. For any other refund, ask Apple at reportaproblem.apple.com. None of this affects your legal rights."
     },
     {
       "heading": "Paying on Our Website",
-      "body": "You buy from us, Ivo and the Bea Ltd, and Stripe takes the payment for us. We only take cards issued in the UK. If you use any other card, we cancel the purchase and refund anything you paid. To change plan, update your card or cancel, open Manage billing in your settings on the website. If you change plan, it shows what you'll pay and when the change starts before you confirm. You can cancel at any time before your trial ends or your plan renews. For a refund within the 14 days above, cancel, then email support@towncrierapp.uk within those 14 days. We'll refund the card you paid with, and your plan ends when we do. Outside those 14 days we don't refund part of a period, unless something is wrong with the service. If a payment fails, Stripe tries your card again, and your subscription ends if it still doesn't go through. If you dispute a payment with your bank, any plan you bought on our website ends. If you subscribe or buy lifetime in the App Store while you have a website subscription, we cancel the website one and refund the part you haven't used. Deleting your account ends a website subscription straight away without a refund, so if you're due one, ask for it first."
+      "body": "You buy from us, Ivo and the Bea Ltd, and Stripe takes the payment for us. We only take cards issued in the UK. If you use any other card, we cancel the purchase and refund anything you paid. To change plan, update your card or cancel, open Manage billing in your settings on the website. If you change plan, it shows what you'll pay and when the change starts before you confirm. You can cancel at any time before your trial ends or your plan renews. You can also cancel and get a refund within 14 days of your first payment, including the first one after a free trial, and within 14 days of each Pro annual renewal. The refund covers the part of the period you haven't used. To get it, cancel, then email support@towncrierapp.uk within those 14 days. We'll refund the card you paid with, and your plan ends when we do. Outside those 14 days we don't refund part of a period, unless something is wrong with the service. If a payment fails, Stripe tries your card again, and your subscription ends if it still doesn't go through. If you dispute a payment with your bank, any plan you bought on our website ends. If you subscribe or buy lifetime in the App Store while you have a website subscription, we cancel the website one and refund the part you haven't used. Deleting your account ends a website subscription straight away without a refund, so if you're due one, ask for it first."
     },
     {
       "heading": "Pro Lifetime",
