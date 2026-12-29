@@ -185,8 +185,8 @@ func (s *Service) noteOnce(ctx context.Context, userID, token, eventType string,
 
 // voided is what the list says about one token, across all its orders.
 type voided struct {
-	token                         string
-	chargeback, unacknowledgedged bool
+	token                      string
+	chargeback, unacknowledged bool
 }
 
 // Google's voidedReason values.
@@ -201,7 +201,7 @@ func (v voided) reason() entitlements.RevokeReason {
 	switch {
 	case v.chargeback:
 		return entitlements.RevokeDispute
-	case v.unacknowledgedged:
+	case v.unacknowledged:
 		return entitlements.RevokeRevoke
 	default:
 		return entitlements.RevokeRefund
@@ -246,7 +246,7 @@ func (s *Service) voidedTokens(ctx context.Context) ([]voided, error) {
 			case voidedFraud, voidedFriendlyFraud, voidedChargeback:
 				out[i].chargeback = true
 			case voidedUnacknowledged:
-				out[i].unacknowledgedged = true
+				out[i].unacknowledged = true
 			}
 		}
 		if page.NextPageToken == "" {
@@ -270,7 +270,7 @@ func (s *Service) reconcileVoidedToken(ctx context.Context, t *tally, v voided) 
 		return err
 	}
 	t.checked++
-	if v.unacknowledgedged {
+	if v.unacknowledged {
 		err := s.noteOnce(ctx, userID, v.token, eventUnacknowledged, entitlements.OutcomeApplied, subscriptionevents.AlertUnacknowledgedRefund)
 		if err != nil {
 			return err
