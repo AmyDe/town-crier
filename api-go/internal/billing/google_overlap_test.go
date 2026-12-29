@@ -12,8 +12,8 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptionevents"
 )
 
-func (f *fixture) addGoogle(source entitlements.Source, externalID string, change func(*entitlements.Grant)) {
-	f.addGrant(source, externalID, func(g *entitlements.Grant) {
+func (f *fixture) addGoogle(source entitlements.Source, change func(*entitlements.Grant)) {
+	f.addGrant(source, "token_1", func(g *entitlements.Grant) {
 		if source == entitlements.SourceGoogleLifetime {
 			g.BillingInterval, g.PeriodEnd, g.AutoRenew = entitlements.IntervalLifetime, nil, false
 		}
@@ -44,7 +44,7 @@ func TestSettleOverlap_AGooglePurchaseCancelsAndRefundsStripe(t *testing.T) {
 		t.Run(string(google), func(t *testing.T) {
 			t.Parallel()
 			f := overlapping(t)
-			f.addGoogle(google, "token_1", func(*entitlements.Grant) {})
+			f.addGoogle(google, func(*entitlements.Grant) {})
 
 			for range 2 {
 				if err := f.svc.SettleOverlap(context.Background(), userID); err != nil {
@@ -78,7 +78,7 @@ func TestSettleOverlap_AGooglePurchaseCancelsAndRefundsStripe(t *testing.T) {
 func TestSettleOverlap_AppleTakesPrecedenceOverGoogle(t *testing.T) {
 	t.Parallel()
 	f := overlapping(t)
-	f.addGoogle(entitlements.SourceGoogle, "token_1", func(*entitlements.Grant) {})
+	f.addGoogle(entitlements.SourceGoogle, func(*entitlements.Grant) {})
 	f.addGrant(entitlements.SourceApple, "apple_1", func(*entitlements.Grant) {})
 
 	if err := f.svc.SettleOverlap(context.Background(), userID); err != nil {
@@ -96,7 +96,7 @@ func TestSettleOverlap_AGoogleGrantThatDoesNotCoverNeverCancelsStripe(t *testing
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := overlapping(t)
-			f.addGoogle(entitlements.SourceGoogle, "token_1", change)
+			f.addGoogle(entitlements.SourceGoogle, change)
 
 			if err := f.svc.SettleOverlap(context.Background(), userID); err != nil {
 				t.Fatal(err)
@@ -116,7 +116,7 @@ func TestSettleOverlap_AStripeLifetimeWithGoogleIsAlertedOnce(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	f.addGrant(entitlements.SourceStripeLifetime, "pi_life", func(*entitlements.Grant) {})
-	f.addGoogle(entitlements.SourceGoogle, "token_1", func(*entitlements.Grant) {})
+	f.addGoogle(entitlements.SourceGoogle, func(*entitlements.Grant) {})
 
 	for range 2 {
 		if err := f.svc.SettleOverlap(context.Background(), userID); err != nil {
@@ -154,7 +154,7 @@ func TestCheckout_RefusesAUserCoveredByGooglePlay(t *testing.T) {
 		t.Run(string(google), func(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
-			f.addGoogle(google, "token_1", func(*entitlements.Grant) {})
+			f.addGoogle(google, func(*entitlements.Grant) {})
 
 			status, body, _ := f.checkout(PlanProMonthly)
 
@@ -174,7 +174,7 @@ func TestCheckout_AllowsAUserWhoseGoogleGrantDoesNotCover(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
-			f.addGoogle(entitlements.SourceGoogle, "token_1", change)
+			f.addGoogle(entitlements.SourceGoogle, change)
 
 			if status, body, _ := f.checkout(PlanProMonthly); status != http.StatusOK {
 				t.Errorf("got %d %+v", status, body)
