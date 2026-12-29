@@ -82,6 +82,7 @@ jobs:
           site-build-key: ${{ secrets.SITE_BUILD_KEY }}
           auth0-m2m-client-id: ${{ secrets.AUTH0_M2M_CLIENT_ID }}
           auth0-m2m-client-secret: ${{ secrets.AUTH0_M2M_CLIENT_SECRET }}
+          fcm-service-account-json: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
           subscription-webhooks: ${{ secrets.SUBSCRIPTION_WEBHOOKS }}
           stripe-secret-key: ${{ secrets.STRIPE_SECRET_KEY }}
           stripe-webhook-secret: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
