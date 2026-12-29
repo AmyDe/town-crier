@@ -21,9 +21,11 @@ const (
 const stripeRequestInterval = 200 * time.Millisecond
 
 // buildWorkerBilling returns nil, building no Stripe client, unless billing is
-// on and mode is one that moves money.
+// on and mode is one that moves money. play-reconcile moves it only with Play
+// billing on.
 func buildWorkerBilling(cfg platform.Config, mode string, st *stores, notifier *subscriptionevents.Notifier, logger *slog.Logger) *billing.Service {
-	if st.primary == nil || (mode != modeStripeReconcile && mode != modeAppStoreReconcile) {
+	playing := mode == modePlayReconcile && cfg.PlayBillingEnabled()
+	if st.primary == nil || (mode != modeStripeReconcile && mode != modeAppStoreReconcile && !playing) {
 		return nil
 	}
 	paced := func() *http.Client { return billing.NewPacedHTTPClient(stripeRequestInterval) }
