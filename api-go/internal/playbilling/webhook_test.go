@@ -26,15 +26,9 @@ func (f *fakeLedger) Seen(_ context.Context, source entitlements.EventSource, id
 	return seen, f.err
 }
 
-type fakeVerifier struct {
-	err    error
-	tokens []string
-}
+type fakeVerifier struct{ err error }
 
-func (f *fakeVerifier) verify(_ context.Context, token string) error {
-	f.tokens = append(f.tokens, token)
-	return f.err
-}
+func (f *fakeVerifier) verify(context.Context, string) error { return f.err }
 
 type pushFixture struct {
 	*fixture
