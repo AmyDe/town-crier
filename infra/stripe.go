@@ -126,15 +126,28 @@ func (s stripeSettings) envVars() app.EnvironmentVarArray {
 }
 
 // usesBilling reports whether a worker job moves Stripe money. App Store
-// reconcile does so only once billing is on.
+// reconcile does so only once billing is on, and Play reconcile only once both
+// Play and Stripe billing are on.
 func usesBilling(ec envContext, workerMode string) bool {
-	return workerMode == stripeReconcileMode || (workerMode == appStoreReconcileMode && ec.stripe.enabled)
+	switch workerMode {
+	case stripeReconcileMode:
+		return true
+	case appStoreReconcileMode:
+		return ec.stripe.enabled
+	case playReconcileMode:
+		return ec.play.enabled && ec.stripe.enabled
+	}
+	return false
+}
+
+func reconcilesPlay(ec envContext, workerMode string) bool {
+	return workerMode == playReconcileMode && ec.play.enabled
 }
 
 func needsAuth0M2M(ec envContext, workerMode string) bool {
-	return workerMode == "dormant-cleanup" || workerMode == "subscription-sweep" || usesBilling(ec, workerMode)
+	return workerMode == "dormant-cleanup" || workerMode == "subscription-sweep" || usesBilling(ec, workerMode) || reconcilesPlay(ec, workerMode)
 }
 
 func needsOwnerWebhooks(ec envContext, workerMode string) bool {
-	return ec.subscriptionWebhooks != nil && (workerMode == "subscription-sweep" || usesBilling(ec, workerMode))
+	return ec.subscriptionWebhooks != nil && (workerMode == "subscription-sweep" || usesBilling(ec, workerMode) || reconcilesPlay(ec, workerMode))
 }

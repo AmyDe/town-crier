@@ -15,7 +15,6 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/addresshides"
 	"github.com/AmyDe/town-crier/api-go/internal/applications"
 	"github.com/AmyDe/town-crier/api-go/internal/auth"
-	"github.com/AmyDe/town-crier/api-go/internal/billing"
 	"github.com/AmyDe/town-crier/api-go/internal/blobstore"
 	"github.com/AmyDe/town-crier/api-go/internal/designations"
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
@@ -124,7 +123,7 @@ func main() {
 		}
 	}
 
-	cascade, exportReaders := gdprWiring(notifStore, watchZoneStore, savedStore, deviceStore, stateStore, offerStore, webhookEndpoints, entitlements.NewEraser(pool), pool, billing.NewEraserFromConfig(cfg, store))
+	cascade, exportReaders := gdprWiring(notifStore, watchZoneStore, savedStore, deviceStore, stateStore, offerStore, webhookEndpoints, entitlements.NewEraser(pool), pool, billingErasers(cfg, store, entitlements.NewService(pool, logger, time.Now)))
 
 	appleRoots, err := subscriptions.LoadAppleRootCertificates()
 	if err != nil {
@@ -179,8 +178,9 @@ func main() {
 
 	ledgerOpts := []routerOption{withShadow(buildShadow(cfg.SubscriptionLedgerMode, pool, logger))}
 	if primary := buildPrimaryLedger(cfg.SubscriptionLedgerMode, pool, logger); primary != nil {
-		ledgerOpts = append(ledgerOpts, withPrimaryLedger(primary, adminStore),
-			withBilling(buildBilling(cfg, primary, store, manager, subscriptionNotifier, logger)))
+		web := buildBilling(cfg, primary, store, manager, subscriptionNotifier, logger)
+		ledgerOpts = append(ledgerOpts, withPrimaryLedger(primary, adminStore), withBilling(web),
+			withPlayBilling(buildPlayBilling(cfg, primary, store, adminStore, manager, subscriptionNotifier, web, logger)))
 	}
 
 	srv := platform.NewServer(":"+cfg.Port, newRouter(validator, cfg.CorsAllowedOrigins, store, manager, cascade, exportReaders, deviceStore, stateStore, notifStore, watchZoneStore, appStore, savedStore, geocodeClient, designationClient, offerStore, adminStore, cfg.AdminAPIKey, cfg.SiteBuildKey, jwsVerifier, appleNotifStore, cfg.AppleBundleID, cfg.AppleEnvironments, registry, shareCardCache, cfg.AnonRateLimitBurst, cfg.AnonRateLimitRefillPerMinute, pollingAdminDeps{

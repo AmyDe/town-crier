@@ -54,12 +54,13 @@ type statsPaying struct {
 	AppStoreProAnnual int                 `json:"appStoreProAnnual"`
 	InTrial           int                 `json:"inTrial"`
 	Stripe            int                 `json:"stripe"`
+	GooglePlay        int                 `json:"googlePlay,omitempty"`
 	Plans             statsPlans          `json:"plans"`
 	RenewalUnknown    int                 `json:"renewalUnknown"`
 }
 
 // statsPlans counts non-trial, non-lifetime payers per priced plan across App
-// Store and Stripe. It is the input to the CLI's MRR and ARR estimates.
+// Store, Stripe and Google Play. It is the input to the CLI's MRR and ARR estimates.
 type statsPlans struct {
 	PersonalMonthly statsPlan `json:"personalMonthly"`
 	ProMonthly      statsPlan `json:"proMonthly"`
@@ -153,9 +154,9 @@ func (h *handler) stats(w http.ResponseWriter, r *http.Request) {
 	for _, c := range candidates {
 		candidateIDs = append(candidateIDs, c.UserID)
 	}
-	stripeGrants, err := h.profiles.StripeGrants(ctx, candidateIDs)
+	storeGrants, err := h.profiles.StripeGrants(ctx, candidateIDs)
 	if err != nil {
-		failRequest(h.logger, w, r, "stats: stripe grants", err)
+		failRequest(h.logger, w, r, "stats: store grants", err)
 		return
 	}
 
@@ -184,7 +185,7 @@ func (h *handler) stats(w http.ResponseWriter, r *http.Request) {
 				Pro:      us.ByTier["Pro"],
 			},
 		},
-		Paying: classifyPaying(candidates, stripeGrants, now),
+		Paying: classifyPaying(candidates, storeGrants, now),
 		Signups: statsSignups{
 			Last24h:    us.Signups24h,
 			Last7d:     us.Signups7d,
@@ -215,27 +216,29 @@ func (h *handler) stats(w http.ResponseWriter, r *http.Request) {
 
 // classifyPaying buckets the paid-tier candidates by EffectiveTier(now), not
 // the raw stored tier. Every effective-paid profile counts in effectivePaid and
-// then in exactly one of lifetime, inTrial, appStore, stripe or comped, tested
-// in that order so no user is counted twice across sources:
-//   - lifetime: holds an Apple lifetime purchase or a live Stripe lifetime grant.
-//   - inTrial: Apple- or Stripe-backed and in a free-trial window.
+// then in exactly one of lifetime, inTrial, appStore, stripe, googlePlay or
+// comped, tested in that order so no user is counted twice across sources:
+//   - lifetime: holds an Apple lifetime purchase or a live Stripe or Google
+//     Play lifetime grant.
+//   - inTrial: Apple-, Stripe- or Google Play-backed and in a free-trial window.
 //   - appStore: has an Apple original transaction id; appStoreByTier sums to it
 //     and appStoreProAnnual counts the annual Pro payers within it.
-//   - stripe: has a live non-lifetime Stripe grant and is not App Store-backed.
-//   - comped: neither (offer or admin grant).
+//   - stripe and googlePlay: has a live non-lifetime grant from that store and
+//     is not App Store-backed.
+//   - comped: none of these (offer or admin grant).
 //
-// Non-trial appStore and stripe payers are also tallied per plan in plans, for
+// Non-trial appStore, stripe and googlePlay payers are also tallied per plan in plans, for
 // the MRR and ARR estimates. lapsed counts stored-paid profiles whose effective
 // tier is Free. inGrace counts effective-paid profiles held alive only by a
 // live grace period and overlaps the buckets above.
-func classifyPaying(candidates []*profiles.UserProfile, stripe map[string][]entitlements.Grant, now time.Time) statsPaying {
+func classifyPaying(candidates []*profiles.UserProfile, grants map[string][]entitlements.Grant, now time.Time) statsPaying {
 	var p statsPaying
 	for _, c := range candidates {
 		effective := c.EffectiveTier(now)
 		switch {
 		case effective.IsPaid():
 			p.EffectivePaid++
-			sg := liveStripeGrant(stripe[c.UserID], now)
+			sg := liveStoreGrant(grants[c.UserID], now)
 			apple := appleBacked(c)
 			switch {
 			case c.LifetimeOriginalTransactionID != nil && c.LifetimeTier.IsPaid(),
@@ -263,7 +266,11 @@ func classifyPaying(candidates []*profiles.UserProfile, stripe map[string][]enti
 					p.AppStoreProAnnual++
 				}
 			case sg != nil:
-				p.Stripe++
+				if sg.Source == entitlements.SourceGoogle {
+					p.GooglePlay++
+				} else {
+					p.Stripe++
+				}
 				renew := sg.AutoRenew
 				switch {
 				case sg.Tier == entitlements.TierPersonal && sg.BillingInterval == entitlements.IntervalMonth:
@@ -295,9 +302,9 @@ func appleBacked(c *profiles.UserProfile) bool {
 		(c.SubscriptionProductID == nil || subscriptions.IsAppStoreProduct(*c.SubscriptionProductID))
 }
 
-// liveStripeGrant returns the highest-tier Stripe grant giving access at now,
+// liveStoreGrant returns the highest-tier Stripe or Google Play grant giving access at now,
 // preferring lifetime on a tie, or nil when there is none.
-func liveStripeGrant(grants []entitlements.Grant, now time.Time) *entitlements.Grant {
+func liveStoreGrant(grants []entitlements.Grant, now time.Time) *entitlements.Grant {
 	var best *entitlements.Grant
 	for i := range grants {
 		g := &grants[i]

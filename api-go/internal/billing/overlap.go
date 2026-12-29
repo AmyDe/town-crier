@@ -18,9 +18,10 @@ const overlapTimeout = 5 * time.Second
 // Why billing ended a Stripe subscription. The strings are stored in event
 // detail and, prefixed, on the Stripe cancellation.
 const (
-	reasonOverlapApple = "overlap_apple"
-	reasonLifetime     = "superseded_by_lifetime"
-	cancelMarker       = "tc:"
+	reasonOverlapApple  = "overlap_apple"
+	reasonOverlapGoogle = "overlap_google"
+	reasonLifetime      = "superseded_by_lifetime"
+	cancelMarker        = "tc:"
 )
 
 const (
@@ -34,7 +35,8 @@ const (
 // covers reports whether g entitles its user for good or renews by itself, so
 // that paying for anything else alongside it bills twice.
 func covers(g entitlements.Grant, now time.Time) bool {
-	renews := g.AutoRenew && (g.Source == entitlements.SourceApple || g.Source == entitlements.SourceStripe)
+	renews := g.AutoRenew && (g.Source == entitlements.SourceApple || g.Source == entitlements.SourceStripe ||
+		g.Source == entitlements.SourceGoogle)
 	return g.GivesAccessAt(now) && (g.IsLifetime() || renews)
 }
 
@@ -51,8 +53,9 @@ func (s *Service) AppleActivated(ctx context.Context, userID string) {
 }
 
 // SettleOverlap ends the user's Stripe subscriptions, refunding the unused
-// part, when a renewing or lifetime Apple purchase or a Stripe lifetime covers
-// them. A Stripe lifetime is never refunded. It is safe to repeat.
+// part, when a renewing or lifetime Apple or Google Play purchase or a Stripe
+// lifetime covers them. A Stripe lifetime is never refunded. It is safe to
+// repeat.
 func (s *Service) SettleOverlap(ctx context.Context, userID string) error {
 	grants, err := s.ledger.Grants(ctx, userID)
 	if err != nil {
@@ -61,7 +64,7 @@ func (s *Service) SettleOverlap(ctx context.Context, userID string) error {
 	now := s.now()
 	var subscriptions []string
 	var lifetimeID string
-	apple := false
+	apple, google := false, false
 	for _, g := range grants {
 		switch g.Source {
 		case entitlements.SourceStripe:
@@ -75,6 +78,8 @@ func (s *Service) SettleOverlap(ctx context.Context, userID string) error {
 			}
 		case entitlements.SourceApple, entitlements.SourceAppleLifetime:
 			apple = apple || covers(g, now)
+		case entitlements.SourceGoogle, entitlements.SourceGoogleLifetime:
+			google = google || covers(g, now)
 		}
 	}
 
@@ -84,8 +89,10 @@ func (s *Service) SettleOverlap(ctx context.Context, userID string) error {
 		reason = reasonLifetime
 	case apple:
 		reason = reasonOverlapApple
+	case google:
+		reason = reasonOverlapGoogle
 	}
-	if apple && lifetimeID != "" {
+	if (apple || google) && lifetimeID != "" {
 		if err := s.alertLifetimeOverlap(ctx, userID, lifetimeID); err != nil {
 			return err
 		}
@@ -156,6 +163,8 @@ func supersededReason(sub Subscription) (string, bool) {
 	switch sub.CancelComment {
 	case cancelMarker + reasonOverlapApple:
 		return reasonOverlapApple, ended(sub)
+	case cancelMarker + reasonOverlapGoogle:
+		return reasonOverlapGoogle, ended(sub)
 	case cancelMarker + reasonLifetime:
 		return reasonLifetime, ended(sub)
 	}
@@ -230,8 +239,11 @@ func (s *Service) finishSupersede(ctx context.Context, profile *profiles.UserPro
 	}
 	// The revoke_reason column has no value for a lifetime purchase.
 	stored := entitlements.RevokeRevoke
-	if reason == reasonOverlapApple {
+	switch reason {
+	case reasonOverlapApple:
 		stored = entitlements.RevokeOverlapApple
+	case reasonOverlapGoogle:
+		stored = entitlements.RevokeOverlapGoogle
 	}
 	_, err = s.revoke(ctx, profile, entitlements.Change{
 		Source:     entitlements.SourceStripe,

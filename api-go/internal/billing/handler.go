@@ -19,8 +19,18 @@ const (
 )
 
 type handler struct {
-	svc    *Service
-	logger *slog.Logger
+	svc           *Service
+	logger        *slog.Logger
+	playAvailable bool
+}
+
+// RouteOption configures Routes.
+type RouteOption func(*handler)
+
+// WithPlayAvailable sets playAvailable on the billing status, which says whether
+// Google Play purchases can be verified.
+func WithPlayAvailable(available bool) RouteOption {
+	return func(h *handler) { h.playAvailable = available }
 }
 
 // Routes registers the billing routes. A nil Service means billing is off:
@@ -33,14 +43,20 @@ type handler struct {
 //	GET  /v1/billing/status    -> {"available":true,"lastCheckoutOutcome":null,"trialAvailable":true}
 //	POST /v1/webhooks/stripe
 //
+// Status also carries "playAvailable":true when WithPlayAvailable(true) is
+// given, whether or not web billing is on. The field is absent otherwise.
+//
 // While a plan change waits for the end of the paid period, status also carries
 // "scheduledChange":{"plan":"personal_monthly","startsAt":"<RFC 3339>"}.
 //
 // Errors are {"error","code","message"}: 400 invalid_plan, 404
 // no_billing_account or user_not_found, and 409 already_subscribed, which also
 // carries "source".
-func Routes(mux *http.ServeMux, svc *Service, logger *slog.Logger) {
+func Routes(mux *http.ServeMux, svc *Service, logger *slog.Logger, opts ...RouteOption) {
 	h := &handler{svc: svc, logger: logger}
+	for _, opt := range opts {
+		opt(h)
+	}
 	mux.HandleFunc("POST /v1/billing/checkout", h.available(h.checkout))
 	mux.HandleFunc("POST /v1/billing/portal", h.available(h.portal))
 	mux.HandleFunc("GET /v1/billing/status", h.status)
@@ -62,6 +78,7 @@ type statusResponse struct {
 	Available           bool    `json:"available"`
 	LastCheckoutOutcome *string `json:"lastCheckoutOutcome"`
 	TrialAvailable      bool    `json:"trialAvailable"`
+	PlayAvailable       bool    `json:"playAvailable,omitempty"`
 
 	ScheduledChange *scheduledChangeResponse `json:"scheduledChange,omitempty"`
 }
@@ -122,7 +139,7 @@ func (h *handler) writeURL(w http.ResponseWriter, r *http.Request, url string, e
 // status always answers 200 to a signed-in user: a failure reads as no outcome,
 // no trial or no scheduled change.
 func (h *handler) status(w http.ResponseWriter, r *http.Request) {
-	res := statusResponse{Available: h.svc != nil}
+	res := statusResponse{Available: h.svc != nil, PlayAvailable: h.playAvailable}
 	if h.svc != nil {
 		outcome, err := h.svc.lastCheckoutOutcome(r.Context(), auth.Subject(r.Context()))
 		if err != nil {

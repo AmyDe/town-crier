@@ -3,6 +3,7 @@ config:
   town-crier:environment: dev
   town-crier:subscriptionLedgerMode: "primary"
   town-crier:stripeEnabled: "true"
+  town-crier:playBillingEnabled: "false"
   town-crier:stripePricePersonalMonthly: price_1Upyt5AfIdeS9erCqt5wqT3c
   town-crier:stripePriceProMonthly: price_1UpytYAfIdeS9erCLgYjUiW1
   town-crier:stripePriceProAnnual: price_1Uq9vPAfIdeS9erCrAK6IYSi

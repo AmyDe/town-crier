@@ -102,12 +102,25 @@ type StripeReconcileRunner interface {
 	Run(ctx context.Context) (checked, failed int, err error)
 }
 
+// PlayReconcileRunner's Run returns the purchases and overlaps checked, how
+// many failed and how many purchases it acknowledged. A nil runner is a
+// deliberate no-op: Google Play billing is off.
+type PlayReconcileRunner interface {
+	Run(ctx context.Context) (checked, failed, acknowledged int, err error)
+}
+
 // Option supplies a runner to Run.
 type Option func(*options)
 
 type options struct {
 	ledgerBackfill  LedgerBackfillRunner
 	stripeReconcile StripeReconcileRunner
+	playReconcile   PlayReconcileRunner
+}
+
+// WithPlayReconcile supplies the play-reconcile runner.
+func WithPlayReconcile(r PlayReconcileRunner) Option {
+	return func(o *options) { o.playReconcile = r }
 }
 
 // WithStripeReconcile supplies the stripe-reconcile runner.
@@ -122,8 +135,8 @@ func WithLedgerBackfill(r LedgerBackfillRunner) Option {
 
 // Run dispatches on WORKER_MODE and returns the process exit code. An unset or unknown mode is a deployment
 // accident and fails fast. Optional runners (purger, reconciler) may be nil:
-// pg-purge, appstore-reconcile and stripe-reconcile then log and exit 0; the others, including
-// pg-backup, exit 1.
+// pg-purge, appstore-reconcile, stripe-reconcile and play-reconcile then log and
+// exit 0; the others, including pg-backup, exit 1.
 func Run(ctx context.Context, mode string, digester DigestRunner, dormant DormantRunner, poller PollRunner, sweeper SweepRunner, purger PurgeRunner, reconciler AppStoreReconcileRunner, seoCataloger SEOCatalogRunner, backuper BackupRunner, logger *slog.Logger, opts ...Option) int {
 	var extra options
 	for _, opt := range opts {
@@ -152,6 +165,9 @@ func Run(ctx context.Context, mode string, digester DigestRunner, dormant Dorman
 
 	case "stripe-reconcile":
 		return runStripeReconcile(ctx, extra.stripeReconcile, logger)
+
+	case "play-reconcile":
+		return runPlayReconcile(ctx, extra.playReconcile, logger)
 
 	case "poll":
 		return runPoll(ctx, poller, logger)
@@ -316,6 +332,37 @@ func runStripeReconcile(ctx context.Context, runner StripeReconcileRunner, logge
 		return 1
 	}
 	logger.InfoContext(ctx, "stripe-reconcile cycle completed", "checked", checked)
+	return 0
+}
+
+// runPlayReconcile exits 0 with no runner, so the job stays green while Google
+// Play billing is off.
+func runPlayReconcile(ctx context.Context, runner PlayReconcileRunner, logger *slog.Logger) int {
+	tracer := otel.Tracer(tracerName)
+	ctx, span := tracer.Start(ctx, "Play Reconcile Cycle")
+	defer span.End()
+
+	if runner == nil {
+		logger.InfoContext(ctx, "play-reconcile: billing is off; skipping")
+		return 0
+	}
+
+	cycleCtx, cancel := context.WithTimeout(ctx, cycleBudget)
+	defer cancel()
+
+	checked, failed, acknowledged, err := runner.Run(cycleCtx)
+	span.SetAttributes(
+		attribute.Int("play_reconcile.checked_count", checked),
+		attribute.Int("play_reconcile.failed_count", failed),
+		attribute.Int("play_reconcile.acknowledged_count", acknowledged),
+	)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		logger.ErrorContext(ctx, "play-reconcile cycle failed", "error", err)
+		return 1
+	}
+	logger.InfoContext(ctx, "play-reconcile cycle completed", "checked", checked, "acknowledged", acknowledged)
 	return 0
 }
 

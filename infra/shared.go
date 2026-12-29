@@ -808,13 +808,13 @@ func runSharedStack(ctx *pulumi.Context, conf *config.Config, tags pulumi.String
 	}
 
 	const appstoreWebhookFailuresQuery = `AppRequests
-| where Name == "POST /v1/webhooks/appstore"
+| where Name in ("POST /v1/webhooks/appstore", "POST /v1/webhooks/googleplay")
 | where tostring(Properties["deployment.environment"]) == "prod"
 | where toint(Properties["http.response.status_code"]) >= 500`
 	if err = createLogAlert(ctx, resourceGroup, logAnalytics.ID(), actionGroup, tags, logAlertSpec{
 		name:        "alert-appstore-webhook-failures-prod",
-		displayName: "App Store webhook failures (prod)",
-		description: "The App Store server-notifications webhook returned a 5xx in prod. Persistent 5xx here permanently loses App Store subscription events once Apple stops retrying.",
+		displayName: "App Store and Google Play webhook failures (prod)",
+		description: "The App Store or Google Play notifications webhook returned a 5xx in prod. Persistent 5xx here loses subscription events once Apple stops retrying or Google's 7-day retention ends.",
 		severity:    2,
 		window:      "PT1H",
 		freq:        "PT15M",
@@ -1044,7 +1044,7 @@ expected
 	// inflate per-email counts.
 	const dashboardEmailsByKindQuery = `let data = dependencies | where customDimensions['deployment.environment'] == 'prod' | where name == 'Email send' | summarize Value=toreal(count()) by timestamp=bin(timestamp, 1h), series=strcat(tostring(customDimensions['email.kind']), iff(success == true, '', ' (failed)')); union data, (datatable(timestamp:datetime, Value:real, series:string)[]) | render timechart`
 	const dashboardAPNsPushesQuery = `let data = dependencies | where customDimensions['deployment.environment'] == 'prod' | where target == 'APNs push' | summarize Value=toreal(count()) by timestamp=bin(timestamp, 1h), outcome=iff(success == true, 'Sent', 'Failed'); union data, (datatable(timestamp:datetime, Value:real, outcome:string)[]) | render timechart`
-	const dashboardJobCyclesByOutcomeQuery = `let data = dependencies | where customDimensions['deployment.environment'] == 'prod' | where name in ('Digest Cycle', 'Hourly Digest Cycle', 'Dormant Cleanup Cycle', 'Subscription Sweep Cycle', 'Stripe Reconcile Cycle', 'Postgres Purge Cycle', 'Postgres Backup Cycle', 'PlanIt poll run') | summarize Value=toreal(count()) by timestamp=bin(timestamp, 1h), series=iff(success == true, name, strcat(name, ' (failed)')); union data, (datatable(timestamp:datetime, Value:real, series:string)[]) | render timechart`
+	const dashboardJobCyclesByOutcomeQuery = `let data = dependencies | where customDimensions['deployment.environment'] == 'prod' | where name in ('Digest Cycle', 'Hourly Digest Cycle', 'Dormant Cleanup Cycle', 'Subscription Sweep Cycle', 'Stripe Reconcile Cycle', 'Play Reconcile Cycle', 'Postgres Purge Cycle', 'Postgres Backup Cycle', 'PlanIt poll run') | summarize Value=toreal(count()) by timestamp=bin(timestamp, 1h), series=iff(success == true, name, strcat(name, ' (failed)')); union data, (datatable(timestamp:datetime, Value:real, series:string)[]) | render timechart`
 	const dashboardPlanItLatencyP95Query = `dependencies | where customDimensions['deployment.environment'] == 'prod' | where target == 'PlanIt search' | summarize Value=percentile(duration, 95) by timestamp=bin(timestamp, 1h) | render timechart`
 
 	const dashboardPollHealthQuery = `dependencies | where customDimensions['deployment.environment'] == 'prod' | where name == 'PlanIt poll run' | extend health=tostring(customDimensions['poll.health']) | summarize Value=toreal(count()) by timestamp=bin(timestamp, 1h), health=iff(isempty(health), 'not computed', health) | render timechart`

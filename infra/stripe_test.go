@@ -34,7 +34,7 @@ var fullStripeEnv = []string{
 
 var allWorkerModes = []string{
 	"poll", "digest", "hourly-digest", "dormant-cleanup", "subscription-sweep", "appstore-reconcile",
-	"stripe-reconcile", "pg-purge", "pg-backup", "seo-catalog", "application-locations-load",
+	"stripe-reconcile", "play-reconcile", "pg-purge", "pg-backup", "seo-catalog", "application-locations-load",
 	"application-locations-reconcile", "application-locations-reconcile-all", "subscription-ledger-backfill",
 }
 

@@ -37,6 +37,8 @@ const (
 	SourceStripeLifetime Source = "stripe_lifetime"
 	SourceOfferCode      Source = "offer_code"
 	SourceAdmin          Source = "admin"
+	SourceGoogle         Source = "google"
+	SourceGoogleLifetime Source = "google_lifetime"
 )
 
 // Status is the lifecycle state of a grant.
@@ -73,11 +75,13 @@ const (
 	RevokeOverlapApple RevokeReason = "overlap_apple"
 	RevokeErasure      RevokeReason = "erasure"
 	RevokeAdmin        RevokeReason = "admin"
+	// RevokeOverlapGoogle ends a subscription that a Google Play purchase covers.
+	RevokeOverlapGoogle RevokeReason = "overlap_google"
 )
 
-// stripeLeeway is the access extension after period_end for Stripe grants, so
-// a late renewal webhook does not cut off a paying user.
-const stripeLeeway = 24 * time.Hour
+// renewalLeeway is the access extension after period_end for Stripe and Google
+// Play subscriptions, so a late renewal message does not cut off a paying user.
+const renewalLeeway = 24 * time.Hour
 
 // Grant is one entitlement paid for through one source. (Source, ExternalID)
 // is unique. ID, CreatedAt and UpdatedAt are set by the store; values passed to
@@ -111,15 +115,15 @@ func (g Grant) canBeOpenEnded() bool {
 }
 
 func (g Grant) leeway() time.Duration {
-	if g.Source == SourceStripe {
-		return stripeLeeway
+	if g.Source == SourceStripe || g.Source == SourceGoogle {
+		return renewalLeeway
 	}
 	return 0
 }
 
 // GivesAccessAt reports whether the grant entitles its user to its tier at
 // now. Only active and grace grants can; lifetime grants always do, others
-// until period_end (plus 24 hours for Stripe) or grace_until. With no
+// until period_end (plus 24 hours for Stripe and Google Play) or grace_until. With no
 // period_end and no grace_until, an admin or offer-code grant has no end and
 // any other non-lifetime grant gives no access.
 func (g Grant) GivesAccessAt(now time.Time) bool {

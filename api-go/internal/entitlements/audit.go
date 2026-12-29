@@ -59,6 +59,18 @@ func (s *Service) StripeDueForReconcile(ctx context.Context, window time.Duratio
 	return s.store.StripeDueForReconcile(ctx, s.db, s.now(), window)
 }
 
+// GoogleDueForReconcile returns the Google Play grants to re-read: those whose
+// period ends within window or has ended, and recent purchases.
+func (s *Service) GoogleDueForReconcile(ctx context.Context, window time.Duration) ([]Grant, error) {
+	return s.store.GoogleDueForReconcile(ctx, s.db, s.now(), window)
+}
+
+// GoogleOverlapCandidates returns the users whose Google Play purchase may
+// overlap another purchase.
+func (s *Service) GoogleOverlapCandidates(ctx context.Context) ([]string, error) {
+	return s.store.GoogleOverlapCandidates(ctx, s.db)
+}
+
 // StripeOverlapCandidates returns the users whose live Stripe subscription may
 // overlap another purchase.
 func (s *Service) StripeOverlapCandidates(ctx context.Context) ([]string, error) {

@@ -40,6 +40,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/pgpurge"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
 	"github.com/AmyDe/town-crier/api-go/internal/platform/postgres"
+	"github.com/AmyDe/town-crier/api-go/internal/playbilling"
 	"github.com/AmyDe/town-crier/api-go/internal/polling"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/savedapplications"
@@ -71,6 +72,8 @@ type stores struct {
 	shadow *entitlements.Shadow
 	// primary is nil unless the subscription ledger runs in primary mode.
 	primary *entitlements.Service
+	// grants reads the ledger in any mode, for erasure.
+	grants *entitlements.Service
 }
 
 func newStores(pool *pgxpool.Pool, logger *slog.Logger) *stores {
@@ -88,6 +91,7 @@ func newStores(pool *pgxpool.Pool, logger *slog.Logger) *stores {
 		appleNotif:   subscriptions.NewPostgresNotificationStore(pool, time.Now),
 		webhook:      webhooks.NewPostgresStore(pool),
 		ledger:       entitlements.NewEraser(pool),
+		grants:       entitlements.NewService(pool, logger, time.Now),
 	}
 }
 
@@ -169,7 +173,7 @@ func run() int {
 
 	// A nil Notifier is a no-op, so the other modes need none.
 	var notifier *subscriptionevents.Notifier
-	if mode == modeAppStoreReconcile || mode == modeStripeReconcile {
+	if mode == modeAppStoreReconcile || mode == modeStripeReconcile || mode == modePlayReconcile {
 		notifier = buildNotifier(cfg, st, logger)
 	}
 	billingService := buildWorkerBilling(cfg, mode, st, notifier, logger)
@@ -183,6 +187,8 @@ func run() int {
 	if mode == modeStripeReconcile && billingService != nil {
 		stripeReconciler = stripeReconcileRunner{billing: billingService, notifier: notifier}
 	}
+
+	playReconciler := buildPlayReconcile(cfg, mode, st, notifier, billingService, logger)
 
 	// Built only for its own mode so a gazetteer problem cannot affect any
 	// other job.
@@ -214,7 +220,8 @@ func run() int {
 	}
 
 	return worker.Run(ctx, mode, digester, dormantRunner, poller, sweepRunner, purger, reconciler, seoCataloger, backuper, logger,
-		worker.WithLedgerBackfill(backfill), worker.WithStripeReconcile(stripeReconciler))
+		worker.WithLedgerBackfill(backfill), worker.WithStripeReconcile(stripeReconciler),
+		worker.WithPlayReconcile(playReconciler))
 }
 
 func buildPurger(cfg platform.Config, pool *pgxpool.Pool, st *stores, logger *slog.Logger) *pgpurge.Handler {
@@ -340,11 +347,14 @@ func dormantDeleters(cfg platform.Config, st *stores, logger *slog.Logger) erasu
 		NotificationState:   erasure.NotificationStateChild(st.notifState),
 		Webhooks:            st.webhook,
 		OfferCodes:          st.offerCode,
-		Billing:             billing.NewEraserFromConfig(cfg, st.profile),
-		SubscriptionLedger:  st.ledger,
-		Profile:             st.profile,
-		Auth0:               buildAuth0Deleter(cfg, logger),
-		ProfileAbsent:       func(e error) bool { return errors.Is(e, profiles.ErrNotFound) },
+		Billing: erasure.BillingErasers(
+			billing.NewEraserFromConfig(cfg, st.profile),
+			playbilling.NewEraserFromConfig(cfg, st.grants),
+		),
+		SubscriptionLedger: st.ledger,
+		Profile:            st.profile,
+		Auth0:              buildAuth0Deleter(cfg, logger),
+		ProfileAbsent:      func(e error) bool { return errors.Is(e, profiles.ErrNotFound) },
 	}
 }
 

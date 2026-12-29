@@ -190,13 +190,57 @@ ORDER BY period_end, id`, now.Add(window))
 	return collectGrants(rows)
 }
 
+// googleAckWindow is how long after a Google Play purchase it stays due, so
+// that a missed acknowledgement is retried before Google refunds it.
+const googleAckWindow = 4 * 24 * time.Hour
+
+// GoogleDueForReconcile returns, unless revoked or finished (expired with no
+// auto-renew): google grants whose period_end is at or before now+window, and
+// google and google_lifetime grants purchased in the last 4 days.
+func (*PostgresStore) GoogleDueForReconcile(ctx context.Context, db DBTX, now time.Time, window time.Duration) ([]Grant, error) {
+	rows, err := db.Query(ctx, `SELECT `+grantColumns+` FROM subscription_grants
+WHERE (source = 'google' AND (status IN ('active', 'grace') OR auto_renew) AND status <> 'revoked' AND period_end <= $1)
+	OR (source IN ('google', 'google_lifetime') AND (status IN ('active', 'grace') OR (status = 'expired' AND auto_renew))
+		AND purchased_at >= $2)
+ORDER BY period_end, id`, now.Add(window), now.Add(-googleAckWindow))
+	if err != nil {
+		return nil, fmt.Errorf("google due for reconcile: %w", err)
+	}
+	return collectGrants(rows)
+}
+
+// GoogleOverlapCandidates returns the users who may be paying twice: a live
+// Google Play grant with a live Apple or Stripe one, or a live Google Play
+// lifetime with another one or with their own Play subscription that still
+// renews.
+func (*PostgresStore) GoogleOverlapCandidates(ctx context.Context, db DBTX) ([]string, error) {
+	rows, err := db.Query(ctx, `SELECT DISTINCT g.user_id FROM subscription_grants g
+WHERE g.source IN ('google', 'google_lifetime') AND g.status IN ('active', 'grace') AND (EXISTS (
+	SELECT 1 FROM subscription_grants o WHERE o.user_id = g.user_id
+	AND o.source IN ('apple', 'apple_lifetime', 'stripe', 'stripe_lifetime') AND o.status IN ('active', 'grace'))
+	OR (g.source = 'google_lifetime' AND EXISTS (
+	SELECT 1 FROM subscription_grants o WHERE o.user_id = g.user_id AND o.id <> g.id
+	AND ((o.source = 'google' AND o.auto_renew AND o.status <> 'revoked')
+		OR (o.source = 'google_lifetime' AND o.status IN ('active', 'grace'))))))
+ORDER BY g.user_id`)
+	if err != nil {
+		return nil, fmt.Errorf("google overlap candidates: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("collect google overlap candidates: %w", err)
+	}
+	return ids, nil
+}
+
 // StripeOverlapCandidates returns the users holding a live Stripe subscription
-// grant together with a live Apple or Stripe lifetime one.
+// grant together with a live Apple, Google Play or Stripe lifetime one.
 func (*PostgresStore) StripeOverlapCandidates(ctx context.Context, db DBTX) ([]string, error) {
 	rows, err := db.Query(ctx, `SELECT DISTINCT s.user_id FROM subscription_grants s
 WHERE s.source = 'stripe' AND s.status IN ('active', 'grace') AND EXISTS (
 	SELECT 1 FROM subscription_grants o WHERE o.user_id = s.user_id
-	AND o.source IN ('apple', 'apple_lifetime', 'stripe_lifetime') AND o.status IN ('active', 'grace'))
+	AND o.source IN ('apple', 'apple_lifetime', 'stripe_lifetime', 'google', 'google_lifetime')
+	AND o.status IN ('active', 'grace'))
 ORDER BY s.user_id`)
 	if err != nil {
 		return nil, fmt.Errorf("stripe overlap candidates: %w", err)
@@ -224,18 +268,19 @@ func collectGrants(rows pgx.Rows) ([]Grant, error) {
 	return out, nil
 }
 
-// StripeByUsers returns the stripe and stripe_lifetime grants of the given
+// StoreGrantsByUsers returns the Stripe and Google Play grants of the given
 // users that are active or in grace, ordered by id. Whether each still gives
 // access at a given instant is for the caller to decide with GivesAccessAt.
-func (*PostgresStore) StripeByUsers(ctx context.Context, db DBTX, userIDs []string) ([]Grant, error) {
+func (*PostgresStore) StoreGrantsByUsers(ctx context.Context, db DBTX, userIDs []string) ([]Grant, error) {
 	if len(userIDs) == 0 {
 		return nil, nil
 	}
 	rows, err := db.Query(ctx, `SELECT `+grantColumns+` FROM subscription_grants
-WHERE source IN ('stripe', 'stripe_lifetime') AND status IN ('active', 'grace') AND user_id = ANY($1)
+WHERE source IN ('stripe', 'stripe_lifetime', 'google', 'google_lifetime') AND status IN ('active', 'grace')
+	AND user_id = ANY($1)
 ORDER BY id`, userIDs)
 	if err != nil {
-		return nil, fmt.Errorf("stripe grants by users: %w", err)
+		return nil, fmt.Errorf("store grants by users: %w", err)
 	}
 	return collectGrants(rows)
 }

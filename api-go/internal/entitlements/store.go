@@ -34,6 +34,7 @@ const (
 	EventSourceOverlap   EventSource = "overlap"
 	EventSourceErasure   EventSource = "erasure"
 	EventSourceBackfill  EventSource = "backfill"
+	EventSourceGoogle    EventSource = "google"
 )
 
 // Outcome is what happened to an event.

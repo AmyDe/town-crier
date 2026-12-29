@@ -167,6 +167,7 @@ jobs:
           auth0-m2m-client-secret: ${{ secrets.AUTH0_M2M_CLIENT_SECRET }}
           stripe-secret-key: ${{ secrets.STRIPE_SECRET_KEY }}
           stripe-webhook-secret: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          play-service-account-json: ${{ secrets.PLAY_BILLING_SERVICE_ACCOUNT_JSON }}
 
       - name: Pulumi up (dev)
         working-directory: infra
@@ -320,7 +321,7 @@ jobs:
 
       - uses: ./.github/actions/deploy-worker-jobs
         with:
-          jobs: poll digest digest-hourly dormant-cleanup subscription-sweep pg-purge pg-backup seo-catalog appstore-reconcile thin-load thin-reconcile thin-reconcile-all ledger-backfill stripe-reconcile
+          jobs: poll digest digest-hourly dormant-cleanup subscription-sweep pg-purge pg-backup seo-catalog appstore-reconcile thin-load thin-reconcile thin-reconcile-all ledger-backfill stripe-reconcile play-reconcile
           env-suffix: dev
           resource-group: ${{ env.RESOURCE_GROUP_DEV }}
           image: ${{ secrets.ACR_LOGIN_SERVER }}/${{ env.IMAGE_REPO_WORKER }}:${{ github.sha }}

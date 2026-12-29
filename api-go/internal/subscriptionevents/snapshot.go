@@ -5,9 +5,11 @@ import "github.com/AmyDe/town-crier/api-go/internal/profiles"
 // productProAnnual mirrors subscriptions.ProductProAnnual and
 // stripeProAnnual mirrors billing.PlanProAnnual; this package cannot import
 // either because both depend on it. Their tests pin the pairs together.
+// playProAnnual is the ledger product id of a Google Play annual plan.
 const (
 	productProAnnual = "uk.towncrierapp.pro.annual"
 	stripeProAnnual  = "pro_annual"
+	playProAnnual    = "play_pro_annual"
 )
 
 // Plan is the billing arrangement behind a paid tier.
@@ -52,12 +54,15 @@ func planOf(p *profiles.UserProfile) Plan {
 		return PlanLifetime
 	case p.Tier == profiles.TierFree:
 		return PlanNone
-	case p.SubscriptionProductID != nil &&
-		(*p.SubscriptionProductID == productProAnnual || *p.SubscriptionProductID == stripeProAnnual):
+	case p.SubscriptionProductID != nil && isAnnual(*p.SubscriptionProductID):
 		return PlanAnnual
 	case p.SubscriptionProductID != nil:
 		return PlanMonthly
 	default:
 		return PlanComped
 	}
+}
+
+func isAnnual(productID string) bool {
+	return productID == productProAnnual || productID == stripeProAnnual || productID == playProAnnual
 }

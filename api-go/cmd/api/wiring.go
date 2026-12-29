@@ -30,6 +30,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/notificationstate"
 	"github.com/AmyDe/town-crier/api-go/internal/offercodes"
 	"github.com/AmyDe/town-crier/api-go/internal/platform"
+	"github.com/AmyDe/town-crier/api-go/internal/playbilling"
 	"github.com/AmyDe/town-crier/api-go/internal/polling"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/savedapplications"
@@ -91,6 +92,8 @@ var anonymousPatterns = map[string]struct{}{
 	"POST /v1/webhooks/appstore": {},
 	// Stripe -> API; the Stripe-Signature header is its authentication.
 	"POST /v1/webhooks/stripe": {},
+	// Pub/Sub -> API; Google's OIDC bearer token is its authentication.
+	"POST /v1/webhooks/googleplay": {},
 	// The public applications-near-a-point endpoint is anonymous
 	// to Auth0: it backs the iOS anonymous browse map, letting a fresh install
 	// see real applications near a point before creating an account. It is
@@ -240,6 +243,7 @@ type routerOptions struct {
 	primary primaryLedger
 	tokens  accountTokenReader
 	billing *billing.Service
+	play    *playbilling.Service
 }
 
 // primaryLedger is what primary ledger mode needs from *entitlements.Service.
@@ -265,6 +269,12 @@ func withPrimaryLedger(l primaryLedger, tokens accountTokenReader) routerOption 
 // answer as billing off.
 func withBilling(s *billing.Service) routerOption {
 	return func(o *routerOptions) { o.billing = s }
+}
+
+// withPlayBilling serves Google Play verification and notifications. Without
+// it, or with a nil Service, they answer as billing off.
+func withPlayBilling(s *playbilling.Service) routerOption {
+	return func(o *routerOptions) { o.play = s }
 }
 
 // withShadow mirrors every subscription writer into the ledger.
@@ -356,7 +366,8 @@ func newRouter(
 	assetlinks.Routes(mux, assetlinks.DefaultPackages(), logger)
 	geocoding.Routes(mux, geocodeClient, logger)
 	designations.Routes(mux, designationClient, logger)
-	billing.Routes(mux, ledger.billing, logger)
+	billing.Routes(mux, ledger.billing, logger, billing.WithPlayAvailable(ledger.play != nil))
+	playbilling.Routes(mux, ledger.play, logger)
 
 	var dispatch http.Handler = mux
 	if store != nil {

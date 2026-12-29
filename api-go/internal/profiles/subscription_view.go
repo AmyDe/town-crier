@@ -13,6 +13,7 @@ import (
 // of subscriptionSource.
 const (
 	appStoreProductPrefix = "uk.towncrierapp."
+	playProductPrefix     = "play_"
 
 	sourceApple          = "apple"
 	sourceAppleLifetime  = "apple_lifetime"
@@ -20,6 +21,7 @@ const (
 	sourceStripeLifetime = "stripe_lifetime"
 	sourceOfferCode      = "offer_code"
 	sourceAdmin          = "admin"
+	sourceGoogle         = "google"
 )
 
 // SubscriptionReader reports the winning paid entitlement from a source other
@@ -46,10 +48,11 @@ type subscriptionView struct {
 }
 
 // subscriptionView derives the winning entitlement from the stored columns. A
-// product id marks a paid subscription (Stripe plan keys carry no App Store
-// prefix): offer codes and admin grants clear it, whereas the original
-// transaction id outlives the subscription. Only Stripe grants a lifetime with
-// no Apple transaction id.
+// product id marks a paid subscription, and its prefix the store (Stripe plan
+// keys carry neither the App Store nor the Google Play one): offer codes and
+// admin grants clear it, whereas the original transaction id outlives the
+// subscription. A lifetime with no Apple transaction id reads as Stripe; only
+// the ledger reader can tell a Google Play lifetime apart.
 func (p *UserProfile) subscriptionView(now time.Time) subscriptionView {
 	paid := p.subscriptionTier(now)
 	switch {
@@ -63,7 +66,10 @@ func (p *UserProfile) subscriptionView(now time.Time) subscriptionView {
 		// Unknown counts as renewing, which stops a second purchase.
 		autoRenew := p.SubscriptionAutoRenew == nil || *p.SubscriptionAutoRenew
 		source := sourceApple
-		if !strings.HasPrefix(*p.SubscriptionProductID, appStoreProductPrefix) {
+		switch {
+		case strings.HasPrefix(*p.SubscriptionProductID, playProductPrefix):
+			source = sourceGoogle
+		case !strings.HasPrefix(*p.SubscriptionProductID, appStoreProductPrefix):
 			source = sourceStripe
 		}
 		return subscriptionView{source: source, autoRenew: autoRenew, periodEnd: p.SubscriptionExpiry}
@@ -102,6 +108,10 @@ func (h *handler) profileResult(ctx context.Context, p *UserProfile) (profileRes
 	}
 	res.SubscriptionSource = &view.source
 	res.SubscriptionAutoRenew = view.autoRenew
+	switch view.source {
+	case sourceApple, sourceStripe, sourceGoogle:
+		res.SubscriptionInTrial = p.SubscriptionInTrial
+	}
 	// The admin grant's far-future expiry means no end.
 	if view.periodEnd != nil && !view.periodEnd.Equal(AdminGrantExpiry) {
 		res.SubscriptionPeriodEnd = platform.DotNetTimePtr(view.periodEnd)

@@ -490,6 +490,18 @@ jobs:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
         run: pulumi stack select ${{ vars.PULUMI_STACK }}
 
+      # A placeholder while Play is off would preview a secret the stack lacks.
+      - name: Choose the Play billing placeholder
+        id: play
+        if: github.actor != 'dependabot[bot]'
+        working-directory: infra
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+        run: |
+          if [ "$(pulumi config get playBillingEnabled 2>/dev/null || true)" = "true" ]; then
+            echo "placeholder=preview-placeholder" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set Pulumi secrets
         if: github.actor != 'dependabot[bot]'
         uses: ./.github/actions/setup-pulumi-secrets
@@ -503,6 +515,7 @@ jobs:
           # The real values are environment secrets, which PR jobs cannot read.
           stripe-secret-key: preview-placeholder
           stripe-webhook-secret: preview-placeholder
+          play-service-account-json: ${{ steps.play.outputs.placeholder }}
 
       - name: Pulumi preview
         if: github.actor != 'dependabot[bot]'
@@ -603,6 +616,7 @@ jobs:
           persist-credentials: false
       - run: bash scripts/android-release-notes_test.sh
       - run: bash scripts/ios-release-notes_test.sh
+      - run: bash scripts/play-pubsub-setup_test.sh
       - run: bash .github/scripts/android-play-config_test.sh
       - run: bash .github/scripts/pg-runner-firewall_test.sh
       - run: bash .github/scripts/play-api_test.sh
