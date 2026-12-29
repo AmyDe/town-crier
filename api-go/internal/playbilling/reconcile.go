@@ -42,7 +42,7 @@ func (s *Service) Reconcile(ctx context.Context) (checked, failed, acknowledged 
 	for _, step := range []func(context.Context, *tally) error{s.reconcileDue, s.reconcileVoided, s.reconcileOverlaps} {
 		if ctx.Err() == nil {
 			if err := step(ctx, &t); err != nil && ctx.Err() == nil {
-				s.fail(ctx, &t, "reconcile play step", err)
+				s.fail(ctx, &t, "step", err)
 			}
 		}
 	}
@@ -55,9 +55,9 @@ func (s *Service) Reconcile(ctx context.Context) (checked, failed, acknowledged 
 	return t.checked, t.failed, t.acknowledged, err
 }
 
-func (s *Service) fail(ctx context.Context, t *tally, message string, err error) {
+func (s *Service) fail(ctx context.Context, t *tally, what string, err error) {
 	t.failed++
-	s.logger.ErrorContext(ctx, message, "error", err)
+	s.logger.ErrorContext(ctx, "reconcile play", "what", what, "error", err)
 }
 
 func (s *Service) reconcileDue(ctx context.Context, t *tally) error {
@@ -67,11 +67,11 @@ func (s *Service) reconcileDue(ctx context.Context, t *tally) error {
 	}
 	for _, g := range due {
 		if ctx.Err() != nil {
-			return nil
+			return ctx.Err()
 		}
 		t.checked++
 		if err := s.reconcileGrant(ctx, t, g, Origin{Source: entitlements.EventSourceReconcile, EventType: eventReconcile}); err != nil {
-			s.fail(ctx, t, "reconcile play purchase", err)
+			s.fail(ctx, t, "due purchase", err)
 		}
 	}
 	return nil
@@ -212,10 +212,10 @@ func (s *Service) reconcileVoided(ctx context.Context, t *tally) error {
 	list, listErr := s.voidedTokens(ctx)
 	for _, v := range list {
 		if ctx.Err() != nil {
-			return nil
+			return ctx.Err()
 		}
 		if err := s.reconcileVoidedToken(ctx, t, v); err != nil {
-			s.fail(ctx, t, "reconcile voided play purchase", err)
+			s.fail(ctx, t, "voided purchase", err)
 		}
 	}
 	return listErr
@@ -328,11 +328,11 @@ func (s *Service) reconcileOverlaps(ctx context.Context, t *tally) error {
 	}
 	for _, userID := range users {
 		if ctx.Err() != nil {
-			return nil
+			return ctx.Err()
 		}
 		t.checked++
 		if err := s.SettleOverlaps(ctx, userID); err != nil {
-			s.fail(ctx, t, "reconcile subscription overlap", err)
+			s.fail(ctx, t, "overlap", err)
 		}
 	}
 	return nil

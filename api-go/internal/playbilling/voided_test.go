@@ -93,7 +93,7 @@ func TestPacedClient_SpacesRequestsAndStillRedacts(t *testing.T) {
 	}
 	for _, span := range recorder.Ended() {
 		for _, a := range span.Attributes() {
-			assertNoToken(t, a.Value.Emit())
+			assertNoToken(t, a.Value.String())
 		}
 	}
 	if NewPacedHTTPClient(time.Millisecond).Timeout == 0 {
