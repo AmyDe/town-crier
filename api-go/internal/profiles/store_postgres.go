@@ -21,8 +21,7 @@ type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// Store is the full point-store method set *PostgresStore satisfies and the
-// exported consumer-side interface the handlers and wiring depend on.
+// Store is the full point-store method set *PostgresStore satisfies.
 type Store interface {
 	Get(ctx context.Context, userID string) (*UserProfile, error)
 	Save(ctx context.Context, p *UserProfile) error

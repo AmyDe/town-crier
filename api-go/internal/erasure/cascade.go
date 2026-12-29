@@ -13,9 +13,8 @@ import (
 	"fmt"
 )
 
-// ChildDeleter erases every document a single per-user container holds for the
-// account being deleted. Each store tolerates a 404 on an individual delete
-// internally, so any error returned here is real and must abort the cascade.
+// ChildDeleter erases everything a single store holds for the account being
+// deleted. Any error returned must abort the cascade.
 type ChildDeleter interface {
 	DeleteAllByUserID(ctx context.Context, userID string) error
 }
@@ -122,9 +121,6 @@ func Cascade(ctx context.Context, userID string, d Deleters) error {
 	return nil
 }
 
-// byUserIDDeleter is the notification-state store's own delete contract. It holds
-// one watermark document per user, so DeleteByUserID erases everything the user
-// owns there.
 type byUserIDDeleter interface {
 	DeleteByUserID(ctx context.Context, userID string) error
 }

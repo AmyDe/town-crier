@@ -228,9 +228,6 @@ func TestPostgresStore_Save_WrapsDatabaseError(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Delete_MissReturnsErrNotFound verifies that zero rows
-// affected on the DELETE statement surfaces as ErrNotFound (not a wrapped
-// database error).
 func TestPostgresStore_Delete_MissReturnsErrNotFound(t *testing.T) {
 	t.Parallel()
 	// CommandTag "DELETE 0" → RowsAffected() == 0
@@ -242,8 +239,6 @@ func TestPostgresStore_Delete_MissReturnsErrNotFound(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Delete_SuccessReturnsNil verifies that exactly one affected
-// row from the DELETE yields nil.
 func TestPostgresStore_Delete_SuccessReturnsNil(t *testing.T) {
 	t.Parallel()
 	store := newFakePGStore(pgconn.NewCommandTag("DELETE 1"), nil)
@@ -253,8 +248,6 @@ func TestPostgresStore_Delete_SuccessReturnsNil(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Delete_WrapsDatabaseError verifies that a database error is
-// returned even when the rows-affected count is irrelevant.
 func TestPostgresStore_Delete_WrapsDatabaseError(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("connection refused")
@@ -299,8 +292,6 @@ func TestPostgresStore_UpdateZoneCountWithCAS_ConflictReturnsCASError(t *testing
 	}
 }
 
-// TestPostgresStore_UpdateZoneCountWithCAS_SuccessReturnsNil verifies that one
-// row affected from the conditional UPDATE yields nil.
 func TestPostgresStore_UpdateZoneCountWithCAS_SuccessReturnsNil(t *testing.T) {
 	t.Parallel()
 	store := newFakePGStore(pgconn.NewCommandTag("UPDATE 1"), nil)
@@ -310,8 +301,6 @@ func TestPostgresStore_UpdateZoneCountWithCAS_SuccessReturnsNil(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_UpdateZoneCountWithCAS_WrapsDatabaseError verifies that a
-// database error from Exec is wrapped and returned.
 func TestPostgresStore_UpdateZoneCountWithCAS_WrapsDatabaseError(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("db timeout")

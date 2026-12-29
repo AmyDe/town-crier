@@ -9,7 +9,6 @@ import (
 // activityWriteDedupeWindow avoids an activity upsert on every request.
 const activityWriteDedupeWindow = 24 * time.Hour
 
-// activityStore is the slice of the profile store the recorder uses.
 type activityStore interface {
 	Get(ctx context.Context, userID string) (*UserProfile, error)
 	RecordActivity(ctx context.Context, userID string, at time.Time) error

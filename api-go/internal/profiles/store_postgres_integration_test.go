@@ -87,7 +87,6 @@ func TestPostgresStore_SaveGetRoundTrip(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Get_Miss confirms a missing profile returns ErrNotFound.
 func TestPostgresStore_Get_Miss(t *testing.T) {
 	store, _ := newUserPGStore(t)
 
@@ -97,8 +96,6 @@ func TestPostgresStore_Get_Miss(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Delete_Miss confirms that deleting a non-existent profile
-// returns ErrNotFound.
 func TestPostgresStore_Delete_Miss(t *testing.T) {
 	store, _ := newUserPGStore(t)
 
@@ -108,8 +105,6 @@ func TestPostgresStore_Delete_Miss(t *testing.T) {
 	}
 }
 
-// TestPostgresStore_Delete_Removes verifies that a saved profile is gone after
-// Delete and that Get then returns ErrNotFound.
 func TestPostgresStore_Delete_Removes(t *testing.T) {
 	store, _ := newUserPGStore(t)
 	ctx := context.Background()

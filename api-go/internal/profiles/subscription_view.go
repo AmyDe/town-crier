@@ -45,7 +45,7 @@ type subscriptionView struct {
 	periodEnd *time.Time
 }
 
-// subscriptionView derives the winning entitlement from the stored columns. An
+// subscriptionView derives the winning entitlement from the stored columns. A
 // product id marks a paid subscription (Stripe plan keys carry no App Store
 // prefix): offer codes and admin grants clear it, whereas the original
 // transaction id outlives the subscription. Only Stripe grants a lifetime with
