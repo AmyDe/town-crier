@@ -199,6 +199,7 @@ func TestApplySubscription_Rejections(t *testing.T) {
 		}
 		f.play.failOn["get tok"] = tc.fail
 
+		f.apply(t, "tok", verifyOrigin)
 		got := f.apply(t, "tok", verifyOrigin)
 
 		if got.Outcome != entitlements.OutcomeRejected || got.Rejection != tc.reason || got.UserID != "" || got.Acknowledged {
