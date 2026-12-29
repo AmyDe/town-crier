@@ -35,6 +35,23 @@ type BillingEraser interface {
 	EraseBilling(ctx context.Context, userID string) error
 }
 
+// BillingErasers returns a BillingEraser that runs each of erasers in order and
+// stops at the first failure.
+func BillingErasers(erasers ...BillingEraser) BillingEraser {
+	return billingErasers(erasers)
+}
+
+type billingErasers []BillingEraser
+
+func (b billingErasers) EraseBilling(ctx context.Context, userID string) error {
+	for _, e := range b {
+		if err := e.EraseBilling(ctx, userID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ProfileDeleter erases the user profile document itself.
 type ProfileDeleter interface {
 	Delete(ctx context.Context, userID string) error
