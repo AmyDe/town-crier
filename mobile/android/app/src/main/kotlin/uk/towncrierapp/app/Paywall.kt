@@ -1,13 +1,18 @@
 package uk.towncrierapp.app
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -110,6 +115,7 @@ private fun PaywallWindow(
         account.closePaywall()
     }
     Dialog(onDismissRequest = close, properties = FULL_SCREEN) {
+        MatchSystemBars()
         PaywallRoute(
             viewModel = paywall,
             onClose = close,
@@ -132,6 +138,22 @@ private fun LegalWindow(
             factory = viewModelFactory { initializer { LegalDocumentViewModel(appGraph.legal.repository, type) } },
         )
     Dialog(onDismissRequest = onClose, properties = FULL_SCREEN) {
+        MatchSystemBars()
         LegalDocumentRoute(viewModel = document, onBack = onClose)
+    }
+}
+
+// A dialog window does not inherit the icon colours of the Activity's system bars.
+@Composable
+private fun MatchSystemBars() {
+    val view = LocalView.current
+    val activityWindow = LocalActivity.current?.window ?: return
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        val from = WindowCompat.getInsetsController(activityWindow, activityWindow.decorView)
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = from.isAppearanceLightStatusBars
+            isAppearanceLightNavigationBars = from.isAppearanceLightNavigationBars
+        }
     }
 }
