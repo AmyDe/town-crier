@@ -1,6 +1,5 @@
 package uk.towncrierapp.app
 
-import androidx.lifecycle.ViewModel
 import uk.towncrierapp.data.subscriptions.ApiSubscriptionServer
 import uk.towncrierapp.data.subscriptions.DataStoreBoughtPlanStore
 import uk.towncrierapp.data.subscriptions.playSubscriptionStore
@@ -22,8 +21,3 @@ internal class BillingGraph(
     /** One per signed-in account: it remembers which purchases belong to someone else. */
     fun newPurchaseSync(): PurchaseSync = PurchaseSync(store, server)
 }
-
-/** Holds one account's [PurchaseSync] across configuration changes. */
-internal class AccountPurchases(
-    val sync: PurchaseSync,
-) : ViewModel()

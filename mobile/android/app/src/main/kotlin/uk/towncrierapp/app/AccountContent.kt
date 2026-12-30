@@ -36,11 +36,7 @@ internal fun AccountContent(
     tabs: List<Tab>,
 ) {
     CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
-        val purchases: AccountPurchases =
-            viewModel(
-                factory = viewModelFactory { initializer { AccountPurchases(appGraph.billing.newPurchaseSync()) } },
-            )
-        val accountViewModel = accountViewModel(appGraph, purchases)
+        val accountViewModel = accountViewModel(appGraph)
         val coordinator = accountViewModel.coordinator
         LaunchedEffect(coordinator) { appGraph.reviewPrompt.tracker.recordUpgrade(coordinator.subscriptionTier) }
         val onboardingPresentation by coordinator.onboardingPresentation.collectAsStateWithLifecycle()
@@ -82,7 +78,7 @@ internal fun AccountContent(
             }
         }
         // Last, so that the plans and their alerts sit above any sheet already open.
-        AccountBillingWindows(appGraph, accountViewModel, purchases)
+        AccountBillingWindows(appGraph, accountViewModel)
     }
 }
 
@@ -116,16 +112,13 @@ private fun AuthedShell(
 }
 
 @Composable
-private fun accountViewModel(
-    appGraph: AppGraph,
-    purchases: AccountPurchases,
-): AccountViewModel =
+private fun accountViewModel(appGraph: AppGraph): AccountViewModel =
     viewModel(
         factory =
             viewModelFactory {
                 initializer {
                     AccountViewModel(
-                        appGraph.newAuthCoordinator(purchases.sync),
+                        appGraph.newAuthCoordinator(appGraph.billing.newPurchaseSync()),
                         onPaywallOpened = appGraph.reviewPrompt.tracker::suppressThisSession,
                     )
                 }

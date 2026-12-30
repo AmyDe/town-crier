@@ -48,7 +48,7 @@ private fun SettingsContent(shell: Shell) {
                             authenticationService = graph.authenticationService,
                             userProfileRepository = graph.userProfileRepository,
                             appearanceCoordinator = graph.settings.appearanceCoordinator,
-                            plan = SettingsPlanSource(shell.tier, graph.billing.store),
+                            plan = SettingsPlanSource(shell.tier, shell.session.coordinator.purchases),
                             appVersion = graph.displayVersion,
                             signOutSupport =
                                 SettingsSignOutSupport(

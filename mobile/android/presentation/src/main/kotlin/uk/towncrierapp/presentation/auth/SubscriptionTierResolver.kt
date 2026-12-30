@@ -22,7 +22,7 @@ public class SubscriptionTierResolver(
     private val authService: AuthenticationService,
     private val profiles: UserProfileRepository,
     internal val tierCache: SubscriptionTierCache,
-    private val purchases: PurchaseSync,
+    internal val purchases: PurchaseSync,
 ) {
     internal suspend fun resolve(
         cachedTier: SubscriptionTier,

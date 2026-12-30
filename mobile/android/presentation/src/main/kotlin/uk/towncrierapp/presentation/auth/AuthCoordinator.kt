@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.onboarding.OnboardingRepository
+import uk.towncrierapp.domain.subscriptions.PurchaseSync
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.WatchZoneRepository
 
@@ -59,6 +60,9 @@ public class AuthCoordinator(
     public suspend fun refreshTier() {
         resolve(tiers.tierCache.read() ?: SubscriptionTier.FREE, refreshWhenFree = false)
     }
+
+    /** This account's purchases, shared by every screen that reads or records them. */
+    public val purchases: PurchaseSync get() = tiers.purchases
 
     public fun dismissClaimedPurchase() {
         _isPurchaseClaimedElsewhere.value = false

@@ -68,11 +68,10 @@ internal fun ConversionPlanRefusal(
 internal fun AccountBillingWindows(
     appGraph: AppGraph,
     account: AccountViewModel,
-    purchases: AccountPurchases,
 ) {
     val isOpen by account.isPaywallOpen.collectAsStateWithLifecycle()
     val claimed by account.coordinator.isPurchaseClaimedElsewhere.collectAsStateWithLifecycle()
-    if (isOpen) PaywallWindow(appGraph, account, purchases)
+    if (isOpen) PaywallWindow(appGraph, account)
     if (claimed) ClaimedPurchaseDialog(onDismiss = account.coordinator::dismissClaimedPurchase)
 }
 
@@ -80,7 +79,6 @@ internal fun AccountBillingWindows(
 private fun PaywallWindow(
     appGraph: AppGraph,
     account: AccountViewModel,
-    purchases: AccountPurchases,
 ) {
     val billing = appGraph.billing
     val paywall: PaywallViewModel =
@@ -92,13 +90,13 @@ private fun PaywallWindow(
                             PaywallCatalog(
                                 billing.store,
                                 billing.server,
-                                purchases.sync,
+                                account.coordinator.purchases,
                                 appGraph.userProfileRepository,
                                 billing.boughtPlans,
                             ),
                             PurchaseFlow(
                                 billing.store,
-                                purchases.sync,
+                                account.coordinator.purchases,
                                 billing.boughtPlans,
                                 appGraph.authenticationService,
                                 onPurchasesChanged = account.coordinator::refreshTier,

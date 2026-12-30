@@ -50,7 +50,8 @@ public class PaywallCatalog(
                 products,
                 read,
                 purchases,
-                enabled.await() && purchases.failure != DomainError.BillingUnavailable,
+                // Unread purchases could hide a subscription, and a second sale would charge twice.
+                enabled.await() && purchases.storeRead && purchases.failure != DomainError.BillingUnavailable,
             )
         }
 

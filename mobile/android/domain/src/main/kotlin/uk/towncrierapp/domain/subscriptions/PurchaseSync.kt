@@ -38,8 +38,11 @@ public class PurchaseSync(
         boughtHere += purchaseToken
     }
 
-    /** The store's purchases for this account. Empty when the store cannot be read. */
-    public suspend fun owned(): List<StorePurchase> = readStore().orEmpty()
+    /** The store's purchases, less those the server says are another account's. Empty when the store cannot be read. */
+    public suspend fun owned(): List<StorePurchase> {
+        val held = readStore().orEmpty()
+        return mutex.withLock { held.filterNot { it.purchaseToken in claimed } }
+    }
 
     /** [userAsked] is true for a purchase or a restore, which checks and reports claimed purchases again. */
     public suspend fun run(
