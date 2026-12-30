@@ -1,7 +1,7 @@
 // Package planit is the HTTP client for the PlanIt applications API. One call
 // is one request: no throttling and no retries (the polling Pacer owns both).
 // 429 surfaces as *RateLimitError, 403 as *ForbiddenError and a timeout as
-// ErrTimeout. Returned applications are applications.PlanningApplication.
+// ErrTimeout.
 package planit
 
 import (
@@ -84,8 +84,6 @@ func (e *HTTPError) Error() string {
 	return fmt.Sprintf("planit http error: status %d", e.StatusCode)
 }
 
-// httpErrorRecorder is the consumer-side slice of the metrics registry the
-// client records towncrier.planit.http_errors on; nil leaves the counter dark.
 type httpErrorRecorder interface {
 	PlanItHTTPError(ctx context.Context, statusCode, authorityID int)
 }
