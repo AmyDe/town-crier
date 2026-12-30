@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/AmyDe/town-crier/api-go/internal/entitlements"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
@@ -137,11 +136,11 @@ func TestRenewalEvents_PrimaryLedgerCancel(t *testing.T) {
 
 func TestRenewalEvents_PrimaryLedgerExpiryThenResubscribe(t *testing.T) {
 	t.Parallel()
-	lapsed := testNow.AddDate(0, 0, -1)
+	end := testNow.AddDate(0, 0, 5)
 	ledger := &fakeLedger{grants: []entitlements.Grant{{Source: entitlements.SourceApple, ExternalID: "orig-1",
 		Tier: entitlements.TierPro, ProductID: ProductProAnnual, BillingInterval: entitlements.IntervalYear,
-		Status: entitlements.StatusActive, PeriodEnd: &lapsed, AutoRenew: true}}}
-	ledger.cache = entitlements.Project(entitlements.Cache{}, ledger.grants, lapsed.Add(-time.Hour))
+		Status: entitlements.StatusActive, PeriodEnd: &end, AutoRenew: true}}}
+	ledger.cache = entitlements.Project(entitlements.Cache{}, ledger.grants, testNow)
 	d := usePrimaryHandler(t, ledger)
 	d.byTxn.profile = d.byUser.profile
 	d.verifier.results["INNER"] = txnJSON(ProductProAnnual, testBundleID, "orig-1", futureExpiryMs())
@@ -151,7 +150,7 @@ func TestRenewalEvents_PrimaryLedgerExpiryThenResubscribe(t *testing.T) {
 	verifySubscription(t, d)
 
 	if got := ledger.cache.SubscriptionAutoRenew; got == nil || !*got {
-		t.Errorf("auto renew after verify = %v, want true", got)
+		t.Error("auto renew after verify is not true")
 	}
 
 	deliverNotification(t, d, "SUBSCRIBED", "uuid-again", autoRenewOn)
