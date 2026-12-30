@@ -247,7 +247,7 @@ class AuthCoordinatorTest {
                         return aServerProfile(tier = SubscriptionTier.PRO)
                     }
 
-                    override suspend fun fetchProfile(): ServerProfile? = error("not used by this test")
+                    override suspend fun fetchProfile(): ServerProfile? = null
 
                     override suspend fun updatePreferences(preferences: UserPreferences): ServerProfile =
                         error("not used by this test")
