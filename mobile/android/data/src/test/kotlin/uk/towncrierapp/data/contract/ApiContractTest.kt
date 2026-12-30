@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 class ApiContractTest {
     private val cases =
         profileContractCases + watchZoneContractCases + applicationContractCases + webhookContractCases +
-            anonymousContractCases + deviceTokenContractCases
+            anonymousContractCases + deviceTokenContractCases + subscriptionContractCases
 
     @Test
     fun `every android contract in routes json has a case and no case is stale`() {
