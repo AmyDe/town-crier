@@ -251,6 +251,71 @@ func TestVerifyChanges(t *testing.T) {
 	}
 }
 
+func TestActivate_AutoRenew(t *testing.T) {
+	t.Parallel()
+	var (
+		past   = testNow.AddDate(0, 0, -10)
+		recent = testNow.AddDate(0, 0, -1)
+		future = testNow.AddDate(0, 0, 5)
+		later  = testNow.AddDate(0, 1, 0)
+	)
+	window := func(purchased, expires time.Time) DecodedTransaction {
+		x := ledgerTxn(ProductProMonthly)
+		x.PurchaseDate, x.ExpiresDate = purchased, expires
+		return x
+	}
+	cancelled := func(status entitlements.Status, end time.Time, edit ...func(*entitlements.Grant)) *entitlements.Grant {
+		g := existingGrant(status, edit...)
+		g.PeriodEnd, g.AutoRenew = &end, false
+		return g
+	}
+	graceUntil := func(until time.Time) func(*entitlements.Grant) {
+		return func(g *entitlements.Grant) { g.GraceUntil = &until }
+	}
+	for name, tc := range map[string]struct {
+		txn      DecodedTransaction
+		status   *bool
+		existing *entitlements.Grant
+		want     bool
+	}{
+		"expired then bought again":            {txn: window(recent, later), existing: cancelled(entitlements.StatusExpired, past), want: true},
+		"revoked then bought again":            {txn: window(recent, later), existing: cancelled(entitlements.StatusRevoked, past), want: true},
+		"bought again before the lapse is set": {txn: window(recent, later), existing: cancelled(entitlements.StatusActive, past), want: true},
+		"bought again after grace ran out": {txn: window(recent, later),
+			existing: cancelled(entitlements.StatusGrace, past, graceUntil(testNow.AddDate(0, 0, -5))), want: true},
+		"explicit off wins":                     {txn: window(recent, later), status: boolPtr(false), existing: cancelled(entitlements.StatusExpired, past)},
+		"cancelled and still running":           {txn: window(ledgerOld, future), existing: cancelled(entitlements.StatusActive, future)},
+		"cancelled, period over, same purchase": {txn: window(ledgerOld, past), existing: cancelled(entitlements.StatusActive, past)},
+		"renewal starts where the period ended": {txn: window(past, later), existing: cancelled(entitlements.StatusActive, past)},
+		"old purchase after expiry":             {txn: window(ledgerOld, past), existing: cancelled(entitlements.StatusExpired, past)},
+		"older purchase after expiry":           {txn: window(ledgerOld, ledgerOld.AddDate(0, 1, 0)), existing: cancelled(entitlements.StatusExpired, past)},
+		"old purchase after revocation":         {txn: window(ledgerOld, future), existing: cancelled(entitlements.StatusRevoked, future)},
+		"purchase during grace":                 {txn: window(recent, later), existing: cancelled(entitlements.StatusGrace, past, graceUntil(future))},
+		"upgrade before the period ends":        {txn: window(recent, later), existing: cancelled(entitlements.StatusActive, future)},
+		"no stored period end": {txn: window(recent, later),
+			existing: &entitlements.Grant{Status: entitlements.StatusActive}},
+		"lifetime": {txn: lifetimeLedgerTxn(), existing: cancelled(entitlements.StatusRevoked, past)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := activate(tc.txn, tc.status)(tc.existing); got.AutoRenew != tc.want {
+				t.Errorf("auto renew = %t, want %t", got.AutoRenew, tc.want)
+			}
+		})
+	}
+}
+
+func TestActivate_ResubscribeKeepsHadTrial(t *testing.T) {
+	t.Parallel()
+	existing := existingGrant(entitlements.StatusExpired, func(g *entitlements.Grant) { g.AutoRenew, g.HadTrial = false, true })
+
+	got := activate(ledgerTxn(ProductProMonthly), nil)(existing)
+
+	if !got.AutoRenew || !got.HadTrial {
+		t.Errorf("grant = %s", summary(got))
+	}
+}
+
 func signedNotificationJSON(notifType, uuid string) string {
 	return fmt.Sprintf(`{"notificationType":%q,"notificationUUID":%q,"signedDate":%d,"data":{"signedTransactionInfo":"INNER"}}`,
 		notifType, uuid, ledgerSigned.UnixMilli())
