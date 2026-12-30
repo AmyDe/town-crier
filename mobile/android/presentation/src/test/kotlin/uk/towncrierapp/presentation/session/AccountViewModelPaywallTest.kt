@@ -19,7 +19,8 @@ import kotlin.test.assertTrue
 class AccountViewModelPaywallTest {
     private val profiles = FakeUserProfileRepository()
     private var suppressed = 0
-    private val sut =
+    // Lazy, so that the ViewModel starts after the test dispatcher is installed.
+    private val sut by lazy {
         AccountViewModel(
             AuthCoordinator(
                 aResolver(FakeAuthenticationService(), profiles, FakeSubscriptionTierCache()),
@@ -28,8 +29,8 @@ class AccountViewModelPaywallTest {
             ),
             onPaywallOpened = { suppressed++ },
         )
+    }
 
-    /** One resolution asks the server for the tier twice for a Free account at sign-in, once afterwards. */
     private fun serverReads() = profiles.fetchProfileCalls.size
 
     @Test
@@ -53,6 +54,7 @@ class AccountViewModelPaywallTest {
 
     @Test
     fun `every resume after the first resolves the tier again`() {
+        sut.openPaywall()
         val before = serverReads()
 
         sut.onResume()

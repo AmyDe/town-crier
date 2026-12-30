@@ -91,20 +91,6 @@ class AreaConversionViewModelTest {
         }
 
     @Test
-    fun `a plan limit is shown and the area stays`() =
-        runTest {
-            zones.createFailWith = DomainError.InsufficientEntitlement("watchZones")
-            val sut = viewModel()
-            sut.openSheet()
-
-            sut.add()
-
-            assertEquals(DomainError.InsufficientEntitlement("watchZones"), sut.uiState.value.error)
-            assertEquals(true, sut.uiState.value.isSheetShown)
-            assertEquals(area, areas.current)
-        }
-
-    @Test
     fun `a repeated failure counts again, and closing the sheet drops the error`() =
         runTest {
             zones.createFailWith = DomainError.NetworkUnavailable

@@ -91,13 +91,17 @@ public class AreaConversionViewModel(
                 _uiState.update { it.copy(isSaving = false, isSheetShown = false, addedCount = it.addedCount + 1) }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: DomainError.InsufficientEntitlement) {
+                _uiState.update { it.copy(isSaving = false, isPlanRefused = true) }
             } catch (e: DomainError) {
                 _uiState.update { it.copy(isSaving = false, error = e, failureCount = it.failureCount + 1) }
             }
         }
     }
 
-    public fun onPlansShown(): Unit = TODO()
+    public fun onPlansShown() {
+        _uiState.update { it.copy(isPlanRefused = false) }
+    }
 
     public fun requestDiscard() {
         _uiState.update { it.copy(isConfirmingDiscard = true) }

@@ -33,6 +33,12 @@ public class PaywallViewModel(
     private var storefront: Storefront? = null
     private var boughtPeriod: SubscriptionPeriod? = null
 
+    /** Forgets this visit, so the next one reads the plans again. */
+    public fun onClosed() {
+        storefront = null
+        _uiState.value = PaywallUiState()
+    }
+
     public fun loadIfNeeded() {
         if (storefront == null) load()
     }
