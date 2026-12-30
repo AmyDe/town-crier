@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -141,7 +142,11 @@ private fun AnnualSaving(
     savingPercent: Int?,
 ) {
     Text(
-        text = stringResource(R.string.paywall_annual_equivalent, monthlyEquivalent(product, Locale.getDefault())),
+        text =
+            stringResource(
+                R.string.paywall_annual_equivalent,
+                monthlyEquivalent(product, LocalConfiguration.current.locales[0]),
+            ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

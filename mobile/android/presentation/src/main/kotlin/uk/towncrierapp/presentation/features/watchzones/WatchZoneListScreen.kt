@@ -390,7 +390,6 @@ private fun WatchZoneRow(
     }
 }
 
-// The outlined stamp of the design language.
 @Composable
 private fun PausedZoneBadge(
     onViewPlans: (() -> Unit)?,
