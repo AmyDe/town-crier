@@ -32,6 +32,8 @@ public data class AreaConversionUiState(
     val failureCount: Int = 0,
     /** Counts the zones this has created, so that a list of zones knows to read again. */
     val addedCount: Int = 0,
+    /** The plan allows no more zones, and the plans have not been shown yet. */
+    val isPlanRefused: Boolean = false,
 ) {
     public val showsRow: Boolean get() = area != null && !isRowHidden
 }
@@ -94,6 +96,8 @@ public class AreaConversionViewModel(
             }
         }
     }
+
+    public fun onPlansShown(): Unit = TODO()
 
     public fun requestDiscard() {
         _uiState.update { it.copy(isConfirmingDiscard = true) }
