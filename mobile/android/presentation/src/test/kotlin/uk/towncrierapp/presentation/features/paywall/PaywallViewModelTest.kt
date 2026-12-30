@@ -1,5 +1,6 @@
 package uk.towncrierapp.presentation.features.paywall
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,6 +120,61 @@ class PaywallViewModelTest {
 
             assertTrue(sut.buyable().isEmpty())
             assertTrue(sut.uiState.value.isSellingUnavailable)
+        }
+
+    @Test
+    fun `no plan is sold while nothing says whose a purchase is`() =
+        runTest {
+            store.purchases = listOf(aPurchase(PlayProductIds.PERSONAL, accountId = "other"))
+            server.verifyFailure = DomainError.NetworkUnavailable
+            val sut = aViewModel()
+
+            sut.load()
+            advanceUntilIdle()
+
+            assertTrue(sut.buyable().isEmpty())
+            assertTrue(sut.uiState.value.isSellingUnavailable)
+        }
+
+    @Test
+    fun `a failed purchases read is tried again, so an upgrade replaces the plan held`() =
+        runTest {
+            store.purchases = listOf(aPurchase(PlayProductIds.PERSONAL))
+            var reads = 0
+            store.beforePurchases = { if (++reads == 1) throw DomainError.PurchaseFailed }
+            val sut = aViewModel()
+
+            sut.load()
+            advanceUntilIdle()
+            sut.buy(aProMonthly())
+            advanceUntilIdle()
+
+            assertEquals(
+                PlayProductIds.PERSONAL,
+                store.purchaseCalls
+                    .single()
+                    .replacing
+                    ?.oldProductId,
+            )
+        }
+
+    @Test
+    fun `two quick calls load the plans once`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            var loads = 0
+            store.beforeProducts = {
+                loads++
+                gate.await()
+            }
+            val sut = aViewModel()
+
+            sut.loadIfNeeded()
+            sut.loadIfNeeded()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(1, loads)
         }
 
     @Test

@@ -13,6 +13,7 @@ private val STORE_READ_TIMEOUT = 5.seconds
  * @property tier what the store's purchases grant this account now.
  * @property owned purchases not known to belong to someone else.
  * @property claimedByAnother the user must be told a purchase belongs to a different account.
+ * @property unconfirmed a purchase was left out of [owned] because nothing says whose it is.
  * @property failure why the server could not be told about a purchase, or `null`.
  * @property storeRead `false` when the store could not be asked, so [owned] says nothing.
  */
@@ -22,6 +23,7 @@ public data class PurchaseSyncResult(
     val claimedByAnother: Boolean = false,
     val failure: DomainError? = null,
     val storeRead: Boolean = true,
+    val unconfirmed: Boolean = false,
 )
 
 /** Sends the store's purchases to the server. One instance belongs to one signed-in account. */

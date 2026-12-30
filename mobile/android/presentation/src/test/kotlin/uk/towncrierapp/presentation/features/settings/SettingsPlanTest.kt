@@ -1,7 +1,7 @@
 package uk.towncrierapp.presentation.features.settings
 
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
@@ -57,22 +57,33 @@ class SettingsPlanTest {
                 aPlanSource(MutableStateFlow(tier), store, sync),
                 "1.0",
             )
+        // As at sign-in, which always runs before Settings can open.
+        runBlocking { sync.run(accountToken = "account-token") }
         viewModel.load()
         return viewModel.uiState.value
     }
 
     @Test
-    fun `another account's Play purchase is not counted`() =
-        runTest {
-            store.purchases = listOf(aPurchase(PlayProductIds.LIFETIME))
-            server.verdicts["play-token"] = PurchaseVerdict.CLAIMED
-            sync.run(accountToken = "account-token")
+    fun `another account's Play purchase is not counted`() {
+        store.purchases = listOf(aPurchase(PlayProductIds.LIFETIME))
+        server.verdicts["play-token"] = PurchaseVerdict.CLAIMED
 
-            val state = loaded(SubscriptionSource.APPLE)
+        val state = loaded(SubscriptionSource.APPLE)
 
-            assertFalse(state.holdsPlayLifetime)
-            assertTrue(state.canViewPlans)
-        }
+        assertFalse(state.holdsPlayLifetime)
+        assertTrue(state.canViewPlans)
+    }
+
+    @Test
+    fun `an unanswered purchase of another account is not counted`() {
+        store.purchases = listOf(aPurchase(PlayProductIds.PERSONAL, accountId = "other"))
+        server.verifyFailure = DomainError.NetworkUnavailable
+
+        val state = loaded(SubscriptionSource.APPLE)
+
+        assertNull(state.playSubscriptionProductId)
+        assertFalse(state.canManageSubscription)
+    }
 
     @Test
     fun `a free account can view plans and has nothing to manage`() {

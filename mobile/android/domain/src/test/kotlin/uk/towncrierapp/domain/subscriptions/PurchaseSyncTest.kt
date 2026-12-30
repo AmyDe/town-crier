@@ -40,6 +40,53 @@ class PurchaseSyncTest {
         }
 
     @Test
+    fun `an unanswered purchase of another account is not owned`() =
+        runTest {
+            store.purchases = listOf(aPurchase(accountId = "other"))
+            server.verifyFailure = DomainError.NetworkUnavailable
+
+            val result = run()
+
+            assertTrue(result.owned.isEmpty())
+            assertTrue(result.unconfirmed)
+            assertTrue(sync.owned().isEmpty())
+        }
+
+    @Test
+    fun `an unanswered purchase of this account is still owned`() =
+        runTest {
+            store.purchases = listOf(aPurchase())
+            server.verifyFailure = DomainError.NetworkUnavailable
+
+            val result = run()
+
+            assertEquals(store.purchases, result.owned)
+            assertFalse(result.unconfirmed)
+            assertEquals(store.purchases, sync.owned())
+        }
+
+    @Test
+    fun `a purchase the server accepted stays owned without an account id`() =
+        runTest {
+            store.purchases = listOf(aPurchase(accountId = null))
+
+            run()
+
+            assertEquals(store.purchases, sync.owned())
+        }
+
+    @Test
+    fun `a pending purchase of another account is not owned`() =
+        runTest {
+            store.purchases = listOf(aPurchase(accountId = "other", isPending = true))
+
+            val result = run()
+
+            assertTrue(result.owned.isEmpty())
+            assertTrue(result.unconfirmed)
+        }
+
+    @Test
     fun `an accepted purchase grants its tier`() =
         runTest {
             store.purchases = listOf(aPurchase(PlayProductIds.PERSONAL))
