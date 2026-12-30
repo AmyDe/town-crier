@@ -31,15 +31,18 @@ public data class SettingsUiState(
     private val paidSource: SubscriptionSource?
         get() = subscriptionSource.takeIf { subscriptionTier != SubscriptionTier.FREE }
 
-    public val isLifetime: Boolean get() = paidSource?.isLifetime == true
+    public val isLifetime: Boolean
+        get() = subscriptionTier != SubscriptionTier.FREE && (holdsPlayLifetime || paidSource?.isLifetime == true)
 
-    public val paymentNotice: PaymentNotice? get() = paymentNotice(paidSource, playHoldsSubscription = false)
+    public val paymentNotice: PaymentNotice? get() = paymentNotice(paidSource, playHoldsSubscription = playSubscriptionProductId != null)
 
-    public val showsTrialBadge: Boolean get() = false
+    public val showsTrialBadge: Boolean get() = isInTrial && subscriptionTier != SubscriptionTier.FREE
 
-    public val canViewPlans: Boolean get() = false
+    public val canViewPlans: Boolean get() = !isLifetime
 
-    public val canManageSubscription: Boolean get() = false
+    /** A Google plan on another Google account has no product here, so only the general list opens. */
+    public val canManageSubscription: Boolean
+        get() = playSubscriptionProductId != null || paidSource == SubscriptionSource.GOOGLE
 
     /** What deleting the account does to the plan the user pays for, or `null` for nothing to warn about. */
     public val deletionWarning: DeletionWarning?
@@ -57,9 +60,15 @@ public data class SettingsUiState(
                     DeletionWarning.APP_STORE_SUBSCRIPTION.takeIf { subscriptionAutoRenew }
                 }
 
+                SubscriptionSource.GOOGLE -> {
+                    DeletionWarning.GOOGLE_PLAY_SUBSCRIPTION.takeIf { subscriptionAutoRenew }
+                }
+
+                SubscriptionSource.GOOGLE_LIFETIME -> {
+                    DeletionWarning.LIFETIME
+                }
+
                 SubscriptionSource.APPLE_LIFETIME,
-                SubscriptionSource.GOOGLE,
-                SubscriptionSource.GOOGLE_LIFETIME,
                 SubscriptionSource.ELSEWHERE,
                 SubscriptionSource.OFFER_CODE,
                 SubscriptionSource.ADMIN,

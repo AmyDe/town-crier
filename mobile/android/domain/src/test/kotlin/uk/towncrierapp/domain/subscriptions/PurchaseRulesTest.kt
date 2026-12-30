@@ -123,4 +123,11 @@ class PurchaseRulesTest {
         assertNull(annualSavingPercent(listOf(aProAnnual())))
         assertNull(annualSavingPercent(listOf(aProMonthly(), aProAnnual().copy(priceMicros = 71_880_000))))
     }
+
+    @Test
+    fun `Google and unknown sources are read from the wire`() {
+        assertEquals(SubscriptionSource.GOOGLE, SubscriptionSource.fromWireValue("google"))
+        assertEquals(SubscriptionSource.GOOGLE_LIFETIME, SubscriptionSource.fromWireValue("google_lifetime"))
+        assertEquals(SubscriptionSource.ELSEWHERE, SubscriptionSource.fromWireValue("amazon"))
+    }
 }

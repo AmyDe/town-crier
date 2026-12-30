@@ -17,10 +17,10 @@ public enum class SubscriptionSource(
     ELSEWHERE("elsewhere"),
     ;
 
-    public val isLifetime: Boolean get() = this == APPLE_LIFETIME || this == STRIPE_LIFETIME
+    public val isLifetime: Boolean get() = this == APPLE_LIFETIME || this == GOOGLE_LIFETIME || this == STRIPE_LIFETIME
 
     public companion object {
-        /** Returns `null` for anything unrecognised. */
-        public fun fromWireValue(value: String): SubscriptionSource? = entries.firstOrNull { it.wireValue == value }
+        /** An unrecognised value is [ELSEWHERE], so the user is not sold a second plan. */
+        public fun fromWireValue(value: String): SubscriptionSource = entries.firstOrNull { it.wireValue == value } ?: ELSEWHERE
     }
 }
