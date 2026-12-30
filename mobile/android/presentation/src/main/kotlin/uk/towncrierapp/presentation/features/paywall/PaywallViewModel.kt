@@ -33,6 +33,10 @@ public class PaywallViewModel(
     private var storefront: Storefront? = null
     private var boughtPeriod: SubscriptionPeriod? = null
 
+    public fun loadIfNeeded() {
+        if (storefront == null) load()
+    }
+
     /** Reads the plans; also the retry after a failure. */
     public fun load() {
         viewModelScope.launch {
@@ -158,6 +162,7 @@ public class PaywallViewModel(
         val store = storefront ?: return
         val owned = store.purchases.owned
         val source = store.profile?.subscriptionSource
+        val held = owned.firstOrNull { !it.isLifetime && it.isUsable }
         val buyer = Buyer(source, store.profile != null, tier.value, owned)
         val plans =
             store.products.map { product ->
@@ -172,7 +177,8 @@ public class PaywallViewModel(
             state.copy(
                 plans = plans,
                 savingPercent = annualSavingPercent(store.products),
-                notice = paymentNotice(source, playHoldsSubscription = owned.any { !it.isLifetime && it.isUsable }),
+                notice = paymentNotice(source, playHoldsSubscription = held != null),
+                heldSubscriptionProductId = held?.productId,
                 isSellingUnavailable = !store.isSellingEnabled,
                 isPurchasePending = state.isPurchasePending || owned.any { it.isPending },
             )

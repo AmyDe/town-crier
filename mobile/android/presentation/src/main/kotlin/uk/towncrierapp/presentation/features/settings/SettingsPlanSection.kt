@@ -6,20 +6,23 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
-import uk.towncrierapp.presentation.subscriptions.PaymentNotice
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.SectionHeader
+import uk.towncrierapp.presentation.subscriptions.textRes
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SubscriptionSection(
     state: SettingsUiState,
+    onViewPlansClick: () -> Unit,
+    onManageClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
@@ -30,6 +33,13 @@ internal fun SubscriptionSection(
                     text = stringResource(tierLabelRes(state.subscriptionTier)),
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                if (state.showsTrialBadge) {
+                    Text(
+                        text = stringResource(R.string.settings_trial_badge),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TownCrierTheme.colors.statusPending,
+                    )
+                }
                 if (state.isLifetime) {
                     Text(
                         text = stringResource(R.string.settings_lifetime_badge),
@@ -39,22 +49,21 @@ internal fun SubscriptionSection(
                 }
             }
         }
+        if (state.canViewPlans) {
+            TextButton(onClick = onViewPlansClick) { Text(stringResource(R.string.settings_view_plans)) }
+        }
+        if (state.canManageSubscription) {
+            TextButton(onClick = onManageClick) { Text(stringResource(R.string.settings_manage_subscription)) }
+        }
         state.paymentNotice?.let { notice ->
             Text(
-                text = stringResource(paymentNoticeRes(notice)),
+                text = stringResource(notice.textRes),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
-
-private fun paymentNoticeRes(notice: PaymentNotice): Int =
-    when (notice) {
-        PaymentNotice.WEBSITE -> R.string.settings_payment_notice_website
-        PaymentNotice.APP_STORE -> R.string.settings_payment_notice_app_store
-        PaymentNotice.ELSEWHERE -> R.string.payment_notice_elsewhere
-    }
 
 private fun tierLabelRes(tier: SubscriptionTier): Int =
     when (tier) {

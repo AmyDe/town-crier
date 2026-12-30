@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.auth.AuthMethod
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
+import uk.towncrierapp.presentation.subscriptions.openSubscriptionManagement
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.Appearance
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
@@ -53,6 +54,7 @@ public fun SettingsRoute(
     exportViewModel: DataExportViewModel,
     onBack: () -> Unit,
     onNotificationPreferencesClick: () -> Unit,
+    onViewPlansClick: () -> Unit,
     onWebhooksClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
@@ -80,6 +82,7 @@ public fun SettingsRoute(
         onBack = onBack,
         onAppearanceSelected = viewModel::setAppearance,
         onNotificationPreferencesClick = onNotificationPreferencesClick,
+        onViewPlansClick = onViewPlansClick,
         onWebhooksClick = onWebhooksClick,
         onPrivacyPolicyClick = onPrivacyPolicyClick,
         onTermsOfServiceClick = onTermsOfServiceClick,
@@ -102,6 +105,7 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     onAppearanceSelected: (Appearance) -> Unit,
     onNotificationPreferencesClick: () -> Unit,
+    onViewPlansClick: () -> Unit,
     onWebhooksClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
@@ -135,7 +139,12 @@ internal fun SettingsScreen(
                 }
 
                 SettingsSection.SUBSCRIPTION -> {
-                    SubscriptionSection(state)
+                    val context = LocalContext.current
+                    SubscriptionSection(
+                        state = state,
+                        onViewPlansClick = onViewPlansClick,
+                        onManageClick = { openSubscriptionManagement(context, state.playSubscriptionProductId) },
+                    )
                 }
 
                 SettingsSection.ATTRIBUTION -> {
@@ -306,6 +315,7 @@ private fun SettingsScreenPreview() {
             onBack = {},
             onAppearanceSelected = {},
             onNotificationPreferencesClick = {},
+            onViewPlansClick = {},
             onWebhooksClick = {},
             onPrivacyPolicyClick = {},
             onTermsOfServiceClick = {},
@@ -336,6 +346,7 @@ private fun SettingsScreenSiwaPreview() {
             onBack = {},
             onAppearanceSelected = {},
             onNotificationPreferencesClick = {},
+            onViewPlansClick = {},
             onWebhooksClick = {},
             onPrivacyPolicyClick = {},
             onTermsOfServiceClick = {},

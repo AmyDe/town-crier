@@ -31,6 +31,8 @@ public data class PaywallUiState(
     val error: DomainError? = null,
     val prompt: PaywallPrompt? = null,
     val isNotificationPromptDue: Boolean = false,
+    /** The product of the subscription Google Play holds on this device. */
+    val heldSubscriptionProductId: String? = null,
 ) {
     val personal: List<PlanCard> get() = plans.filter { it.product.tier == SubscriptionTier.PERSONAL }
     val proOptions: List<PlanCard> get() = plans.filter { it.product.tier == SubscriptionTier.PRO }
