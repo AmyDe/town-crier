@@ -47,5 +47,5 @@
     <string name="paywall_cancel_old_message">You now have lifetime Pro, but your subscription will still renew. Google Play doesn\'t cancel it for you, so cancel it now or you\'ll pay twice.</string>
     <string name="paywall_cancel_old_manage">Manage subscription</string>
     <string name="paywall_cancel_old_not_now">Not now</string>
-    <string name="payment_notice_elsewhere">You pay for this plan somewhere else. It is managed there.</string>
+    <string name="payment_notice_elsewhere">You pay for this plan somewhere else, so you manage it there.</string>
 </resources>
