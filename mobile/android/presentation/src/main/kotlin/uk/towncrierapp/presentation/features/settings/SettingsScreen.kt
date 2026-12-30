@@ -268,8 +268,9 @@ private val DeletionWarning.textRes: Int
     get() =
         when (this) {
             DeletionWarning.WEBSITE_SUBSCRIPTION -> R.string.settings_delete_warning_website
-            DeletionWarning.WEBSITE_LIFETIME -> R.string.settings_delete_warning_website_lifetime
+            DeletionWarning.LIFETIME -> R.string.settings_delete_warning_website_lifetime
             DeletionWarning.APP_STORE_SUBSCRIPTION -> R.string.settings_delete_warning_app_store
+            DeletionWarning.GOOGLE_PLAY_SUBSCRIPTION -> R.string.settings_delete_warning_google_play
         }
 
 private fun shareExport(

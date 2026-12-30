@@ -16,6 +16,7 @@ import uk.towncrierapp.domain.profile.FakeUserProfileRepository
 import uk.towncrierapp.domain.profile.SubscriptionSource
 import uk.towncrierapp.domain.profile.aServerProfile
 import uk.towncrierapp.domain.settings.FakeAppearanceStore
+import uk.towncrierapp.domain.subscriptions.FakeSubscriptionStore
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.subscriptions.PaymentNotice
 import uk.towncrierapp.presentation.MainDispatcherExtension
@@ -36,11 +37,12 @@ class SettingsViewModelTest {
         tier: SubscriptionTier = SubscriptionTier.FREE,
         onSignedOut: () -> Unit = {},
         sessionEvents: MutableList<String> = mutableListOf(),
+        store: FakeSubscriptionStore = FakeSubscriptionStore(),
     ) = SettingsViewModel(
         authenticationService = authService,
         userProfileRepository = userProfileRepository,
         appearanceCoordinator = AppearanceCoordinator(FakeAppearanceStore()),
-        tier = MutableStateFlow(tier),
+        plan = aPlanSource(MutableStateFlow(tier), store),
         appVersion = "1.2.3",
         signOutSupport =
             SettingsSignOutSupport(
@@ -116,7 +118,7 @@ class SettingsViewModelTest {
                 authenticationService = FakeAuthenticationService(),
                 userProfileRepository = FakeUserProfileRepository(),
                 appearanceCoordinator = coordinator,
-                tier = MutableStateFlow(SubscriptionTier.FREE),
+                plan = aPlanSource(MutableStateFlow(SubscriptionTier.FREE)),
                 appVersion = "1.0",
             )
 
@@ -344,7 +346,7 @@ class SettingsViewModelTest {
                 authenticationService = FakeAuthenticationService(),
                 userProfileRepository = FakeUserProfileRepository(),
                 appearanceCoordinator = AppearanceCoordinator(FakeAppearanceStore()),
-                tier = tier,
+                plan = aPlanSource(tier),
                 appVersion = "1.0",
             )
 
@@ -444,7 +446,7 @@ class SettingsViewModelTest {
     @Test
     fun `a website lifetime owner is warned that Pro Lifetime is lost`() {
         assertEquals(
-            DeletionWarning.WEBSITE_LIFETIME,
+            DeletionWarning.LIFETIME,
             planState(SubscriptionSource.STRIPE_LIFETIME, autoRenews = false).deletionWarning,
         )
     }

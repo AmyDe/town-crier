@@ -37,21 +37,21 @@ public class SettingsViewModel(
     private val authenticationService: AuthenticationService,
     private val userProfileRepository: UserProfileRepository,
     private val appearanceCoordinator: AppearanceCoordinator,
-    tier: StateFlow<SubscriptionTier>,
+    private val plan: SettingsPlanSource,
     appVersion: String,
     private val signOutSupport: SettingsSignOutSupport = SettingsSignOutSupport(),
 ) : ViewModel() {
     private var isSigningOut = false
 
     private val _uiState =
-        MutableStateFlow(SettingsUiState(subscriptionTier = tier.value, appVersion = appVersion))
+        MutableStateFlow(SettingsUiState(subscriptionTier = plan.tier.value, appVersion = appVersion))
     public val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
         appearanceCoordinator.appearance
             .onEach { appearance -> _uiState.update { it.copy(appearance = appearance) } }
             .launchIn(viewModelScope)
-        tier
+        plan.tier
             .onEach { value -> _uiState.update { it.copy(subscriptionTier = value) } }
             .launchIn(viewModelScope)
     }

@@ -23,6 +23,10 @@ public data class SettingsUiState(
     val appVersion: String = "",
     val subscriptionSource: SubscriptionSource? = null,
     val subscriptionAutoRenew: Boolean = false,
+    val isInTrial: Boolean = false,
+    /** The product of the subscription Google Play holds on this device. */
+    val playSubscriptionProductId: String? = null,
+    val holdsPlayLifetime: Boolean = false,
 ) {
     private val paidSource: SubscriptionSource?
         get() = subscriptionSource.takeIf { subscriptionTier != SubscriptionTier.FREE }
@@ -30,6 +34,12 @@ public data class SettingsUiState(
     public val isLifetime: Boolean get() = paidSource?.isLifetime == true
 
     public val paymentNotice: PaymentNotice? get() = paymentNotice(paidSource, playHoldsSubscription = false)
+
+    public val showsTrialBadge: Boolean get() = false
+
+    public val canViewPlans: Boolean get() = false
+
+    public val canManageSubscription: Boolean get() = false
 
     /** What deleting the account does to the plan the user pays for, or `null` for nothing to warn about. */
     public val deletionWarning: DeletionWarning?
@@ -40,7 +50,7 @@ public data class SettingsUiState(
                 }
 
                 SubscriptionSource.STRIPE_LIFETIME -> {
-                    DeletionWarning.WEBSITE_LIFETIME
+                    DeletionWarning.LIFETIME
                 }
 
                 SubscriptionSource.APPLE -> {
@@ -63,6 +73,7 @@ public data class SettingsUiState(
 /** An extra paragraph for the delete-account confirmation. */
 public enum class DeletionWarning {
     WEBSITE_SUBSCRIPTION,
-    WEBSITE_LIFETIME,
+    LIFETIME,
     APP_STORE_SUBSCRIPTION,
+    GOOGLE_PLAY_SUBSCRIPTION,
 }
