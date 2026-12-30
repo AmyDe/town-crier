@@ -19,13 +19,17 @@ class FakeSubscriptionStore(
     var purchasesFailure: DomainError? = null
     var purchaseFailure: DomainError? = null
     var purchaseResult: StorePurchase? = null
+    var beforeProducts: suspend () -> Unit = {}
+    var beforePurchases: suspend () -> Unit = {}
 
     override suspend fun products(): List<SubscriptionProduct> {
+        beforeProducts()
         productsFailure?.let { throw it }
         return products
     }
 
     override suspend fun purchases(): List<StorePurchase> {
+        beforePurchases()
         purchasesFailure?.let { throw it }
         return purchases
     }

@@ -1,5 +1,6 @@
 package uk.towncrierapp.domain.subscriptions
 
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import uk.towncrierapp.domain.auth.DomainError
 import kotlin.test.Test
@@ -28,6 +29,14 @@ class PurchaseSyncTest {
             run()
 
             assertEquals(List(2) { PlayProductIds.PRO to "t1" }, server.verifyCalls)
+        }
+
+    @Test
+    fun `a store that does not answer is given up on`() =
+        runTest {
+            store.beforePurchases = { awaitCancellation() }
+
+            assertFalse(run().storeRead)
         }
 
     @Test

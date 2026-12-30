@@ -15,6 +15,7 @@ import uk.towncrierapp.domain.subscriptions.SubscriptionStore
 import kotlin.time.Duration.Companion.seconds
 
 private val PROFILE_TIMEOUT = 3.seconds
+private val PRODUCTS_TIMEOUT = 10.seconds
 
 /** Everything the paywall needs to know before it offers a plan. */
 internal data class Storefront(
@@ -55,11 +56,13 @@ public class PaywallCatalog(
 
     @Suppress("SwallowedException")
     private suspend fun products(): List<SubscriptionProduct> =
-        try {
-            store.products()
-        } catch (e: DomainError) {
-            emptyList()
-        }
+        withTimeoutOrNull(PRODUCTS_TIMEOUT) {
+            try {
+                store.products()
+            } catch (e: DomainError) {
+                emptyList()
+            }
+        }.orEmpty()
 
     @Suppress("SwallowedException")
     // The profile only narrows the offer, so a slow or failed read must not hold the paywall up.

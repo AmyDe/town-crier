@@ -2,7 +2,12 @@ package uk.towncrierapp.domain.subscriptions
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import uk.towncrierapp.domain.auth.DomainError
+import kotlin.time.Duration.Companion.seconds
+
+// Sign-in waits for this read, and Play can spend half a minute failing to connect.
+private val STORE_READ_TIMEOUT = 5.seconds
 
 /**
  * @property tier what the store's purchases grant this account now.
@@ -61,10 +66,12 @@ public class PurchaseSync(
 
     @Suppress("SwallowedException")
     private suspend fun readStore(): List<StorePurchase>? =
-        try {
-            store.purchases()
-        } catch (e: DomainError) {
-            null
+        withTimeoutOrNull(STORE_READ_TIMEOUT) {
+            try {
+                store.purchases()
+            } catch (e: DomainError) {
+                null
+            }
         }
 
     private suspend fun check(

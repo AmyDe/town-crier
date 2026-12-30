@@ -1,7 +1,9 @@
 package uk.towncrierapp.presentation.features.paywall
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.extension.ExtendWith
@@ -104,6 +106,18 @@ class PaywallViewModelTest {
 
             assertTrue(sut.uiState.value.loadFailed)
             assertFalse(sut.uiState.value.isLoading)
+        }
+
+    @Test
+    fun `a store that never answers shows the error state`() =
+        runTest {
+            store.beforeProducts = { awaitCancellation() }
+            val sut = aViewModel()
+
+            sut.load()
+            advanceUntilIdle()
+
+            assertTrue(sut.uiState.value.loadFailed)
         }
 
     @Test
