@@ -50,6 +50,7 @@ dependencies {
     implementation(libs.auth0)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.play.billing.ktx)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
