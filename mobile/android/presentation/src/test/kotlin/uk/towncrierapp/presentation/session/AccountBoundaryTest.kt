@@ -16,6 +16,7 @@ import uk.towncrierapp.domain.profile.aServerProfile
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
 import uk.towncrierapp.domain.watchzones.aWatchZone
+import uk.towncrierapp.presentation.auth.aResolver
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import uk.towncrierapp.presentation.auth.AuthCoordinator
 import uk.towncrierapp.presentation.auth.OnboardingPresentation
@@ -36,7 +37,7 @@ class AccountBoundaryTest {
             viewModelFactory {
                 initializer {
                     AccountViewModel(
-                        AuthCoordinator(harness.authService, profiles, harness.tierCache, zones, harness.onboarding),
+                        AuthCoordinator(aResolver(harness.authService, profiles, harness.tierCache), zones, harness.onboarding),
                     )
                 }
             }
