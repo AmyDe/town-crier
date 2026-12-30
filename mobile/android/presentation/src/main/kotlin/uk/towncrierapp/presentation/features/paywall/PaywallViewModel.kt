@@ -2,6 +2,7 @@ package uk.towncrierapp.presentation.features.paywall
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,35 +26,39 @@ public class PaywallViewModel(
     public val uiState: StateFlow<PaywallUiState> = _uiState.asStateFlow()
 
     private var storefront: Storefront? = null
+    private var loading: Job? = null
     private var boughtPeriod: SubscriptionPeriod? = null
 
     /** Forgets this visit, so the next one reads the plans again. */
     public fun onClosed() {
+        loading?.cancel()
         storefront = null
         _uiState.value = PaywallUiState()
     }
 
     public fun loadIfNeeded() {
-        if (storefront == null) load()
+        if (storefront == null && loading?.isActive != true) load()
     }
 
     /** Reads the plans; also the retry after a failure. */
     public fun load() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, loadFailed = false, error = null) }
-            val loaded = catalog.load()
-            storefront = loaded
-            if (loaded == null) {
-                _uiState.update { it.copy(isLoading = false, loadFailed = true) }
-                return@launch
+        loading?.cancel()
+        loading =
+            viewModelScope.launch {
+                _uiState.update { it.copy(isLoading = true, loadFailed = false, error = null) }
+                val loaded = catalog.load()
+                storefront = loaded
+                if (loaded == null) {
+                    _uiState.update { it.copy(isLoading = false, loadFailed = true) }
+                    return@launch
+                }
+                boughtPeriod = catalog.boughtPlans.read()
+                _uiState.update {
+                    it
+                        .copy(isLoading = false, selectedPeriod = loaded.initialPeriod(boughtPeriod))
+                        .showing(loaded, tier.value, boughtPeriod)
+                }
             }
-            boughtPeriod = catalog.boughtPlans.read()
-            _uiState.update {
-                it
-                    .copy(isLoading = false, selectedPeriod = loaded.initialPeriod(boughtPeriod))
-                    .showing(loaded, tier.value, boughtPeriod)
-            }
-        }
     }
 
     public fun selectPeriod(period: SubscriptionPeriod) {

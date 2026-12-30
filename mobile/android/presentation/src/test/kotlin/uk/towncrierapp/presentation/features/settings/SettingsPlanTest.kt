@@ -1,7 +1,7 @@
 package uk.towncrierapp.presentation.features.settings
 
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
@@ -58,8 +58,10 @@ class SettingsPlanTest {
                 "1.0",
             )
         // As at sign-in, which always runs before Settings can open.
-        runBlocking { sync.run(accountToken = "account-token") }
-        viewModel.load()
+        runTest {
+            sync.run(accountToken = "account-token")
+            viewModel.load()
+        }
         return viewModel.uiState.value
     }
 

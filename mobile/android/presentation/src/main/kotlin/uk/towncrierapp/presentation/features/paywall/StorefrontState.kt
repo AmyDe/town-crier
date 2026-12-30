@@ -14,7 +14,8 @@ internal fun Storefront.adopting(result: PurchaseSyncResult): Storefront {
     if (!result.storeRead) return this
     return copy(
         purchases = result,
-        isSellingEnabled = isSellingEnabled && result.failure != DomainError.BillingUnavailable,
+        isSellingEnabled =
+            isSellingEnabled && !result.unconfirmed && result.failure != DomainError.BillingUnavailable,
     )
 }
 

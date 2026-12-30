@@ -45,13 +45,17 @@ public class PaywallCatalog(
                 return@coroutineScope null
             }
             val read = profile.await()
-            val purchases = sync.run(read?.appAccountToken)
+            var purchases = sync.run(read?.appAccountToken)
+            if (!purchases.storeRead) purchases = sync.run(read?.appAccountToken)
             Storefront(
                 products,
                 read,
                 purchases,
-                // Unread purchases could hide a subscription, and a second sale would charge twice.
-                enabled.await() && purchases.storeRead && purchases.failure != DomainError.BillingUnavailable,
+                // Unread or unattributed purchases could hide a subscription, and a second sale would charge twice.
+                enabled.await() &&
+                    purchases.storeRead &&
+                    !purchases.unconfirmed &&
+                    purchases.failure != DomainError.BillingUnavailable,
             )
         }
 

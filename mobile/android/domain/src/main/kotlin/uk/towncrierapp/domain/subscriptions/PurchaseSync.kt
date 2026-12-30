@@ -11,7 +11,7 @@ private val STORE_READ_TIMEOUT = 5.seconds
 
 /**
  * @property tier what the store's purchases grant this account now.
- * @property owned purchases not known to belong to someone else.
+ * @property owned purchases the server has answered for, or that are this account's own, less claimed ones.
  * @property claimedByAnother the user must be told a purchase belongs to a different account.
  * @property unconfirmed a purchase was left out of [owned] because nothing says whose it is.
  * @property failure why the server could not be told about a purchase, or `null`.
@@ -34,16 +34,18 @@ public class PurchaseSync(
     private val mutex = Mutex()
     private val boughtHere = mutableSetOf<String>()
     private val claimed = mutableSetOf<String>()
+    private val answered = mutableSetOf<String>()
+    private var accountToken: String? = null
 
     /** Records a purchase made while this account was signed in, so it counts before the server answers. */
     public fun boughtHere(purchaseToken: String) {
         boughtHere += purchaseToken
     }
 
-    /** The store's purchases, less those the server says are another account's. Empty when the store cannot be read. */
+    /** This account's purchases by the rule of [PurchaseSyncResult.owned]. Empty when the store cannot be read. */
     public suspend fun owned(): List<StorePurchase> {
         val held = readStore().orEmpty()
-        return mutex.withLock { held.filterNot { it.purchaseToken in claimed } }
+        return mutex.withLock { held.filter(::belongs) }
     }
 
     /** [userAsked] is true for a purchase or a restore, which checks and reports claimed purchases again. */
@@ -52,19 +54,34 @@ public class PurchaseSync(
         userAsked: Boolean = false,
     ): PurchaseSyncResult =
         mutex.withLock {
+            // A failed profile read must not forget whose purchases these are.
+            accountToken?.let { this.accountToken = it }
             val held = readStore() ?: return PurchaseSyncResult(storeRead = false)
             val checks =
                 held
                     .filter { it.isUsable && PlayProductIds.tierOf(it.productId) != null }
                     .filter { userAsked || it.purchaseToken !in claimed }
-                    .map { check(it, accountToken, userAsked) }
+                    .map { check(it, userAsked) }
             PurchaseSyncResult(
                 tier = checks.mapNotNull { it.grant }.maxOrNull() ?: SubscriptionTier.FREE,
-                owned = held.filterNot { it.purchaseToken in claimed },
+                owned = held.filter(::belongs),
+                unconfirmed = held.any(::isOfUnknownOwner),
                 claimedByAnother = checks.any { it.report },
                 failure = checks.firstNotNullOfOrNull { it.failure },
             )
         }
+
+    private fun isOurs(purchase: StorePurchase): Boolean =
+        purchase.purchaseToken in boughtHere ||
+            (purchase.accountId != null && purchase.accountId == accountToken)
+
+    private fun belongs(purchase: StorePurchase): Boolean =
+        purchase.purchaseToken !in claimed && (purchase.purchaseToken in answered || isOurs(purchase))
+
+    private fun isOfUnknownOwner(purchase: StorePurchase): Boolean =
+        PlayProductIds.tierOf(purchase.productId) != null &&
+            purchase.purchaseToken !in claimed &&
+            !belongs(purchase)
 
     private class Check(
         val grant: SubscriptionTier? = null,
@@ -84,7 +101,6 @@ public class PurchaseSync(
 
     private suspend fun check(
         purchase: StorePurchase,
-        accountToken: String?,
         userAsked: Boolean,
     ): Check {
         val tier = PlayProductIds.tierOf(purchase.productId)
@@ -92,6 +108,7 @@ public class PurchaseSync(
             when (server.verify(purchase.productId, purchase.purchaseToken)) {
                 PurchaseVerdict.ACTIVE -> {
                     claimed -= purchase.purchaseToken
+                    answered += purchase.purchaseToken
                     Check(grant = tier)
                 }
 
@@ -101,14 +118,12 @@ public class PurchaseSync(
                 }
 
                 PurchaseVerdict.PENDING, PurchaseVerdict.INACTIVE -> {
+                    answered += purchase.purchaseToken
                     Check()
                 }
             }
         } catch (e: DomainError) {
-            val ours =
-                purchase.purchaseToken in boughtHere ||
-                    (purchase.accountId != null && purchase.accountId == accountToken)
-            Check(grant = tier.takeIf { ours }, failure = e)
+            Check(grant = tier.takeIf { isOurs(purchase) }, failure = e)
         }
     }
 }
