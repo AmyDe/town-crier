@@ -191,11 +191,8 @@ func TestToDomain_FullFieldFixture_StripsRestrictedKeysAndKeepsTheRest(t *testin
 			t.Errorf("OtherFields must not contain restricted key %q", restricted)
 		}
 	}
-	kept := []string{"comment_url", "comment_date", "docs_url", "n_dwellings", "ward_name", "applicant_address"}
+	kept := []string{"comment_url", "comment_date", "docs_url", "ward_name", "applicant_address"}
 	for _, key := range kept {
-		if key == "n_dwellings" {
-			continue // not present in this fixture; listed for reviewer clarity only
-		}
 		if _, ok := app.OtherFields[key]; !ok {
 			t.Errorf("OtherFields must keep non-restricted key %q, got %+v", key, app.OtherFields)
 		}

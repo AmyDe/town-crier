@@ -85,7 +85,10 @@ func ComputeHealth(in HealthInputs, now time.Time) Health {
 			reasons = append(reasons, r)
 		}
 	}
-	add(alertBandUnverified(in.Windows, now), ReasonAlertBandUnverified)
+	unverified := unverifiedWindows(in.Windows, now)
+	// The alert band is judged only between 06:00 and 18:00, when the night
+	// that just ended is the one to verify.
+	add(isDay(now.In(budgetLocation)) && unverified > 0, ReasonAlertBandUnverified)
 	add(in.Violations24h > 0, ReasonWindowViolation)
 	add(in.Missed24h > 0, ReasonWindowMissed)
 	add(eventsLow(in, now), ReasonEventsLow)
@@ -101,7 +104,7 @@ func ComputeHealth(in HealthInputs, now time.Time) Health {
 		level = HealthCritical
 	}
 	facts := HealthFacts{
-		AlertBandUnverified: unverifiedWindows(in.Windows, now),
+		AlertBandUnverified: unverified,
 		NewApplications24h:  in.NewAppEvents24h,
 		Decisions24h:        in.Decisions24h,
 		StaleEvents24h:      in.StaleEvents24h,
@@ -113,12 +116,6 @@ func ComputeHealth(in HealthInputs, now time.Time) Health {
 		facts.OldestPending = now.Sub(*in.OldestPendingAt)
 	}
 	return Health{Level: level, Reasons: reasons, Facts: facts}
-}
-
-// alertBandUnverified judges only between 06:00 and 18:00, when the night that
-// just ended is the one to verify.
-func alertBandUnverified(windows []WindowState, now time.Time) bool {
-	return isDay(now.In(budgetLocation)) && unverifiedWindows(windows, now) > 0
 }
 
 func unverifiedWindows(windows []WindowState, now time.Time) int {

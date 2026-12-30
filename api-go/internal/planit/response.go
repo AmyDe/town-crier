@@ -57,13 +57,9 @@ type planItRecord struct {
 // including applicant_address and agent contact fields, is kept.
 var restrictedOtherFieldsKeys = [...]string{"applicant_name", "agent_name", "case_officer"}
 
-// stripRestrictedOtherFields returns a copy of fields with
-// restrictedOtherFieldsKeys removed. An absent or empty (post-strip) map maps
-// to nil, matching PlanningApplication.OtherFields' "absent means nil" contract.
+// stripRestrictedOtherFields returns nil when nothing remains, matching
+// PlanningApplication.OtherFields' "absent means nil" contract.
 func stripRestrictedOtherFields(fields map[string]any) map[string]any {
-	if len(fields) == 0 {
-		return nil
-	}
 	out := maps.Clone(fields)
 	for _, restricted := range restrictedOtherFieldsKeys {
 		delete(out, restricted)
