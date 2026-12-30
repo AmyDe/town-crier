@@ -14,9 +14,11 @@ internal fun PaywallPrompts(
     onManage: () -> Unit,
 ) {
     when (prompt) {
-        PaywallPrompt.CLAIMED_BY_ANOTHER_ACCOUNT -> ClaimedPurchaseDialog(onDismiss)
+        PaywallPrompt.CLAIMED_BY_ANOTHER_ACCOUNT -> {
+            ClaimedPurchaseDialog(onDismiss)
+        }
 
-        PaywallPrompt.CANCEL_OLD_SUBSCRIPTION ->
+        PaywallPrompt.CANCEL_OLD_SUBSCRIPTION -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text(stringResource(R.string.paywall_cancel_old_title)) },
@@ -28,8 +30,11 @@ internal fun PaywallPrompts(
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.paywall_cancel_old_not_now)) }
                 },
             )
+        }
 
-        null -> Unit
+        null -> {
+            Unit
+        }
     }
 }
 

@@ -33,5 +33,9 @@ private fun WebhooksContent(shell: Shell) {
                 },
         )
     OnScreenAppear(viewModel::load)
-    WebhookRoute(viewModel = viewModel, onBack = shell.navController::popBackStack)
+    WebhookRoute(
+        viewModel = viewModel,
+        onBack = shell.navController::popBackStack,
+        onViewPlans = shell.session::openPaywall,
+    )
 }

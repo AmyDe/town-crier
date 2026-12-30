@@ -190,21 +190,25 @@ private fun disclosure(product: SubscriptionProduct): String {
     val price = product.displayPrice
     val trial = product.trialDays
     return when (product.period) {
-        SubscriptionPeriod.MONTHLY ->
+        SubscriptionPeriod.MONTHLY -> {
             if (trial == null) {
                 stringResource(R.string.paywall_disclosure_monthly, price)
             } else {
                 stringResource(R.string.paywall_disclosure_monthly_trial, trial, price)
             }
+        }
 
-        SubscriptionPeriod.ANNUAL ->
+        SubscriptionPeriod.ANNUAL -> {
             if (trial == null) {
                 stringResource(R.string.paywall_disclosure_annual, price)
             } else {
                 stringResource(R.string.paywall_disclosure_annual_trial, trial, price)
             }
+        }
 
-        SubscriptionPeriod.LIFETIME -> stringResource(R.string.paywall_disclosure_lifetime, price)
+        SubscriptionPeriod.LIFETIME -> {
+            stringResource(R.string.paywall_disclosure_lifetime, price)
+        }
     }
 }
 

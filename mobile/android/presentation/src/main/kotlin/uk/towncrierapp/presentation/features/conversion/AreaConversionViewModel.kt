@@ -91,10 +91,8 @@ public class AreaConversionViewModel(
                 _uiState.update { it.copy(isSaving = false, isSheetShown = false, addedCount = it.addedCount + 1) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: DomainError.InsufficientEntitlement) {
-                _uiState.update { it.copy(isSaving = false, isPlanRefused = true) }
             } catch (e: DomainError) {
-                _uiState.update { it.copy(isSaving = false, error = e, failureCount = it.failureCount + 1) }
+                _uiState.update { it.failed(e) }
             }
         }
     }
@@ -128,3 +126,10 @@ public class AreaConversionViewModel(
     private fun WatchZone.covers(area: AnonymousArea): Boolean =
         abs(radiusMetres - area.radiusMetres) < SAME_RADIUS_METRES && area.isCentredAt(centre)
 }
+
+private fun AreaConversionUiState.failed(failure: DomainError): AreaConversionUiState =
+    if (failure is DomainError.InsufficientEntitlement) {
+        copy(isSaving = false, isPlanRefused = true)
+    } else {
+        copy(isSaving = false, error = failure, failureCount = failureCount + 1)
+    }

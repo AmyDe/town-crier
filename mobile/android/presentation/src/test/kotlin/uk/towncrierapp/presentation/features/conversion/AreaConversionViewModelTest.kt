@@ -14,8 +14,8 @@ import uk.towncrierapp.presentation.MainDispatcherExtension
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @ExtendWith(MainDispatcherExtension::class)
 class AreaConversionViewModelTest {

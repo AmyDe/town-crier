@@ -19,6 +19,7 @@ import kotlin.test.assertTrue
 class AccountViewModelPaywallTest {
     private val profiles = FakeUserProfileRepository()
     private var suppressed = 0
+
     // Lazy, so that the ViewModel starts after the test dispatcher is installed.
     private val sut by lazy {
         AccountViewModel(

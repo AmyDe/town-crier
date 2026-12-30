@@ -45,7 +45,12 @@ public class PaywallCatalog(
             }
             val read = profile.await()
             val purchases = sync.run(read?.appAccountToken)
-            Storefront(products, read, purchases, enabled.await() && purchases.failure != DomainError.BillingUnavailable)
+            Storefront(
+                products,
+                read,
+                purchases,
+                enabled.await() && purchases.failure != DomainError.BillingUnavailable,
+            )
         }
 
     @Suppress("SwallowedException")

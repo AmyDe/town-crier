@@ -3,7 +3,10 @@ package uk.towncrierapp.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -20,6 +23,7 @@ import uk.towncrierapp.presentation.features.onboarding.OnboardingViewModel
 internal fun OnboardingGate(
     appGraph: AppGraph,
     tier: StateFlow<SubscriptionTier>,
+    onViewPlans: () -> Unit,
     onOnboardingComplete: () -> Unit,
 ) {
     // The wizard starts from the area a user saved before signing in, so that is read first.
@@ -48,8 +52,27 @@ internal fun OnboardingGate(
                 },
         )
     val currentTier by tier.collectAsStateWithLifecycle()
-    LaunchedEffect(viewModel, currentTier) { viewModel.reconcileTierAfterUpgrade(currentTier) }
-    OnboardingRoute(viewModel = viewModel, onOnboardingComplete = onOnboardingComplete)
+    // Plans opened for a custom shape lead on to drawing it once the tier allows one.
+    var wantsCustomShape by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(viewModel, currentTier) {
+        if (wantsCustomShape) {
+            viewModel.reconcileTierAfterCustomShapeUpgrade(currentTier)
+        } else {
+            viewModel.reconcileTierAfterUpgrade(currentTier)
+        }
+    }
+    OnboardingRoute(
+        viewModel = viewModel,
+        onOnboardingComplete = onOnboardingComplete,
+        onViewPlans = {
+            wantsCustomShape = false
+            onViewPlans()
+        },
+        onViewCustomShapePlans = {
+            wantsCustomShape = true
+            onViewPlans()
+        },
+    )
 }
 
 private class StoredPrefill(

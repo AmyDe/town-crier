@@ -7,6 +7,7 @@ import uk.towncrierapp.data.applications.DataStoreApplicationListPreferencesStor
 import uk.towncrierapp.data.auth.DataStoreSessionKeyStore
 import uk.towncrierapp.data.map.DataStoreMapPreferencesStore
 import uk.towncrierapp.data.onboarding.DataStoreOnboardingRepository
+import uk.towncrierapp.data.subscriptions.DataStoreBoughtPlanStore
 import uk.towncrierapp.data.subscriptions.DataStoreSubscriptionTierCache
 import uk.towncrierapp.domain.auth.anAuthSession
 import uk.towncrierapp.presentation.designsystem.Appearance
@@ -62,6 +63,7 @@ class AccountErasureTest {
         val expected =
             listOf(
                 DataStoreSubscriptionTierCache::class.java,
+                DataStoreBoughtPlanStore::class.java,
                 DataStoreApplicationListPreferencesStore::class.java,
                 DataStoreMapPreferencesStore::class.java,
                 DataStoreOnboardingRepository::class.java,

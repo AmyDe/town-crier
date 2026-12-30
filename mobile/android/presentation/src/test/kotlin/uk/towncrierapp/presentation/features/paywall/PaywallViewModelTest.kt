@@ -86,7 +86,11 @@ class PaywallViewModelTest {
             assertEquals(aProAnnual(), state.selectedPro?.product)
             assertEquals(30, state.savingPercent)
             sut.selectPeriod(SubscriptionPeriod.MONTHLY)
-            assertEquals(aProMonthly(), sut.uiState.value.selectedPro?.product)
+            assertEquals(
+                aProMonthly(),
+                sut.uiState.value.selectedPro
+                    ?.product,
+            )
         }
 
     @Test
@@ -205,7 +209,11 @@ class PaywallViewModelTest {
             assertEquals(1, authentication.refreshSessionCalls.size)
             assertEquals(1, announced)
             assertEquals(SubscriptionPeriod.ANNUAL, boughtPlans.period)
-            assertTrue(sut.uiState.value.proOptions.first { it.product == aProAnnual() }.isCurrent)
+            assertTrue(
+                sut.uiState.value.proOptions
+                    .first { it.product == aProAnnual() }
+                    .isCurrent,
+            )
             assertTrue(sut.uiState.value.isNotificationPromptDue)
         }
 

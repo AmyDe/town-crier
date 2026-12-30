@@ -61,14 +61,7 @@ public fun WatchZoneEditorRoute(
             onSaveSuccess()
         }
     }
-    val viewPlansFromSheet =
-        onViewPlans?.let { open ->
-            {
-                viewModel.dismissUpsell()
-                open()
-            }
-        }
-    state.upsell?.let { upsell -> EditorUpsellSheet(upsell, viewModel::dismissUpsell, viewPlansFromSheet) }
+    state.upsell?.let { upsell -> EditorUpsellSheet(upsell, viewModel::dismissUpsell, onViewPlans) }
 
     var isAskingToDiscard by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = state.hasUnsavedChanges) { isAskingToDiscard = true }

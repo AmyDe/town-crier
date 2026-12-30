@@ -34,7 +34,12 @@ public data class SettingsUiState(
     public val isLifetime: Boolean
         get() = subscriptionTier != SubscriptionTier.FREE && (holdsPlayLifetime || paidSource?.isLifetime == true)
 
-    public val paymentNotice: PaymentNotice? get() = paymentNotice(paidSource, playHoldsSubscription = playSubscriptionProductId != null)
+    public val paymentNotice: PaymentNotice? get() =
+        paymentNotice(
+            paidSource,
+            playHoldsSubscription =
+                playSubscriptionProductId != null,
+        )
 
     public val showsTrialBadge: Boolean get() = isInTrial && subscriptionTier != SubscriptionTier.FREE
 

@@ -21,7 +21,7 @@ import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 
-/** An upgrade prompt shown over the current screen. "View Plans" appears only when [onViewPlans] leads somewhere. */
+/** An upgrade prompt shown over the current screen. "View Plans", shown when [onViewPlans] is set, closes it first. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun UpsellSheet(
@@ -62,7 +62,13 @@ internal fun UpsellSheet(
                 textAlign = TextAlign.Center,
             )
             if (onViewPlans != null) {
-                PrimaryButton(text = stringResource(R.string.watch_zone_upsell_view_plans), onClick = onViewPlans)
+                PrimaryButton(
+                    text = stringResource(R.string.watch_zone_upsell_view_plans),
+                    onClick = {
+                        onDismiss()
+                        onViewPlans()
+                    },
+                )
             }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.watch_zone_upsell_dismiss)) }
         }

@@ -1,6 +1,5 @@
 package uk.towncrierapp.presentation.features.watchzones
 
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +34,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -89,13 +89,7 @@ public fun WatchZonesRoute(
             title = stringResource(R.string.watch_zone_quota_title),
             body = stringResource(R.string.watch_zone_quota_body),
             onDismiss = viewModel::dismissUpsell,
-            onViewPlans =
-                onViewPlans?.let { open ->
-                    {
-                        viewModel.dismissUpsell()
-                        open()
-                    }
-                },
+            onViewPlans = onViewPlans,
         )
     }
     WatchZoneListScreen(

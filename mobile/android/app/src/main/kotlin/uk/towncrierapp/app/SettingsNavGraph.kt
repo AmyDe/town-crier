@@ -4,7 +4,13 @@
 package uk.towncrierapp.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -13,6 +19,7 @@ import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import uk.towncrierapp.domain.legal.LegalDocumentType
 import uk.towncrierapp.presentation.features.settings.DataExportViewModel
+import uk.towncrierapp.presentation.features.settings.SettingsPlanSource
 import uk.towncrierapp.presentation.features.settings.SettingsRoute
 import uk.towncrierapp.presentation.features.settings.SettingsSignOutSupport
 import uk.towncrierapp.presentation.features.settings.SettingsViewModel
@@ -41,7 +48,7 @@ private fun SettingsContent(shell: Shell) {
                             authenticationService = graph.authenticationService,
                             userProfileRepository = graph.userProfileRepository,
                             appearanceCoordinator = graph.settings.appearanceCoordinator,
-                            tier = shell.tier,
+                            plan = SettingsPlanSource(shell.tier, graph.billing.store),
                             appVersion = graph.displayVersion,
                             signOutSupport =
                                 SettingsSignOutSupport(
@@ -63,14 +70,30 @@ private fun SettingsContent(shell: Shell) {
                     }
                 },
         )
+    ReloadAfterPlans(shell, settingsViewModel)
     SettingsRoute(
         viewModel = settingsViewModel,
         exportViewModel = exportViewModel,
         onBack = navController::popBackStack,
+        onViewPlansClick = shell.session::openPaywall,
         onNotificationPreferencesClick = { navController.navigate(NotificationPreferencesDestination) },
         onWebhooksClick = { navController.navigate(WebhooksDestination) },
         onPrivacyPolicyClick = { navController.openLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
         onTermsOfServiceClick = { navController.openLegalDocument(LegalDocumentType.TERMS_OF_SERVICE) },
         onRateAppClick = { openStoreListing { url -> context.openExternalLink(url) } },
     )
+}
+
+// The plans cover this screen without leaving it, so it reads what was bought when they close.
+@Composable
+private fun ReloadAfterPlans(
+    shell: Shell,
+    settings: SettingsViewModel,
+) {
+    val isShowing by shell.session.isPaywallOpen.collectAsStateWithLifecycle()
+    var wasShowing by remember { mutableStateOf(false) }
+    LaunchedEffect(isShowing) {
+        if (wasShowing && !isShowing) settings.load()
+        wasShowing = isShowing
+    }
 }

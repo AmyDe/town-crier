@@ -37,7 +37,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.towncrierapp.domain.auth.AuthMethod
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
-import uk.towncrierapp.presentation.subscriptions.openSubscriptionManagement
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.Appearance
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
@@ -139,12 +138,7 @@ internal fun SettingsScreen(
                 }
 
                 SettingsSection.SUBSCRIPTION -> {
-                    val context = LocalContext.current
-                    SubscriptionSection(
-                        state = state,
-                        onViewPlansClick = onViewPlansClick,
-                        onManageClick = { openSubscriptionManagement(context, state.playSubscriptionProductId) },
-                    )
+                    SubscriptionSection(state = state, onViewPlansClick = onViewPlansClick)
                 }
 
                 SettingsSection.ATTRIBUTION -> {

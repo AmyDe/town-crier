@@ -28,6 +28,7 @@ import uk.towncrierapp.data.auth.CurrentActivityProvider
 import uk.towncrierapp.domain.subscriptions.ReplacementMode
 import uk.towncrierapp.domain.subscriptions.SubscriptionStore
 import kotlin.coroutines.resume
+import com.android.billingclient.api.BillingFlowParams.ProductDetailsParams.SubscriptionProductReplacementParams.ReplacementMode as PlayReplacementMode
 
 /** The Google Play [SubscriptionStore]. It connects to Play on first use. */
 public fun playSubscriptionStore(
@@ -38,9 +39,11 @@ public fun playSubscriptionStore(
 internal class PlayBillingGateway(
     private val context: Lazy<Context>,
     private val activityProvider: CurrentActivityProvider,
-    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    // A provider, so that building the gateway needs no main dispatcher.
+    private val mainDispatcher: () -> CoroutineDispatcher = { Dispatchers.Main.immediate },
 ) : BillingGateway {
-    private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val changes =
+        MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     override val updates: SharedFlow<Unit> = changes.asSharedFlow()
 
     private val connecting = Mutex()
@@ -90,7 +93,7 @@ internal class PlayBillingGateway(
         if (product == null || !connect()) return GatewayResult.Failed
         val outcome = CompletableDeferred<GatewayResult>()
         val started =
-            withContext(mainDispatcher) {
+            withContext(mainDispatcher()) {
                 val activity = activityProvider.currentActivity() ?: return@withContext false
                 awaitingLaunch?.complete(GatewayResult.Cancelled)
                 awaitingLaunch = outcome
@@ -132,12 +135,17 @@ internal class PlayBillingGateway(
     ) {
         val outcome =
             when (result.responseCode) {
-                BillingClient.BillingResponseCode.OK ->
+                BillingClient.BillingResponseCode.OK -> {
                     GatewayResult.Completed(purchases.orEmpty().mapNotNull { it.toGateway() })
+                }
 
-                BillingClient.BillingResponseCode.USER_CANCELED -> GatewayResult.Cancelled
+                BillingClient.BillingResponseCode.USER_CANCELED -> {
+                    GatewayResult.Cancelled
+                }
 
-                else -> GatewayResult.Failed
+                else -> {
+                    GatewayResult.Failed
+                }
             }
         val waiting = awaitingLaunch
         awaitingLaunch = null
@@ -170,10 +178,10 @@ private fun type(subscriptions: Boolean): String =
 
 private fun ReplacementMode.toPlay(): Int =
     when (this) {
-        ReplacementMode.CHARGE_PRORATED_PRICE -> SubscriptionProductReplacementParams.ReplacementMode.CHARGE_PRORATED_PRICE
-        ReplacementMode.CHARGE_FULL_PRICE -> SubscriptionProductReplacementParams.ReplacementMode.CHARGE_FULL_PRICE
-        ReplacementMode.WITHOUT_PRORATION -> SubscriptionProductReplacementParams.ReplacementMode.WITHOUT_PRORATION
-        ReplacementMode.DEFERRED -> SubscriptionProductReplacementParams.ReplacementMode.DEFERRED
+        ReplacementMode.CHARGE_PRORATED_PRICE -> PlayReplacementMode.CHARGE_PRORATED_PRICE
+        ReplacementMode.CHARGE_FULL_PRICE -> PlayReplacementMode.CHARGE_FULL_PRICE
+        ReplacementMode.WITHOUT_PRORATION -> PlayReplacementMode.WITHOUT_PRORATION
+        ReplacementMode.DEFERRED -> PlayReplacementMode.DEFERRED
     }
 
 private fun ProductDetails.toGateway(): GatewayProduct {

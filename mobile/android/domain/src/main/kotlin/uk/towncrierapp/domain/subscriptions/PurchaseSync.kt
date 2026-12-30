@@ -85,7 +85,9 @@ public class PurchaseSync(
                     Check(report = userAsked || (first && !purchase.isAcknowledged))
                 }
 
-                PurchaseVerdict.PENDING, PurchaseVerdict.INACTIVE -> Check()
+                PurchaseVerdict.PENDING, PurchaseVerdict.INACTIVE -> {
+                    Check()
+                }
             }
         } catch (e: DomainError) {
             val ours =

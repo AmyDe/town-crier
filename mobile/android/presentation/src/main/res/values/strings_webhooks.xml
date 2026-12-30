@@ -4,6 +4,8 @@
     <string name="webhooks_loading">Loading your webhook</string>
     <string name="webhooks_intro">Send your alerts to your own URL, as signed JSON, a Slack message or a Discord message.</string>
     <string name="webhooks_docs_link">Read the webhook docs</string>
+    <string name="webhooks_see_pro_plans">See Pro plans</string>
+    <string name="webhooks_view_plans">View Plans</string>
     <string name="webhooks_upsell_heading">Send your alerts to Slack, Discord or your own system</string>
     <string name="webhooks_upsell_body">Your planning alerts post to a channel your whole team already reads. No one else needs the app.</string>
     <string name="webhooks_upsell_example_title">Town Crier: 3 planning updates</string>

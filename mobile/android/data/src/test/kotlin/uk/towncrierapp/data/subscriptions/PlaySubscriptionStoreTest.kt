@@ -35,7 +35,12 @@ private fun trialOffer(
     micros: Long,
     period: String,
     trial: String,
-) = GatewayOffer("trial-$basePlan", basePlan, "free-trial", listOf(phase("Free", 0, trial, 1), phase(price, micros, period)))
+) = GatewayOffer(
+    "trial-$basePlan",
+    basePlan,
+    "free-trial",
+    listOf(phase("Free", 0, trial, 1), phase(price, micros, period)),
+)
 
 class PlaySubscriptionStoreTest {
     private val gateway = FakeBillingGateway()

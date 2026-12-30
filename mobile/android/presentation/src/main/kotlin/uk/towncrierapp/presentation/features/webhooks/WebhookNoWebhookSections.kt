@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import uk.towncrierapp.presentation.designsystem.components.politeLiveRegion
 import uk.towncrierapp.presentation.designsystem.noticeCard
 
@@ -49,6 +50,7 @@ internal fun LoadFailedSection(
 internal fun UpsellSection(
     onOpenPage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onViewPlans: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.md)) {
         Text(
@@ -58,6 +60,9 @@ internal fun UpsellSection(
         )
         Text(text = stringResource(R.string.webhooks_upsell_body), style = MaterialTheme.typography.bodyLarge)
         ExampleMessageCard()
+        if (onViewPlans != null) {
+            PrimaryButton(text = stringResource(R.string.webhooks_see_pro_plans), onClick = onViewPlans)
+        }
         Footnote(stringResource(R.string.webhooks_upsell_footnote))
         DocsLink(onOpenPage)
     }

@@ -292,7 +292,12 @@ class AuthCoordinatorTest {
         zones: FakeWatchZoneRepository = FakeWatchZoneRepository(mutableListOf(aWatchZone())),
         onboarding: FakeOnboardingRepository = FakeOnboardingRepository(),
         onOnboardingRequired: () -> Unit = {},
-    ) = AuthCoordinator(aResolver(authService, userProfileRepository, tierCache), zones, onboarding, onOnboardingRequired)
+    ) = AuthCoordinator(
+        aResolver(authService, userProfileRepository, tierCache),
+        zones,
+        onboarding,
+        onOnboardingRequired,
+    )
 
     @Test
     fun `the cached tier shows before the network answers`() =

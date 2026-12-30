@@ -23,16 +23,25 @@ public data class Buyer(
 
     private fun sourceAllows(product: SubscriptionProduct): Boolean =
         when (source) {
-            null, SubscriptionSource.OFFER_CODE, SubscriptionSource.ADMIN -> true
+            null, SubscriptionSource.OFFER_CODE, SubscriptionSource.ADMIN -> {
+                true
+            }
 
-            SubscriptionSource.STRIPE -> product.period == SubscriptionPeriod.LIFETIME
+            SubscriptionSource.STRIPE -> {
+                product.period == SubscriptionPeriod.LIFETIME
+            }
 
             // With no local purchase the plan sits on another Google account, so a second one would double charge.
-            SubscriptionSource.GOOGLE -> product.period == SubscriptionPeriod.LIFETIME || purchases.subscription() != null
+            SubscriptionSource.GOOGLE -> {
+                product.period == SubscriptionPeriod.LIFETIME ||
+                    purchases.subscription() != null
+            }
 
             SubscriptionSource.APPLE, SubscriptionSource.ELSEWHERE,
             SubscriptionSource.APPLE_LIFETIME, SubscriptionSource.STRIPE_LIFETIME, SubscriptionSource.GOOGLE_LIFETIME,
-            -> false
+            -> {
+                false
+            }
         }
 }
 

@@ -21,6 +21,7 @@ public enum class SubscriptionSource(
 
     public companion object {
         /** An unrecognised value is [ELSEWHERE], so the user is not sold a second plan. */
-        public fun fromWireValue(value: String): SubscriptionSource = entries.firstOrNull { it.wireValue == value } ?: ELSEWHERE
+        public fun fromWireValue(value: String): SubscriptionSource =
+            entries.firstOrNull { it.wireValue == value } ?: ELSEWHERE
     }
 }

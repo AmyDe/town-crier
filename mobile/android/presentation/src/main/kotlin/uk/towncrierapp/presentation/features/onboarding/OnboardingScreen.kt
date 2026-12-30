@@ -39,6 +39,8 @@ public fun OnboardingRoute(
     viewModel: OnboardingViewModel,
     onOnboardingComplete: () -> Unit,
     modifier: Modifier = Modifier,
+    onViewPlans: (() -> Unit)? = null,
+    onViewCustomShapePlans: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -74,6 +76,8 @@ public fun OnboardingRoute(
         },
         onFinishClick = viewModel::completeOnboarding,
         modifier = modifier,
+        onViewPlans = onViewPlans,
+        onViewCustomShapePlans = onViewCustomShapePlans,
     )
 }
 
@@ -92,6 +96,8 @@ internal fun OnboardingScreen(
     onEnableNotificationsClick: () -> Unit,
     onFinishClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onViewPlans: (() -> Unit)? = null,
+    onViewCustomShapePlans: (() -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -122,6 +128,8 @@ internal fun OnboardingScreen(
                         onRadiusChange = onRadiusChange,
                         onConfirmClick = onConfirmRadiusClick,
                         onDrawCustomShapeClick = onDrawCustomShapeClick,
+                        onViewPlans = onViewPlans,
+                        onViewCustomShapePlans = onViewCustomShapePlans,
                         modifier = Modifier.weight(1f),
                     )
                 }

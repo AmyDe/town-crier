@@ -9,12 +9,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.SectionHeader
+import uk.towncrierapp.presentation.subscriptions.openSubscriptionManagement
 import uk.towncrierapp.presentation.subscriptions.textRes
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -22,9 +24,9 @@ import uk.towncrierapp.presentation.subscriptions.textRes
 internal fun SubscriptionSection(
     state: SettingsUiState,
     onViewPlansClick: () -> Unit,
-    onManageClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.xs)) {
         SectionHeader(stringResource(R.string.settings_subscription_header))
         ValueRow(label = stringResource(R.string.settings_current_plan_label)) {
@@ -53,7 +55,9 @@ internal fun SubscriptionSection(
             TextButton(onClick = onViewPlansClick) { Text(stringResource(R.string.settings_view_plans)) }
         }
         if (state.canManageSubscription) {
-            TextButton(onClick = onManageClick) { Text(stringResource(R.string.settings_manage_subscription)) }
+            TextButton(onClick = {
+                openSubscriptionManagement(context, state.playSubscriptionProductId)
+            }) { Text(stringResource(R.string.settings_manage_subscription)) }
         }
         state.paymentNotice?.let { notice ->
             Text(

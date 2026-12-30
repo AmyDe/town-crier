@@ -26,14 +26,6 @@ import uk.towncrierapp.presentation.designsystem.components.politeLiveRegion
 import uk.towncrierapp.presentation.errors.errorMessageText
 import uk.towncrierapp.presentation.subscriptions.textRes
 
-/** What the paywall's controls do. */
-internal data class PaywallActions(
-    val onRetry: () -> Unit,
-    val onSelectPeriod: (SubscriptionPeriod) -> Unit,
-    val onBuy: (SubscriptionProduct) -> Unit,
-    val onRestore: () -> Unit,
-)
-
 @Composable
 internal fun PaywallHeader(modifier: Modifier = Modifier) {
     Column(
