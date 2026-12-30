@@ -1,5 +1,9 @@
 package uk.towncrierapp.domain.subscriptions
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import uk.towncrierapp.domain.auth.DomainError
+
 /**
  * @property tier what the store's purchases grant this account now.
  * @property owned purchases not known to belong to someone else.
@@ -19,12 +23,75 @@ public class PurchaseSync(
     private val store: SubscriptionStore,
     private val server: SubscriptionServer,
 ) {
+    private val mutex = Mutex()
+    private val boughtHere = mutableSetOf<String>()
+    private val claimed = mutableSetOf<String>()
+
     /** Records a purchase made while this account was signed in, so it counts before the server answers. */
-    public fun boughtHere(purchaseToken: String): Unit = TODO()
+    public fun boughtHere(purchaseToken: String) {
+        boughtHere += purchaseToken
+    }
 
     /** [userAsked] is true for a purchase or a restore, which checks and reports claimed purchases again. */
     public suspend fun run(
         accountToken: String?,
         userAsked: Boolean = false,
-    ): PurchaseSyncResult = TODO()
+    ): PurchaseSyncResult =
+        mutex.withLock {
+            val held = readStore() ?: return PurchaseSyncResult(storeRead = false)
+            val checks =
+                held
+                    .filter { it.isUsable && PlayProductIds.tierOf(it.productId) != null }
+                    .filter { userAsked || it.purchaseToken !in claimed }
+                    .map { check(it, accountToken, userAsked) }
+            PurchaseSyncResult(
+                tier = checks.mapNotNull { it.grant }.maxOrNull() ?: SubscriptionTier.FREE,
+                owned = held.filterNot { it.purchaseToken in claimed },
+                claimedByAnother = checks.any { it.report },
+                billingUnavailable = checks.any { it.billingUnavailable },
+            )
+        }
+
+    private class Check(
+        val grant: SubscriptionTier? = null,
+        val report: Boolean = false,
+        val billingUnavailable: Boolean = false,
+    )
+
+    @Suppress("SwallowedException")
+    private suspend fun readStore(): List<StorePurchase>? =
+        try {
+            store.purchases()
+        } catch (e: DomainError) {
+            null
+        }
+
+    @Suppress("SwallowedException")
+    private suspend fun check(
+        purchase: StorePurchase,
+        accountToken: String?,
+        userAsked: Boolean,
+    ): Check {
+        val tier = PlayProductIds.tierOf(purchase.productId)
+        return try {
+            when (server.verify(purchase.productId, purchase.purchaseToken)) {
+                PurchaseVerdict.ACTIVE -> {
+                    claimed -= purchase.purchaseToken
+                    Check(grant = tier)
+                }
+
+                PurchaseVerdict.CLAIMED -> {
+                    val first = claimed.add(purchase.purchaseToken)
+                    Check(report = userAsked || (first && !purchase.isAcknowledged))
+                }
+
+                PurchaseVerdict.PENDING, PurchaseVerdict.INACTIVE -> Check()
+            }
+        } catch (e: DomainError) {
+            val ours =
+                purchase.purchaseToken in boughtHere ||
+                    (purchase.accountId != null && purchase.accountId == accountToken)
+            Check(grant = tier.takeIf { ours }, billingUnavailable = e == DomainError.BillingUnavailable)
+        }
+    }
 }
