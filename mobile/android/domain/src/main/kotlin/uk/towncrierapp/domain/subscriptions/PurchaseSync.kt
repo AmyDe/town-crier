@@ -38,6 +38,9 @@ public class PurchaseSync(
         boughtHere += purchaseToken
     }
 
+    /** The store's purchases for this account. Empty when the store cannot be read. */
+    public suspend fun owned(): List<StorePurchase> = readStore().orEmpty()
+
     /** [userAsked] is true for a purchase or a restore, which checks and reports claimed purchases again. */
     public suspend fun run(
         accountToken: String?,

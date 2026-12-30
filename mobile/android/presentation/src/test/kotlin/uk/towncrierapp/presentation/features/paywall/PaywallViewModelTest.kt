@@ -109,6 +109,19 @@ class PaywallViewModelTest {
         }
 
     @Test
+    fun `buy buttons are hidden when the purchases held cannot be read`() =
+        runTest {
+            store.purchasesFailure = DomainError.PurchaseFailed
+            val sut = aViewModel()
+
+            sut.load()
+            advanceUntilIdle()
+
+            assertTrue(sut.buyable().isEmpty())
+            assertTrue(sut.uiState.value.isSellingUnavailable)
+        }
+
+    @Test
     fun `a store that never answers shows the error state`() =
         runTest {
             store.beforeProducts = { awaitCancellation() }

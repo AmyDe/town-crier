@@ -1,6 +1,7 @@
 package uk.towncrierapp.presentation.features.settings
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.extension.ExtendWith
 import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.auth.FakeAuthenticationService
@@ -8,8 +9,11 @@ import uk.towncrierapp.domain.profile.FakeUserProfileRepository
 import uk.towncrierapp.domain.profile.SubscriptionSource
 import uk.towncrierapp.domain.profile.aServerProfile
 import uk.towncrierapp.domain.settings.FakeAppearanceStore
+import uk.towncrierapp.domain.subscriptions.FakeSubscriptionServer
 import uk.towncrierapp.domain.subscriptions.FakeSubscriptionStore
 import uk.towncrierapp.domain.subscriptions.PlayProductIds
+import uk.towncrierapp.domain.subscriptions.PurchaseSync
+import uk.towncrierapp.domain.subscriptions.PurchaseVerdict
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.domain.subscriptions.aPurchase
 import uk.towncrierapp.presentation.MainDispatcherExtension
@@ -23,11 +27,14 @@ import kotlin.test.assertTrue
 internal fun aPlanSource(
     tier: MutableStateFlow<SubscriptionTier>,
     store: FakeSubscriptionStore = FakeSubscriptionStore(),
-) = SettingsPlanSource(tier, store)
+    sync: PurchaseSync = PurchaseSync(store, FakeSubscriptionServer()),
+) = SettingsPlanSource(tier, sync)
 
 @ExtendWith(MainDispatcherExtension::class)
 class SettingsPlanTest {
     private val store = FakeSubscriptionStore()
+    private val server = FakeSubscriptionServer()
+    private val sync = PurchaseSync(store, server)
 
     private fun loaded(
         source: SubscriptionSource? = null,
@@ -47,12 +54,25 @@ class SettingsPlanTest {
                 FakeAuthenticationService(),
                 FakeUserProfileRepository(fetchProfileResult = Result.success(profile)),
                 AppearanceCoordinator(FakeAppearanceStore()),
-                aPlanSource(MutableStateFlow(tier), store),
+                aPlanSource(MutableStateFlow(tier), store, sync),
                 "1.0",
             )
         viewModel.load()
         return viewModel.uiState.value
     }
+
+    @Test
+    fun `another account's Play purchase is not counted`() =
+        runTest {
+            store.purchases = listOf(aPurchase(PlayProductIds.LIFETIME))
+            server.verdicts["play-token"] = PurchaseVerdict.CLAIMED
+            sync.run(accountToken = "account-token")
+
+            val state = loaded(SubscriptionSource.APPLE)
+
+            assertFalse(state.holdsPlayLifetime)
+            assertTrue(state.canViewPlans)
+        }
 
     @Test
     fun `a free account can view plans and has nothing to manage`() {

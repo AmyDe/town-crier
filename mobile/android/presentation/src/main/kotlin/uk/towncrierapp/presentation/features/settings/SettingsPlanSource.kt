@@ -1,22 +1,14 @@
 package uk.towncrierapp.presentation.features.settings
 
 import kotlinx.coroutines.flow.StateFlow
-import uk.towncrierapp.domain.auth.DomainError
+import uk.towncrierapp.domain.subscriptions.PurchaseSync
 import uk.towncrierapp.domain.subscriptions.StorePurchase
-import uk.towncrierapp.domain.subscriptions.SubscriptionStore
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 
-/** The resolved tier, and the purchases Google Play holds on this device. */
+/** The resolved tier, and the account's Google Play purchases. */
 public class SettingsPlanSource(
     public val tier: StateFlow<SubscriptionTier>,
-    private val store: SubscriptionStore,
+    private val purchases: PurchaseSync,
 ) {
-    /** Empty when Play cannot be read. */
-    @Suppress("SwallowedException")
-    internal suspend fun playPurchases(): List<StorePurchase> =
-        try {
-            store.purchases()
-        } catch (e: DomainError) {
-            emptyList()
-        }
+    internal suspend fun playPurchases(): List<StorePurchase> = purchases.owned()
 }
