@@ -11,11 +11,7 @@ import (
 	"time"
 )
 
-type notifPurger interface {
-	PurgeOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
-}
-
-type devicePurger interface {
+type agedPurger interface {
 	PurgeOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
 }
 
@@ -31,10 +27,10 @@ type pollPurger interface {
 	Purge(ctx context.Context, now time.Time) (map[string]int64, error)
 }
 
-// Handler runs one pg-purge cycle and returns the rows deleted per table.
+// Handler runs one pg-purge cycle.
 type Handler struct {
-	notifs          notifPurger
-	devices         devicePurger
+	notifs          agedPurger
+	devices         agedPurger
 	deliveries      deliveryPurger
 	notifRetention  time.Duration
 	deviceRetention time.Duration
@@ -46,8 +42,8 @@ type Handler struct {
 // New wires the purge handler. notifRetention and deviceRetention are the
 // look-back windows. Webhook deliveries are always kept for seven days.
 func New(
-	notifs notifPurger,
-	devices devicePurger,
+	notifs agedPurger,
+	devices agedPurger,
 	deliveries deliveryPurger,
 	notifRetention time.Duration,
 	deviceRetention time.Duration,

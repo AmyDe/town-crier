@@ -37,8 +37,7 @@ const (
 )
 
 // OracleOutcome is what one oracle pass reports: Stop is set when a PlanIt
-// limit ended the pass early, and the counts are the dev trial's per-night
-// figures.
+// limit ended the pass early.
 type OracleOutcome struct {
 	Pages       int
 	Stop        StopReason

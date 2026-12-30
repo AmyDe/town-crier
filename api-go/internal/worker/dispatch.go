@@ -207,8 +207,7 @@ func runPoll(ctx context.Context, poller PollRunner, logger *slog.Logger) int {
 // runDigest keeps the span names "Digest Cycle" and "Hourly Digest Cycle" so
 // existing App Insights queries keep working.
 func runDigest(ctx context.Context, spanName string, budget time.Duration, digester DigestRunner, run func(DigestRunner, context.Context) error, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, spanName)
+	ctx, span := otel.Tracer(tracerName).Start(ctx, spanName)
 	defer span.End()
 
 	if digester == nil {
@@ -231,8 +230,7 @@ func runDigest(ctx context.Context, spanName string, budget time.Duration, diges
 // runDormant keeps the span name "Dormant Cleanup Cycle" so existing App
 // Insights queries keep working.
 func runDormant(ctx context.Context, runner DormantRunner, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, "Dormant Cleanup Cycle")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "Dormant Cleanup Cycle")
 	defer span.End()
 
 	if runner == nil {
@@ -255,8 +253,7 @@ func runDormant(ctx context.Context, runner DormantRunner, logger *slog.Logger) 
 }
 
 func runSweep(ctx context.Context, runner SweepRunner, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, "Subscription Sweep Cycle")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "Subscription Sweep Cycle")
 	defer span.End()
 
 	if runner == nil {
@@ -279,8 +276,7 @@ func runSweep(ctx context.Context, runner SweepRunner, logger *slog.Logger) int 
 }
 
 func runLedgerBackfill(ctx context.Context, runner LedgerBackfillRunner, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, "Subscription Ledger Backfill")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "Subscription Ledger Backfill")
 	defer span.End()
 
 	if runner == nil {
@@ -305,11 +301,8 @@ func runLedgerBackfill(ctx context.Context, runner LedgerBackfillRunner, logger 
 	return 0
 }
 
-// runStripeReconcile exits 0 with no runner, so the job stays green while
-// billing is off.
 func runStripeReconcile(ctx context.Context, runner StripeReconcileRunner, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, "Stripe Reconcile Cycle")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "Stripe Reconcile Cycle")
 	defer span.End()
 
 	if runner == nil {
@@ -335,11 +328,8 @@ func runStripeReconcile(ctx context.Context, runner StripeReconcileRunner, logge
 	return 0
 }
 
-// runPlayReconcile exits 0 with no runner, so the job stays green while Google
-// Play billing is off.
 func runPlayReconcile(ctx context.Context, runner PlayReconcileRunner, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, "Play Reconcile Cycle")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "Play Reconcile Cycle")
 	defer span.End()
 
 	if runner == nil {
@@ -366,10 +356,8 @@ func runPlayReconcile(ctx context.Context, runner PlayReconcileRunner, logger *s
 	return 0
 }
 
-// runPurge treats a nil runner as a deliberate no-op (exit 0), not a deployment error.
 func runPurge(ctx context.Context, runner PurgeRunner, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, "Postgres Purge Cycle")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "Postgres Purge Cycle")
 	defer span.End()
 
 	if runner == nil {
@@ -397,11 +385,8 @@ func runPurge(ctx context.Context, runner PurgeRunner, logger *slog.Logger) int 
 	return 0
 }
 
-// runAppStoreReconcile treats a nil runner as a deliberate no-op (exit 0):
-// unconfigured App Store key material must not crash-loop the job.
 func runAppStoreReconcile(ctx context.Context, runner AppStoreReconcileRunner, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, "App Store Reconcile Cycle")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "App Store Reconcile Cycle")
 	defer span.End()
 
 	if runner == nil {
@@ -432,8 +417,7 @@ func runAppStoreReconcile(ctx context.Context, runner AppStoreReconcileRunner, l
 // runSEOCatalog calls IndexNowSubmitter after a successful rebuild; its failure
 // exits 1 without undoing the catalog, so the job shows red and the next run resubmits.
 func runSEOCatalog(ctx context.Context, runner SEOCatalogRunner, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, "SEO Catalog Rebuild")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "SEO Catalog Rebuild")
 	defer span.End()
 
 	if runner == nil {
@@ -477,8 +461,7 @@ func runSEOCatalog(ctx context.Context, runner SEOCatalogRunner, logger *slog.Lo
 // runBackup fails closed: a nil runner means BACKUP_BLOB_URL or
 // BACKUP_CONTAINER was unset, and a silent skip would hide missing backups.
 func runBackup(ctx context.Context, runner BackupRunner, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, "Postgres Backup Cycle")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "Postgres Backup Cycle")
 	defer span.End()
 
 	if runner == nil {

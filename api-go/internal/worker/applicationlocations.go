@@ -44,8 +44,7 @@ func IsApplicationLocationsMode(mode string) bool {
 // RunApplicationLocations runs one application_locations job and returns the
 // process exit code. A nil runner or a runner error exits 1.
 func RunApplicationLocations(ctx context.Context, mode string, runner ApplicationLocationsRunner, logger *slog.Logger) int {
-	tracer := otel.Tracer(tracerName)
-	ctx, span := tracer.Start(ctx, "Application Locations "+mode)
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "Application Locations "+mode)
 	defer span.End()
 
 	if runner == nil {

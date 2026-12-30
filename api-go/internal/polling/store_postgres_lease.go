@@ -29,7 +29,6 @@ type PostgresLeaseStore struct {
 }
 
 // NewPostgresLeaseStore wires the store.
-// Each instance generates a fresh random holder id.
 func NewPostgresLeaseStore(db querier, now func() time.Time) *PostgresLeaseStore {
 	return &PostgresLeaseStore{
 		db:       db,
@@ -38,9 +37,7 @@ func NewPostgresLeaseStore(db querier, now func() time.Time) *PostgresLeaseStore
 	}
 }
 
-// tryAcquireLeaseQuery takes over an existing row only when its expires_at is
-// at or before $5 (now); a live peer lease makes the WHERE false, so RETURNING
-// yields no row.
+// A live peer lease makes the WHERE false, so RETURNING yields no row.
 const tryAcquireLeaseQuery = `
 INSERT INTO leases (id, holder_id, acquired_at, expires_at)
 VALUES ($1, $2, $3, $4)
