@@ -8,13 +8,14 @@ import uk.towncrierapp.domain.auth.DomainError
  * @property tier what the store's purchases grant this account now.
  * @property owned purchases not known to belong to someone else.
  * @property claimedByAnother the user must be told a purchase belongs to a different account.
+ * @property failure why the server could not be told about a purchase, or `null`.
  * @property storeRead `false` when the store could not be asked, so [owned] says nothing.
  */
 public data class PurchaseSyncResult(
     val tier: SubscriptionTier = SubscriptionTier.FREE,
     val owned: List<StorePurchase> = emptyList(),
     val claimedByAnother: Boolean = false,
-    val billingUnavailable: Boolean = false,
+    val failure: DomainError? = null,
     val storeRead: Boolean = true,
 )
 
@@ -48,14 +49,14 @@ public class PurchaseSync(
                 tier = checks.mapNotNull { it.grant }.maxOrNull() ?: SubscriptionTier.FREE,
                 owned = held.filterNot { it.purchaseToken in claimed },
                 claimedByAnother = checks.any { it.report },
-                billingUnavailable = checks.any { it.billingUnavailable },
+                failure = checks.firstNotNullOfOrNull { it.failure },
             )
         }
 
     private class Check(
         val grant: SubscriptionTier? = null,
         val report: Boolean = false,
-        val billingUnavailable: Boolean = false,
+        val failure: DomainError? = null,
     )
 
     @Suppress("SwallowedException")
@@ -66,7 +67,6 @@ public class PurchaseSync(
             null
         }
 
-    @Suppress("SwallowedException")
     private suspend fun check(
         purchase: StorePurchase,
         accountToken: String?,
@@ -91,7 +91,7 @@ public class PurchaseSync(
             val ours =
                 purchase.purchaseToken in boughtHere ||
                     (purchase.accountId != null && purchase.accountId == accountToken)
-            Check(grant = tier.takeIf { ours }, billingUnavailable = e == DomainError.BillingUnavailable)
+            Check(grant = tier.takeIf { ours }, failure = e)
         }
     }
 }

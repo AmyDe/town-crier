@@ -50,6 +50,10 @@ internal fun DomainError.userCopy(): ErrorCopy =
             ErrorCopy(R.string.error_title_purchase_pending, R.string.error_message_purchase_pending)
         }
 
+        DomainError.BillingUnavailable -> {
+            ErrorCopy(R.string.error_title_purchase, R.string.error_message_billing_unavailable)
+        }
+
         DomainError.PurchaseFailed,
         DomainError.PurchaseCancelled,
         DomainError.RestoreFailed,

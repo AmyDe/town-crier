@@ -17,6 +17,7 @@ import uk.towncrierapp.domain.profile.SubscriptionSource
 import uk.towncrierapp.domain.profile.aServerProfile
 import uk.towncrierapp.domain.settings.FakeAppearanceStore
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
+import uk.towncrierapp.presentation.subscriptions.PaymentNotice
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import uk.towncrierapp.presentation.appearance.AppearanceCoordinator
 import uk.towncrierapp.presentation.designsystem.Appearance

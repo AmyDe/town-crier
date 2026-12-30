@@ -5,6 +5,8 @@ import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.profile.SubscriptionSource
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.designsystem.Appearance
+import uk.towncrierapp.presentation.subscriptions.PaymentNotice
+import uk.towncrierapp.presentation.subscriptions.paymentNotice
 
 /** State for [SettingsScreen]/[SettingsViewModel]. */
 public data class SettingsUiState(
@@ -27,20 +29,7 @@ public data class SettingsUiState(
 
     public val isLifetime: Boolean get() = paidSource?.isLifetime == true
 
-    public val paymentNotice: PaymentNotice?
-        get() =
-            when (paidSource) {
-                SubscriptionSource.STRIPE, SubscriptionSource.STRIPE_LIFETIME -> PaymentNotice.WEBSITE
-
-                // A one-off Apple purchase has nothing to change or cancel.
-                SubscriptionSource.APPLE -> PaymentNotice.APP_STORE
-
-                SubscriptionSource.APPLE_LIFETIME,
-                SubscriptionSource.OFFER_CODE,
-                SubscriptionSource.ADMIN,
-                null,
-                -> null
-            }
+    public val paymentNotice: PaymentNotice? get() = paymentNotice(paidSource, playHoldsSubscription = false)
 
     /** What deleting the account does to the plan the user pays for, or `null` for nothing to warn about. */
     public val deletionWarning: DeletionWarning?
@@ -59,6 +48,9 @@ public data class SettingsUiState(
                 }
 
                 SubscriptionSource.APPLE_LIFETIME,
+                SubscriptionSource.GOOGLE,
+                SubscriptionSource.GOOGLE_LIFETIME,
+                SubscriptionSource.ELSEWHERE,
                 SubscriptionSource.OFFER_CODE,
                 SubscriptionSource.ADMIN,
                 null,
@@ -66,12 +58,6 @@ public data class SettingsUiState(
                     null
                 }
             }
-}
-
-/** Says where a plan bought elsewhere is paid for. It never links anywhere. */
-public enum class PaymentNotice {
-    WEBSITE,
-    APP_STORE,
 }
 
 /** An extra paragraph for the delete-account confirmation. */

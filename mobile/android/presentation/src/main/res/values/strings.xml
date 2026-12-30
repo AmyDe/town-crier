@@ -46,6 +46,7 @@
     <string name="error_message_not_found">The planning application could not be found.</string>
     <string name="error_message_notification_permission">Notification permission is required. Enable it in Settings.</string>
     <string name="error_message_purchase_pending">Your purchase is waiting for approval. We\'ll unlock it once it\'s approved.</string>
+    <string name="error_message_billing_unavailable">You can\'t buy a plan in the app just now. Please try again later.</string>
     <string name="error_message_purchase">There was a problem with your purchase. Please try again.</string>
     <string name="error_message_upgrade_required">This feature is on a higher plan. Upgrade to use it.</string>
     <string name="error_message_custom_shape">Draw a custom shape on Personal or Pro, instead of just a circle.</string>

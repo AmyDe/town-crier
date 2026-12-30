@@ -125,7 +125,7 @@ class PurchaseSyncTest {
             val result = run()
 
             assertEquals(SubscriptionTier.PRO, result.tier)
-            assertTrue(result.billingUnavailable)
+            assertEquals(DomainError.BillingUnavailable, result.failure)
         }
 
     @Test

@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
+import uk.towncrierapp.presentation.subscriptions.PaymentNotice
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 import uk.towncrierapp.presentation.designsystem.components.SectionHeader
 
@@ -52,6 +53,7 @@ private fun paymentNoticeRes(notice: PaymentNotice): Int =
     when (notice) {
         PaymentNotice.WEBSITE -> R.string.settings_payment_notice_website
         PaymentNotice.APP_STORE -> R.string.settings_payment_notice_app_store
+        PaymentNotice.ELSEWHERE -> R.string.payment_notice_elsewhere
     }
 
 private fun tierLabelRes(tier: SubscriptionTier): Int =
