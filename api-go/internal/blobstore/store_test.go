@@ -1,6 +1,7 @@
 package blobstore
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -32,29 +33,13 @@ func (f *fakeBlobAPI) download(_ context.Context, container, key string) (io.Rea
 	if f.downloadErr != nil {
 		return nil, f.downloadErr
 	}
-	return io.NopCloser(&sliceReader{data: f.downloadBody}), nil
+	return io.NopCloser(bytes.NewReader(f.downloadBody)), nil
 }
 
 func (f *fakeBlobAPI) upload(_ context.Context, container, key string, data []byte) error {
 	f.uploadN++
 	f.gotUpCont, f.gotUpKey, f.gotUpBytes = container, key, data
 	return f.uploadErr
-}
-
-// sliceReader is a minimal io.Reader over a byte slice so the fake body needs no
-// bytes.Reader import churn; it reads once then reports EOF.
-type sliceReader struct {
-	data []byte
-	off  int
-}
-
-func (r *sliceReader) Read(p []byte) (int, error) {
-	if r.off >= len(r.data) {
-		return 0, io.EOF
-	}
-	n := copy(p, r.data[r.off:])
-	r.off += n
-	return n, nil
 }
 
 func newTestStore(api blobAPI) *Store {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AmyDe/town-crier/api-go/internal/platform"
 	"github.com/AmyDe/town-crier/api-go/internal/platform/postgres"
 )
 
@@ -14,14 +15,10 @@ import (
 var lockRetryBackoffs = []time.Duration{5 * time.Second, 10 * time.Second, 20 * time.Second, 40 * time.Second}
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return fmt.Errorf("wait for retry: %w", ctx.Err())
-	case <-t.C:
-		return nil
+	if err := platform.Sleep(ctx, d); err != nil {
+		return fmt.Errorf("wait for retry: %w", err)
 	}
+	return nil
 }
 
 // retryOnLock runs fn and retries it only when it fails with SQLSTATE 55P03.

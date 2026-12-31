@@ -18,10 +18,6 @@ import java.time.format.DateTimeParseException
  * - `2026-06-12T09:30:00+00:00` — whole second, numeric offset.
  * - `2026-06-12T09:30:00Z` — whole second, `Z` offset.
  * - `2026-07-20T14:23:45.5Z` — fractional, `Z` offset.
- *
- * [DateTimeFormatter.ISO_OFFSET_DATE_TIME] accepts every one of these
- * (0-9 optional fractional digits, `Z` or `±hh:mm`) in one
- * `OffsetDateTime.parse` call.
  */
 public object DotNetTimeParser {
     /** Returns the parsed instant, or `null` on genuinely unparseable input — never throws. */

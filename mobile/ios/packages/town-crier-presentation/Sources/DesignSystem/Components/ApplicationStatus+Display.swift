@@ -5,10 +5,8 @@ extension ApplicationStatus {
 
   /// The user-facing label for this status.
   ///
-  /// We translate PlanIt's wire vocabulary into the language UK residents
-  /// actually use about planning outcomes (e.g. "Refused" rather than
-  /// "Rejected"). Display strings stay local; the wire raw values remain
-  /// PlanIt-canonical.
+  /// Uses UK planning wording (e.g. "Refused" for `rejected`); the wire raw
+  /// values stay PlanIt-canonical.
   public var displayLabel: String {
     switch self {
     case .undecided:

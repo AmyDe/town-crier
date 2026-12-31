@@ -101,15 +101,9 @@ var anonymousPatterns = map[string]struct{}{
 	// radius/limit clamps (a point+radius read is a far more attractive
 	// whole-table scraping target than the text search below).
 	"GET /v1/applications/near-point": {},
-	// The anonymous clusters endpoint is anonymous to Auth0: it
-	// backs the iOS anonymous browse map with the same PostGIS grid-aggregated
-	// clusters the authed watch-zone map renders (applications.FindClustersInZone),
-	// so a fresh install sees the fully clustered set across its
-	// radius circle instead of a client-side cluster over the near-point route's
-	// truncated 200-row page. Grid aggregates are LESS granular than near-point's
-	// raw rows, so this is no new scraping surface; it is metered solely by the
-	// per-IP AnonRateLimit plus its own radius clamp, identical
-	// to near-point's.
+	// The anonymous clusters endpoint backs the iOS anonymous browse map. Grid
+	// aggregates expose less than near-point's raw rows, so this is no new
+	// scraping surface; the per-IP AnonRateLimit plus a radius clamp meter it.
 	"GET /v1/applications/clusters": {},
 	// The by-slug application read is anonymous (public planning data only, no
 	// user/subscriber data, no refresh-on-tap): it resolves an authority slug to
@@ -119,7 +113,7 @@ var anonymousPatterns = map[string]struct{}{
 	"GET /v1/applications/by-slug/{authoritySlug}/{ref...}": {},
 	// The public share page is anonymous (public planning data only; no user data,
 	// no cookies, no client-IP logging): a server-rendered HTML page for a single
-	// application, the tracer surface of the shareable-page epic.
+	// application.
 	"GET /a/{authoritySlug}/{ref...}": {},
 	// The fixed App Store redirect behind the share page's "Get the app" links
 	// is anonymous: it takes no destination and records only a validated share code.

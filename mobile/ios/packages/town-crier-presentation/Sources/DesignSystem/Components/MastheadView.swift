@@ -1,15 +1,10 @@
 import SwiftUI
 
-/// The Public Notice masthead: a small-caps wordmark title set over
-/// a double rule, echoing a printed notice's banner. Used on top-level
-/// screen titles — Applications, Saved, and Watch Zones.
+/// Top-level screen title: a small-caps wordmark over a double rule.
 ///
-/// Rendered as ordinary scrollable content (not a toolbar principal item) so
-/// it composes with the existing `List`-based screens without disturbing
-/// their `.navigationTitle` (still present for VoiceOver/back-button
-/// correctness). The system nav bar's own rendered title text is separately
-/// suppressed on each of those screens via `View.mastheadNavigationBar()`,
-/// so this masthead row is the single VISIBLE title.
+/// Scrollable content rather than a toolbar item. Screens keep
+/// `.navigationTitle` for VoiceOver and the back button, and hide the system
+/// title with `View.mastheadNavigationBar()`.
 public struct MastheadView: View {
   public let title: String
 
