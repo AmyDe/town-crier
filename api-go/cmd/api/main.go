@@ -233,12 +233,9 @@ func waitBounded(ctx context.Context, wait func()) bool {
 	}
 }
 
-// probePostgresManagedIdentity opens the managed-identity Postgres pool, runs a
-// single SELECT current_user, and logs who we connected as. It exists solely to
-// make the "API connects passwordless" milestone provable from logs and is
-// strictly non-fatal: every failure is a Warn and never affects the running API.
-// The goroutine self-terminates within its own bounded timeout, so it owns its
-// lifetime and leaks nothing.
+// probePostgresManagedIdentity logs the database user the managed-identity pool
+// connects as. It is non-fatal: every failure is a Warn, and its own timeout
+// bounds its lifetime.
 func probePostgresManagedIdentity(logger *slog.Logger) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

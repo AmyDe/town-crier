@@ -18,8 +18,7 @@ var grantRolePattern = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 // buildGrantSweepSQL returns the idempotent post-migration grant sweep for role,
 // or an error if role is not a plain SQL identifier (in which case no SQL is
 // emitted). It re-grants the DML-only app role everything a migration may have
-// just created, ownership-agnostically via ON ALL TABLES / ALL SEQUENCES. It is
-// pure and unit-tested; grantAppRole is the thin DB wiring around it.
+// just created, ownership-agnostically via ON ALL TABLES / ALL SEQUENCES.
 func buildGrantSweepSQL(role string) (string, error) {
 	if !grantRolePattern.MatchString(role) {
 		return "", fmt.Errorf("invalid grant role %q: must be a plain SQL identifier", role)

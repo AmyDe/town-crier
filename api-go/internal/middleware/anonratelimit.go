@@ -16,9 +16,8 @@ import (
 // continuously. They are exempt from anonymous rate limiting: they carry no
 // user data, are not part of the scraping surface this middleware defends,
 // and metering them would only spend budget a genuine
-// anonymous caller could otherwise use. This is the chosen convention for the
-// ACA-probe exemption; keep it in lockstep with internal/health's registered
-// paths.
+// anonymous caller could otherwise use. Keep it in lockstep with
+// internal/health's registered paths.
 var healthCheckPaths = map[string]struct{}{
 	"/health":    {},
 	"/v1/health": {},

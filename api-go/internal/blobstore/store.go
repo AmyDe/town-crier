@@ -107,8 +107,6 @@ type azblobAPI struct {
 func (a azblobAPI) download(ctx context.Context, container, key string) (io.ReadCloser, error) {
 	resp, err := a.client.DownloadStream(ctx, container, key, nil)
 	if err != nil {
-		// Return the raw SDK error unwrapped so Store.Get can classify a not-found
-		// via bloberror.HasCode; Store.Get adds the context on a genuine failure.
 		return nil, err
 	}
 	return resp.Body, nil
