@@ -97,8 +97,23 @@ func grantFromTransaction(txn DecodedTransaction) (entitlements.Grant, bool) {
 	return g, true
 }
 
-// activate replaces the grant's window with the transaction's. autoRenew nil
-// keeps the stored value, or true for a new grant.
+// resubscribed reports whether txn buys a new period after g lapsed. The stored
+// status can still say active or grace then, but a renewal starts no later than
+// the end of the period it follows.
+func resubscribed(g *entitlements.Grant, txn DecodedTransaction) bool {
+	if g.PeriodEnd == nil || !txn.ExpiresDate.After(*g.PeriodEnd) {
+		return false
+	}
+	lapse := *g.PeriodEnd
+	if g.Status == entitlements.StatusGrace && g.GraceUntil != nil {
+		lapse = *g.GraceUntil
+	}
+	return ended(g) || txn.PurchaseDate.After(lapse)
+}
+
+// activate replaces the grant's window with the transaction's. A lifetime grant
+// never renews. Otherwise a nil autoRenew keeps the stored value, or gives true
+// for a new grant or a re-subscribe.
 func activate(txn DecodedTransaction, autoRenew *bool) grantMutation {
 	return func(existing *entitlements.Grant) *entitlements.Grant {
 		g, ok := grantFromTransaction(txn)
@@ -109,7 +124,7 @@ func activate(txn DecodedTransaction, autoRenew *bool) grantMutation {
 		lifetime := txn.Type == TransactionTypeNonConsumable
 		g.AutoRenew = !lifetime
 		if existing != nil {
-			g.AutoRenew = existing.AutoRenew && !lifetime
+			g.AutoRenew = !lifetime && (existing.AutoRenew || resubscribed(existing, txn))
 			g.HadTrial = g.HadTrial || existing.HadTrial
 		}
 		if autoRenew != nil && !lifetime {

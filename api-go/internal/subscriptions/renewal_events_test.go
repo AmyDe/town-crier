@@ -133,3 +133,34 @@ func TestRenewalEvents_PrimaryLedgerCancel(t *testing.T) {
 		t.Error("cancelled event is not marked as a trial")
 	}
 }
+
+func TestRenewalEvents_PrimaryLedgerExpiryThenResubscribe(t *testing.T) {
+	t.Parallel()
+	end := testNow.AddDate(0, 0, 5)
+	ledger := &fakeLedger{grants: []entitlements.Grant{{Source: entitlements.SourceApple, ExternalID: "orig-1",
+		Tier: entitlements.TierPro, ProductID: ProductProAnnual, BillingInterval: entitlements.IntervalYear,
+		Status: entitlements.StatusActive, PeriodEnd: &end, AutoRenew: true}}}
+	ledger.cache = entitlements.Project(entitlements.Cache{}, ledger.grants, testNow)
+	d := usePrimaryHandler(t, ledger)
+	d.byTxn.profile = d.byUser.profile
+	d.verifier.results["INNER"] = txnJSON(ProductProAnnual, testBundleID, "orig-1", futureExpiryMs())
+
+	deliverNotification(t, d, "DID_CHANGE_RENEWAL_STATUS", "uuid-off", autoRenewOff)
+	deliverNotification(t, d, "EXPIRED", "uuid-expired", autoRenewOff)
+	verifySubscription(t, d)
+
+	if got := ledger.cache.SubscriptionAutoRenew; got == nil || !*got {
+		t.Error("auto renew after verify is not true")
+	}
+
+	deliverNotification(t, d, "SUBSCRIBED", "uuid-again", autoRenewOn)
+
+	want := []subscriptionevents.EventType{
+		subscriptionevents.EventRenewalCancelled,
+		subscriptionevents.EventRevertedToFree,
+		subscriptionevents.EventPaidStarted,
+	}
+	if got := sentEvents(d.notifier.calls); !slices.Equal(got, want) {
+		t.Errorf("events = %v, want %v", got, want)
+	}
+}
