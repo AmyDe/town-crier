@@ -20,8 +20,10 @@ import uk.towncrierapp.data.subscriptions.DataStoreSubscriptionTierCache
 import uk.towncrierapp.domain.auth.AuthenticationService
 import uk.towncrierapp.domain.auth.SessionKeyStore
 import uk.towncrierapp.domain.profile.UserProfileRepository
+import uk.towncrierapp.domain.subscriptions.PurchaseSync
 import uk.towncrierapp.domain.subscriptions.SubscriptionTierCache
 import uk.towncrierapp.presentation.auth.AuthCoordinator
+import uk.towncrierapp.presentation.auth.SubscriptionTierResolver
 import uk.towncrierapp.presentation.session.ActivityHosts
 import uk.towncrierapp.presentation.session.SessionController
 import uk.towncrierapp.presentation.sharing.PendingLinkHolder
@@ -134,13 +136,12 @@ internal class AppGraph(
     val forceUpdate = ForceUpdateGraph(core)
     val push = PushGraph(core, sessionController::currentSessionToken)
     val webhooks = WebhooksGraph(core)
+    val billing = BillingGraph(core)
 
     /** One per signed-in account. */
-    fun newAuthCoordinator(): AuthCoordinator =
+    fun newAuthCoordinator(purchases: PurchaseSync): AuthCoordinator =
         AuthCoordinator(
-            authenticationService,
-            userProfileRepository,
-            tierCache,
+            SubscriptionTierResolver(authenticationService, userProfileRepository, tierCache, purchases),
             watchZones.repository,
             onboarding.repository,
             onOnboardingRequired = reviewPrompt.tracker::suppressThisSession,

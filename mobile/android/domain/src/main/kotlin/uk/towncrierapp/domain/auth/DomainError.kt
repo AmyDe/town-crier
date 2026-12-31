@@ -67,6 +67,9 @@ public sealed class DomainError : Exception() {
 
     public object ProductNotFound : DomainError()
 
+    /** The server cannot record Play purchases now. */
+    public object BillingUnavailable : DomainError()
+
     public object RestoreFailed : DomainError()
 
     public object DeviceLocalZoneLimitReached : DomainError()
@@ -118,6 +121,7 @@ public val DomainError.isRetryable: Boolean
     get() =
         when (this) {
             DomainError.NetworkUnavailable,
+            DomainError.BillingUnavailable,
             DomainError.SessionExpired,
             DomainError.PurchaseFailed,
             DomainError.RestoreFailed,

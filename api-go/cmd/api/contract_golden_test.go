@@ -26,6 +26,7 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/devicetokens"
 	"github.com/AmyDe/town-crier/api-go/internal/metrics"
 	"github.com/AmyDe/town-crier/api-go/internal/notifications"
+	"github.com/AmyDe/town-crier/api-go/internal/playbilling"
 	"github.com/AmyDe/town-crier/api-go/internal/profiles"
 	"github.com/AmyDe/town-crier/api-go/internal/savedapplications"
 	"github.com/AmyDe/town-crier/api-go/internal/watchzones"
@@ -152,6 +153,8 @@ type contractWorld struct {
 	apps     contractAppStore
 	hooks    webhookDeps
 	devices  *contractDeviceStore
+	play     *playbilling.Service
+	ledger   *contractLedger
 }
 
 func (w *contractWorld) router() http.Handler {
@@ -159,7 +162,7 @@ func (w *contractWorld) router() http.Handler {
 	return newRouter(validator, nil, w.profiles, profiles.NoOpAuth0Client{}, profiles.CascadeDeleters{}, profiles.ExportReaders{},
 		w.devices, nil, contractUnread{}, w.zones, w.apps, w.saved,
 		nil, nil, nil, nil, "", "", nil, nil, "", nil, metrics.New(noop.NewMeterProvider().Meter("contract")), nil, 60, 60,
-		pollingAdminDeps{}, nil, nil, nil, nil, w.hooks, fakeHideStore{}, slog.New(slog.DiscardHandler))
+		pollingAdminDeps{}, nil, nil, nil, nil, w.hooks, fakeHideStore{}, slog.New(slog.DiscardHandler), withPlayBilling(w.play))
 }
 
 func (w *contractWorld) profile() *profiles.UserProfile { return w.profiles.byID[contractUser] }
@@ -520,7 +523,7 @@ func contractCases() []contractCase {
 	allOff := profiles.NotificationPreferences{DigestDay: time.Monday}
 	allOn := profiles.NotificationPreferences{PushEnabled: true, DigestDay: time.Monday, EmailDigestEnabled: true, SavedDecisionPush: true, SavedDecisionEmail: true}
 
-	return append(webhookContractCases(), []contractCase{
+	return append(append(webhookContractCases(), playContractCases()...), []contractCase{
 		saveCase("saved-application-save"),
 		saveCase("saved-application-save-legacy"),
 		registerDeviceCase("device-token-register-ios", "Ios"),

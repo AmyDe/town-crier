@@ -24,6 +24,8 @@ startup = "1.2.0"
 
 playReview = "2.0.2"
 
+playBilling = "9.2.1"
+
 # Messaging only. Firebase Analytics and Crashlytics are banned.
 firebaseBom = "35.3.0"
 googleServices = "4.6.0"
@@ -69,6 +71,7 @@ auth0 = { module = "com.auth0.android:auth0", version.ref = "auth0" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastorePreferences" }
 androidx-startup-runtime = { module = "androidx.startup:startup-runtime", version.ref = "startup" }
 play-review-ktx = { module = "com.google.android.play:review-ktx", version.ref = "playReview" }
+play-billing-ktx = { module = "com.android.billingclient:billing-ktx", version.ref = "playBilling" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
 play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "playServicesMaps" }
 

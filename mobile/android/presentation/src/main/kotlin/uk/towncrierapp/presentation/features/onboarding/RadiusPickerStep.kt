@@ -27,6 +27,8 @@ import uk.towncrierapp.presentation.designsystem.components.CustomShapeUpsellGra
 import uk.towncrierapp.presentation.designsystem.components.FormColumn
 import uk.towncrierapp.presentation.designsystem.components.LargeZoneWarning
 import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
+import uk.towncrierapp.presentation.designsystem.components.UnlockLargerZonesChip
+import uk.towncrierapp.presentation.features.watchzones.CustomShapeUpsellSection
 import uk.towncrierapp.presentation.features.watchzones.RadiusFormatter
 
 private const val RADIUS_STEP_METRES = 100f
@@ -39,6 +41,8 @@ internal fun RadiusPickerStep(
     onConfirmClick: () -> Unit,
     onDrawCustomShapeClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onViewPlans: (() -> Unit)? = null,
+    onViewCustomShapePlans: (() -> Unit)? = null,
 ) {
     FormColumn(
         modifier = modifier,
@@ -83,8 +87,13 @@ internal fun RadiusPickerStep(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (state.canUnlockLargerRadius && onViewPlans != null) {
+            UnlockLargerZonesChip(onClick = onViewPlans)
+        }
         if (state.allowsCustomBoundary) {
             CustomShapeAvailableCard(onClick = onDrawCustomShapeClick)
+        } else if (onViewCustomShapePlans != null) {
+            CustomShapeUpsellSection(onViewPlans = onViewCustomShapePlans)
         }
         if (state.showsLargeZoneWarning) {
             LargeZoneWarning()

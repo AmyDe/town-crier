@@ -34,6 +34,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -202,6 +203,7 @@ private fun WatchZoneListBody(
                             zone = zone,
                             tradeFilterLine = state.tradeFilterLine(zone),
                             onClick = { onZoneSelected(zone) },
+                            onViewPlans = onViewPlansClick,
                         )
                     }
                 }
@@ -340,6 +342,7 @@ private fun WatchZoneRow(
     tradeFilterLine: TradeFilterLine?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onViewPlans: (() -> Unit)? = null,
 ) {
     Row(
         modifier =
@@ -376,7 +379,7 @@ private fun WatchZoneRow(
                 )
             }
             if (zone.paused) {
-                PausedZoneBadge(modifier = Modifier.padding(top = TownCrierSpacing.xs))
+                PausedZoneBadge(onViewPlans, modifier = Modifier.padding(top = TownCrierSpacing.xs))
             }
         }
         Icon(
@@ -387,15 +390,26 @@ private fun WatchZoneRow(
     }
 }
 
-// The outlined stamp of the design language. It opens nothing until there are plans to show.
 @Composable
-private fun PausedZoneBadge(modifier: Modifier = Modifier) {
+private fun PausedZoneBadge(
+    onViewPlans: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val color = TownCrierTheme.colors.statusWithdrawn
     val description = stringResource(R.string.watch_zone_paused_description)
+    val plansLabel = stringResource(R.string.trade_filters_plans_action)
     Row(
         modifier =
             modifier
-                .border(PAUSED_BORDER, color, MaterialTheme.shapes.small)
+                .then(
+                    if (onViewPlans == null) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(onClickLabel = plansLabel, role = Role.Button, onClick = onViewPlans)
+                    },
+                ).border(PAUSED_BORDER, color, MaterialTheme.shapes.small)
                 .padding(horizontal = TownCrierSpacing.sm, vertical = TownCrierSpacing.xs)
                 .clearAndSetSemantics { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically,

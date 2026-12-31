@@ -39,6 +39,10 @@ internal fun apiError(
                 DomainError.WebhookTestCooldown.takeIf { fields.string("error") == "webhook_test_cooldown" }
             }
 
+            503 -> {
+                DomainError.BillingUnavailable.takeIf { fields.string("error") == "billing_unavailable" }
+            }
+
             else -> {
                 null
             }

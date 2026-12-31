@@ -5,6 +5,8 @@ import uk.towncrierapp.domain.auth.DomainError
 import uk.towncrierapp.domain.profile.SubscriptionSource
 import uk.towncrierapp.domain.subscriptions.SubscriptionTier
 import uk.towncrierapp.presentation.designsystem.Appearance
+import uk.towncrierapp.presentation.subscriptions.PaymentNotice
+import uk.towncrierapp.presentation.subscriptions.paymentNotice
 
 /** State for [SettingsScreen]/[SettingsViewModel]. */
 public data class SettingsUiState(
@@ -21,26 +23,31 @@ public data class SettingsUiState(
     val appVersion: String = "",
     val subscriptionSource: SubscriptionSource? = null,
     val subscriptionAutoRenew: Boolean = false,
+    val isInTrial: Boolean = false,
+    /** The product of the subscription Google Play holds on this device. */
+    val playSubscriptionProductId: String? = null,
+    val holdsPlayLifetime: Boolean = false,
 ) {
     private val paidSource: SubscriptionSource?
         get() = subscriptionSource.takeIf { subscriptionTier != SubscriptionTier.FREE }
 
-    public val isLifetime: Boolean get() = paidSource?.isLifetime == true
+    public val isLifetime: Boolean
+        get() = subscriptionTier != SubscriptionTier.FREE && (holdsPlayLifetime || paidSource?.isLifetime == true)
 
-    public val paymentNotice: PaymentNotice?
-        get() =
-            when (paidSource) {
-                SubscriptionSource.STRIPE, SubscriptionSource.STRIPE_LIFETIME -> PaymentNotice.WEBSITE
+    public val paymentNotice: PaymentNotice? get() =
+        paymentNotice(
+            paidSource,
+            playHoldsSubscription =
+                playSubscriptionProductId != null,
+        )
 
-                // A one-off Apple purchase has nothing to change or cancel.
-                SubscriptionSource.APPLE -> PaymentNotice.APP_STORE
+    public val showsTrialBadge: Boolean get() = isInTrial && subscriptionTier != SubscriptionTier.FREE
 
-                SubscriptionSource.APPLE_LIFETIME,
-                SubscriptionSource.OFFER_CODE,
-                SubscriptionSource.ADMIN,
-                null,
-                -> null
-            }
+    public val canViewPlans: Boolean get() = !isLifetime
+
+    /** A Google plan on another Google account has no product here, so only the general list opens. */
+    public val canManageSubscription: Boolean
+        get() = playSubscriptionProductId != null || paidSource == SubscriptionSource.GOOGLE
 
     /** What deleting the account does to the plan the user pays for, or `null` for nothing to warn about. */
     public val deletionWarning: DeletionWarning?
@@ -51,14 +58,23 @@ public data class SettingsUiState(
                 }
 
                 SubscriptionSource.STRIPE_LIFETIME -> {
-                    DeletionWarning.WEBSITE_LIFETIME
+                    DeletionWarning.LIFETIME
                 }
 
                 SubscriptionSource.APPLE -> {
                     DeletionWarning.APP_STORE_SUBSCRIPTION.takeIf { subscriptionAutoRenew }
                 }
 
+                SubscriptionSource.GOOGLE -> {
+                    DeletionWarning.GOOGLE_PLAY_SUBSCRIPTION.takeIf { subscriptionAutoRenew }
+                }
+
+                SubscriptionSource.GOOGLE_LIFETIME -> {
+                    DeletionWarning.LIFETIME
+                }
+
                 SubscriptionSource.APPLE_LIFETIME,
+                SubscriptionSource.ELSEWHERE,
                 SubscriptionSource.OFFER_CODE,
                 SubscriptionSource.ADMIN,
                 null,
@@ -68,15 +84,10 @@ public data class SettingsUiState(
             }
 }
 
-/** Says where a plan bought elsewhere is paid for. It never links anywhere. */
-public enum class PaymentNotice {
-    WEBSITE,
-    APP_STORE,
-}
-
 /** An extra paragraph for the delete-account confirmation. */
 public enum class DeletionWarning {
     WEBSITE_SUBSCRIPTION,
-    WEBSITE_LIFETIME,
+    LIFETIME,
     APP_STORE_SUBSCRIPTION,
+    GOOGLE_PLAY_SUBSCRIPTION,
 }

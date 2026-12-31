@@ -36,6 +36,8 @@ class ErrorCopyTest {
                 ("Purchase Error" to "There was a problem with your purchase. Please try again."),
             DomainError.ProductNotFound to
                 ("Purchase Error" to "There was a problem with your purchase. Please try again."),
+            DomainError.BillingUnavailable to
+                ("Purchase Error" to "You can't buy a plan in the app just now. Please try again later."),
             DomainError.InsufficientEntitlement("pro") to
                 ("Upgrade Required" to "This feature is on a higher plan. Upgrade to use it."),
             DomainError.CustomShapeRequiresPaidPlan to

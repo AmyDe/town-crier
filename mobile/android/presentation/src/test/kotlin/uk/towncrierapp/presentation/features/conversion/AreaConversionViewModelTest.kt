@@ -12,7 +12,10 @@ import uk.towncrierapp.domain.watchzones.FakeWatchZoneRepository
 import uk.towncrierapp.domain.watchzones.aWatchZone
 import uk.towncrierapp.presentation.MainDispatcherExtension
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @ExtendWith(MainDispatcherExtension::class)
 class AreaConversionViewModelTest {
@@ -85,20 +88,6 @@ class AreaConversionViewModelTest {
             assertEquals(area, areas.current)
             gate.complete(Unit)
             assertEquals(false, sut.uiState.value.isSaving)
-        }
-
-    @Test
-    fun `a plan limit is shown and the area stays`() =
-        runTest {
-            zones.createFailWith = DomainError.InsufficientEntitlement("watchZones")
-            val sut = viewModel()
-            sut.openSheet()
-
-            sut.add()
-
-            assertEquals(DomainError.InsufficientEntitlement("watchZones"), sut.uiState.value.error)
-            assertEquals(true, sut.uiState.value.isSheetShown)
-            assertEquals(area, areas.current)
         }
 
     @Test
@@ -183,5 +172,22 @@ class AreaConversionViewModelTest {
             )
 
             assertNull(stored.current)
+        }
+
+    @Test
+    fun `a plan limit asks for the plans and keeps the area`() =
+        runTest {
+            zones.createFailWith = DomainError.InsufficientEntitlement("personal")
+            val sut = viewModel()
+            sut.offerAfterOnboarding()
+
+            sut.add()
+
+            assertTrue(sut.uiState.value.isPlanRefused)
+            assertNull(sut.uiState.value.error)
+            assertNotNull(sut.uiState.value.area)
+            assertTrue(sut.uiState.value.isSheetShown)
+            sut.onPlansShown()
+            assertFalse(sut.uiState.value.isPlanRefused)
         }
 }

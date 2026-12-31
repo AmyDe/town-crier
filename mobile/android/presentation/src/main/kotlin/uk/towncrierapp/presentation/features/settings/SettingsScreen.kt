@@ -53,6 +53,7 @@ public fun SettingsRoute(
     exportViewModel: DataExportViewModel,
     onBack: () -> Unit,
     onNotificationPreferencesClick: () -> Unit,
+    onViewPlansClick: () -> Unit,
     onWebhooksClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
@@ -80,6 +81,7 @@ public fun SettingsRoute(
         onBack = onBack,
         onAppearanceSelected = viewModel::setAppearance,
         onNotificationPreferencesClick = onNotificationPreferencesClick,
+        onViewPlansClick = onViewPlansClick,
         onWebhooksClick = onWebhooksClick,
         onPrivacyPolicyClick = onPrivacyPolicyClick,
         onTermsOfServiceClick = onTermsOfServiceClick,
@@ -102,6 +104,7 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     onAppearanceSelected: (Appearance) -> Unit,
     onNotificationPreferencesClick: () -> Unit,
+    onViewPlansClick: () -> Unit,
     onWebhooksClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
     onTermsOfServiceClick: () -> Unit,
@@ -135,7 +138,7 @@ internal fun SettingsScreen(
                 }
 
                 SettingsSection.SUBSCRIPTION -> {
-                    SubscriptionSection(state)
+                    SubscriptionSection(state = state, onViewPlansClick = onViewPlansClick)
                 }
 
                 SettingsSection.ATTRIBUTION -> {
@@ -268,8 +271,9 @@ private val DeletionWarning.textRes: Int
     get() =
         when (this) {
             DeletionWarning.WEBSITE_SUBSCRIPTION -> R.string.settings_delete_warning_website
-            DeletionWarning.WEBSITE_LIFETIME -> R.string.settings_delete_warning_website_lifetime
+            DeletionWarning.LIFETIME -> R.string.settings_delete_warning_website_lifetime
             DeletionWarning.APP_STORE_SUBSCRIPTION -> R.string.settings_delete_warning_app_store
+            DeletionWarning.GOOGLE_PLAY_SUBSCRIPTION -> R.string.settings_delete_warning_google_play
         }
 
 private fun shareExport(
@@ -305,6 +309,7 @@ private fun SettingsScreenPreview() {
             onBack = {},
             onAppearanceSelected = {},
             onNotificationPreferencesClick = {},
+            onViewPlansClick = {},
             onWebhooksClick = {},
             onPrivacyPolicyClick = {},
             onTermsOfServiceClick = {},
@@ -335,6 +340,7 @@ private fun SettingsScreenSiwaPreview() {
             onBack = {},
             onAppearanceSelected = {},
             onNotificationPreferencesClick = {},
+            onViewPlansClick = {},
             onWebhooksClick = {},
             onPrivacyPolicyClick = {},
             onTermsOfServiceClick = {},

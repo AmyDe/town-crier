@@ -49,6 +49,10 @@
     <string name="settings_signin_method_label">Sign-in Method</string>
     <string name="settings_notifications_header">Notifications</string>
     <string name="settings_current_plan_label">Current Plan</string>
+    <string name="settings_delete_warning_google_play">Deleting your account also cancels your Google Play subscription. You won\'t get a refund.</string>
+    <string name="settings_trial_badge">Trial</string>
+    <string name="settings_view_plans">View Plans</string>
+    <string name="settings_manage_subscription">Manage Subscription</string>
     <string name="settings_lifetime_badge">Lifetime</string>
     <string name="settings_payment_notice_website">You pay through towncrierapp.uk.</string>
     <string name="settings_payment_notice_app_store">You pay through the App Store. To change plan, open Town Crier on your iPhone. To cancel, use your iPhone\'s subscription settings.</string>

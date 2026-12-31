@@ -11,9 +11,10 @@ import kotlin.test.assertEquals
 
 private const val ME_PATH = "/v1/me"
 private const val USER_ID = "auth0|contract-user"
+private const val ACCOUNT_TOKEN = "00000000-0000-4000-8000-0000000000b1"
 
 private val unreadProfileKeys =
-    setOf("subscriptionPeriodEnd", "appAccountToken")
+    setOf("subscriptionPeriodEnd")
 
 private fun getCase(expected: ServerProfile) =
     ContractCase(
@@ -49,6 +50,7 @@ internal val profileContractCases: Map<String, ContractCase> =
                     savedDecisionEmail = true,
                     subscriptionSource = SubscriptionSource.APPLE,
                     subscriptionAutoRenew = true,
+                    appAccountToken = ACCOUNT_TOKEN,
                 ),
             ),
         "me-get-free" to
@@ -82,6 +84,7 @@ internal val profileContractCases: Map<String, ContractCase> =
                     savedDecisionEmail = true,
                     subscriptionSource = SubscriptionSource.APPLE,
                     subscriptionAutoRenew = true,
+                    appAccountToken = ACCOUNT_TOKEN,
                 ),
             ),
         "me-update-off" to
@@ -103,6 +106,7 @@ internal val profileContractCases: Map<String, ContractCase> =
                     savedDecisionEmail = false,
                     subscriptionSource = SubscriptionSource.APPLE,
                     subscriptionAutoRenew = true,
+                    appAccountToken = ACCOUNT_TOKEN,
                 ),
             ),
     )

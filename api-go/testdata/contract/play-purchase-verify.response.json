@@ -1,0 +1,19 @@
+{
+  "tier": "Pro",
+  "subscriptionExpiry": "2099-06-01T00:00:00+00:00",
+  "entitlements": [
+    "StatusChangeAlerts",
+    "DecisionUpdateAlerts",
+    "HourlyDigestEmails"
+  ],
+  "watchZoneLimit": 2147483647,
+  "inTrial": false,
+  "subscriptionSource": "google",
+  "purchases": [
+    {
+      "productId": "uk.towncrierapp.pro",
+      "state": "active",
+      "acknowledged": true
+    }
+  ]
+}

@@ -76,6 +76,7 @@ private fun WatchZonesTab(shell: Shell) {
         },
         onAddZone = { shell.navController.navigate(WatchZoneEditorDestination()) },
         onSettingsClick = shell::openSettings,
+        onViewPlans = shell.session::openPaywall,
         notice = { AreaConversionRow(conversion) },
     )
 }
@@ -147,5 +148,6 @@ private fun WatchZoneEditor(
         leaveGuard = shell.leaveGuard,
         onSaveSuccess = { navController.popBackStack() },
         onDismiss = navController::popBackStack,
+        onViewPlans = shell.session::openPaywall,
     )
 }

@@ -49,9 +49,7 @@ class AuthCoordinatorTest {
             val tierCache = FakeSubscriptionTierCache(stored = SubscriptionTier.FREE)
             val sut =
                 AuthCoordinator(
-                    authService,
-                    userProfileRepository,
-                    tierCache,
+                    aResolver(authService, userProfileRepository, tierCache),
                     FakeWatchZoneRepository(),
                     FakeOnboardingRepository(),
                 )
@@ -74,9 +72,7 @@ class AuthCoordinatorTest {
             val tierCache = FakeSubscriptionTierCache(stored = SubscriptionTier.PRO)
             val sut =
                 AuthCoordinator(
-                    authService,
-                    userProfileRepository,
-                    tierCache,
+                    aResolver(authService, userProfileRepository, tierCache),
                     FakeWatchZoneRepository(),
                     FakeOnboardingRepository(),
                 )
@@ -102,9 +98,7 @@ class AuthCoordinatorTest {
             val tierCache = FakeSubscriptionTierCache(stored = SubscriptionTier.FREE)
             val sut =
                 AuthCoordinator(
-                    authService,
-                    userProfileRepository,
-                    tierCache,
+                    aResolver(authService, userProfileRepository, tierCache),
                     FakeWatchZoneRepository(),
                     FakeOnboardingRepository(),
                 )
@@ -131,9 +125,7 @@ class AuthCoordinatorTest {
             val tierCache = FakeSubscriptionTierCache(stored = SubscriptionTier.FREE)
             val sut =
                 AuthCoordinator(
-                    authService,
-                    userProfileRepository,
-                    tierCache,
+                    aResolver(authService, userProfileRepository, tierCache),
                     FakeWatchZoneRepository(),
                     FakeOnboardingRepository(),
                 )
@@ -156,9 +148,7 @@ class AuthCoordinatorTest {
             val tierCache = FakeSubscriptionTierCache()
             val sut =
                 AuthCoordinator(
-                    authService,
-                    userProfileRepository,
-                    tierCache,
+                    aResolver(authService, userProfileRepository, tierCache),
                     FakeWatchZoneRepository(),
                     FakeOnboardingRepository(),
                 )
@@ -172,9 +162,7 @@ class AuthCoordinatorTest {
     fun `onboardingPresentation starts Undetermined before onSignedIn has run`() {
         val sut =
             AuthCoordinator(
-                FakeAuthenticationService(),
-                FakeUserProfileRepository(),
-                FakeSubscriptionTierCache(),
+                aResolver(FakeAuthenticationService(), FakeUserProfileRepository(), FakeSubscriptionTierCache()),
                 FakeWatchZoneRepository(),
                 FakeOnboardingRepository(),
             )
@@ -187,9 +175,7 @@ class AuthCoordinatorTest {
         runTest {
             val sut =
                 AuthCoordinator(
-                    FakeAuthenticationService(),
-                    FakeUserProfileRepository(),
-                    FakeSubscriptionTierCache(),
+                    aResolver(FakeAuthenticationService(), FakeUserProfileRepository(), FakeSubscriptionTierCache()),
                     FakeWatchZoneRepository(stored = mutableListOf()),
                     FakeOnboardingRepository(),
                 )
@@ -204,9 +190,7 @@ class AuthCoordinatorTest {
         runTest {
             val sut =
                 AuthCoordinator(
-                    FakeAuthenticationService(),
-                    FakeUserProfileRepository(),
-                    FakeSubscriptionTierCache(),
+                    aResolver(FakeAuthenticationService(), FakeUserProfileRepository(), FakeSubscriptionTierCache()),
                     FakeWatchZoneRepository(stored = mutableListOf(aWatchZone())),
                     FakeOnboardingRepository(),
                 )
@@ -222,9 +206,7 @@ class AuthCoordinatorTest {
             val watchZoneRepository = FakeWatchZoneRepository().apply { zonesFailWith = DomainError.NetworkUnavailable }
             val sut =
                 AuthCoordinator(
-                    FakeAuthenticationService(),
-                    FakeUserProfileRepository(),
-                    FakeSubscriptionTierCache(),
+                    aResolver(FakeAuthenticationService(), FakeUserProfileRepository(), FakeSubscriptionTierCache()),
                     watchZoneRepository,
                     FakeOnboardingRepository(),
                 )
@@ -238,9 +220,7 @@ class AuthCoordinatorTest {
     fun `onOnboardingCompleted forces onboardingPresentation to NotRequired`() {
         val sut =
             AuthCoordinator(
-                FakeAuthenticationService(),
-                FakeUserProfileRepository(),
-                FakeSubscriptionTierCache(),
+                aResolver(FakeAuthenticationService(), FakeUserProfileRepository(), FakeSubscriptionTierCache()),
                 FakeWatchZoneRepository(stored = mutableListOf()),
                 FakeOnboardingRepository(),
             )
@@ -267,7 +247,7 @@ class AuthCoordinatorTest {
                         return aServerProfile(tier = SubscriptionTier.PRO)
                     }
 
-                    override suspend fun fetchProfile(): ServerProfile? = error("not used by this test")
+                    override suspend fun fetchProfile(): ServerProfile? = null
 
                     override suspend fun updatePreferences(preferences: UserPreferences): ServerProfile =
                         error("not used by this test")
@@ -294,9 +274,7 @@ class AuthCoordinatorTest {
                 }
             val sut =
                 AuthCoordinator(
-                    FakeAuthenticationService(),
-                    userProfileRepository,
-                    FakeSubscriptionTierCache(),
+                    aResolver(FakeAuthenticationService(), userProfileRepository, FakeSubscriptionTierCache()),
                     watchZoneRepository,
                     FakeOnboardingRepository(),
                 )
@@ -314,7 +292,12 @@ class AuthCoordinatorTest {
         zones: FakeWatchZoneRepository = FakeWatchZoneRepository(mutableListOf(aWatchZone())),
         onboarding: FakeOnboardingRepository = FakeOnboardingRepository(),
         onOnboardingRequired: () -> Unit = {},
-    ) = AuthCoordinator(authService, userProfileRepository, tierCache, zones, onboarding, onOnboardingRequired)
+    ) = AuthCoordinator(
+        aResolver(authService, userProfileRepository, tierCache),
+        zones,
+        onboarding,
+        onOnboardingRequired,
+    )
 
     @Test
     fun `the cached tier shows before the network answers`() =
@@ -330,9 +313,7 @@ class AuthCoordinatorTest {
                 }
             val sut =
                 AuthCoordinator(
-                    FakeAuthenticationService(),
-                    profiles,
-                    FakeSubscriptionTierCache(SubscriptionTier.PRO),
+                    aResolver(FakeAuthenticationService(), profiles, FakeSubscriptionTierCache(SubscriptionTier.PRO)),
                     zones,
                     FakeOnboardingRepository(),
                 )
@@ -437,9 +418,7 @@ class AuthCoordinatorTest {
             val tierCache = FakeSubscriptionTierCache()
             val sut =
                 AuthCoordinator(
-                    FakeAuthenticationService(),
-                    profiles,
-                    tierCache,
+                    aResolver(FakeAuthenticationService(), profiles, tierCache),
                     FakeWatchZoneRepository(),
                     FakeOnboardingRepository(),
                 )

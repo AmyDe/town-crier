@@ -45,6 +45,7 @@ public fun WebhookRoute(
     viewModel: WebhookViewModel,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onViewPlans: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
@@ -81,6 +82,7 @@ public fun WebhookRoute(
         onRemove = act { viewModel.askToRemove(true) },
         modifier = modifier,
         snackbarHost = snackbarHost,
+        onViewPlans = onViewPlans,
     )
 
     if (state.isConfirmingRemove) {
@@ -110,6 +112,7 @@ internal fun WebhookScreen(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHost: SnackbarHostState = remember { SnackbarHostState() },
+    onViewPlans: (() -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -143,7 +146,7 @@ internal fun WebhookScreen(
                 }
 
                 WebhookContent.Upsell -> {
-                    UpsellSection(formActions.onOpenPage)
+                    UpsellSection(formActions.onOpenPage, onViewPlans = onViewPlans)
                 }
 
                 WebhookContent.Empty -> {
@@ -151,22 +154,46 @@ internal fun WebhookScreen(
                 }
 
                 is WebhookContent.Configured -> {
-                    val webhook = content.webhook
-                    if (state.showsEditableForm) EditableSections(state, formActions) else PausedSection(webhook)
-                    StatusSection(webhook)
-                    ActionsSection(
-                        actions = state.actions,
-                        isBusy = state.isBusy,
-                        testResult = state.testResult,
-                        onSendTest = onSendTest,
-                        onRotateSecret = onRotateSecret,
-                        onRemove = onRemove,
+                    ConfiguredSections(
+                        content.webhook,
+                        state,
+                        formActions,
+                        onSendTest,
+                        onRotateSecret,
+                        onRemove,
+                        onViewPlans,
                     )
                 }
             }
             FeedbackSection(isBusy = state.isBusy, problem = state.problem, failureCount = state.failureCount)
         }
     }
+}
+
+@Composable
+private fun ConfiguredSections(
+    webhook: Webhook,
+    state: WebhookUiState,
+    formActions: WebhookFormActions,
+    onSendTest: () -> Unit,
+    onRotateSecret: () -> Unit,
+    onRemove: () -> Unit,
+    onViewPlans: (() -> Unit)?,
+) {
+    if (state.showsEditableForm) {
+        EditableSections(state, formActions)
+    } else {
+        PausedSection(webhook, onViewPlans = onViewPlans)
+    }
+    StatusSection(webhook)
+    ActionsSection(
+        actions = state.actions,
+        isBusy = state.isBusy,
+        testResult = state.testResult,
+        onSendTest = onSendTest,
+        onRotateSecret = onRotateSecret,
+        onRemove = onRemove,
+    )
 }
 
 @Composable

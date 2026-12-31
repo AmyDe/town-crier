@@ -37,6 +37,9 @@ public data class OnboardingUiState(
     val polygonVertices: List<Coordinate> = emptyList(),
     val boundaryError: DomainError? = null,
 ) {
+    val canUnlockLargerRadius: Boolean
+        get() = tier < SubscriptionTier.PRO
+
     /** False on the first step, where Back leaves the app. */
     val canGoBack: Boolean
         get() = step != OnboardingStep.Welcome

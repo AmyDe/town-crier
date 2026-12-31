@@ -37,21 +37,21 @@ public class SettingsViewModel(
     private val authenticationService: AuthenticationService,
     private val userProfileRepository: UserProfileRepository,
     private val appearanceCoordinator: AppearanceCoordinator,
-    tier: StateFlow<SubscriptionTier>,
+    private val plan: SettingsPlanSource,
     appVersion: String,
     private val signOutSupport: SettingsSignOutSupport = SettingsSignOutSupport(),
 ) : ViewModel() {
     private var isSigningOut = false
 
     private val _uiState =
-        MutableStateFlow(SettingsUiState(subscriptionTier = tier.value, appVersion = appVersion))
+        MutableStateFlow(SettingsUiState(subscriptionTier = plan.tier.value, appVersion = appVersion))
     public val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
         appearanceCoordinator.appearance
             .onEach { appearance -> _uiState.update { it.copy(appearance = appearance) } }
             .launchIn(viewModelScope)
-        tier
+        plan.tier
             .onEach { value -> _uiState.update { it.copy(subscriptionTier = value) } }
             .launchIn(viewModelScope)
     }
@@ -61,6 +61,7 @@ public class SettingsViewModel(
     // Offline, the account rows stay blank; the rest of the screen still works.
     public fun load() {
         loadSubscriptionSource()
+        loadPlayPurchases()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val session =
@@ -92,12 +93,25 @@ public class SettingsViewModel(
                     it.copy(
                         subscriptionSource = profile.subscriptionSource,
                         subscriptionAutoRenew = profile.subscriptionAutoRenew,
+                        isInTrial = profile.subscriptionInTrial,
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
                 // See above.
+            }
+        }
+    }
+
+    private fun loadPlayPurchases() {
+        viewModelScope.launch {
+            val held = plan.playPurchases().filter { it.isUsable }
+            _uiState.update { state ->
+                state.copy(
+                    playSubscriptionProductId = held.firstOrNull { !it.isLifetime }?.productId,
+                    holdsPlayLifetime = held.any { it.isLifetime },
+                )
             }
         }
     }

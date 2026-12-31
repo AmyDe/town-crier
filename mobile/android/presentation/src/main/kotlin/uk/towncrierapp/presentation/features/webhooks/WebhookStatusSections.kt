@@ -18,6 +18,7 @@ import uk.towncrierapp.domain.webhooks.WebhookDelivery
 import uk.towncrierapp.presentation.R
 import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
+import uk.towncrierapp.presentation.designsystem.components.PrimaryButton
 import java.time.Instant
 import java.time.ZoneId
 
@@ -25,9 +26,13 @@ import java.time.ZoneId
 internal fun PausedSection(
     webhook: Webhook,
     modifier: Modifier = Modifier,
+    onViewPlans: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TownCrierSpacing.sm)) {
         Text(text = stringResource(R.string.webhooks_paused), style = MaterialTheme.typography.bodyLarge)
+        if (onViewPlans != null) {
+            PrimaryButton(text = stringResource(R.string.webhooks_view_plans), onClick = onViewPlans)
+        }
         SelectionContainer { Text(text = webhook.url, style = TownCrierTheme.mono) }
         LabelledValue(
             label = stringResource(R.string.webhooks_format_label),

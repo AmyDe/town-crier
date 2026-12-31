@@ -32,6 +32,8 @@ public data class AreaConversionUiState(
     val failureCount: Int = 0,
     /** Counts the zones this has created, so that a list of zones knows to read again. */
     val addedCount: Int = 0,
+    /** The plan allows no more zones, and the plans have not been shown yet. */
+    val isPlanRefused: Boolean = false,
 ) {
     public val showsRow: Boolean get() = area != null && !isRowHidden
 }
@@ -90,9 +92,13 @@ public class AreaConversionViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DomainError) {
-                _uiState.update { it.copy(isSaving = false, error = e, failureCount = it.failureCount + 1) }
+                _uiState.update { it.failed(e) }
             }
         }
+    }
+
+    public fun onPlansShown() {
+        _uiState.update { it.copy(isPlanRefused = false) }
     }
 
     public fun requestDiscard() {
@@ -120,3 +126,10 @@ public class AreaConversionViewModel(
     private fun WatchZone.covers(area: AnonymousArea): Boolean =
         abs(radiusMetres - area.radiusMetres) < SAME_RADIUS_METRES && area.isCentredAt(centre)
 }
+
+private fun AreaConversionUiState.failed(failure: DomainError): AreaConversionUiState =
+    if (failure is DomainError.InsufficientEntitlement) {
+        copy(isSaving = false, isPlanRefused = true)
+    } else {
+        copy(isSaving = false, error = failure, failureCount = failureCount + 1)
+    }
