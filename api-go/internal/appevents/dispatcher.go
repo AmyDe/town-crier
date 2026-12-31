@@ -210,13 +210,11 @@ func (d *Dispatcher) Dispatch(ctx context.Context) (Result, error) {
 		d.tag(ctx, live)
 	}
 
-	attempted := 0
 	var lastErr error
 	for _, e := range live {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		attempted++
 		sent, stale, err := d.process(ctx, e, now)
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
@@ -239,8 +237,8 @@ func (d *Dispatcher) Dispatch(ctx context.Context) (Result, error) {
 			res.Stale++
 		}
 	}
-	if attempted > 0 && res.Failed == attempted {
-		return res, fmt.Errorf("all %d attempted events failed: %w", attempted, lastErr)
+	if len(live) > 0 && res.Failed == len(live) {
+		return res, fmt.Errorf("all %d attempted events failed: %w", len(live), lastErr)
 	}
 	return res, nil
 }

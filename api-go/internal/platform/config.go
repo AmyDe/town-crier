@@ -30,8 +30,7 @@ type Config struct {
 	Port     string
 	LogLevel slog.Level
 
-	// Auth0Domain and Auth0Audience configure JWT validation. They are absent
-	// on the dev Go app until infra wires them; an empty value is
+	// Auth0Domain and Auth0Audience configure JWT validation. An empty value is
 	// valid and yields a deny-all validator rather than a startup failure.
 	Auth0Domain   string
 	Auth0Audience string
@@ -375,7 +374,7 @@ func LoadConfig() (Config, error) {
 		LogLevel:           slog.LevelInfo,
 		Auth0Domain:        os.Getenv("AUTH0_DOMAIN"),
 		Auth0Audience:      os.Getenv("AUTH0_AUDIENCE"),
-		CorsAllowedOrigins: parseOrigins(os.Getenv("CORS_ALLOWED_ORIGINS")),
+		CorsAllowedOrigins: splitList(os.Getenv("CORS_ALLOWED_ORIGINS"), defaultCorsOrigin),
 
 		AnonRateLimitBurst:           getenvInt("ANON_RATE_LIMIT_BURST", 120),
 		AnonRateLimitRefillPerMinute: getenvInt("ANON_RATE_LIMIT_REFILL_PER_MINUTE", 60),
@@ -396,7 +395,7 @@ func LoadConfig() (Config, error) {
 		SiteBuildKey:         os.Getenv("SITE_BUILD_KEY"),
 
 		AppleBundleID:     getenv("APPLE_BUNDLE_ID", defaultAppleBundleID),
-		AppleEnvironments: parseAppleEnvironments(os.Getenv("APPLE_ENVIRONMENT")),
+		AppleEnvironments: splitList(os.Getenv("APPLE_ENVIRONMENT"), defaultAppleEnvironment),
 
 		AppStoreReconcileEnabled:       getenvBool("APPSTORE_RECONCILE_ENABLED"),
 		AppStoreServerAPIKey:           NewSecret(os.Getenv("APPSTORE_SERVER_API_KEY")),
@@ -522,44 +521,25 @@ func parseLedgerMode(raw string) (LedgerMode, error) {
 	}
 }
 
-// parseOrigins splits a comma-separated origins list, trims whitespace, and
-// drops empty entries. An empty or all-empty input falls back to the dev
-// default when no origins are configured.
-func parseOrigins(raw string) []string {
-	origins := make([]string, 0, 1)
+// splitList splits a comma-separated list, trims whitespace and drops empty
+// entries. An empty or all-empty input returns []string{fallback}.
+func splitList(raw, fallback string) []string {
+	items := make([]string, 0, 1)
 	for _, part := range strings.Split(raw, ",") {
 		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			origins = append(origins, trimmed)
+			items = append(items, trimmed)
 		}
 	}
-	if len(origins) == 0 {
-		return []string{defaultCorsOrigin}
+	if len(items) == 0 {
+		return []string{fallback}
 	}
-	return origins
+	return items
 }
 
 // defaultAppleEnvironment is the production environment value. A deployment
 // that does not configure APPLE_ENVIRONMENT rejects sandbox transactions,
 // which is the safe default for production.
 const defaultAppleEnvironment = "Production"
-
-// parseAppleEnvironments splits a comma-separated list of Apple StoreKit
-// environment names, trims whitespace, and drops empty entries. An empty or
-// all-empty input returns [defaultAppleEnvironment], so an unconfigured
-// production deployment rejects sandbox transactions by default.
-// Values are stored as-is; callers compare case-insensitively.
-func parseAppleEnvironments(raw string) []string {
-	envs := make([]string, 0, 1)
-	for _, part := range strings.Split(raw, ",") {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			envs = append(envs, trimmed)
-		}
-	}
-	if len(envs) == 0 {
-		return []string{defaultAppleEnvironment}
-	}
-	return envs
-}
 
 func emailProvider(raw string) string {
 	if v := strings.ToLower(strings.TrimSpace(raw)); v != "" {
