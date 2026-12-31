@@ -99,7 +99,6 @@ internal inline fun log(
     if (enableDebugLogging) logLine(message())
 }
 
-// Never called by plain JVM unit tests, which have no android.util.Log.
 internal fun logToLogcat(line: String) {
     Log.d("ApiClient", line)
 }

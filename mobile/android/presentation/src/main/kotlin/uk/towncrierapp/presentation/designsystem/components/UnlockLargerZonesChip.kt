@@ -30,10 +30,8 @@ import uk.towncrierapp.presentation.designsystem.TownCrierSpacing
 import uk.towncrierapp.presentation.designsystem.TownCrierTheme
 
 /**
- * In-context upsell affordance beneath the radius slider when the user's
- * tier caps their radius below Pro's 10 km ceiling — a tappable chip rather
- * than a drag-past-the-cap gesture. With no [onClick] it only informs. Sells the whole upgrade, not just a
- * bigger radius (copy shared verbatim with [uk.towncrierapp.presentation.features.watchzones.WatchZoneInlineUpsellCard]).
+ * An upsell chip for a user whose tier caps the watch zone radius below Pro's 10 km. With no [onClick] it only
+ * informs.
  */
 @Composable
 public fun UnlockLargerZonesChip(

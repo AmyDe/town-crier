@@ -26,13 +26,9 @@ public data class StatusDisplay(
 )
 
 /**
- * The exact status -> (label, token, icon) table from the design spec: the
- * six known/actionable statuses get a friendly label and their own status
- * color; [ApplicationStatus.Unresolved]/[ApplicationStatus.Referred]/
- * [ApplicationStatus.NotAvailable] display AS-IS (their own wire value,
- * server-supplied dynamic text — not a hardcoded UI string) in
- * `tcTextTertiary`; a genuinely unrecognised [ApplicationStatus.Unknown]
- * value falls back to the literal word "Unknown", also in `tcTextTertiary`.
+ * The label, colour and icon for [status]. [ApplicationStatus.Unresolved], [ApplicationStatus.Referred] and
+ * [ApplicationStatus.NotAvailable] show their wire value as it is, and [ApplicationStatus.Unknown] shows "Unknown";
+ * all four use the tertiary text colour.
  */
 @Composable
 public fun statusDisplay(status: ApplicationStatus): StatusDisplay {
