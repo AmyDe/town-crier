@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// In-context upsell affordance surfaced beneath the radius slider when the
-/// user's tier caps their watch zones below the full set of paid benefits.
-/// Tapping it opens the subscription paywall. Uses the brand amber at 15%
-/// opacity so it reads as an invitation, not an error.
+/// Upsell shown beneath the radius slider when the user's tier caps their
+/// watch zones; tapping it opens the paywall.
 public struct UnlockLargerZonesChip: View {
   enum Copy {
     static let title = "Do more with a plan"

@@ -2,12 +2,8 @@
   import SwiftUI
   import UIKit
 
-  /// Thin SwiftUI wrapper around `UIActivityViewController` so a file (or any
-  /// activity item) can be shared via the standard iOS share sheet — Save to
-  /// Files, AirDrop, Mail, and so on. Used to hand the GDPR data-export `.json`
-  /// file to the user from Settings, and the public link from application
-  /// detail. `onCompleted` fires only when the user finishes a share, with the
-  /// raw activity type.
+  /// SwiftUI wrapper around `UIActivityViewController`. `onCompleted` fires only
+  /// when the user finishes a share, with the raw activity type.
   public struct ShareSheet: UIViewControllerRepresentable {
     private let activityItems: [Any]
     private let onCompleted: ((String?) -> Void)?
