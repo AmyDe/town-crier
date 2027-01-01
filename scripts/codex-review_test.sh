@@ -27,8 +27,8 @@ FAKE
 chmod +x "$tmp/bin/codex" "$tmp/bin/bd"
 export PATH="$tmp/bin:$PATH" FAKE_DIR="$tmp"
 
-pass='{"verdict":"pass","summary":"fine","findings":[],"not_checked":[]}'
-bad='{"verdict":"needs-work","summary":"broken","findings":[{"severity":"blocking","title":"loses rows","location":"a.go:1","failure_scenario":"x","suggestion":"y"}],"not_checked":[]}'
+pass='{"verdict":"pass","summary":"fine","findings":[],"standards_checked":[],"not_checked":[]}'
+bad='{"verdict":"needs-work","summary":"broken","findings":[{"severity":"blocking","title":"loses rows","location":"a.go:1","failure_scenario":"x","suggestion":"y"}],"standards_checked":[],"not_checked":[]}'
 
 git init -q -b main "$tmp/town-crier"
 git -C "$tmp/town-crier" config receive.denyCurrentBranch ignore
@@ -169,5 +169,51 @@ mkdir docs
 git mv ci.yml docs/ci.yml
 git commit -qm move
 expect 1 "code moved into docs/ needs a review" gate "gh pr create" "$here"
+
+# standards <want> <file>...: which standards does a change to these files load?
+standards() {
+  local want=$1 file reports
+  shift
+  git checkout -q -B standards blocks
+  for file in "$@"; do mkdir -p "$(dirname "$file")"; echo x >"$file"; done
+  git add -A
+  git commit -q -m "feat: standards"
+  # shellcheck disable=SC2086  # one word for each standard
+  reports=$(printf '%s\n' $want | jq -Rn '[inputs | select(. != "") | {standard: ., summary: "checked"}]')
+  jq --argjson r "$reports" '.standards_checked = $r' <<<"$pass" >"$tmp/answer"
+  expect 0 "a change to $* is reviewed" "$review" branch
+  if [ "$(grep -oE '^<coding_standard name="[^"]+"' "$tmp/prompt" | cut -d'"' -f2 | sort -u | xargs)" = "$want" ]; then
+    echo "ok   $* loads: ${want:-nothing}"
+  else
+    echo "FAIL $* does not load exactly: ${want:-nothing}"; failures=$((failures + 1))
+  fi
+}
+standards "go-coding-standards" api-go/internal/x/x.go
+expect_text "the references are sent too" 'file="references/testing-and-integration.md"' "$tmp/prompt"
+standards "go-coding-standards" cli/x.go
+standards "go-coding-standards" infra/x.go
+standards "design-language go-coding-standards" api-go/internal/sharepage/templates/x.gohtml
+standards "ios-coding-standards" mobile/ios/packages/town-crier-domain/Sources/X.swift
+standards "design-language ios-coding-standards" mobile/ios/packages/town-crier-presentation/Sources/Features/X.swift
+standards "android-coding-standards" mobile/android/data/src/main/kotlin/X.kt
+standards "android-coding-standards design-language" mobile/android/presentation/src/main/kotlin/X.kt
+standards "react-coding-standards" web/src/features/X/__tests__/X.test.tsx
+standards "design-language react-coding-standards" web/src/features/X/X.tsx
+standards "go-coding-standards react-coding-standards" api-go/x.go web/src/x.ts
+expect_text "checked standards are printed" "react-coding-standards: checked" "$tmp/out"
+standards "" scripts/x.sh
+
+git checkout -q -B unreported blocks
+mkdir -p api-go && commit api-go/y.go one "feat: y"
+echo "$pass" >"$tmp/answer"
+expect 3 "a review that skips a standard is rejected" "$review" branch
+expect_text "the skipped standard is named" "did not report on go-coding-standards" "$tmp/out"
+expect 1 "a rejected review does not clear the gate" gate "gh pr create" "$here"
+
+expect 0 "codex finds the repository skills" test -f "$root/.agents/skills/go-coding-standards/SKILL.md"
+for skill in "$root"/.claude/skills/*/; do
+  grep -q '^disable-model-invocation: true' "$skill/SKILL.md" || continue
+  expect 0 "codex cannot start $(basename "$skill") by itself" grep -qs 'allow_implicit_invocation: false' "$skill/agents/openai.yaml"
+done
 
 [ "$failures" = 0 ] || { echo "$failures failed"; exit 1; }

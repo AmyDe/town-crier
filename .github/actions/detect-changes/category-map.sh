@@ -36,6 +36,6 @@ declare -A CATEGORY_PREFIXES=(
 # tokens (ADR 0040). It needs no pr-gate stack lane of its own: the dedicated
 # design-token-drift-check.yml workflow gates it, and any real token change also
 # lands regenerated files under web/ (which trips the web lane).
-IGNORE_ALLOWLIST_DIRS=(docs .beads .claude scripts design)
+IGNORE_ALLOWLIST_DIRS=(docs .beads .claude .agents scripts design)
 IGNORE_ALLOWLIST_FILES=(LICENSE .gitignore .gitattributes)
 IGNORE_ALLOWLIST_GLOBS=("*.md")

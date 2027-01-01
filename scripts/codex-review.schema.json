@@ -1,7 +1,7 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["verdict", "summary", "findings", "not_checked"],
+  "required": ["verdict", "summary", "findings", "standards_checked", "not_checked"],
   "properties": {
     "verdict": { "type": "string", "enum": ["pass", "needs-work"] },
     "summary": { "type": "string" },
@@ -17,6 +17,18 @@
           "location": { "type": "string" },
           "failure_scenario": { "type": "string" },
           "suggestion": { "type": "string" }
+        }
+      }
+    },
+    "standards_checked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["standard", "summary"],
+        "properties": {
+          "standard": { "type": "string" },
+          "summary": { "type": "string" }
         }
       }
     },

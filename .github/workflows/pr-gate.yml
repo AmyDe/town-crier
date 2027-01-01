@@ -65,6 +65,8 @@ jobs:
             scripts/:gha
             .claude/require-codex-review.sh:gha
             .claude/settings.json:gha
+            .claude/skills/:gha
+            .agents/:gha
             .github/workflows/pr-gate.yml:cli,ios,android,web,infra,go,worker
             .github/workflows/cd-dev.yml:web,infra,go
             .github/workflows/cd-prod.yml:infra

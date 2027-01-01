@@ -77,6 +77,8 @@ Work is not done until Codex has tried to break it. Run `scripts/codex-review.sh
 
 - Verify each finding against the code before acting on it. If one is wrong, or Codex is at its usage limit, run `scripts/codex-review.sh waive "<reason>"`, put the line it prints in the PR body, and tell the user.
 - Challenge designs before they are built: `plan <file>` for a draft issue, `issue <n>` or `bead <id>` for existing ones.
+- Codex gets the coding standards of each stack in the diff, and must report on each one. `standards_for` in the script maps paths to skills: add a new stack there.
+- Codex loads the repository skills through `.agents/skills`, a symlink to `.claude/skills`. It ignores `disable-model-invocation`, so a skill with that flag also needs `agents/openai.yaml` with `allow_implicit_invocation: false` (the script tests check this).
 - Output stays local. Never paste findings about security or privacy into a PR, issue or bead; all three are public.
 
 ### iOS releases

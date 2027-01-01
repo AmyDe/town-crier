@@ -2,6 +2,11 @@
 
 This project uses **bd** (beads) for issue tracking. Run `bd prime` at the start of every session to load workflow context.
 
+## Repository Rules and Skills
+
+- Read `CLAUDE.md` before you do anything else. It holds the repository rules, and it wins where this file differs.
+- The project skills are in `.agents/skills` (a symlink to `.claude/skills`). Before you write or review code, load the coding standards skill for that stack: `go-coding-standards` (`api-go`, `cli`, `infra`), `ios-coding-standards`, `android-coding-standards` or `react-coding-standards` (`web`). Load `design-language` for any UI.
+
 ## Quick Reference
 
 ```bash
