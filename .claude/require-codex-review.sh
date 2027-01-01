@@ -12,8 +12,9 @@ cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
 cmd=${cmd//$'\\\n'/ }
 dir=$(jq -r '.cwd // empty' <<<"$input")
 
-create='(env[[:space:]]+)?([A-Za-z_]+=[^[:space:]]*[[:space:]]+)*([^[:space:];&|()]*/)?gh([[:space:]]+(-R|--repo)[=[:space:]]*[^[:space:]]+)*[[:space:]]+pr[[:space:]]+(create|new)([[:space:]]|$)'
-grep -qE "(^|[;&|(])[[:space:]]*$create" <<<"$cmd" || exit 0
+create='(env[[:space:]]([^;&|]*[[:space:]])?)?([A-Za-z_]+=[^[:space:]]*[[:space:]]+)*([^[:space:];&|()]*/)?gh([[:space:]]+(-R|--repo)[=[:space:]]*[^[:space:]]+)*[[:space:]]+pr[[:space:]]+(create|new)([[:space:]]|$)'
+anywhere="(^|[;&|(!]|(^|[[:space:]])(if|then|else|do|while|until|time|command|exec)[[:space:]])[[:space:]]*$create"
+grep -qE "$anywhere" <<<"$cmd" || exit 0
 
 deny() {
   jq -n --arg why "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny",
@@ -25,6 +26,8 @@ standalone="^[[:space:]]*(cd[[:space:]]+(\"[^\"]+\"|'[^']+'|[^[:space:];&|\"']+)
 [[ "$cmd" =~ $standalone ]] ||
   deny "run gh pr create in its own Bash call, with at most 'cd <worktree> &&' before it. Earlier commands can change what the PR contains after this check."
 target=${BASH_REMATCH[2]}
+! grep -qE "$anywhere" <<<"${cmd#"${BASH_REMATCH[0]}"}" ||
+  deny "open one PR in each Bash call."
 target=${target#[\"\']}
 target=${target%[\"\']}
 case "$target" in
