@@ -189,9 +189,5 @@ func datePart(s *string) string {
 	if s == nil || *s == "" {
 		return "-"
 	}
-	v := *s
-	if len(v) >= len("2006-01-02") {
-		return v[:len("2006-01-02")]
-	}
-	return v
+	return (*s)[:min(len(*s), len("2006-01-02"))]
 }

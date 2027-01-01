@@ -2,7 +2,6 @@ package tc
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -103,23 +102,7 @@ func runReadPathSwitch(ctx context.Context, cfgs map[string]Config, env Env, arg
 }
 
 func readPathCall(ctx context.Context, client *Client, method string, body any) (readPathStatus, error) {
-	resp, err := client.do(ctx, method, readPathPath, body)
-	if err != nil {
-		return readPathStatus{}, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode == http.StatusNotFound {
-		return readPathStatus{}, errReadPathMissing
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, maxRespBytes))
-		return readPathStatus{}, fmt.Errorf("API error (%d): %s", resp.StatusCode, strings.TrimSpace(string(msg)))
-	}
-	var st readPathStatus
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxRespBytes)).Decode(&st); err != nil {
-		return readPathStatus{}, fmt.Errorf("decode read-path status: %w", err)
-	}
-	return st, nil
+	return callSwitch[readPathStatus](ctx, client, method, readPathPath, body, errReadPathMissing, "read-path status")
 }
 
 func onOff(b bool) string {

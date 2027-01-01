@@ -123,7 +123,6 @@ func runGenerateOfferCodes(ctx context.Context, client *Client, env Env, args *P
 	return exitOK
 }
 
-// No pagination beyond the API's default limit: the table is admin-minted and small.
 func runListOfferCodes(ctx context.Context, client *Client, env Env, args *ParsedArgs) int {
 	path := "/v1/admin/offer-codes"
 	if label, hasLabel := args.GetOptional("label"); hasLabel {
