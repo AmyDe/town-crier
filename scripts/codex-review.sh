@@ -86,7 +86,8 @@ BRIEF
 }
 
 sync_beads() {
-  bd dolt pull >/dev/null 2>&1 || echo "codex-review: bd dolt pull failed, so bead text can be out of date" >&2
+  bd dolt pull >/dev/null 2>&1 ||
+    die 3 "bd dolt pull failed, so the bead text can be out of date. Fix the sync and run it again."
 }
 
 bead_context() {
@@ -144,7 +145,7 @@ record() {
 }
 
 review_branch() {
-  local focus=$1 base head branch out prev bead
+  local focus=$1 base head branch out prev bead beads
   require_clean_tree
   git fetch --quiet origin main || echo "codex-review: fetch failed, using the local origin/main" >&2
   head=$(git rev-parse HEAD)
@@ -153,7 +154,8 @@ review_branch() {
   [ "$base" != "$head" ] || die 2 "no commits ahead of $base_ref"
   out=$(mktemp)
   prev=$(previous_review "$branch")
-  sync_beads
+  beads=$(git log --format=%s "$base..$head" | grep -oE '\btc-[a-z0-9]+(\.[0-9]+)*' | sort -u || true)
+  [ -z "$beads" ] || sync_beads
   {
     common_brief
     printf '\nReview the committed change: git log %s..%s and git diff %s %s. Read the surrounding code and the callers, not only the diff. Challenge the approach as well as the lines, and check that the tests would fail if the change were wrong.\n' "$base" "$head" "$base" "$head"
@@ -163,7 +165,7 @@ review_branch() {
         "$(jq -r .head "$prev")" "$(jq -r .head "$prev")" "$head" "$(jq .review "$prev")"
     fi
     printf '\nWhat the change is meant to do:\n'
-    for bead in $(git log --format=%s "$base..$head" | grep -oE '\btc-[a-z0-9]+(\.[0-9]+)*' | sort -u); do
+    for bead in $beads; do
       bead_context "$bead" || printf '(bead %s could not be read)\n' "$bead"
     done
   } | run_codex "$out"

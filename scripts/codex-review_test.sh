@@ -4,7 +4,6 @@ set -uo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 review="$root/scripts/codex-review.sh"
-hook="$root/.claude/require-codex-review.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 unset CLAUDE_CODE_REMOTE
@@ -22,7 +21,7 @@ cp "$FAKE_DIR/answer" "$out"
 FAKE
 cat >"$tmp/bin/bd" <<'FAKE'
 #!/usr/bin/env bash
-if [ "$1" = dolt ]; then touch "$FAKE_DIR/synced"; exit; fi
+if [ "$1" = dolt ]; then [ ! -f "$FAKE_DIR/offline" ] || exit 1; touch "$FAKE_DIR/synced"; exit; fi
 [ -f "$FAKE_DIR/synced" ] && echo "bead text for $2"
 FAKE
 chmod +x "$tmp/bin/codex" "$tmp/bin/bd"
@@ -49,9 +48,15 @@ expect() {
 expect_text() {
   if grep -qF -- "$2" "$3"; then echo "ok   $1"; else echo "FAIL $1: '$2' not in $3"; failures=$((failures + 1)); fi
 }
+# Every checkout counts as pushed unless UNPUSHED is set. The hook runs by the
+# relative path that settings.json registers.
 gate() {
-  local out
-  out=$(jq -n --arg c "$1" --arg d "${2:-$tmp/repo}" '{cwd:$d,tool_input:{command:$c}}' | "$hook") || return 9
+  local out checkout
+  for checkout in "$tmp/repo" "$tmp/work"; do
+    [ -n "${UNPUSHED:-}" ] || [ ! -d "$checkout" ] ||
+      git -C "$checkout" update-ref "refs/remotes/origin/$(git -C "$checkout" branch --show-current)" HEAD
+  done
+  out=$(jq -n --arg c "$1" --arg d "${2:-$tmp/repo}" '{cwd:$d,tool_input:{command:$c}}' | (cd "$root" && .claude/require-codex-review.sh)) || return 9
   [ -z "$out" ] && return 0
   jq -e '.hookSpecificOutput.permissionDecision == "deny"' <<<"$out" >/dev/null && return 1
   return 8
@@ -73,10 +78,13 @@ expect 1 "cd to an unreviewed checkout is blocked" gate "cd '$here' && gh pr cre
 expect 1 "gh pr new is blocked" gate "gh pr new --fill" "$here"
 expect 1 "gh options before pr are understood" gate "gh -R AmyDe/town-crier pr create --fill" "$here"
 expect 1 "a leading variable is understood" gate "GH_DEBUG=1 gh pr create --fill" "$here"
+expect 1 "env before gh is understood" gate "env GH_DEBUG=1 gh pr create --fill" "$here"
+expect 1 "a line continuation is understood" gate $'gh pr \\\n  create --fill' "$here"
 expect 0 "other gh commands are ignored" gate "gh pr view 1" "$here"
 CLAUDE_CODE_REMOTE=true expect 0 "cloud sessions are exempt" gate "gh pr create --fill" "$here"
 git config remote.origin.url https://example.com/other.git
 expect 0 "other repositories are exempt" gate "gh pr create --fill" "$here"
+expect 1 "-R town-crier from another repository is not exempt" gate "gh -R AmyDe/town-crier pr create --fill" "$here"
 git config remote.origin.url "$tmp/town-crier"
 
 echo "$bad" >"$tmp/answer"
@@ -99,17 +107,22 @@ expect 0 "--head with the checked-out branch is allowed" gate "gh pr create --he
 expect 1 "--head with another branch is blocked" gate "gh pr create --head docs" "$here"
 expect 1 "--base other than main is blocked" gate "gh pr create --base docs" "$here"
 git update-ref refs/remotes/origin/work HEAD~1
-expect 1 "a remote branch at another commit is blocked" gate "gh pr create" "$here"
+UNPUSHED=1 expect 1 "a remote branch at another commit is blocked" gate "gh pr create" "$here"
 git update-ref -d refs/remotes/origin/work
+UNPUSHED=1 expect 1 "an unpushed branch is blocked" gate "gh pr create --head work" "$here"
 git commit -q --amend -m "fix: reworded"
 expect 0 "a reworded commit stays cleared" gate "gh pr create" "$here"
-commit a.go three "feat: more"
+commit a.go three "feat: more (tc-ab12.3)"
 expect 1 "a new change is blocked again" gate "gh pr create" "$here"
 
 touch "$tmp/advance"
 expect 3 "a commit during the review discards the result" "$review" branch
 expect 1 "a discarded result does not clear the gate" gate "gh pr create" "$here"
 rm "$tmp/advance"
+
+touch "$tmp/offline"
+expect 3 "stale bead text stops the review" "$review" branch
+rm "$tmp/offline"
 
 touch "$tmp/fail"
 expect 3 "a codex failure exits 3" "$review" branch
@@ -132,18 +145,18 @@ expect 0 "a plan can be reviewed" "$review" plan "$tmp/plan"
 expect_text "plan text reaches codex" "my plan" "$tmp/prompt"
 
 git checkout -q -b blocks main
-printf 'job:\n  v: 1\n  x\n  y\n  z\njob:\n  v: 1\n  x\n  y\n  z\n' >ci.yml
+printf '%s\n' a b c v1 d e f a b c v1 d e f >ci.yml
 git add -A
 git commit -q -m base
 git push -q origin blocks:main
 git fetch -q
 git checkout -q -b first
-sed -i.bak '2s/1/2/' ci.yml && rm ci.yml.bak
+sed -i.bak '4s/1/2/' ci.yml && rm ci.yml.bak
 git commit -qam first
 "$review" branch >/dev/null
 expect 0 "the reviewed block is cleared" gate "gh pr create" "$here"
 git checkout -q -b second blocks
-sed -i.bak '7s/1/2/' ci.yml && rm ci.yml.bak
+sed -i.bak '11s/1/2/' ci.yml && rm ci.yml.bak
 git commit -qam second
 expect 1 "the same edit in another block is not cleared" gate "gh pr create" "$here"
 git checkout -q -b moved blocks

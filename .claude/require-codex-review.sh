@@ -2,15 +2,17 @@
 # PreToolUse hook: block `gh pr create` until scripts/codex-review.sh has cleared
 # the branch's current diff. Cloud sessions are exempt: they have no Codex sign-in.
 #
-# The hook sees raw shell text, before any of it runs, so it accepts only one
-# simple shape and denies whatever it cannot judge.
+# This stops a session that forgets the review. It is not a security boundary:
+# it matches raw shell text, and a command written to evade it will succeed.
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] && exit 0
 
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 input=$(cat)
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
+cmd=${cmd//$'\\\n'/ }
 dir=$(jq -r '.cwd // empty' <<<"$input")
 
-create='([A-Za-z_]+=[^[:space:]]*[[:space:]]+)*([^[:space:];&|()]*/)?gh([[:space:]]+(-R|--repo)[=[:space:]]*[^[:space:]]+)*[[:space:]]+pr[[:space:]]+(create|new)([[:space:]]|$)'
+create='(env[[:space:]]+)?([A-Za-z_]+=[^[:space:]]*[[:space:]]+)*([^[:space:];&|()]*/)?gh([[:space:]]+(-R|--repo)[=[:space:]]*[^[:space:]]+)*[[:space:]]+pr[[:space:]]+(create|new)([[:space:]]|$)'
 grep -qE "(^|[;&|(])[[:space:]]*$create" <<<"$cmd" || exit 0
 
 deny() {
@@ -33,9 +35,8 @@ case "$target" in
 esac
 cd "${dir:-.}" 2>/dev/null || deny "cannot enter '$dir'."
 
-origin=$(git config remote.origin.url 2>/dev/null)
-case "$origin" in
-  "" | *town-crier*) ;;
+case "$(git config remote.origin.url 2>/dev/null) $cmd" in
+  " "* | *town-crier*) ;;
   *) exit 0 ;;
 esac
 
@@ -51,10 +52,9 @@ while IFS= read -r base; do
 done < <(flags '--base|-B')
 
 remote=$(git rev-parse --verify --quiet "refs/remotes/origin/$branch")
-[ -z "$remote" ] || [ "$remote" = "$(git rev-parse HEAD)" ] ||
+[ "$remote" = "$(git rev-parse HEAD)" ] ||
   deny "origin/$branch is not the same commit as the local HEAD. Push first."
 
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 why=$("$root/scripts/codex-review.sh" check 2>&1) && exit 0
 deny "$why.
 
