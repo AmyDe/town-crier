@@ -67,11 +67,7 @@ type excludedDomainsResult struct {
 	Domains []excludedDomainItem `json:"domains"`
 }
 
-type excludedDomainRequest struct {
-	Domain string `json:"domain"`
-}
-
-type excludedDomainResult struct {
+type excludedDomainBody struct {
 	Domain string `json:"domain"`
 }
 
@@ -94,7 +90,7 @@ func (h *handler) listExcludedDomains(w http.ResponseWriter, r *http.Request) {
 // idempotently. An invalid domain is a bodyless 400.
 func (h *handler) addExcludedDomain(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
-	var req excludedDomainRequest
+	var req excludedDomainBody
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -108,7 +104,7 @@ func (h *handler) addExcludedDomain(w http.ResponseWriter, r *http.Request) {
 		failRequest(h.logger, w, r, "add excluded domain", err)
 		return
 	}
-	h.writeJSON(r, w, excludedDomainResult{Domain: domain})
+	h.writeJSON(r, w, excludedDomainBody{Domain: domain})
 }
 
 // removeExcludedDomain implements DELETE /v1/admin/stats/excluded-domains/{domain}.
@@ -123,5 +119,5 @@ func (h *handler) removeExcludedDomain(w http.ResponseWriter, r *http.Request) {
 		h.failExclusion(w, r, "remove excluded domain", err)
 		return
 	}
-	h.writeJSON(r, w, excludedDomainResult{Domain: domain})
+	h.writeJSON(r, w, excludedDomainBody{Domain: domain})
 }

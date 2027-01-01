@@ -2,7 +2,6 @@ package sharepage
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -21,10 +20,6 @@ const (
 	tileFetchTimeout = 10 * time.Second
 	maxTileBytes     = 1 << 20 // 1 MiB; an OSM 256px PNG tile is a few KiB
 )
-
-// errTileStatus is returned when a tile endpoint answers non-200 — a permanent
-// failure for that tile (typically a missing tile at this zoom).
-var errTileStatus = errors.New("unexpected tile status")
 
 // OSMTileClient fetches OSM raster tiles over HTTPS with an identifying
 // User-Agent, honouring the caller's context.
@@ -70,7 +65,7 @@ func (c *OSMTileClient) Fetch(ctx context.Context, z, x, y int) (image.Image, er
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("get tile %d/%d/%d: %w: status %d", z, x, y, errTileStatus, resp.StatusCode)
+		return nil, fmt.Errorf("get tile %d/%d/%d: unexpected tile status: status %d", z, x, y, resp.StatusCode)
 	}
 
 	img, err := png.Decode(io.LimitReader(resp.Body, maxTileBytes))

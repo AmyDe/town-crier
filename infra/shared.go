@@ -962,14 +962,10 @@ expected
 		return err
 	}
 
-	// Share-page bot-filtered volume by slug. Analytics-layer only: two
-	// saved KQL functions over existing AppRequests telemetry, no new logging or stored data.
 	if err = createSharePageAnalytics(ctx, resourceGroup, logAnalytics); err != nil {
 		return err
 	}
 
-	// Service Health — replaces reliance on the auto-created azureapp-auto action group, which
-	// only pushes to the Azure mobile app and isn't itself managed anywhere.
 	_, err = monitor.NewActivityLogAlert(ctx, serviceHealthAlertName, &monitor.ActivityLogAlertArgs{
 		ActivityLogAlertName: pulumi.String(serviceHealthAlertName),
 		ResourceGroupName:    resourceGroup.Name,
@@ -1138,7 +1134,7 @@ func dashboardPart(x, y, colSpan, rowSpan int, metadata portal.DashboardPartMeta
 }
 
 // monitorAggregationAverage is the MonitorChartPart aggregationType code for Average (an
-// undocumented ARM enum, verified against the live availabilityPercentage tile on 2026-07-13).
+// undocumented ARM enum).
 const (
 	monitorAggregationAverage = 4
 )

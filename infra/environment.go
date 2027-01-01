@@ -35,8 +35,7 @@ const (
 	// devPollingAreaID is the PlanIt area_id of Kingston upon Thames, the one authority the dev
 	// poll job reads. Changing it resets the dev data set.
 	devPollingAreaID = "314"
-	// 0 forces a full read on every dev poll run; reset to prodPollingFullReadMaxAgeDays when the dev
-	// trial ends.
+	// 0 forces a full read on every dev poll run.
 	devPollingFullReadMaxAgeDays  = "0"
 	prodPollingFullReadMaxAgeDays = "7"
 	// PlanIt is one client across both envs, so the two daily caps must sum to at most 300.
@@ -250,8 +249,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 
 	// An Azure managed certificate cannot issue or renew for the api host: the record is
 	// proxied by Cloudflare, so the CNAME points at an intermediate value, and the ingress
-	// admits Cloudflare ranges only, so DigiCert cannot fetch the validation token. Both api
-	// managed certs silently failed renewal and expired. The origin serves a Cloudflare
+	// admits Cloudflare ranges only, so DigiCert cannot fetch the validation token. The origin serves a Cloudflare
 	// Origin CA certificate instead, which Cloudflare trusts under Full (strict). It is
 	// uploaded to the shared environment out of band (the private key is not in this repo)
 	// and looked up here by name.
@@ -315,9 +313,7 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		cosmosDataIdentityClientID: cosmosDataIdentityClientID,
 		backupIdentityID:           shared.GetStringOutput(pulumi.String("backupReaderIdentityId")),
 		backupIdentityClientID:     shared.GetStringOutput(pulumi.String("backupReaderIdentityClientId")),
-		// Postgres FQDN threaded through so the worker-job path (createWorkerJob /
-		// addGoWorkerEnv, which only receives ec) can build the prod Postgres connection
-		// env. The API container reaches `shared` directly, so it doesn't need this.
+		// Worker jobs receive only ec, so they need the Postgres FQDN here.
 		postgresServerFqdn:          shared.GetStringOutput(pulumi.String("postgresServerFqdn")),
 		appInsightsConnectionString: appInsightsConnectionString,
 		acsConnectionString:         acsConnectionString,
@@ -342,9 +338,8 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 	// Dev-only: Postgres database for town_crier_dev on the shared Flexible Server. The dev API
 	// authenticates via Entra managed identity using a runtime token (no stored password).
 	//
-	// town_crier_prod is intentionally NOT declared here: it was provisioned data-plane, and
-	// bringing it under Pulumi management (a prod NewDatabase + `pulumi import`) is deferred so a
-	// merge cannot try to (re)create the live prod DB.
+	// town_crier_prod is deliberately not declared, so a merge cannot try to (re)create the live
+	// database.
 	if env == "dev" {
 		postgresServerName := shared.GetStringOutput(pulumi.String("postgresServerName"))
 
@@ -405,12 +400,8 @@ func runEnvironmentStack(ctx *pulumi.Context, conf *config.Config, env string, t
 		app.EnvironmentVarArgs{Name: pulumi.String("POSTGRES_AUTH"), Value: pulumi.String("azure-managed-identity")},
 	)
 	if env == "dev" {
-		// Accept Sandbox StoreKit transactions on dev: TestFlight builds route to the dev
-		// API (api-dev) and TestFlight purchases carry environment="Sandbox". Without this,
-		// APPLE_ENVIRONMENT falls back to the code default "Production" only and the verify
-		// handler rejects every TestFlight purchase, so pro features never unlock.
-		// Prod deliberately stays Production-only (omits this var) so a sandbox tester cannot
-		// self-grant a paid tier against production.
+		// Dev accepts Sandbox purchases so TestFlight builds can unlock paid tiers; prod must
+		// not, or a sandbox tester could self-grant a paid tier.
 		apiEnvVars = append(apiEnvVars,
 			app.EnvironmentVarArgs{Name: pulumi.String("APPLE_ENVIRONMENT"), Value: pulumi.String("Sandbox,Production")},
 		)

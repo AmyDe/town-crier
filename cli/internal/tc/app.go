@@ -128,9 +128,9 @@ func Run(ctx context.Context, env Env, rawArgs []string) int {
 		}
 	}
 
-	cfg, err := LoadConfig(DefaultConfigPath(), optionalPtr(args.GetOptional("url")), optionalPtr(args.GetOptional("api-key")))
+	path := DefaultConfigPath()
+	cfg, err := LoadConfig(path, optionalPtr(args.GetOptional("url")), optionalPtr(args.GetOptional("api-key")))
 	if err != nil {
-		path := DefaultConfigPath()
 		switch {
 		case errors.Is(err, ErrURLNotConfigured):
 			fmt.Fprintf(env.Err, "API URL not configured. Set 'url' in %s or pass --url.\n", path)

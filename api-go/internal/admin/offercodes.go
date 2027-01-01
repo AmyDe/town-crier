@@ -36,8 +36,8 @@ type generateRequest struct {
 	MaxRedemptions *int   `json:"maxRedemptions"`
 }
 
-// apiErrorResponse is the { error, message:null } envelope the generate endpoint
-// returns for validation failures.
+// apiErrorResponse is the { error, message:null } envelope for validation
+// failures.
 type apiErrorResponse struct {
 	Error   string  `json:"error"`
 	Message *string `json:"message"`

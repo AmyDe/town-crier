@@ -39,7 +39,7 @@ func (f *fakeNotifCounts) Totals(_ context.Context, excluded []string) (notifica
 	return f.totals, nil
 }
 
-type fakeSavedCounts struct {
+type fakeCounts struct {
 	counts map[string]int
 	total  int
 	gotIDs []string
@@ -47,30 +47,12 @@ type fakeSavedCounts struct {
 	gotExcluded []string
 }
 
-func (f *fakeSavedCounts) CountsByUsers(_ context.Context, userIDs []string) (map[string]int, error) {
+func (f *fakeCounts) CountsByUsers(_ context.Context, userIDs []string) (map[string]int, error) {
 	f.gotIDs = userIDs
 	return f.counts, nil
 }
 
-func (f *fakeSavedCounts) Count(_ context.Context, excluded []string) (int, error) {
-	f.gotExcluded = excluded
-	return f.total, nil
-}
-
-type fakeDeviceCounts struct {
-	counts map[string]int
-	total  int
-	gotIDs []string
-
-	gotExcluded []string
-}
-
-func (f *fakeDeviceCounts) CountsByUsers(_ context.Context, userIDs []string) (map[string]int, error) {
-	f.gotIDs = userIDs
-	return f.counts, nil
-}
-
-func (f *fakeDeviceCounts) Count(_ context.Context, excluded []string) (int, error) {
+func (f *fakeCounts) Count(_ context.Context, excluded []string) (int, error) {
 	f.gotExcluded = excluded
 	return f.total, nil
 }
@@ -225,10 +207,7 @@ func (f *fakeTierSync) UpdateSubscriptionTier(_ context.Context, _, tier string)
 	if f.order != nil {
 		*f.order = append(*f.order, "auth0")
 	}
-	if f.err != nil {
-		return f.err
-	}
-	return nil
+	return f.err
 }
 
 type fakeOfferStore struct {
@@ -279,14 +258,7 @@ func newTestHandler(store profileAdminStore, notifCounts notificationCounts, aut
 	}
 }
 
-func activeCode(code string, redeemedAt time.Time) offercodes.RedeemedOfferCode {
-	at := redeemedAt
-	return offercodes.RedeemedOfferCode{
-		Code: code, Tier: profiles.TierPro, DurationDays: 30, RedeemedAt: &at,
-	}
-}
-
-func expiredCode(code string, redeemedAt time.Time) offercodes.RedeemedOfferCode {
+func redeemedCode(code string, redeemedAt time.Time) offercodes.RedeemedOfferCode {
 	at := redeemedAt
 	return offercodes.RedeemedOfferCode{
 		Code: code, Tier: profiles.TierPro, DurationDays: 30, RedeemedAt: &at,
@@ -295,13 +267,7 @@ func expiredCode(code string, redeemedAt time.Time) offercodes.RedeemedOfferCode
 
 func serve(t *testing.T, hf http.HandlerFunc, method, target, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	var rdr *strings.Reader
-	if body != "" {
-		rdr = strings.NewReader(body)
-	} else {
-		rdr = strings.NewReader("")
-	}
-	req := httptest.NewRequestWithContext(context.Background(), method, target, rdr)
+	req := httptest.NewRequestWithContext(context.Background(), method, target, strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	hf(rec, req)
 	return rec
@@ -455,12 +421,12 @@ func TestListUsers_ReturnsPage(t *testing.T) {
 	counts := &fakeNotifCounts{counts: map[string]notifications.NotificationCounts{
 		"auth0|u1": {Total: 57, Unread: 2},
 	}}
-	saved := &fakeSavedCounts{counts: map[string]int{"auth0|u1": 3}}
-	devices := &fakeDeviceCounts{counts: map[string]int{"auth0|u1": 1}}
+	saved := &fakeCounts{counts: map[string]int{"auth0|u1": 3}}
+	devices := &fakeCounts{counts: map[string]int{"auth0|u1": 1}}
 	redemptions := &fakeRedemptions{byUser: map[string][]offercodes.RedeemedOfferCode{
 		"auth0|u1": {
-			expiredCode("OLDEXPIRED", now.Add(-40*24*time.Hour)),
-			activeCode("NOWACTIVE", now.Add(-1*24*time.Hour)),
+			redeemedCode("OLDEXPIRED", now.Add(-40*24*time.Hour)),
+			redeemedCode("NOWACTIVE", now.Add(-1*24*time.Hour)),
 		},
 	}}
 	h := newTestHandler(store, counts, &fakeTierSync{}, &fakeOfferStore{}, &fakeGenerator{}, now)
@@ -794,8 +760,8 @@ func TestStats_ReturnsPinnedContract(t *testing.T) {
 	}
 	counts := &fakeNotifCounts{totals: notifications.NotificationTotals{Sent: 9000, Unread: 1200}}
 	h := newTestHandler(store, counts, &fakeTierSync{}, &fakeOfferStore{}, &fakeGenerator{}, now)
-	h.savedCounts = &fakeSavedCounts{total: 500}
-	h.deviceCounts = &fakeDeviceCounts{total: 300}
+	h.savedCounts = &fakeCounts{total: 500}
+	h.deviceCounts = &fakeCounts{total: 300}
 	h.redemptions = &fakeRedemptions{}
 
 	rec := serve(t, h.stats, http.MethodGet, "/v1/admin/stats", "")

@@ -24,7 +24,7 @@ const (
 
 const pollingSwitchUsage = "Usage: tc polling-switch --to <dev|prod|off> [--reason <text>] [--allow-missing true]"
 
-// pollingEnvNames is the fixed order both polling commands report in.
+// pollingEnvNames is the fixed order the polling and read-path commands report in.
 var pollingEnvNames = []string{"dev", "prod"}
 
 var errPollingMissing = errors.New("no polling switch (older API)")
@@ -102,21 +102,27 @@ func (e *pollingEnv) set(ctx context.Context, enabled bool, reason string) error
 }
 
 func (e *pollingEnv) call(ctx context.Context, method string, body any) (pollingStatus, error) {
-	resp, err := e.client.do(ctx, method, pollingPath, body)
+	return callSwitch[pollingStatus](ctx, e.client, method, pollingPath, body, errPollingMissing, "polling status")
+}
+
+// callSwitch maps a 404 to missing, since an older API has no such switch.
+func callSwitch[T any](ctx context.Context, client *Client, method, path string, body any, missing error, what string) (T, error) {
+	var zero T
+	resp, err := client.do(ctx, method, path, body)
 	if err != nil {
-		return pollingStatus{}, err
+		return zero, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotFound {
-		return pollingStatus{}, errPollingMissing
+		return zero, missing
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, maxRespBytes))
-		return pollingStatus{}, fmt.Errorf("API error (%d): %s", resp.StatusCode, strings.TrimSpace(string(msg)))
+		return zero, fmt.Errorf("API error (%d): %s", resp.StatusCode, strings.TrimSpace(string(msg)))
 	}
-	var st pollingStatus
+	var st T
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxRespBytes)).Decode(&st); err != nil {
-		return pollingStatus{}, fmt.Errorf("decode polling status: %w", err)
+		return zero, fmt.Errorf("decode %s: %w", what, err)
 	}
 	return st, nil
 }
@@ -244,7 +250,6 @@ func writePollingTable(w io.Writer, envs []*pollingEnv) {
 			continue
 		}
 		st := e.status
-		polling := onOff(st.Enabled)
 		last, code := "-", "-"
 		if st.LastCallAt != nil {
 			last = st.LastCallAt.UTC().Format("2006-01-02 15:04:05")
@@ -253,7 +258,7 @@ func writePollingTable(w io.Writer, envs []*pollingEnv) {
 				code = fmt.Sprint(*st.LastCallStatus)
 			}
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%d\t%s\n", e.name, polling, st.Source, last, code, st.CallsToday, st.Reason)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%d\t%s\n", e.name, onOff(st.Enabled), st.Source, last, code, st.CallsToday, st.Reason)
 	}
 	_ = tw.Flush()
 }

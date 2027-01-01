@@ -3,7 +3,7 @@ package main
 import "fmt"
 
 // Azure resource-naming conventions, extracted into pure functions so they have exactly
-// one definition each. These are called both by the real resource-creation sites below
+// one definition each. These are called both by the resource-creation sites
 // and by names_test.go, which asserts .github/config/resource-names.env — the single
 // source of truth consumed by the GitHub Actions workflows — matches what this program
 // actually names each resource. Do not change the literal formats

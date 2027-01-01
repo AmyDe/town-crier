@@ -67,10 +67,3 @@ func TestOSMTileClient_Fetch_NonOKStatus_Errors(t *testing.T) {
 		t.Fatal("expected an error on a non-200 tile response")
 	}
 }
-
-// TestOSMTileClient_SatisfiesTileClient pins that the exported production client
-// satisfies the compositor's tileClient seam, so wiring can pass it straight in.
-func TestOSMTileClient_SatisfiesTileClient(t *testing.T) {
-	t.Parallel()
-	var _ tileClient = NewOSMTileClient()
-}

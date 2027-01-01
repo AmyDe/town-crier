@@ -34,15 +34,11 @@ type section struct {
 	Body    string `json:"body"`
 }
 
-// store holds the pre-encoded compact JSON for each known document type, keyed
-// by the upper-cased type so the lookup is case-insensitive.
-type store struct {
-	docs map[string][]byte
-}
-
-// newStore panics on a malformed embedded resource: it is a build-time invariant.
-func newStore() *store {
-	s := &store{docs: make(map[string][]byte, 2)}
+// loadDocs returns the compact JSON for each document type, keyed by the
+// upper-cased type so the lookup is case-insensitive. It panics on a malformed
+// embedded resource: it is a build-time invariant.
+func loadDocs() map[string][]byte {
+	docs := make(map[string][]byte, 2)
 	for key, file := range map[string]string{
 		"PRIVACY": "resources/privacy.json",
 		"TERMS":   "resources/terms.json",
@@ -51,9 +47,9 @@ func newStore() *store {
 		if err != nil {
 			panic(fmt.Sprintf("legal: load %s: %v", file, err))
 		}
-		s.docs[key] = encoded
+		docs[key] = encoded
 	}
-	return s
+	return docs
 }
 
 // loadCompact re-encodes the document via the struct so the wire bytes are
@@ -78,24 +74,19 @@ func loadCompact(file string) ([]byte, error) {
 	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }
 
-func (s *store) lookup(documentType string) ([]byte, bool) {
-	doc, ok := s.docs[strings.ToUpper(documentType)]
-	return doc, ok
-}
-
 // Routes registers the legal endpoint on mux.
 func Routes(mux *http.ServeMux, logger *slog.Logger) {
-	h := handler{store: newStore(), logger: logger}
+	h := handler{docs: loadDocs(), logger: logger}
 	mux.HandleFunc("GET /v1/legal/{documentType}", h.get)
 }
 
 type handler struct {
-	store  *store
+	docs   map[string][]byte
 	logger *slog.Logger
 }
 
 func (h handler) get(w http.ResponseWriter, r *http.Request) {
-	doc, ok := h.store.lookup(r.PathValue("documentType"))
+	doc, ok := h.docs[strings.ToUpper(r.PathValue("documentType"))]
 	if !ok {
 		// The PascalCase envelope is backfilled by middleware.ErrorBody.
 		w.WriteHeader(http.StatusNotFound)

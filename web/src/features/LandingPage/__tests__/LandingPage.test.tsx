@@ -19,9 +19,9 @@ function stubMatchMedia(): void {
   window.matchMedia = (() => mediaQueryList) as typeof window.matchMedia;
 }
 
-function renderLandingPage() {
+function renderLandingPage(url = '/') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <AuthProvider value={new SpyAuthPort()}>
         <LandingPage />
       </AuthProvider>
@@ -87,13 +87,7 @@ describe('LandingPage', () => {
   });
 
   it('shows signed-out toast when ?signed_out=true is present', () => {
-    render(
-      <MemoryRouter initialEntries={['/?signed_out=true']}>
-        <AuthProvider value={new SpyAuthPort()}>
-          <LandingPage />
-        </AuthProvider>
-      </MemoryRouter>,
-    );
+    renderLandingPage('/?signed_out=true');
 
     expect(screen.getByText("You've been signed out")).toBeInTheDocument();
   });
