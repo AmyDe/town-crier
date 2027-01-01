@@ -51,12 +51,13 @@ expect_text() {
 # Every checkout counts as pushed unless UNPUSHED is set. The hook runs by the
 # relative path that settings.json registers.
 gate() {
-  local out checkout
+  local out input checkout
   for checkout in "$tmp/repo" "$tmp/work"; do
     [ -n "${UNPUSHED:-}" ] || [ ! -d "$checkout" ] ||
       git -C "$checkout" update-ref "refs/remotes/origin/$(git -C "$checkout" branch --show-current)" HEAD
   done
-  out=$(jq -n --arg c "$1" --arg d "${2:-$tmp/repo}" '{cwd:$d,tool_input:{command:$c}}' | (cd "$root" && .claude/require-codex-review.sh)) || return 9
+  input=$(jq -n --arg c "$1" --arg d "${2:-$tmp/repo}" '{cwd:$d,tool_input:{command:$c}}')
+  out=$(cd "$root" && .claude/require-codex-review.sh <<<"$input") || return 9
   [ -z "$out" ] && return 0
   jq -e '.hookSpecificOutput.permissionDecision == "deny"' <<<"$out" >/dev/null && return 1
   return 8
