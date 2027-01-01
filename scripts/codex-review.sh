@@ -61,15 +61,14 @@ run_codex() {
     die 3 "codex returned no usable review"
 }
 
-# Prints the skills whose rules apply to a list of changed files.
 standards_for() {
   local files=$1
   if grep -qE '^(api-go|cli|infra)/' <<<"$files"; then echo go-coding-standards; fi
   if grep -qE '^mobile/ios/' <<<"$files"; then echo ios-coding-standards; fi
   if grep -qE '^mobile/android/' <<<"$files"; then echo android-coding-standards; fi
   if grep -qE '^web/' <<<"$files"; then echo react-coding-standards; fi
-  if grep -vE '(^|/)__tests__/' <<<"$files" |
-    grep -E '^(web/src/.*\.(tsx|css)|api-go/.*\.gohtml|mobile/ios/packages/town-crier-presentation/Sources/.*|mobile/ios/town-crier-app/.*\.swift|mobile/android/(presentation|app)/src/main/.*)$' >/dev/null; then
+  if grep -vE '/__tests__/|_test\.go$|/testdata/' <<<"$files" |
+    grep -E '^(design/|web/src/.*\.(tsx|css)$|web/src/(features|components|hooks|styles)/|api-go/.*\.gohtml$|api-go/internal/(digest|sharepage|seopage)/|mobile/ios/packages/town-crier-presentation/Sources/|mobile/ios/town-crier-app/.*\.swift$|mobile/android/(presentation|app)/src/main/)' >/dev/null; then
     echo design-language
   fi
 }
@@ -97,12 +96,12 @@ BRIEF
   done
 }
 
-require_standards_checked() {
-  local out=$1 skill
+unchecked_standards() {
+  local review=$1 skill
   shift
   for skill in "$@"; do
-    jq -e --arg s "$skill" 'any(.standards_checked[]?; .standard == $s)' "$out" >/dev/null ||
-      die 3 "codex did not report on $skill, so the review was not recorded. Run it again."
+    jq -e --arg s "$skill" 'any(.standards_checked[]?; .standard == $s and (.summary | test("\\S")))' <<<"$review" >/dev/null ||
+      echo "$skill"
   done
 }
 
@@ -202,14 +201,14 @@ record() {
 }
 
 review_branch() {
-  local focus=$1 base head branch out prev bead beads files names standards
+  local focus=$1 base head branch out prev bead beads files names standards missing
   require_clean_tree
   git fetch --quiet origin main || echo "codex-review: fetch failed, using the local origin/main" >&2
   head=$(git rev-parse HEAD)
   branch=$(git rev-parse --abbrev-ref HEAD)
   base=$(merge_base "$head")
   [ "$base" != "$head" ] || die 2 "no commits ahead of $base_ref"
-  files=$(git diff --name-only --no-renames "$base" "$head")
+  files=$(git -c core.quotePath=false diff --name-only --no-renames "$base" "$head")
   names=$(standards_for "$files")
   # shellcheck disable=SC2086  # one word for each skill name
   standards=$(standards_brief $names)
@@ -232,7 +231,9 @@ review_branch() {
     printf '%s\n' "$standards"
   } | run_codex "$out"
   # shellcheck disable=SC2086  # one word for each skill name
-  require_standards_checked "$out" $names
+  missing=$(unchecked_standards "$(cat "$out")" $names)
+  [ -z "$missing" ] ||
+    die 3 "codex did not report on $(xargs <<<"$missing"), so the review was not recorded. Run it again."
   print_review "$out"
   if [ "$(git rev-parse HEAD)" != "$head" ] || [ -n "$(git status --porcelain)" ]; then
     rm -f "$out"
@@ -265,14 +266,19 @@ waive() {
 }
 
 check() {
-  local base files file
+  local base files file missing
   base=$(merge_base HEAD)
-  files=$(git diff --name-only --no-renames "$base" HEAD) || die 1 "cannot list the changed files"
+  files=$(git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD) || die 1 "cannot list the changed files"
   needs_review "$files" || return 0
   file="$(records_dir)/$(diff_key "$base" HEAD).json"
   [ -f "$file" ] || die 1 "no Codex review covers the current diff"
   case "$(jq -r .outcome "$file")" in
-    pass | waived) return 0 ;;
+    waived) return 0 ;;
+    pass)
+      # shellcheck disable=SC2046  # one word for each skill name
+      missing=$(unchecked_standards "$(jq .review "$file")" $(standards_for "$files"))
+      [ -z "$missing" ] || die 1 "the Codex review of this diff did not check $(xargs <<<"$missing")"
+      ;;
     *) die 1 "the Codex review of this diff has blocking findings" ;;
   esac
 }

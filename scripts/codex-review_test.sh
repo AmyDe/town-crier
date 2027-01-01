@@ -17,7 +17,7 @@ echo "$*" >"$FAKE_DIR/args"
 [ ! -f "$FAKE_DIR/advance" ] || git commit -q --allow-empty -m "landed during the review"
 [ ! -f "$FAKE_DIR/fail" ] || { echo "usage limit reached" >&2; exit 1; }
 while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out=$2; shift; done
-cp "$FAKE_DIR/answer" "$out"
+cp -f "$FAKE_DIR/answer" "$out"
 FAKE
 cat >"$tmp/bin/bd" <<'FAKE'
 #!/usr/bin/env bash
@@ -123,11 +123,11 @@ expect 1 "a new change is blocked again" gate "gh pr create" "$here"
 touch "$tmp/advance"
 expect 3 "a commit during the review discards the result" "$review" branch
 expect 1 "a discarded result does not clear the gate" gate "gh pr create" "$here"
-rm "$tmp/advance"
+rm -f "$tmp/advance"
 
 touch "$tmp/offline"
 expect 3 "stale bead text stops the review" "$review" branch
-rm "$tmp/offline"
+rm -f "$tmp/offline"
 
 touch "$tmp/fail"
 expect 3 "a codex failure exits 3" "$review" branch
@@ -135,7 +135,7 @@ expect 1 "a codex failure does not clear the gate" gate "gh pr create" "$here"
 expect 2 "a waiver needs a reason" "$review" waive "no"
 expect 0 "a waiver is recorded" "$review" waive "Codex is at its weekly usage limit"
 expect 0 "a waiver clears the gate" gate "gh pr create" "$here"
-rm "$tmp/fail"
+rm -f "$tmp/fail"
 
 main=$(git rev-parse origin/main)
 git update-ref -d refs/remotes/origin/main
@@ -156,12 +156,12 @@ git commit -q -m base
 git push -q origin blocks:main
 git fetch -q
 git checkout -q -b first
-sed -i.bak '4s/1/2/' ci.yml && rm ci.yml.bak
+sed -i.bak '4s/1/2/' ci.yml && rm -f ci.yml.bak
 git commit -qam first
 "$review" branch >/dev/null
 expect 0 "the reviewed block is cleared" gate "gh pr create" "$here"
 git checkout -q -b second blocks
-sed -i.bak '11s/1/2/' ci.yml && rm ci.yml.bak
+sed -i.bak '11s/1/2/' ci.yml && rm -f ci.yml.bak
 git commit -qam second
 expect 1 "the same edit in another block is not cleared" gate "gh pr create" "$here"
 git checkout -q -b moved blocks
@@ -170,7 +170,6 @@ git mv ci.yml docs/ci.yml
 git commit -qm move
 expect 1 "code moved into docs/ needs a review" gate "gh pr create" "$here"
 
-# standards <want> <file>...: which standards does a change to these files load?
 standards() {
   local want=$1 file reports
   shift
@@ -201,6 +200,12 @@ standards "react-coding-standards" web/src/features/X/__tests__/X.test.tsx
 standards "design-language react-coding-standards" web/src/features/X/X.tsx
 standards "go-coding-standards react-coding-standards" api-go/x.go web/src/x.ts
 expect_text "checked standards are printed" "react-coding-standards: checked" "$tmp/out"
+standards "design-language react-coding-standards" web/src/features/Map/markerIcons.ts
+standards "design-language react-coding-standards" web/src/hooks/useTheme.ts
+standards "design-language react-coding-standards" web/src/Café.tsx
+standards "design-language go-coding-standards" api-go/internal/digest/email.go
+standards "go-coding-standards" api-go/internal/digest/email_test.go
+standards "design-language" design/tokens.json
 standards "" scripts/x.sh
 
 git checkout -q -B unreported blocks
@@ -209,6 +214,17 @@ echo "$pass" >"$tmp/answer"
 expect 3 "a review that skips a standard is rejected" "$review" branch
 expect_text "the skipped standard is named" "did not report on go-coding-standards" "$tmp/out"
 expect 1 "a rejected review does not clear the gate" gate "gh pr create" "$here"
+jq '.standards_checked = [{standard: "go-coding-standards", summary: " "}]' <<<"$pass" >"$tmp/answer"
+expect 3 "a blank report on a standard is rejected" "$review" branch
+jq '.standards_checked = [{standard: "go-coding-standards", summary: "read it"}]' <<<"$pass" >"$tmp/answer"
+expect 0 "a report on every standard is accepted" "$review" branch
+expect 0 "a pass with every standard clears the gate" gate "gh pr create" "$here"
+for record in .git/codex-review/*.json; do
+  jq 'del(.review.standards_checked)' "$record" >"$tmp/record" && cp -f "$tmp/record" "$record"
+done
+expect 1 "an older pass without standards does not clear the gate" gate "gh pr create" "$here"
+expect 0 "a waiver without standards is recorded" "$review" waive "Codex is at its weekly usage limit"
+expect 0 "a waiver without standards clears the gate" gate "gh pr create" "$here"
 
 expect 0 "codex finds the repository skills" test -f "$root/.agents/skills/go-coding-standards/SKILL.md"
 for skill in "$root"/.claude/skills/*/; do
