@@ -22,7 +22,7 @@ func TestStats_PassesExcludedUsersToReachReadersAndReportsSplit(t *testing.T) {
 		stats:       profiles.UserStats{ExcludedByDomain: 3, ExcludedByFlag: 2},
 	}
 	notif := &fakeNotifCounts{totals: notifications.NotificationTotals{}}
-	saved, devices := &fakeSavedCounts{}, &fakeDeviceCounts{}
+	saved, devices := &fakeCounts{}, &fakeCounts{}
 	h := newTestHandler(store, notif, &fakeTierSync{}, &fakeOfferStore{}, &fakeGenerator{}, time.Now())
 	h.savedCounts, h.deviceCounts = saved, devices
 

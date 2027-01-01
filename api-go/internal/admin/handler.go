@@ -16,7 +16,6 @@ import (
 
 const maxBodyBytes = 1 << 20
 
-// profileAdminStore is the profile store the admin handlers use.
 type profileAdminStore interface {
 	GetByEmail(ctx context.Context, email string) (*profiles.UserProfile, error)
 	Save(ctx context.Context, p *profiles.UserProfile) error

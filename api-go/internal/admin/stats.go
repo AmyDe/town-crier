@@ -11,8 +11,8 @@ import (
 	"github.com/AmyDe/town-crier/api-go/internal/subscriptions"
 )
 
-// statsResponse is the pinned JSON contract for GET /v1/admin/stats. The field
-// order and names are load-bearing: the tc CLI mirrors this shape byte-for-field.
+// statsResponse is the JSON contract for GET /v1/admin/stats; the tc CLI mirrors
+// its field names and order.
 type statsResponse struct {
 	Users    statsUsers    `json:"users"`
 	Paying   statsPaying   `json:"paying"`
@@ -86,10 +86,8 @@ func (p *statsPlan) add(autoRenew *bool) {
 	}
 }
 
-// statsAppStoreByTier is an explicit struct (not a map) so the two paid tier
-// keys always render, in a fixed order, even when a tier has zero App
-// Store-backed payers. It is a subset of statsByTier: Free is never a paid
-// tier, so it has no place here.
+// statsAppStoreByTier is a struct rather than a map so both paid tier keys
+// always render, in a fixed order, even at zero.
 type statsAppStoreByTier struct {
 	Personal int `json:"Personal"`
 	Pro      int `json:"Pro"`
