@@ -71,6 +71,14 @@ The **Auto-merge** workflow (`.github/workflows/auto-merge.yml`) is deliberately
 - **Automated or scheduled context** (cron routine, unattended `/loop`, any session not driven live by the user): never merge, even with all checks green. Stop at "PR Gate passed". Scheduled work can land when the user can't test it; that is exactly what this control is for.
 - **Interactive local session:** a human-directed merge is a judgment call. Ask first by default (live product, paying customers); the user may say go ahead for a small, well-tested change.
 
+### Codex adversarial review (local, before the PR)
+
+Work is not done until Codex has tried to break it. Run `scripts/codex-review.sh branch` from the worktree with everything committed, in the background (it takes minutes). Fix blocking findings, commit, and run it again until it passes. `.claude/require-codex-review.sh` blocks `gh pr create` otherwise; changes to only `*.md` or `docs/` and cloud sessions are exempt.
+
+- Verify each finding against the code before acting on it. If one is wrong, or Codex is at its usage limit, run `scripts/codex-review.sh waive "<reason>"`, put the line it prints in the PR body, and tell the user.
+- Challenge designs before they are built: `plan <file>` for a draft issue, `issue <n>` or `bead <id>` for existing ones.
+- Output stays local. Never paste findings about security or privacy into a PR, issue or bead; all three are public.
+
 ### iOS releases
 
 - **The beta lane is fastlane.** `cd-ios-testflight` runs `xcodegen generate` then `bundle exec fastlane beta` (`mobile/ios/fastlane/Fastfile`, signing via match). The `.xcodeproj` is generated; edit `mobile/ios/project.yml`, never the project file.

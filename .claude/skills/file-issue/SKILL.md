@@ -277,6 +277,8 @@ Area labels are optional — add one matching the stack (`go`, `ios`, `web`, `in
 
 ## Phase 7: Create the Issue
 
+Before you create it, write the body to a file outside the repo and run `scripts/codex-review.sh plan <file>` (local sessions only, in the background). Verify each blocking finding against the code and correct the body. If Codex is unavailable, say so to the user and carry on.
+
 ```bash
 gh issue create \
   --title "<title>" \

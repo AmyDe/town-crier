@@ -63,6 +63,8 @@ jobs:
           trigger-files: |
             api-go/testdata/contract/:ios,android
             scripts/:gha
+            .claude/require-codex-review.sh:gha
+            .claude/settings.json:gha
             .github/workflows/pr-gate.yml:cli,ios,android,web,infra,go,worker
             .github/workflows/cd-dev.yml:web,infra,go
             .github/workflows/cd-prod.yml:infra
@@ -616,6 +618,7 @@ jobs:
         with:
           persist-credentials: false
       - run: bash scripts/android-release-notes_test.sh
+      - run: bash scripts/codex-review_test.sh
       - run: bash scripts/ios-release-notes_test.sh
       - run: bash scripts/play-pubsub-setup_test.sh
       - run: bash .github/scripts/android-play-config_test.sh

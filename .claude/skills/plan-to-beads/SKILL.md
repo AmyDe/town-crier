@@ -47,6 +47,8 @@ What to build, key constraints, what done looks like.
 Testable checkboxes.
 ```
 
+If you call `gh issue create` directly, first run the draft through `scripts/codex-review.sh plan <file>` as in `file-issue` Phase 7.
+
 Capture the issue number/URL — every bead will reference it.
 
 ### 3. Design the bead hierarchy
