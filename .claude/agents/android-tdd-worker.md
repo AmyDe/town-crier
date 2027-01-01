@@ -56,7 +56,7 @@ export LANG=en_GB.UTF-8
 cd mobile/android && ./gradlew ktlintFormat && ./gradlew test ktlintCheck detekt :app:assembleDevDebug
 ```
 
-Commit any fixes: `"chore: pre-flight fixes (<bead-id>)"`. For `Release-Note:` trailers, follow the rule in the root `CLAUDE.md`.
+Commit any fixes: `"chore: pre-flight fixes (<bead-id>)"`. For `Release-Note:` trailers, follow the rule in the root `AGENTS.md`.
 
 ## Completion
 

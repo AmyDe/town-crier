@@ -98,7 +98,7 @@ Bumping `compileSdk` means installing the matching SDK platform first
 
 ## Emulator verification loop (agent-driven, no human in the loop)
 
-Per this repo's UI verification policy (`CLAUDE.md`), Android UI changes are
+Per this repo's UI verification policy (`AGENTS.md`), Android UI changes are
 verified live on the emulator by the agent itself — never by asking a human to
 click through the app.
 
@@ -212,7 +212,7 @@ missing build secret fails the run, so set it last.
 
 Release notes come from `scripts/android-release-notes.sh`, at most 500 characters:
 `Release-Note:` trailers, then `feat`/`fix` subjects, of commits that touch
-`mobile/android/`. The trailer rule is in the root `CLAUDE.md`.
+`mobile/android/`. The trailer rule is in the root `AGENTS.md`.
 
 Repository secrets (<https://github.com/AmyDe/town-crier/settings/secrets/actions>):
 

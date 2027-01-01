@@ -203,6 +203,10 @@ expect_text "checked standards are printed" "react-coding-standards: checked" "$
 standards "design-language react-coding-standards" web/src/features/Map/markerIcons.ts
 standards "design-language react-coding-standards" web/src/hooks/useTheme.ts
 standards "design-language react-coding-standards" web/src/Café.tsx
+standards "design-language react-coding-standards" 'web/src/A"B.tsx'
+standards "design-language react-coding-standards" web/public/site.webmanifest
+standards "design-language go-coding-standards" scripts/design-tokens/generate.mjs api-go/internal/designtokens/tokens_gen.go
+standards "go-coding-standards" api-go/internal/sharepage/clickstore_postgres.go
 standards "design-language go-coding-standards" api-go/internal/digest/email.go
 standards "go-coding-standards" api-go/internal/digest/email_test.go
 standards "design-language" design/tokens.json
@@ -225,6 +229,12 @@ done
 expect 1 "an older pass without standards does not clear the gate" gate "gh pr create" "$here"
 expect 0 "a waiver without standards is recorded" "$review" waive "Codex is at its weekly usage limit"
 expect 0 "a waiver without standards clears the gate" gate "gh pr create" "$here"
+
+git checkout -q -B halfreported blocks
+mkdir -p web/src && commit web/src/Y.tsx one "feat: y"
+jq '.standards_checked = [{standard: "react-coding-standards", summary: "read it"}]' <<<"$pass" >"$tmp/answer"
+expect 3 "a review that reports on one of two standards is rejected" "$review" branch
+expect_text "only the skipped standard is named" "did not report on design-language," "$tmp/out"
 
 expect 0 "codex finds the repository skills" test -f "$root/.agents/skills/go-coding-standards/SKILL.md"
 for skill in "$root"/.claude/skills/*/; do

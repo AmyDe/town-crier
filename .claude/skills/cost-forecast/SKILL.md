@@ -239,7 +239,7 @@ If a bead already covers the recommendation, update its notes with the latest ev
 
 ## What this skill does NOT do
 
-- It does not deploy or modify any Azure resources. Per CLAUDE.md, all infra changes go through PRs.
+- It does not deploy or modify any Azure resources. Per AGENTS.md, all infra changes go through PRs.
 - It does not call paid Azure APIs (the Cost Management query and forecast endpoints are free).
 - It does not modify Pulumi code. If a recommendation requires a Pulumi change, the bead describes it; a worker picks it up later.
 

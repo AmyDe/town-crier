@@ -30,7 +30,7 @@ Pull together everything a context-free session needs. Use what's already in thi
 
 Work out how the new session should deliver, and bake the answer into the brief.
 
-**Matching TDD worker** — route by where the code lives, using the stack → worker → allowed-path table in CLAUDE.md ("Coding Standards Skills and Workers"). `delete-worker` handles removals in any tech area; UI work in any stack also consults the `design-language` skill alongside the platform skill. Workers are Sonnet-first (see CLAUDE.md "Worker model policy") and the goal-runner escalates to Opus only on gate failure — don't hardcode a model in the brief.
+**Matching TDD worker** — route by where the code lives, using the stack → worker → allowed-path table in AGENTS.md ("Coding Standards Skills and Workers"). `delete-worker` handles removals in any tech area; UI work in any stack also consults the `design-language` skill alongside the platform skill. Workers are Sonnet-first (see AGENTS.md "Worker model policy") and the goal-runner escalates to Opus only on gate failure — don't hardcode a model in the brief.
 
 **Out-of-boundary fallback** — if the work does **not** fit any TDD worker (docs, ADRs/memos under `/docs`, root-level scripts, cross-cutting tooling, `.claude/` config, anything with no `*-tdd-worker` home), say so in the brief and instruct the new session to dispatch a **raw `general-purpose` subagent** with a tailored prompt: name the exact files, the acceptance, and the same guardrails (bead-first, worktree, green tests/build). Never force a misfit worker onto out-of-boundary work.
 
@@ -56,7 +56,7 @@ Two non-negotiables, baked into the brief:
 
 ### Execution-environment gotchas (your reference — the brief points at these, it does not inline them)
 
-These each cost a real session a cycle. The brief surfaces them by pointing at the two local-stack memories and CLAUDE.md (the worktree-reset one is already spelled out in the template's DELIVERY step); it does **not** inline them, or the brief blows the 3k cap. Keep this list as your own quick reference:
+These each cost a real session a cycle. The brief surfaces them by pointing at the two local-stack memories and AGENTS.md (the worktree-reset one is already spelled out in the template's DELIVERY step); it does **not** inline them, or the brief blows the 3k cap. Keep this list as your own quick reference:
 
 - **RTK mangles shell output.** A shell hook proxies `curl`, `eslint`, `vitest`, `grep`/`rg` through RTK, which can dump output to stdout (it once **leaked an access token** and broke a pipe), invent phantom lint errors, or print a false "SCOPE VIOLATION". For anything whose output you parse, bypass it: `/usr/bin/curl`, `node ./node_modules/eslint/bin/eslint.js src`, `node ./node_modules/vitest/vitest.mjs run`, plain `grep`, or `rtk proxy <cmd>`.
 - **`curl --data-urlencode` for any value with `+`/reserved chars** — the `+` in the test email sent via plain `--data` is form-decoded to a space → `invalid_grant` "wrong email or password".
@@ -84,7 +84,7 @@ close when acceptance is met. No bead for a slice? Create one — every code cha
 
 DELIVERY — you orchestrate; you do NOT write code yourself:
   1. Worktree-first: `scripts/wf/worktree-setup.sh <name> --branch <branch>` — creates it, applies
-     the bd workarounds, resets to origin/main, and prints the path. See CLAUDE.md.
+     the bd workarounds, resets to origin/main, and prints the path. See AGENTS.md.
   2. Dispatch the matching TDD worker: <worker(s) + allowed path(s)>. UI work also consults
      design-language. <Out of boundary? dispatch a general-purpose subagent naming the exact
      files + acceptance + these guardrails instead.>
@@ -108,7 +108,7 @@ NEXT STEP: <the single first action>.
 
 GUARDRAILS: worktree-first; bead-first (closed when done); tests/build green before ship; PR-only
 (no az/pulumi or direct push to main). Paying customers now — prefer rollback-safe, staged change
-over blunt cutovers (CLAUDE.md Business Status). Hold and flag anything privacy/GDPR/auth/telemetry
+over blunt cutovers (AGENTS.md Business Status). Hold and flag anything privacy/GDPR/auth/telemetry
 the issue doesn't authorise rather than committing it.
 ````
 
