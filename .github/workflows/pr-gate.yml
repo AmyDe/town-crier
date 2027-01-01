@@ -63,6 +63,8 @@ jobs:
           trigger-files: |
             api-go/testdata/contract/:ios,android
             scripts/:gha
+            .claude/require-codex-review.sh:gha
+            .claude/settings.json:gha
             .github/workflows/pr-gate.yml:cli,ios,android,web,infra,go,worker
             .github/workflows/cd-dev.yml:web,infra,go
             .github/workflows/cd-prod.yml:infra

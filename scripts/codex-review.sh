@@ -7,7 +7,7 @@
 #   codex-review.sh issue <number>              challenge a GitHub issue
 #   codex-review.sh plan <file|->               challenge a draft before it is published
 #   codex-review.sh waive "<reason>"            let the current diff through without a pass
-#   codex-review.sh check [<ref>]               is the diff at <ref> (default HEAD) cleared?
+#   codex-review.sh check                       is the diff at HEAD cleared?
 #
 # Exit codes: 0 pass or cleared, 1 blocking findings or not cleared, 2 usage,
 # 3 Codex did not produce a review (not signed in, usage limit, crash).
@@ -25,19 +25,16 @@ usage() { sed -n '4,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2;
 
 records_dir() { echo "$(git rev-parse --path-format=absolute --git-common-dir)/codex-review"; }
 
-# Keyed on the patch, not the commit, so a rebase or reworded message does not
-# force another review.
+merge_base() { git merge-base "$base_ref" "$1" 2>/dev/null || die 1 "cannot compare '$1' with $base_ref"; }
+
+# Keyed on the full diff, not the commit: a reworded message, or a rebase that
+# leaves the touched files alone, does not force another review.
 diff_key() {
-  local base
-  base=$(git merge-base "$base_ref" "$1")
-  git diff --no-color --no-ext-diff --full-index "$base" "$1" | git patch-id --verbatim | cut -d' ' -f1
+  git diff --no-color --no-ext-diff --no-renames --full-index "$1" "$2" | git hash-object --stdin
 }
 
-needs_review() {
-  local files
-  files=$(git diff --name-only "$(git merge-base "$base_ref" "$1")" "$1")
-  grep -qvE '(\.md$|^docs/|^$)' <<<"$files"
-}
+# --no-renames lists both sides of a move, so code moved into docs/ still counts.
+needs_review() { grep -qvE '(\.md$|^docs/|^$)' <<<"$1"; }
 
 require_clean_tree() {
   [ -z "$(git status --porcelain --untracked-files=normal)" ] ||
@@ -88,6 +85,10 @@ Ground rules:
 BRIEF
 }
 
+sync_beads() {
+  bd dolt pull >/dev/null 2>&1 || echo "codex-review: bd dolt pull failed, so bead text can be out of date" >&2
+}
+
 bead_context() {
   local text issue
   text=$(bd show "$1" 2>/dev/null) || return 1
@@ -133,67 +134,76 @@ previous_review() {
 }
 
 record() {
-  local outcome=$1 review=$2 reason=$3 dir
+  local outcome=$1 review=$2 reason=$3 base=$4 head=$5 branch=$6 dir
   dir=$(records_dir)
   mkdir -p "$dir"
-  jq -n --arg outcome "$outcome" --arg reason "$reason" --arg head "$(git rev-parse HEAD)" \
-    --arg branch "$(git rev-parse --abbrev-ref HEAD)" --arg at "$(date -u +%FT%TZ)" --slurpfile review "$review" \
+  jq -n --arg outcome "$outcome" --arg reason "$reason" --arg head "$head" \
+    --arg branch "$branch" --arg at "$(date -u +%FT%TZ)" --slurpfile review "$review" \
     '{outcome: $outcome, reason: $reason, head: $head, branch: $branch, at: $at, review: ($review[0] // null)}' \
-    >"$dir/$(diff_key HEAD).json"
+    >"$dir/$(diff_key "$base" "$head").json"
 }
 
 review_branch() {
-  local focus=$1 base out prev bead
+  local focus=$1 base head branch out prev bead
   require_clean_tree
   git fetch --quiet origin main || echo "codex-review: fetch failed, using the local origin/main" >&2
-  base=$(git merge-base "$base_ref" HEAD)
-  [ "$base" != "$(git rev-parse HEAD)" ] || die 2 "no commits ahead of $base_ref"
+  head=$(git rev-parse HEAD)
+  branch=$(git rev-parse --abbrev-ref HEAD)
+  base=$(merge_base "$head")
+  [ "$base" != "$head" ] || die 2 "no commits ahead of $base_ref"
   out=$(mktemp)
-  prev=$(previous_review "$(git rev-parse --abbrev-ref HEAD)")
+  prev=$(previous_review "$branch")
+  sync_beads
   {
     common_brief
-    printf '\nReview the committed change: git log %s..HEAD and git diff %s HEAD. Read the surrounding code and the callers, not only the diff. Challenge the approach as well as the lines, and check that the tests would fail if the change were wrong.\n' "$base" "$base"
+    printf '\nReview the committed change: git log %s..%s and git diff %s %s. Read the surrounding code and the callers, not only the diff. Challenge the approach as well as the lines, and check that the tests would fail if the change were wrong.\n' "$base" "$head" "$base" "$head"
     [ -z "$focus" ] || printf '\nPay extra attention to: %s\n' "$focus"
     if [ -n "$prev" ]; then
-      printf '\nYou reviewed this branch at %s. Check that each blocking finding below is fixed, then review only git diff %s HEAD for new problems.\n<previous_review>\n%s\n</previous_review>\n' \
-        "$(jq -r .head "$prev")" "$(jq -r .head "$prev")" "$(jq .review "$prev")"
+      printf '\nYou reviewed this branch at %s. Check that each blocking finding below is fixed, then review only git diff %s %s for new problems.\n<previous_review>\n%s\n</previous_review>\n' \
+        "$(jq -r .head "$prev")" "$(jq -r .head "$prev")" "$head" "$(jq .review "$prev")"
     fi
     printf '\nWhat the change is meant to do:\n'
-    for bead in $(git log --format=%s "$base..HEAD" | grep -oE '\btc-[a-z0-9]+(\.[0-9]+)*' | sort -u); do
+    for bead in $(git log --format=%s "$base..$head" | grep -oE '\btc-[a-z0-9]+(\.[0-9]+)*' | sort -u); do
       bead_context "$bead" || printf '(bead %s could not be read)\n' "$bead"
     done
   } | run_codex "$out"
   print_review "$out"
+  if [ "$(git rev-parse HEAD)" != "$head" ] || [ -n "$(git status --porcelain)" ]; then
+    rm -f "$out"
+    die 3 "the worktree changed during the review, so the result was not recorded. Commit and run it again."
+  fi
   if has_blocking "$out"; then
-    record needs-work "$out" ""
+    record needs-work "$out" "" "$base" "$head" "$branch"
     rm -f "$out"
     echo
     echo "Fix the blocking findings, commit, and run this again. If a finding is wrong, say why: codex-review.sh waive \"<reason>\""
     return 1
   fi
-  record pass "$out" ""
+  record pass "$out" "" "$base" "$head" "$branch"
   rm -f "$out"
 }
 
 waive() {
-  local dir file review
+  local base head file review
   [ "${#1}" -ge 15 ] || die 2 "a waiver needs a real reason"
   require_clean_tree
-  dir=$(records_dir)
-  file="$dir/$(diff_key HEAD).json"
+  head=$(git rev-parse HEAD)
+  base=$(merge_base "$head")
+  file="$(records_dir)/$(diff_key "$base" "$head").json"
   review=$(mktemp)
   [ ! -f "$file" ] || jq '.review // empty' "$file" >"$review"
-  record waived "$review" "$1"
+  record waived "$review" "$1" "$base" "$head" "$(git rev-parse --abbrev-ref HEAD)"
   rm -f "$review"
   echo "Waived. Put this line in the PR body and tell the user:"
   echo "Codex review waived: $1"
 }
 
 check() {
-  local ref=$1 file
-  git rev-parse --verify --quiet "$ref^{commit}" >/dev/null || die 1 "unknown ref '$ref'"
-  needs_review "$ref" || return 0
-  file="$(records_dir)/$(diff_key "$ref").json"
+  local base files file
+  base=$(merge_base HEAD)
+  files=$(git diff --name-only --no-renames "$base" HEAD) || die 1 "cannot list the changed files"
+  needs_review "$files" || return 0
+  file="$(records_dir)/$(diff_key "$base" HEAD).json"
   [ -f "$file" ] || die 1 "no Codex review covers the current diff"
   case "$(jq -r .outcome "$file")" in
     pass | waived) return 0 ;;
@@ -212,6 +222,7 @@ case "$mode" in
     ;;
   bead)
     [ $# -eq 1 ] || usage
+    sync_beads
     material=$(bead_context "$1") || die 2 "cannot read bead $1"
     review_plan "$material"
     ;;
@@ -226,6 +237,6 @@ case "$mode" in
     review_plan "$material"
     ;;
   waive) [ $# -eq 1 ] || usage; waive "$1" ;;
-  check) check "${1:-HEAD}" ;;
+  check) [ $# -eq 0 ] || usage; check ;;
   *) usage ;;
 esac

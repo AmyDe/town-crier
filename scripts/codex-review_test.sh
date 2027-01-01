@@ -15,21 +15,26 @@ cat >"$tmp/bin/codex" <<'FAKE'
 #!/usr/bin/env bash
 cat >"$FAKE_DIR/prompt"
 echo "$*" >"$FAKE_DIR/args"
+[ ! -f "$FAKE_DIR/advance" ] || git commit -q --allow-empty -m "landed during the review"
 [ ! -f "$FAKE_DIR/fail" ] || { echo "usage limit reached" >&2; exit 1; }
 while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out=$2; shift; done
 cp "$FAKE_DIR/answer" "$out"
 FAKE
-# shellcheck disable=SC2016
-printf '#!/usr/bin/env bash\necho "bead text for $2"\n' >"$tmp/bin/bd"
+cat >"$tmp/bin/bd" <<'FAKE'
+#!/usr/bin/env bash
+if [ "$1" = dolt ]; then touch "$FAKE_DIR/synced"; exit; fi
+[ -f "$FAKE_DIR/synced" ] && echo "bead text for $2"
+FAKE
 chmod +x "$tmp/bin/codex" "$tmp/bin/bd"
 export PATH="$tmp/bin:$PATH" FAKE_DIR="$tmp"
 
 pass='{"verdict":"pass","summary":"fine","findings":[],"not_checked":[]}'
 bad='{"verdict":"needs-work","summary":"broken","findings":[{"severity":"blocking","title":"loses rows","location":"a.go:1","failure_scenario":"x","suggestion":"y"}],"not_checked":[]}'
 
-git init -q -b main "$tmp/origin"
-git -C "$tmp/origin" commit -q --allow-empty -m init
-git clone -q "$tmp/origin" "$tmp/repo"
+git init -q -b main "$tmp/town-crier"
+git -C "$tmp/town-crier" config receive.denyCurrentBranch ignore
+git -C "$tmp/town-crier" commit -q --allow-empty -m init
+git clone -q "$tmp/town-crier" "$tmp/repo"
 cd "$tmp/repo" || exit 1
 
 failures=0
@@ -56,15 +61,23 @@ commit() { printf '%s\n' "$2" >"$1"; git add -A; git commit -q -m "$3"; }
 git checkout -q -b docs
 commit notes.md hello "docs: note"
 expect 0 "a docs-only change needs no review" gate "gh pr create --fill"
+expect 0 "the checkout named by cd is the one checked" gate "cd $tmp/repo && gh pr create --fill" /
 
-git checkout -q -b work main
+here=$tmp/work
+git clone -q "$tmp/town-crier" "$here"
+cd "$here" || exit 1
+git checkout -q -b work
 commit a.go one "feat: a (tc-ab12.3)"
-expect 1 "an unreviewed change is blocked" gate "gh pr create --fill"
-expect 1 "a chained command is blocked" gate "git push -u origin work && gh pr create --fill"
-expect 1 "cd to the worktree is followed" gate "cd $tmp/repo && gh pr create --fill" /
-expect 1 "--head selects the branch" gate "gh pr create --head work" "$tmp/origin/../repo"
-expect 0 "other gh commands are ignored" gate "gh pr view 1"
-expect 0 "cloud sessions are exempt" env CLAUDE_CODE_REMOTE=true "$hook"
+expect 1 "an unreviewed change is blocked" gate "gh pr create --fill" "$here"
+expect 1 "cd to an unreviewed checkout is blocked" gate "cd '$here' && gh pr create --fill"
+expect 1 "gh pr new is blocked" gate "gh pr new --fill" "$here"
+expect 1 "gh options before pr are understood" gate "gh -R AmyDe/town-crier pr create --fill" "$here"
+expect 1 "a leading variable is understood" gate "GH_DEBUG=1 gh pr create --fill" "$here"
+expect 0 "other gh commands are ignored" gate "gh pr view 1" "$here"
+CLAUDE_CODE_REMOTE=true expect 0 "cloud sessions are exempt" gate "gh pr create --fill" "$here"
+git config remote.origin.url https://example.com/other.git
+expect 0 "other repositories are exempt" gate "gh pr create --fill" "$here"
+git config remote.origin.url "$tmp/town-crier"
 
 echo "$bad" >"$tmp/answer"
 expect 1 "blocking findings exit 1" "$review" branch --focus "row loss"
@@ -72,25 +85,44 @@ expect_text "findings are printed" "loses rows" "$tmp/out"
 expect_text "bead text reaches codex" "bead text for tc-ab12.3" "$tmp/prompt"
 expect_text "focus reaches codex" "row loss" "$tmp/prompt"
 expect_text "codex runs read-only" "--sandbox read-only" "$tmp/args"
-expect 1 "a failed review does not clear the gate" gate "gh pr create"
+expect 1 "a failed review does not clear the gate" gate "gh pr create" "$here"
 
 commit a.go two "fix: a (tc-ab12.3)"
 echo "$pass" >"$tmp/answer"
 expect 0 "a clean review exits 0" "$review" branch
 expect_text "the earlier findings are sent back" "<previous_review>" "$tmp/prompt"
-expect 0 "a pass clears the gate" gate "gh pr create"
+expect 0 "a pass clears the gate" gate "gh pr create" "$here"
+expect 1 "a command before gh pr create is blocked" gate "git commit -am x && gh pr create --fill" "$here"
+# shellcheck disable=SC2016
+expect 1 "a captured gh pr create is blocked" gate 'url=$(gh pr create --fill)' "$here"
+expect 0 "--head with the checked-out branch is allowed" gate "gh pr create --head work" "$here"
+expect 1 "--head with another branch is blocked" gate "gh pr create --head docs" "$here"
+expect 1 "--base other than main is blocked" gate "gh pr create --base docs" "$here"
+git update-ref refs/remotes/origin/work HEAD~1
+expect 1 "a remote branch at another commit is blocked" gate "gh pr create" "$here"
+git update-ref -d refs/remotes/origin/work
 git commit -q --amend -m "fix: reworded"
-expect 0 "a reworded commit stays cleared" gate "gh pr create"
+expect 0 "a reworded commit stays cleared" gate "gh pr create" "$here"
 commit a.go three "feat: more"
-expect 1 "a new change is blocked again" gate "gh pr create"
+expect 1 "a new change is blocked again" gate "gh pr create" "$here"
+
+touch "$tmp/advance"
+expect 3 "a commit during the review discards the result" "$review" branch
+expect 1 "a discarded result does not clear the gate" gate "gh pr create" "$here"
+rm "$tmp/advance"
 
 touch "$tmp/fail"
 expect 3 "a codex failure exits 3" "$review" branch
-expect 1 "a codex failure does not clear the gate" gate "gh pr create"
+expect 1 "a codex failure does not clear the gate" gate "gh pr create" "$here"
 expect 2 "a waiver needs a reason" "$review" waive "no"
 expect 0 "a waiver is recorded" "$review" waive "Codex is at its weekly usage limit"
-expect 0 "a waiver clears the gate" gate "gh pr create"
+expect 0 "a waiver clears the gate" gate "gh pr create" "$here"
 rm "$tmp/fail"
+
+main=$(git rev-parse origin/main)
+git update-ref -d refs/remotes/origin/main
+expect 1 "a missing base is blocked" gate "gh pr create" "$here"
+git update-ref refs/remotes/origin/main "$main"
 
 echo dirty >>a.go
 expect 2 "uncommitted work is refused" "$review" branch
@@ -98,5 +130,26 @@ git checkout -q a.go
 echo "my plan" >"$tmp/plan"
 expect 0 "a plan can be reviewed" "$review" plan "$tmp/plan"
 expect_text "plan text reaches codex" "my plan" "$tmp/prompt"
+
+git checkout -q -b blocks main
+printf 'job:\n  v: 1\n  x\n  y\n  z\njob:\n  v: 1\n  x\n  y\n  z\n' >ci.yml
+git add -A
+git commit -q -m base
+git push -q origin blocks:main
+git fetch -q
+git checkout -q -b first
+sed -i.bak '2s/1/2/' ci.yml && rm ci.yml.bak
+git commit -qam first
+"$review" branch >/dev/null
+expect 0 "the reviewed block is cleared" gate "gh pr create" "$here"
+git checkout -q -b second blocks
+sed -i.bak '7s/1/2/' ci.yml && rm ci.yml.bak
+git commit -qam second
+expect 1 "the same edit in another block is not cleared" gate "gh pr create" "$here"
+git checkout -q -b moved blocks
+mkdir docs
+git mv ci.yml docs/ci.yml
+git commit -qm move
+expect 1 "code moved into docs/ needs a review" gate "gh pr create" "$here"
 
 [ "$failures" = 0 ] || { echo "$failures failed"; exit 1; }
