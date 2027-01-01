@@ -5,8 +5,7 @@ import { LegalPage } from '../LegalPage';
 import { SpyLegalDocumentPort } from './spies/spy-legal-document-port';
 import { privacyPolicy, termsOfService } from './fixtures/legal-document.fixtures';
 
-function renderLegalPage(type: string, spy?: SpyLegalDocumentPort) {
-  const port = spy ?? new SpyLegalDocumentPort();
+function renderLegalPage(type: string, port: SpyLegalDocumentPort) {
   return render(
     <MemoryRouter initialEntries={[`/legal/${type}`]}>
       <Routes>

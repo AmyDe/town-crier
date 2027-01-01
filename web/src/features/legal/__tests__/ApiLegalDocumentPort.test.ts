@@ -7,12 +7,11 @@ class StubFetch {
   responseBody: unknown = {};
   responseStatus = 200;
   shouldReject = false;
-  rejectError: Error = new Error('Network failure');
 
   readonly fetch: typeof globalThis.fetch = async (input: RequestInfo | URL) => {
     this.lastUrl = String(input);
     if (this.shouldReject) {
-      throw this.rejectError;
+      throw new Error('Network failure');
     }
     return {
       ok: this.responseStatus >= 200 && this.responseStatus < 300,
