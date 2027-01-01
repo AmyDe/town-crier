@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "summary", "findings", "not_checked"],
+  "properties": {
+    "verdict": { "type": "string", "enum": ["pass", "needs-work"] },
+    "summary": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "title", "location", "failure_scenario", "suggestion"],
+        "properties": {
+          "severity": { "type": "string", "enum": ["blocking", "advisory"] },
+          "title": { "type": "string" },
+          "location": { "type": "string" },
+          "failure_scenario": { "type": "string" },
+          "suggestion": { "type": "string" }
+        }
+      }
+    },
+    "not_checked": { "type": "array", "items": { "type": "string" } }
+  }
+}
