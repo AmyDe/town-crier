@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verify the downstream legal JSON mirrors are byte-identical to the canonical
-# Go API copies. Run by .github/workflows/legal-drift-check.yml on every PR.
+# Go API copies. Run by the `changes` job of .github/workflows/pr-gate.yml on every PR.
 #
 # Canonical source:
 #   - Go API embedded copy (api-go/internal/legal/resources) — served via

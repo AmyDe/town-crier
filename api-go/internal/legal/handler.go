@@ -3,8 +3,8 @@
 // compact camelCase JSON.
 //
 // The source files are api-go/internal/legal/resources/{privacy,terms}.json.
-// The iOS app bundles a byte-equal mirror; scripts/check-legal-drift.sh
-// validates parity on every PR.
+// The iOS and Android apps bundle byte-equal mirrors;
+// scripts/check-legal-drift.sh validates parity on every PR.
 package legal
 
 import (
