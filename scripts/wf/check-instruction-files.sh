@@ -6,7 +6,7 @@
 # sits below the main checkout, so an old file there is enough.
 set -euo pipefail
 
-dir=${1:-$PWD}
+dir=$(cd "${1:-.}" && pwd)
 found=()
 while :; do
   for name in CLAUDE.md CLAUDE.local.md .claude/CLAUDE.md; do

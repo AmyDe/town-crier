@@ -68,7 +68,7 @@ standards_for() {
   if grep -qE '^mobile/android/' <<<"$files"; then echo android-coding-standards; fi
   if grep -qE '^web/' <<<"$files"; then echo react-coding-standards; fi
   if grep -vE '/__tests__/|_test\.go$|/testdata/' <<<"$files" |
-    grep -E '^(design/|scripts/design-tokens/|web/public/|web/src/.*\.(tsx|css)$|web/src/(features|components|hooks|styles)/|api-go/.*\.gohtml$|api-go/internal/(designtokens/|digest/email\.go|sharepage/(card|ogimage)\.go)|mobile/ios/packages/town-crier-presentation/Sources/|mobile/ios/town-crier-app/.*\.swift$|mobile/android/(presentation|app)/src/main/)' >/dev/null; then
+    grep -E '^(design/|scripts/design-tokens/|web/public/|web/[^/]*\.html$|web/src/.*\.(tsx|css)$|web/src/(features|components|hooks|styles)/|api-go/.*\.gohtml$|api-go/internal/(designtokens/|digest/email\.go|seopage/qr\.go|sharepage/(card|ogimage)\.go)|mobile/ios/packages/town-crier-presentation/Sources/|mobile/ios/town-crier-app/.*\.swift$|mobile/android/(presentation|app)/src/main/)' >/dev/null; then
     echo design-language
   fi
 }
@@ -232,8 +232,7 @@ review_branch() {
   } | run_codex "$out"
   # shellcheck disable=SC2086  # one word for each skill name
   missing=$(unchecked_standards "$(cat "$out")" $names)
-  [ -z "$missing" ] ||
-    die 3 "codex did not report on $(xargs <<<"$missing"), so the review was not recorded. Run it again."
+  [ -z "$missing" ] || { rm -f "$out"; die 3 "codex did not report on $(xargs <<<"$missing"), so the review was not recorded. Run it again."; }
   print_review "$out"
   if [ "$(git rev-parse HEAD)" != "$head" ] || [ -n "$(git status --porcelain)" ]; then
     rm -f "$out"

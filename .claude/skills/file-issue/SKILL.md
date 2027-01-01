@@ -302,7 +302,7 @@ Turn it into beads with `plan-to-beads`, or reference it directly from a `/goal`
 
 ### Bug example output (Pre-Resolved Decisions section)
 
-> **Decision:** Use the `UserTimezone` property already stored on the `UserProfile` document in Cosmos — do not fetch it from Auth0. **Rationale:** `UserProfile` is the authoritative source (AGENTS.md: "query Cosmos DB first"). Auth0 may be unavailable; Cosmos already has the value from onboarding.
+> **Decision:** Use the `UserTimezone` property already stored on the `UserProfile` row in Postgres — do not fetch it from Auth0. **Rationale:** `UserProfile` is the authoritative source (AGENTS.md: look up user data in our own Postgres first). Auth0 may be unavailable; Postgres already has the value from onboarding.
 >
 > **Decision:** If `UserTimezone` is null or invalid, fall back to `Europe/London`. **Rationale:** Matches the app's target market and prevents a null-reference exception. Filed as a separate cleanup bead: #NNN.
 

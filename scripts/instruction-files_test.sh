@@ -28,6 +28,7 @@ work="$repo/.claude/worktrees/w"
 mkdir -p "$work" "$HOME/.claude"
 touch "$HOME/.claude/CLAUDE.md" "$repo/AGENTS.md" "$work/AGENTS.md"
 expect "silent when only AGENTS.md and the user's own file exist" test -z "$("$check" "$work")"
+expect "accepts a relative directory" test -z "$(cd "$work" && "$check" .)"
 for file in "$work/CLAUDE.md" "$repo/CLAUDE.md" "$repo/CLAUDE.local.md" "$repo/.claude/CLAUDE.md"; do
   touch "$file"
   expect "warns about ${file#"$HOME"/}" has "  $file" "$("$check" "$work")"

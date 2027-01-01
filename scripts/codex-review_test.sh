@@ -205,6 +205,8 @@ standards "design-language react-coding-standards" web/src/hooks/useTheme.ts
 standards "design-language react-coding-standards" web/src/Café.tsx
 standards "design-language react-coding-standards" 'web/src/A"B.tsx'
 standards "design-language react-coding-standards" web/public/site.webmanifest
+standards "design-language react-coding-standards" web/index.html
+standards "design-language go-coding-standards" api-go/internal/seopage/qr.go
 standards "design-language go-coding-standards" scripts/design-tokens/generate.mjs api-go/internal/designtokens/tokens_gen.go
 standards "go-coding-standards" api-go/internal/sharepage/clickstore_postgres.go
 standards "design-language go-coding-standards" api-go/internal/digest/email.go
