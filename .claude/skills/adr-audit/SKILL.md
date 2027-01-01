@@ -151,7 +151,7 @@ Read `README.md` and check each section against codebase reality:
 
 - **Tech Stack table** — does every row still match what's built? Backend language and framework, database, iOS stack, infrastructure language and platform, CI/CD, and the testing frameworks per component. This is where the worst drift hides: a migrated backend or infra language, a major framework version jump, or a tool that was swapped out. Cross-check against the Phase 1 ADR inventory and the actual project files (`go.mod`, `*.csproj`, `package.json`, `Package.swift`).
 - **Repository Structure** — does every listed directory still exist, and is its one-line description accurate? Catch renamed (`/api` → `/api-go`), removed, or newly-significant top-level directories. A directory the README lists that no longer exists is a hard error; a significant directory that exists but isn't listed is an omission.
-- **Getting Started / build commands** — do the documented build and test commands still work for each component? A `cd api && dotnet build` pointing at a deleted directory, or an `npm`/`swift` command that's been renamed, is actively misleading. Cross-check against the "Development Commands" in CLAUDE.md.
+- **Getting Started / build commands** — do the documented build and test commands still work for each component? A `cd api && dotnet build` pointing at a deleted directory, or an `npm`/`swift` command that's been renamed, is actively misleading. Cross-check against the "Development Commands" in AGENTS.md.
 - **Architecture summary** — does the prose paragraph still describe the real architecture? The patterns named (hexagonal, CQRS, MVVM-C), libraries called out (Leaflet, Auth0, React Query), and the data-ingestion model should all match the code and the ADRs.
 - **Links** — do referenced paths resolve? `docs/adr/`, `LICENSE`, external URLs.
 
@@ -187,7 +187,7 @@ If there is drift:
 ### Creating a new ADR
 
 - Use the next sequence number (read the directory to find the highest existing number)
-- Follow the exact template from CLAUDE.md:
+- Follow the exact template from AGENTS.md:
 
 ```markdown
 # NNNN. Title

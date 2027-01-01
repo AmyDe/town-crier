@@ -17,7 +17,7 @@ echo "$*" >"$FAKE_DIR/args"
 [ ! -f "$FAKE_DIR/advance" ] || git commit -q --allow-empty -m "landed during the review"
 [ ! -f "$FAKE_DIR/fail" ] || { echo "usage limit reached" >&2; exit 1; }
 while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out=$2; shift; done
-cp "$FAKE_DIR/answer" "$out"
+cp -f "$FAKE_DIR/answer" "$out"
 FAKE
 cat >"$tmp/bin/bd" <<'FAKE'
 #!/usr/bin/env bash
@@ -27,8 +27,8 @@ FAKE
 chmod +x "$tmp/bin/codex" "$tmp/bin/bd"
 export PATH="$tmp/bin:$PATH" FAKE_DIR="$tmp"
 
-pass='{"verdict":"pass","summary":"fine","findings":[],"not_checked":[]}'
-bad='{"verdict":"needs-work","summary":"broken","findings":[{"severity":"blocking","title":"loses rows","location":"a.go:1","failure_scenario":"x","suggestion":"y"}],"not_checked":[]}'
+pass='{"verdict":"pass","summary":"fine","findings":[],"standards_checked":[],"not_checked":[]}'
+bad='{"verdict":"needs-work","summary":"broken","findings":[{"severity":"blocking","title":"loses rows","location":"a.go:1","failure_scenario":"x","suggestion":"y"}],"standards_checked":[],"not_checked":[]}'
 
 git init -q -b main "$tmp/town-crier"
 git -C "$tmp/town-crier" config receive.denyCurrentBranch ignore
@@ -123,11 +123,11 @@ expect 1 "a new change is blocked again" gate "gh pr create" "$here"
 touch "$tmp/advance"
 expect 3 "a commit during the review discards the result" "$review" branch
 expect 1 "a discarded result does not clear the gate" gate "gh pr create" "$here"
-rm "$tmp/advance"
+rm -f "$tmp/advance"
 
 touch "$tmp/offline"
 expect 3 "stale bead text stops the review" "$review" branch
-rm "$tmp/offline"
+rm -f "$tmp/offline"
 
 touch "$tmp/fail"
 expect 3 "a codex failure exits 3" "$review" branch
@@ -135,7 +135,7 @@ expect 1 "a codex failure does not clear the gate" gate "gh pr create" "$here"
 expect 2 "a waiver needs a reason" "$review" waive "no"
 expect 0 "a waiver is recorded" "$review" waive "Codex is at its weekly usage limit"
 expect 0 "a waiver clears the gate" gate "gh pr create" "$here"
-rm "$tmp/fail"
+rm -f "$tmp/fail"
 
 main=$(git rev-parse origin/main)
 git update-ref -d refs/remotes/origin/main
@@ -156,12 +156,12 @@ git commit -q -m base
 git push -q origin blocks:main
 git fetch -q
 git checkout -q -b first
-sed -i.bak '4s/1/2/' ci.yml && rm ci.yml.bak
+sed -i.bak '4s/1/2/' ci.yml && rm -f ci.yml.bak
 git commit -qam first
 "$review" branch >/dev/null
 expect 0 "the reviewed block is cleared" gate "gh pr create" "$here"
 git checkout -q -b second blocks
-sed -i.bak '11s/1/2/' ci.yml && rm ci.yml.bak
+sed -i.bak '11s/1/2/' ci.yml && rm -f ci.yml.bak
 git commit -qam second
 expect 1 "the same edit in another block is not cleared" gate "gh pr create" "$here"
 git checkout -q -b moved blocks
@@ -169,5 +169,79 @@ mkdir docs
 git mv ci.yml docs/ci.yml
 git commit -qm move
 expect 1 "code moved into docs/ needs a review" gate "gh pr create" "$here"
+
+standards() {
+  local want=$1 file reports
+  shift
+  git checkout -q -B standards blocks
+  for file in "$@"; do mkdir -p "$(dirname "$file")"; echo x >"$file"; done
+  git add -A
+  git commit -q -m "feat: standards"
+  # shellcheck disable=SC2086  # one word for each standard
+  reports=$(printf '%s\n' $want | jq -Rn '[inputs | select(. != "") | {standard: ., summary: "checked"}]')
+  jq --argjson r "$reports" '.standards_checked = $r' <<<"$pass" >"$tmp/answer"
+  expect 0 "a change to $* is reviewed" "$review" branch
+  if [ "$(grep -oE '^<coding_standard name="[^"]+"' "$tmp/prompt" | cut -d'"' -f2 | sort -u | xargs)" = "$want" ]; then
+    echo "ok   $* loads: ${want:-nothing}"
+  else
+    echo "FAIL $* does not load exactly: ${want:-nothing}"; failures=$((failures + 1))
+  fi
+}
+standards "go-coding-standards" api-go/internal/x/x.go
+expect_text "the references are sent too" 'file="references/testing-and-integration.md"' "$tmp/prompt"
+standards "go-coding-standards" cli/x.go
+standards "go-coding-standards" infra/x.go
+standards "design-language go-coding-standards" api-go/internal/sharepage/templates/x.gohtml
+standards "ios-coding-standards" mobile/ios/packages/town-crier-domain/Sources/X.swift
+standards "design-language ios-coding-standards" mobile/ios/packages/town-crier-presentation/Sources/Features/X.swift
+standards "android-coding-standards" mobile/android/data/src/main/kotlin/X.kt
+standards "android-coding-standards design-language" mobile/android/presentation/src/main/kotlin/X.kt
+standards "react-coding-standards" web/src/features/X/__tests__/X.test.tsx
+standards "design-language react-coding-standards" web/src/features/X/X.tsx
+standards "go-coding-standards react-coding-standards" api-go/x.go web/src/x.ts
+expect_text "checked standards are printed" "react-coding-standards: checked" "$tmp/out"
+standards "design-language react-coding-standards" web/src/features/Map/markerIcons.ts
+standards "design-language react-coding-standards" web/src/hooks/useTheme.ts
+standards "design-language react-coding-standards" web/src/Café.tsx
+standards "design-language react-coding-standards" 'web/src/A"B.tsx'
+standards "design-language react-coding-standards" web/public/site.webmanifest
+standards "design-language react-coding-standards" web/index.html
+standards "design-language go-coding-standards" api-go/internal/seopage/qr.go
+standards "design-language go-coding-standards" scripts/design-tokens/generate.mjs api-go/internal/designtokens/tokens_gen.go
+standards "go-coding-standards" api-go/internal/sharepage/clickstore_postgres.go
+standards "design-language go-coding-standards" api-go/internal/digest/email.go
+standards "go-coding-standards" api-go/internal/digest/email_test.go
+standards "design-language" design/tokens.json
+standards "" scripts/x.sh
+
+git checkout -q -B unreported blocks
+mkdir -p api-go && commit api-go/y.go one "feat: y"
+echo "$pass" >"$tmp/answer"
+expect 3 "a review that skips a standard is rejected" "$review" branch
+expect_text "the skipped standard is named" "did not report on go-coding-standards" "$tmp/out"
+expect 1 "a rejected review does not clear the gate" gate "gh pr create" "$here"
+jq '.standards_checked = [{standard: "go-coding-standards", summary: " "}]' <<<"$pass" >"$tmp/answer"
+expect 3 "a blank report on a standard is rejected" "$review" branch
+jq '.standards_checked = [{standard: "go-coding-standards", summary: "read it"}]' <<<"$pass" >"$tmp/answer"
+expect 0 "a report on every standard is accepted" "$review" branch
+expect 0 "a pass with every standard clears the gate" gate "gh pr create" "$here"
+for record in .git/codex-review/*.json; do
+  jq 'del(.review.standards_checked)' "$record" >"$tmp/record" && cp -f "$tmp/record" "$record"
+done
+expect 1 "an older pass without standards does not clear the gate" gate "gh pr create" "$here"
+expect 0 "a waiver without standards is recorded" "$review" waive "Codex is at its weekly usage limit"
+expect 0 "a waiver without standards clears the gate" gate "gh pr create" "$here"
+
+git checkout -q -B halfreported blocks
+mkdir -p web/src && commit web/src/Y.tsx one "feat: y"
+jq '.standards_checked = [{standard: "react-coding-standards", summary: "read it"}]' <<<"$pass" >"$tmp/answer"
+expect 3 "a review that reports on one of two standards is rejected" "$review" branch
+expect_text "only the skipped standard is named" "did not report on design-language," "$tmp/out"
+
+expect 0 "codex finds the repository skills" test -f "$root/.agents/skills/go-coding-standards/SKILL.md"
+for skill in "$root"/.claude/skills/*/; do
+  grep -q '^disable-model-invocation: true' "$skill/SKILL.md" || continue
+  expect 0 "codex cannot start $(basename "$skill") by itself" grep -qs 'allow_implicit_invocation: false' "$skill/agents/openai.yaml"
+done
 
 [ "$failures" = 0 ] || { echo "$failures failed"; exit 1; }

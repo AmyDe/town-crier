@@ -50,6 +50,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # Runs here because every other job can be skipped, and a CLAUDE.md can be added at any path.
+      - run: bash scripts/instruction-files_test.sh
       - name: Detect changed paths
         id: detect
         uses: ./.github/actions/detect-changes
@@ -65,6 +67,8 @@ jobs:
             scripts/:gha
             .claude/require-codex-review.sh:gha
             .claude/settings.json:gha
+            .claude/skills/:gha
+            .agents/:gha
             .github/workflows/pr-gate.yml:cli,ios,android,web,infra,go,worker
             .github/workflows/cd-dev.yml:web,infra,go
             .github/workflows/cd-prod.yml:infra
