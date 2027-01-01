@@ -27,6 +27,12 @@ android {
                 .withPropertyName("contractGoldens")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
             it.systemProperty("contract.dir", contractDir.asFile.absolutePath)
+            val assetsDir = rootProject.layout.projectDirectory.dir("presentation/src/main/assets")
+            it.inputs
+                .dir(assetsDir)
+                .withPropertyName("bundledAssets")
+                .withPathSensitivity(PathSensitivity.RELATIVE)
+            it.systemProperty("assets.dir", assetsDir.asFile.absolutePath)
         }
         unitTests.isIncludeAndroidResources = false
     }

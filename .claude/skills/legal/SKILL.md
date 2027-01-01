@@ -30,7 +30,7 @@ The Terms of Service and Privacy Policy are **not** static files. They are serve
 - **File:** `api-go/internal/legal/handler.go` (loads and serves the embedded copy)
 - **Served by:** the same file — `legal.Routes` registers `GET /v1/legal/{documentType}` (wired in `api-go/cmd/api/wiring.go`) where documentType is `privacy` or `terms`
 - **Canonical copy:** the JSON source lives at `api-go/internal/legal/resources/{privacy,terms}.json` (embedded at build time)
-- **Rendered by:** iOS (`mobile/ios/packages/town-crier-presentation/Sources/Features/Legal/`) and web (`web/src/features/legal/`)
+- **Rendered by:** iOS (`mobile/ios/packages/town-crier-presentation/Sources/Features/Legal/`) and Android (`mobile/android/presentation/src/main/kotlin/uk/towncrierapp/presentation/features/legal/`) from bundled mirrors, and web (`web/src/features/legal/`) from the API
 - **Tests:** `api-go/internal/legal/handler_test.go`
 
 The legal copy itself lives in the `resources/{privacy,terms}.json` files; the handler embeds and serves them. Edit the JSON, then update tests that assert on section content — don't leave them stale. Remember to:
@@ -79,14 +79,20 @@ For each data category, record:
 - **Device identifiers** — APNs token, IDFA, IDFV?
 - **Analytics / crash reporting** — is there any SDK that phones home with user data? (Crashlytics, Sentry, Firebase, Amplitude, PostHog, etc.)
 
-### 2c. Web Personal Data — `/web`
+### 2c. Android Personal Data — `/mobile/android`
+
+- **On-device storage** — DataStore keys, Auth0 credential storage
+- **Manifest** — permissions, Firebase and Maps metadata
+- **SDKs** — `gradle/libs.versions.toml` (Firebase, Google Maps, Play Billing, Play Review, Auth0)
+
+### 2d. Web Personal Data — `/web`
 
 - **Forms** — what do they collect?
 - **Cookies / localStorage / sessionStorage** — grep for `document.cookie`, `localStorage.setItem`, `sessionStorage.setItem`. Cookies that aren't strictly necessary require consent under PECR.
 - **Analytics** — Google Analytics, Plausible, PostHog, Hotjar? Grep for known SDK imports in `package.json` and `index.html`.
 - **Third-party scripts** — anything loaded from a non-first-party domain.
 
-### 2d. Third-Party Processor Inventory
+### 2e. Third-Party Processor Inventory
 
 A processor is any third party that handles personal data on our behalf. Scan for:
 
@@ -114,9 +120,9 @@ Known processors to expect (verify each against current code — don't assume):
 | Apple App Store | Subscription billing | US / Ireland |
 | PlanIt (planit.org.uk) | Planning data source | UK — **but** we send no personal data to them, we only pull. Still worth clarifying. |
 
-### 2e. Cross-Border Data Flows
+### 2f. Cross-Border Data Flows
 
-For each processor in 2d, determine if personal data leaves the UK. If yes, UK GDPR Chapter V requires a lawful transfer mechanism (UK IDTA, Addendum to SCCs, adequacy decision). The privacy policy must disclose:
+For each processor in 2e, determine if personal data leaves the UK. If yes, UK GDPR Chapter V requires a lawful transfer mechanism (UK IDTA, Addendum to SCCs, adequacy decision). The privacy policy must disclose:
 - That the transfer happens
 - The safeguard relied on
 - How the user can get a copy of the safeguard
@@ -187,7 +193,7 @@ On approval:
    - Update `lastUpdated` to today
    - Preserve the existing plain-English style — no legalese. Shorter is better.
    - Match the voice of the current copy (first person plural, "we")
-   - Run `scripts/sync-legal.sh` afterwards if the iOS mirror needs refreshing (CI's `check-legal-drift.sh` enforces parity)
+   - Run `scripts/sync-legal.sh` afterwards, and commit the iOS and Android mirrors with the API copy (PR Gate runs `check-legal-drift.sh`)
 
 4. **Update tests** in `api-go/internal/legal/handler_test.go` that assert on specific section content. Don't add tests for every sentence — the existing tests are structural (count of sections, headings, non-empty body). Update them to match new structure, not to pin down every word.
 

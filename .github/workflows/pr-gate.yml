@@ -50,8 +50,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # Runs here because every other job can be skipped, and a CLAUDE.md can be added at any path.
+      # These run here because every other job can be skipped. A CLAUDE.md can be added at any path, and a
+      # change to one copy of the legal documents must fail whichever lanes it starts.
       - run: bash scripts/instruction-files_test.sh
+      - run: bash scripts/check-legal-drift.sh
       - name: Detect changed paths
         id: detect
         uses: ./.github/actions/detect-changes

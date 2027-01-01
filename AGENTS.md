@@ -43,7 +43,7 @@ Town Crier is a mobile-first app that monitors UK local authority planning appli
 /scripts            Release + legal helpers (ios-release-notes.sh, sync-legal.sh, check-legal-drift.sh);
                     wf/ orchestration (worktree-setup.sh, watch-pr.sh, next-version.sh, release-notes.sh).
 /.github/workflows  pr-gate, cd-dev, cd-prod, cd-ios-testflight, auto-merge,
-                    dev-container-app-cleanup, ios-capability-ops, legal-drift-check.
+                    dev-container-app-cleanup, ios-capability-ops.
 /.claude            skills/, agents/ (worker definitions), PreToolUse hooks (require-bead.sh,
                     require-worktree.sh), worktrees/.
 /.beads             bd issue DB (Dolt server mode). Deliberately NO issues.jsonl (see Beads below).
@@ -189,7 +189,7 @@ Per-stack patterns live in the stack's skill. Cross-cutting:
 
 ## Legal Documents
 
-Privacy Policy and Terms live as JSON at `api-go/internal/legal/resources/{privacy,terms}.json`, embedded and served via `/v1/legal/{type}`, with a byte-equal iOS mirror. Use the `legal` skill; mechanically: edit the API JSON, run `scripts/sync-legal.sh`, commit both. CI fails on drift (`scripts/check-legal-drift.sh`).
+Privacy Policy and Terms live as JSON at `api-go/internal/legal/resources/{privacy,terms}.json`, embedded and served via `/v1/legal/{type}`, with byte-equal iOS and Android mirrors. Use the `legal` skill; mechanically: edit the API JSON, run `scripts/sync-legal.sh`, commit all three. PR Gate fails on drift (`scripts/check-legal-drift.sh`).
 
 ## ADRs, Memos and Specs
 
