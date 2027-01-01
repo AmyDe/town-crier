@@ -195,9 +195,8 @@ func TestMapCard_TileFetchError(t *testing.T) {
 	}
 }
 
-// TestFallbackCard_BrandedNoTiles pins the no-coordinates card: a solid
-// brand-amber 1200x630 field with the wordmark burned in. It takes no tile
-// client at all, so it cannot fetch.
+// TestFallbackCard_BrandedNoTiles pins the no-coordinates card: a flat 1200x630
+// field with the wordmark burned in, drawn without a tile client.
 func TestFallbackCard_BrandedNoTiles(t *testing.T) {
 	t.Parallel()
 	data, err := fallbackCard()
@@ -208,11 +207,9 @@ func TestFallbackCard_BrandedNoTiles(t *testing.T) {
 	if img.Bounds().Dx() != cardWidth || img.Bounds().Dy() != cardHeight {
 		t.Fatalf("bounds = %dx%d, want %dx%d", img.Bounds().Dx(), img.Bounds().Dy(), cardWidth, cardHeight)
 	}
-	// A corner is the flat brand-amber background.
 	if !sameRGB(t, img, 4, 4, fallbackBg) {
-		t.Error("corner pixel is not the brand-amber background")
+		t.Error("corner pixel is not the fallback background")
 	}
-	// The centred wordmark drew white text over the amber field.
 	if !hasPixelUnlike(img, image.Rect(400, 260, 800, 360), fallbackBg) {
 		t.Error("no wordmark drawn: centre band is still the flat background")
 	}

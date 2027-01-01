@@ -209,8 +209,6 @@ func TestServe_KnownApplication_RendersMetaAndVisibleContent(t *testing.T) {
 	}
 }
 
-// TestServe_RendersMapHeroInBody: the page body must carry a visible hero <img>
-// pointing at the SAME cached card URL as the unfurl meta.
 func TestServe_RendersMapHeroInBody(t *testing.T) {
 	t.Parallel()
 	store := &fakeStore{app: fullApp(t), found: true}
@@ -319,8 +317,6 @@ func TestServe_RendersAboutTownCrier(t *testing.T) {
 	}
 }
 
-// TestServe_RendersHeaderAboveHeroWithBrandLockup: a header above the hero
-// carries a brand lockup linking to the marketing homepage.
 func TestServe_RendersHeaderAboveHeroWithBrandLockup(t *testing.T) {
 	t.Parallel()
 	store := &fakeStore{app: fullApp(t), found: true}
@@ -414,8 +410,6 @@ func TestServe_CardIsFiledNoticeWithDocHeaderStrip(t *testing.T) {
 	}
 }
 
-// TestServe_KeyDatesValuesUseMonospace: labels stay in the sans body font, but
-// values render in the monospace stack.
 func TestServe_KeyDatesValuesUseMonospace(t *testing.T) {
 	t.Parallel()
 	store := &fakeStore{app: fullApp(t), found: true}
