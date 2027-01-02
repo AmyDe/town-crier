@@ -35,11 +35,8 @@ type profileReader interface {
 	Get(ctx context.Context, userID string) (*profiles.UserProfile, error)
 }
 
-// appFinder runs the spatial lookups behind the per-zone applications list and
-// the map clusters. Lookups are authority-agnostic,
-// so a border-spanning zone surfaces neighbour-authority apps. Circle zones use
-// FindNearbyPage, FindInZonePage and FindClustersInZone (ST_DWithin); custom-shape
-// zones use the *Boundary* counterparts (ST_Covers against the polygon).
+// appFinder lookups are authority-agnostic, so a border-spanning zone surfaces
+// neighbour-authority applications.
 type appFinder interface {
 	FindNearbyPage(ctx context.Context, latitude, longitude, radiusMetres float64, limit int, cursor string) ([]applications.PlanningApplication, string, error)
 	FindInZonePage(ctx context.Context, q applications.InZoneQuery) ([]applications.PlanningApplication, string, error)
@@ -49,7 +46,6 @@ type appFinder interface {
 	FindInBoundaryZonePage(ctx context.Context, q applications.InBoundaryQuery) ([]applications.PlanningApplication, string, error)
 }
 
-// unreadReader batches the per-application latest-unread lookup (read_at IS NULL).
 type unreadReader interface {
 	GetLatestUnreadByApplications(ctx context.Context, userID string, applicationUIDs []string) (map[string]notifications.LatestUnread, error)
 }
@@ -478,8 +474,6 @@ func (h *handler) clusters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// ?status= filters on the raw app_state; "All"/absent means no filter, any
-	// other non-vocabulary value is a clean 400 (same vocabulary as the list).
 	status, ok := parseStatus(r.URL.Query().Get("status"))
 	if !ok {
 		h.writeError(w, r, http.StatusBadRequest, invalidStatusMessage)

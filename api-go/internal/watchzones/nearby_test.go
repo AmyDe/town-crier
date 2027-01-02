@@ -1025,9 +1025,9 @@ func TestCreate_Boundary_DerivesLatLonRadiusAndPersistsShape(t *testing.T) {
 	}
 }
 
-// TestCreate_Boundary_TooLarge proves the two radius-ceiling gates (acceptance
-// criteria 6): a Pro-tier caller whose boundary exceeds the hard server
-// ceiling (maxRadiusMetres) is rejected, and a Personal-tier caller whose
+// TestCreate_Boundary_TooLarge proves the two radius-ceiling gates: a Pro-tier
+// caller whose boundary exceeds the hard server ceiling (maxRadiusMetres) is
+// rejected, and a Personal-tier caller whose
 // boundary is under that hard ceiling but over their own tier's cap
 // (MaxZoneRadiusMetres) is also rejected -- both as 400 boundary_too_large.
 func TestCreate_Boundary_TooLarge(t *testing.T) {
@@ -1456,8 +1456,7 @@ func TestApplications_SortAwareLimitParsing(t *testing.T) {
 }
 
 // TestApplications_UnknownSortIs400 proves any sort outside the supported set is
-// rejected with 400 before any spatial query runs. recent-activity is now
-// supported (slice 3), so it is not in this set.
+// rejected with 400 before any spatial query runs.
 func TestApplications_UnknownSortIs400(t *testing.T) {
 	t.Parallel()
 	for _, sortVal := range []string{"nonsense", "DISTANCE", "Newest", "recentactivity"} {
@@ -1527,7 +1526,7 @@ func TestApplications_SortAwareSetsNextCursorHeader(t *testing.T) {
 
 // TestApplications_ParamlessGoldenResponse pins the byte-identical backward-compat
 // contract: the param-less response is the bare []Result array, unchanged by the
-// sort surface. An in-review iOS build depends on these exact bytes.
+// sort surface. Released clients depend on these exact bytes.
 func TestApplications_ParamlessGoldenResponse(t *testing.T) {
 	t.Parallel()
 	apps := &fakeAppFinder{apps: []applications.PlanningApplication{testApp("uid-1", "24/001")}}

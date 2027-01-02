@@ -69,8 +69,6 @@ type zoneStore interface {
 	Delete(ctx context.Context, userID, zoneID string) error
 }
 
-// profileCAS is the consumer-side interface for atomically updating the
-// watch-zone quota counter on the user's profile.
 type profileCAS interface {
 	// GetWithETag reads the profile and its current etag for a CAS operation.
 	// Returns (nil, "", nil) when the profile is absent.
@@ -81,10 +79,8 @@ type profileCAS interface {
 	UpdateZoneCountWithCAS(ctx context.Context, userID string, p *profiles.UserProfile, etag string) error
 }
 
-// MetricsRecorder is the consumer-side slice of the metrics registry the
-// watch-zone handlers record the lifecycle counters on. *metrics.Registry
-// satisfies it. It is exported because Routes / NearbyRoutes accept it as an
-// Option from cmd/api's wiring. A nil recorder no-ops every counter.
+// MetricsRecorder records the watch-zone lifecycle counters. A nil recorder
+// no-ops every counter.
 type MetricsRecorder interface {
 	WatchZoneCreated(ctx context.Context)
 	WatchZoneUpdated(ctx context.Context)
@@ -232,8 +228,7 @@ func pausedIDs(zones []WatchZone, limit int) map[string]bool {
 	if len(zones) <= limit {
 		return nil
 	}
-	sorted := make([]WatchZone, len(zones))
-	copy(sorted, zones)
+	sorted := slices.Clone(zones)
 	sort.Slice(sorted, func(i, j int) bool {
 		if !sorted[i].CreatedAt.Equal(sorted[j].CreatedAt) {
 			return sorted[i].CreatedAt.Before(sorted[j].CreatedAt)
@@ -241,10 +236,8 @@ func pausedIDs(zones []WatchZone, limit int) map[string]bool {
 		return sorted[i].ID < sorted[j].ID
 	})
 	paused := make(map[string]bool, len(sorted)-limit)
-	for i, z := range sorted {
-		if i >= limit {
-			paused[z.ID] = true
-		}
+	for _, z := range sorted[limit:] {
+		paused[z.ID] = true
 	}
 	return paused
 }
@@ -440,9 +433,6 @@ func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 		h.metrics.WatchZoneUpdated(r.Context())
 	}
 
-	// The paused computation needs the caller's full zone set to rank
-	// the edited zone, unlike list (which already has it); skip the extra
-	// store round trip entirely when no profile reader is wired.
 	var paused bool
 	if h.profiles != nil {
 		allZones, zerr := h.store.GetByUserID(r.Context(), userID)

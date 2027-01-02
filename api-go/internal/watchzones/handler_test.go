@@ -367,9 +367,8 @@ func TestHandler_Patch_DuplicateNameIs409(t *testing.T) {
 }
 
 // TestHandler_Patch_Boundary_AbsentLeavesShapeUnchanged proves an absent
-// "boundary" key leaves an existing custom shape untouched (acceptance
-// criteria 3, the "absent" tri-state branch), and does not require a profile
-// reader to be wired.
+// "boundary" key leaves an existing custom shape untouched, and does not
+// require a profile reader to be wired.
 func TestHandler_Patch_Boundary_AbsentLeavesShapeUnchanged(t *testing.T) {
 	t.Parallel()
 	base := testZone(t)
