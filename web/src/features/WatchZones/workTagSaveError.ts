@@ -12,11 +12,7 @@ export interface WorkTagEditOptions {
 const REQUIRE_PRO_CODE = 'work_tags_require_pro';
 const INVALID_CODES: readonly string[] = ['work_tag_invalid', 'work_tag_group_invalid'];
 
-/**
- * Applies the side effects of a work tag rejection: a tier mismatch routes to
- * the App Store, a stale key refetches the catalog. Returns true when the
- * error was a tier mismatch and needs no inline message.
- */
+/** Returns true for a tier mismatch (already routed to the App Store), so the caller shows no inline error. */
 export function handleWorkTagSaveError(err: unknown, options: WorkTagEditOptions | undefined): boolean {
   if (!(err instanceof ApiRequestError) || err.code === undefined) return false;
 
