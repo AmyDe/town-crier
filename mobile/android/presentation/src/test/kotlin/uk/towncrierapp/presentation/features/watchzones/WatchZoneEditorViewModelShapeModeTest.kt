@@ -19,10 +19,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// Thin wrappers over the single WatchZoneEditorViewModel.onShapeEvent entry
-// point (see WatchZoneShapeEvent) so this test's bodies read as one action
-// per line, same as production call sites did before the events consolidated
-// the ViewModel's public surface for detekt's TooManyFunctions budget.
 private fun WatchZoneEditorViewModel.selectShapeMode(mode: WatchZoneShapeMode) =
     onShapeEvent(WatchZoneShapeEvent.ModeSelected(mode))
 

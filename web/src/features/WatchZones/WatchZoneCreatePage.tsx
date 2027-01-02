@@ -23,7 +23,6 @@ interface Props {
   geocodingPort: GeocodingPort;
   workTagCatalog: WorkTagCatalogPort;
   navigate: (path: string) => void;
-  /** Only Personal/Pro can draw a custom shape; Free sees the radius picker plus an upsell. Defaults to Free. */
   tier?: SubscriptionTier;
 }
 

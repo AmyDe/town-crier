@@ -292,11 +292,5 @@ enum BoundaryDrawingRegion {
     }
   }
 
-  /// `WatchZoneEditorViewModel` already exposes exactly the
-  /// vertex-editing surface ``BoundaryDrawingViewModel`` requires, so no
-  /// changes to that type are needed. The conformance is declared here,
-  /// alongside its sole reason for existing, rather than on the type
-  /// itself, so the already-shipped `WatchZoneEditorViewModel.swift` stays
-  /// untouched.
   extension WatchZoneEditorViewModel: BoundaryDrawingViewModel {}
 #endif

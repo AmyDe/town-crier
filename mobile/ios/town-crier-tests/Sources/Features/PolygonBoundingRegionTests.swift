@@ -6,9 +6,9 @@ import TownCrierDomain
 
 /// `PolygonBoundingRegion.fitting(vertices:marginFraction:minimumSpanDegrees:)`
 /// — the shared "fit a map region to a polygon's bounding box" math behind
-/// both `BoundaryDrawingRegion` (the boundary-drawing editor, tc-7se1w.2) and
+/// both `BoundaryDrawingRegion` (the boundary-drawing editor) and
 /// `ClusteredMapView`'s camera framing for custom-shape zones on the main Map
-/// page (tc-7se1w.3). A free-standing, non-UIKit type so the zoom-to-fit math
+/// page. A free-standing, non-UIKit type so the zoom-to-fit math
 /// is directly unit-testable without a `UIViewRepresentable`/`MKMapView`.
 @Suite("PolygonBoundingRegion")
 struct PolygonBoundingRegionTests {

@@ -235,10 +235,8 @@ public struct MapView: View {
           ) {
             pinView(for: cluster)
               .onTapGesture {
-                // Mirror the UIKit didSelect routing: a stacked (unsplittable)
-                // cell opens the disambiguation list; everything else point-reads
-                // its single member. Splittable bubbles have no zoom-in
-                // affordance in this macOS fallback, so they no-op as before.
+                // Splittable bubbles have no zoom-in affordance in this macOS
+                // fallback, so they no-op.
                 if cluster.isStacked {
                   Task { await viewModel.selectStack(cluster) }
                 } else {

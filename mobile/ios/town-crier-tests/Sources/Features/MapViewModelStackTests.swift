@@ -4,8 +4,8 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// Covers the stacked-cluster (unsplittable, coincident-members) tap path
-/// (GH#722): `selectStack(_:)` point-reads every member, publishes the
+/// Covers the stacked-cluster (unsplittable, coincident-members) tap path:
+/// `selectStack(_:)` point-reads every member, publishes the
 /// disambiguation list in member order, leaves the map untouched on any failure,
 /// and the row-select → pending → summary handoff that keeps one sheet on screen.
 @Suite("MapViewModel — stacked clusters")

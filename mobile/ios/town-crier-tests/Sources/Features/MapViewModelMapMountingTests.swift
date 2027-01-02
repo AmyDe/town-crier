@@ -67,7 +67,7 @@ struct MapViewModelMapMountingTests {
     #expect(!sut.showMap)
   }
 
-  /// The concrete "trapped" scenario from the bead: the user zooms into an
+  /// The concrete "trapped" scenario: the user zooms into an
   /// empty patch (zero clusters, `showMap` stays true) and then zooms back
   /// out. Proves the region-change path (`loadClusters`, what
   /// `ClusteredMapView.Coordinator`'s debounced region-change handler calls)

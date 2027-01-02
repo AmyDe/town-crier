@@ -5,8 +5,8 @@ import TownCrierDomain
 @testable import TownCrierPresentation
 
 /// `BoundaryDrawingRegion.fitting(vertices:initialCentre:)` — the initial
-/// map region `BoundaryDrawingMapView` shows on first appearance (GH#1031,
-/// bead tc-7se1w.2). Extracted as a pure function so the zoom-to-fit math
+/// map region `BoundaryDrawingMapView` shows on first appearance.
+/// Extracted as a pure function so the zoom-to-fit math
 /// is testable without standing up a `UIViewRepresentable`.
 @Suite("BoundaryDrawingRegion")
 struct BoundaryDrawingRegionTests {

@@ -1,5 +1,9 @@
 import { Link } from 'react-router';
-import type { WatchZoneSummary, SubscriptionTier } from '../../domain/types';
+import type {
+  WatchZoneSummary,
+  SubscriptionTier,
+  UpdateZonePreferencesRequest,
+} from '../../domain/types';
 import type { WatchZoneRepository } from '../../domain/ports/watch-zone-repository';
 import type { WorkTagCatalogPort } from '../../domain/ports/work-tag-catalog-port';
 import { useWorkTagCatalog } from './useWorkTagCatalog';
@@ -21,7 +25,6 @@ interface Props {
   repository: WatchZoneRepository;
   workTagCatalog: WorkTagCatalogPort;
   zone: WatchZoneSummary;
-  /** Per-zone push and instant-email toggles render only for Personal/Pro. Defaults to Free. */
   tier?: SubscriptionTier;
 }
 
@@ -48,13 +51,7 @@ export function WatchZoneEditPage({ repository, workTagCatalog, zone, tier = 'Fr
     ? isLargeVertices(drawing.vertices)
     : isLargeCircle(zoneEdit.radiusMetres);
 
-  type PreferenceField =
-    | 'newApplicationPush'
-    | 'newApplicationEmail'
-    | 'decisionPush'
-    | 'decisionEmail';
-
-  function handleToggle(field: PreferenceField) {
+  function handleToggle(field: keyof UpdateZonePreferencesRequest) {
     if (!preferences) return;
     updatePreferences({
       newApplicationPush: preferences.newApplicationPush,

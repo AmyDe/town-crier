@@ -4,8 +4,8 @@ import TownCrierDomain
 
 @testable import TownCrierData
 
-/// Custom-shape boundary wire-format tests for `APIWatchZoneRepository`
-/// (GH#1031, bead tc-6he3x.7): the GeoJSON Polygon shape is mirrored exactly
+/// Custom-shape boundary wire-format tests for `APIWatchZoneRepository`:
+/// the GeoJSON Polygon shape is mirrored exactly
 /// against the server (`api-go/internal/watchzones/handler.go`).
 @Suite("APIWatchZoneRepository — custom-shape boundary")
 struct APIWatchZoneRepositoryBoundaryTests {
