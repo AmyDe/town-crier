@@ -11,8 +11,6 @@ import uk.towncrierapp.domain.map.MapPreferencesStore
 import uk.towncrierapp.domain.watchzones.WatchZoneId
 import java.io.IOException
 
-// Key name reused verbatim from iOS UserDefaults — distinct from the applications list's own
-// "lastSelectedZone.applications" (DataStoreApplicationListPreferencesStore).
 private val LAST_SELECTED_ZONE_KEY = stringPreferencesKey("lastSelectedZone.map")
 
 /** DataStore Preferences-backed [MapPreferencesStore]. */
@@ -33,7 +31,7 @@ public class DataStoreMapPreferencesStore(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            // Swallowed: see class-level rationale above.
+            // Swallowed: see the note on this method.
         }
     }
 

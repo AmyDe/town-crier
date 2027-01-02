@@ -26,7 +26,7 @@ private const val PIN_BORDER_FRACTION = 0.08f
 private const val BUBBLE_TEXT_SIZE_FRACTION = 0.4f
 private const val BUBBLE_COUNT_CAP = 999
 
-/** The count-bubble label for [count] — capped so a fully-zoomed-out dense cell stays legible (matches iOS `bubbleGlyph`). */
+/** Capped so that a fully-zoomed-out dense cell stays legible. */
 internal fun bubbleLabel(count: Int): String = if (count > BUBBLE_COUNT_CAP) "999+" else count.toString()
 
 /** Marker bitmaps, drawn once each: a status-tinted circle for a pin, an amber one with a count for a bubble. */

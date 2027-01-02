@@ -1,6 +1,6 @@
 package uk.towncrierapp.domain.watchzones
 
-/** Fixture factory for [Coordinate] — Cambridge city centre, matching the iOS test fixture. */
+/** Fixture factory for [Coordinate] — Cambridge city centre. */
 public fun aCoordinate(
     latitude: Double = 52.2053,
     longitude: Double = 0.1218,

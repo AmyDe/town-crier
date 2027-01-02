@@ -206,19 +206,9 @@ internal fun WatchZone.toUpdateRequestDto(workFilter: WorkFilterUpdate): UpdateW
 }
 
 /**
- * Decodes the wire GeoJSON polygon into a validated domain
- * [WatchZoneBoundary]. Defensive shape checks mirror iOS
- * `GeoJSONPolygon.toDomain()`: [GeoJsonPolygonDto.type] must be `"Polygon"`,
- * [GeoJsonPolygonDto.coordinates] must have exactly one (outer) ring, and
- * each vertex must be a `[longitude, latitude]` pair — GeoJSON is lon-first,
- * [Coordinate]'s constructor is lat-first, so the pair is swapped here.
- * Throws [IllegalArgumentException] for any shape violation, an
- * out-of-range [Coordinate], or a non-[WatchZoneBoundaryResult.Valid]
- * [WatchZoneBoundary.of] result — [WatchZoneBoundary.of] itself returns a
- * sealed result rather than throwing (it's user-input validation, not a
- * programmer-error invariant), so this function bridges that into the same
- * exception [runCatchingDomainInvariant] already catches for every other
- * malformed-legacy-data case.
+ * GeoJSON is lon-first and [Coordinate] is lat-first, so each pair is swapped.
+ * Throws [IllegalArgumentException] for a malformed or invalid polygon, which
+ * [runCatchingDomainInvariant] catches like any other malformed legacy data.
  */
 private fun GeoJsonPolygonDto.toDomain(): WatchZoneBoundary {
     require(type == "Polygon") { "boundary type must be \"Polygon\", was \"$type\"" }

@@ -8,7 +8,6 @@ import kotlin.math.cos
  * The single rule for when a watch zone counts as "large": its area is
  * strictly greater than that of a 2 km circle. The comparison is strict so a
  * free-tier user pinned at the 2 km cap never sees the large-zone warning.
- * Mirrors iOS `LargeZone` and the web rule.
  */
 public object LargeZone {
     private const val EARTH_RADIUS_METRES = 6_371_008.8

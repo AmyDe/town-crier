@@ -13,7 +13,7 @@ import uk.towncrierapp.domain.watchzones.WatchZone
 import uk.towncrierapp.presentation.features.ScreenPhase
 import uk.towncrierapp.presentation.features.screenPhase
 
-// What the map shows someone with no watch zone: central London, as on iOS.
+// What the map shows someone with no watch zone: central London.
 private val DEFAULT_AREA = ZoneArea(Coordinate(51.5074, -0.1278), radiusMetres = 2_000.0)
 
 /** A tapped [cluster] that could not be read, kept so that the tap can be made again. */

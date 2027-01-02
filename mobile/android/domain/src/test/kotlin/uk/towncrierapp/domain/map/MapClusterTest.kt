@@ -10,7 +10,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** [MapCluster]'s three shapes — single pin, splittable bubble, unsplittable (stacked) bubble — port of iOS `MapClusterTests`. */
 class MapClusterTest {
     @Test
     fun `a single-member cluster is a single member and never stacked`() {

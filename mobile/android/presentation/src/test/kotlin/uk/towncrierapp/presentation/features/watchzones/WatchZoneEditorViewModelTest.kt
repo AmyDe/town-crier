@@ -17,12 +17,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Create/edit field state + save-enablement + radius clamping — port of iOS
- * `WatchZoneEditorViewModelTests`. Save-outcome routing (success/403/other
- * error) lives in [WatchZoneEditorViewModelSaveOutcomeTest]; entitlement
- * gating lives in [WatchZoneEditorViewModelGatingTest] (tc-z95t).
- */
 @ExtendWith(MainDispatcherExtension::class)
 class WatchZoneEditorViewModelTest {
     @Test

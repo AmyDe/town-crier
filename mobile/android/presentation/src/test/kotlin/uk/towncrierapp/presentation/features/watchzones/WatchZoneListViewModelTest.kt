@@ -17,11 +17,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * `load()`/`deleteZone()` + at-quota gating surfaces — port of iOS
- * `WatchZoneListViewModelTests` (tc-z95t). The at-quota matrix is the
- * acceptance-critical part: Free at cap shows the inline upsell card AND the
- * badge; Personal at cap shows the badge only; anyone under cap shows
- * neither.
+ * At the cap, Free shows the inline upsell card and the badge, Personal the
+ * badge only; under the cap, neither.
  */
 @ExtendWith(MainDispatcherExtension::class)
 class WatchZoneListViewModelTest {

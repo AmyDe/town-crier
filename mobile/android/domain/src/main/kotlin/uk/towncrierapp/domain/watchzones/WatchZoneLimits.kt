@@ -21,12 +21,7 @@ public data class WatchZoneLimits(
             SubscriptionTier.PRO -> 10_000.0
         }
 
-    /**
-     * Whether this tier can draw a custom-shape (polygon) zone rather than
-     * only a circle. Mirrors the server's
-     * `SubscriptionTier.AllowsCustomBoundary()` (`t.IsPaid()`) and iOS
-     * `WatchZoneLimits.allowsCustomBoundary`.
-     */
+    /** Whether this tier can draw a custom-shape (polygon) zone rather than only a circle. */
     public val allowsCustomBoundary: Boolean = tier != SubscriptionTier.FREE
 
     /** Whether the user can add another zone given their current count. */
