@@ -4,12 +4,6 @@ import TownCrierDomain
 
 @testable import TownCrierPresentation
 
-/// tc-3b1hj: the Map nav title was dropped so the map itself gains real
-/// screen height, and the settings gear moved off the (now-hidden) nav bar
-/// into a floating circular button MapView owns directly — the coordinator
-/// wiring moves from `.settingsToolbar` (applied by the caller) to an
-/// `onSettingsTapped` closure injected via `init`, mirroring the callback
-/// pattern already used for `AnonymousApplicationListView`'s CTA banner.
 @Suite("MapView")
 @MainActor
 struct MapViewTests {

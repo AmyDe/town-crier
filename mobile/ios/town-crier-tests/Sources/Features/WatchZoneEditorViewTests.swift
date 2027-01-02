@@ -242,7 +242,7 @@ struct WatchZoneEditorViewTests {
   // MARK: - Locked custom shape (downgraded Free tier, GH#1031)
 
   /// A Free-tier user reopening the editor for a polygon zone they drew
-  /// before downgrading (GH#1031's paused-zone posture: stays listed and
+  /// before downgrading (paused-zone posture: stays listed and
   /// editable, never silently converted) must render without crashing, and
   /// — the entitlement gap this covers — must not reach the boundary-
   /// drawing UI: `shapeMode` is `.custom` (it reflects the zone's actual

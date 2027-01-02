@@ -136,7 +136,7 @@ struct WatchZoneEditorViewModelShapeModeTests {
     )
 
     // A downgraded Free-tier user reopening the editor for a polygon zone
-    // they drew before downgrading (GH#1031's paused-zone posture: the zone
+    // they drew before downgrading (paused-zone posture: the zone
     // stays listed and editable, never silently converted).
     let sut = makeSUT(tier: .free, editing: zone)
 

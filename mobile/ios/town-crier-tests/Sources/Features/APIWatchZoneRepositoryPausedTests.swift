@@ -4,7 +4,7 @@ import TownCrierDomain
 
 @testable import TownCrierData
 
-/// Paused-zone wire-format tests for `APIWatchZoneRepository` (GH#889 P2).
+/// Paused-zone wire-format tests for `APIWatchZoneRepository`.
 ///
 /// A zone is marked `paused` server-side when a subscription downgrade left
 /// the user over their tier's quota — purely a display flag, never computed

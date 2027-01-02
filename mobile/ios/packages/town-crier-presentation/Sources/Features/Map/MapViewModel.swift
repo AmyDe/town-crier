@@ -2,14 +2,8 @@ import Combine
 import Foundation
 import TownCrierDomain
 
-/// ViewModel driving the map view with server-computed cluster aggregates.
-/// Instead of eager-draining every application in the zone, the map
-/// fetches only the clusters inside the current viewport and refetches
-/// (debounced) on pan/zoom, so a dense 22k zone stays smooth. Status filtering
-/// is free for all subscription tiers and is applied server-side: a
-/// chip change refetches clusters with `status=` rather than filtering an
-/// in-memory set. `canSave` and the bookmark icon on the summary sheet remain —
-/// that's the per-application save flow, not a list-level filter.
+/// Drives the map from server-computed clusters for the visible viewport only,
+/// refetched (debounced) on pan/zoom. Status filtering is applied server-side.
 @MainActor
 public final class MapViewModel: ObservableObject, ErrorHandlingViewModel {
   @Published private(set) var clusters: [MapCluster] = []
@@ -139,10 +133,8 @@ public final class MapViewModel: ObservableObject, ErrorHandlingViewModel {
     do {
       let loadedZones = try await watchZoneRepository.loadAll()
       zones = loadedZones
-      // Always refresh `selectedZone` from the reloaded list so an in-place
-      // edit (same id, new radius/centre) propagates through to the map.
-      // Falling back to `resolveInitialZone` only when the id is missing
-      // (zone deleted) preserves the previous-session restore behaviour.
+      // Re-read by id so an in-place edit (same id, new radius/centre) reaches
+      // the map; fall back to `resolveInitialZone` only when the zone is gone.
       let currentId = selectedZone?.id
       if let currentId, let updated = loadedZones.first(where: { $0.id == currentId }) {
         selectedZone = updated
